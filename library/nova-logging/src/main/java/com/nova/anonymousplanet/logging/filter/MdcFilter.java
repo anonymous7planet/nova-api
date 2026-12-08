@@ -34,10 +34,10 @@ public class MdcFilter extends OncePerRequestFilter {
 
             String mdcKey = code.getMdcKey();
 
-            // 1. Request ID는 추적의 핵심이므로 무조건 새로 생성되기 때문에 갱신)
-            if (code == LogContextCode.REQUEST_ID) {
-                String requestId = (String) request.getAttribute(LogContextCode.REQUEST_ID.getMdcKey());
-                if (requestId != null) MDC.put(mdcKey, requestId);
+            // 1. Span ID는 추적의 핵심이므로 무조건 새로 생성되기 때문에 갱신)
+            if (code == LogContextCode.SPAN_ID) {
+                String spanId = (String) request.getAttribute(LogContextCode.SPAN_ID.getMdcKey());
+                if (spanId != null) MDC.put(mdcKey, spanId);
                 continue;
             }
 
@@ -50,16 +50,16 @@ public class MdcFilter extends OncePerRequestFilter {
             }
         }
 
-        log.debug("[MdcFilter] MDC populated: traceId={}, requestId={}, userId={}",
+        log.debug("[MdcFilter] MDC populated: traceId={}, spanId={}, userId={}",
                 MDC.get(LogContextCode.TRACE_ID.getMdcKey()),
-                MDC.get(LogContextCode.REQUEST_ID.getMdcKey()),
+                MDC.get(LogContextCode.SPAN_ID.getMdcKey()),
                 MDC.get(LogContextCode.USER_ID.getMdcKey()));
 
         filterChain.doFilter(request, response);
     }
 
     private String resolveValue(HttpServletRequest request, LogContextCode code) {
-        // 1. Attribute 우선 (TraceAndRequestIdFilter에서 넘겨준 값)
+        // 1. Attribute 우선 (TraceAndSpanIdFilter에서 넘겨준 값)
         Object attr = request.getAttribute(code.getMdcKey());
         if (attr != null) return attr.toString();
 

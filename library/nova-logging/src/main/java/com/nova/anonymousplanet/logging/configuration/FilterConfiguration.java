@@ -4,7 +4,7 @@ import com.nova.anonymousplanet.core.filter.FilterOrder;
 import com.nova.anonymousplanet.logging.filter.MdcClearFilter;
 import com.nova.anonymousplanet.logging.filter.MdcFilter;
 import com.nova.anonymousplanet.logging.filter.ReactiveMdcWebFilter;
-import com.nova.anonymousplanet.logging.filter.TraceAndRequestIdFilter;
+import com.nova.anonymousplanet.logging.filter.TraceAndSpanIdFilter;
 import jakarta.servlet.Filter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -35,8 +35,8 @@ public class FilterConfiguration {
     private String serviceName;
 
     @Bean
-    public FilterRegistrationBean<TraceAndRequestIdFilter> traceFilterRegistration() {
-        FilterRegistrationBean<TraceAndRequestIdFilter> filter = new FilterRegistrationBean<>(new TraceAndRequestIdFilter(serviceName));
+    public FilterRegistrationBean<TraceAndSpanIdFilter> traceFilterRegistration() {
+        FilterRegistrationBean<TraceAndSpanIdFilter> filter = new FilterRegistrationBean<>(new TraceAndSpanIdFilter(serviceName));
         filter.setOrder(FilterOrder.TRACE_FILTER); // 서비스 내에서 최우선으로 적용
         return filter;
     }

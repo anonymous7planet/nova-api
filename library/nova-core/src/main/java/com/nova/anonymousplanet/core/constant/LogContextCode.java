@@ -21,7 +21,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum LogContextCode {
     TRACE_ID("X-Trace-Id", "traceId", true),
-    REQUEST_ID("X-Request-Id", "requestId", true),
+    SPAN_ID("X-Span-Id", "spanId", true),           // 서비스(구간)별 요청 ID
 
     USER_ID("X-User-Id", "userId", true),
     USER_UUID("X-User-Uuid", "userUuid", true),

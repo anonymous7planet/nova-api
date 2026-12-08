@@ -2,7 +2,6 @@ package com.nova.anonymousplanet.logging.filter;
 
 import com.nova.anonymousplanet.core.constant.LogContextCode;
 import lombok.extern.slf4j.Slf4j;
-import org.slf4j.MDC;
 import org.springframework.core.Ordered;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.web.server.ServerWebExchange;
@@ -44,10 +43,10 @@ public class ReactiveMdcWebFilter implements WebFilter, Ordered {
 
                         String mdcKey = code.getMdcKey();
 
-                        // 2. Request ID는 추적의 핵심이므로 무조건 새로 생성되기 때문에 갱신)
-                        if (code == LogContextCode.REQUEST_ID) {
-                            String requestId = exchange.getAttribute(LogContextCode.REQUEST_ID.getMdcKey());
-                            if (requestId != null) MDC.put(mdcKey, requestId);
+                        // 2. Span ID는 추적의 핵심이므로 무조건 새로 생성되기 때문에 갱신)
+                        if (code == LogContextCode.SPAN_ID) {
+                            String spanId = exchange.getAttribute(LogContextCode.SPAN_ID.getMdcKey());
+                            if (spanId != null) mdcMap.put(mdcKey, spanId); // MDC 직접 put이 아닌 Reactor Context 맵에 저장
                             continue;
                         }
 
@@ -70,7 +69,7 @@ public class ReactiveMdcWebFilter implements WebFilter, Ordered {
     }
 
     private String resolveValue(ServerWebExchange exchange, LogContextCode code) {
-        // 1. TraceAndRequestIdFilter에서 저장한 Attribute 확인
+        // 1. TraceAndSpanIdFilter에서 저장한 Attribute 확인
         Object attr = exchange.getAttribute(code.getMdcKey());
         if (attr != null) return attr.toString();
 

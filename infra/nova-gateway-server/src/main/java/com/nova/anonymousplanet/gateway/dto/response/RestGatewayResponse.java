@@ -10,7 +10,7 @@ public record RestGatewayResponse(
         boolean isSuccess,
         String message,
         String traceId,
-        String requestId,
+        String spanId,
         String path,
         GatewayErrorSet error,
         LocalDateTime timestamp
@@ -27,7 +27,7 @@ public record RestGatewayResponse(
                 .message("실패")
                 .path(path)
                 .traceId(traceId)
-                .requestId(traceId) // Gateway에서는 traceId와 requestId 값이 같다
+                .spanId(traceId) // Gateway에서는 traceId와 spanId 값이 같다
                 .error(error)
                 .build();
     }

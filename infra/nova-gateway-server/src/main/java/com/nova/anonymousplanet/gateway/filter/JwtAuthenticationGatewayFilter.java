@@ -65,23 +65,24 @@ public class JwtAuthenticationGatewayFilter extends AbstractGatewayFilterFactory
             ServerHttpRequest request = exchange.getRequest();
             ServerHttpResponse response = exchange.getResponse();
             String traceId = request.getHeaders().getFirst(LogContextCode.TRACE_ID.getHeaderKey());
+            String spanId = exchange.getAttribute(LogContextCode.SPAN_ID.getMdcKey());
 
 
             // 2. Header에 Authorization 필드 유무 확인
             if (!containsAuthorization(request)) {
-                return onError(response, traceId, requestPath, GatewayErrorCode.UNAUTHORIZED);
+                return onError(response, traceId, spanId, requestPath, GatewayErrorCode.UNAUTHORIZED);
             }
 
             // 3. Authorization에서 accessToken값 추출&존재유무 확인
             String accessToken = extractAccessToken(request);
             if (!StringUtils.hasText(accessToken)) {
-                return onError(response, traceId, requestPath, GatewayErrorCode.TOKEN_NOT_FOUND);
+                return onError(response, traceId, spanId, requestPath, GatewayErrorCode.TOKEN_NOT_FOUND);
             }
 
             // 4. accessToken값 validation (JWT 유효성 검사)
             Map<String, String> errorMap = jwtTokenProvider.validateAccessToken(accessToken);
             if (errorMap != null) {
-                return onError(response, traceId, requestPath, GatewayErrorCode.TOKEN_INVALID);
+                return onError(response, traceId, spanId, requestPath, GatewayErrorCode.TOKEN_INVALID);
             }
 
             // 5. Redis 유효성 검증 (RefreshToken 유효성 검사)
@@ -91,7 +92,7 @@ public class JwtAuthenticationGatewayFilter extends AbstractGatewayFilterFactory
 
             boolean valid = jwtRefreshTokenStore.validate(new RefreshTokenStoreDto.ValidateRequest(userUuid, deviceId));
             if (!valid) {
-                return onError(response, traceId, requestPath, GatewayErrorCode.TOKEN_INVALID);
+                return onError(response, traceId, spanId, requestPath, GatewayErrorCode.TOKEN_INVALID);
             }
 
             // 6. Redis에서 추가 정보 조회 및 Header 추가
@@ -148,11 +149,11 @@ public class JwtAuthenticationGatewayFilter extends AbstractGatewayFilterFactory
     /**
      * 오류 발생 시 RestGatewayResponse DTO 형식으로 JSON 응답을 반환합니다.
      */
-    private Mono<Void> onError(ServerHttpResponse response, String traceId, String path, ErrorCode errorCode) {
+    private Mono<Void> onError(ServerHttpResponse response, String traceId, String spanId, String path, ErrorCode errorCode) {
         response.setStatusCode(errorCode.getStatus());
         response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
 
-        NovaResponse<Void> errorBody = NovaResponse.fail("실패", traceId, traceId, path, NovaErrorResponse.of(errorCode));
+        NovaResponse<Void> errorBody = NovaResponse.fail("실패", traceId, spanId, path, NovaErrorResponse.of(errorCode));
 
         DataBuffer buffer = null;
         try {

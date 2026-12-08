@@ -65,9 +65,10 @@ public class GatewayExceptionHandler implements ErrorWebExceptionHandler {
 
         // 3. 표준 응답 객체 생성 (RestGatewayResponse)
         String traceId = getTraceId(exchange);
+        String spanId = exchange.getAttribute(LogContextCode.SPAN_ID.getMdcKey());
         String path = exchange.getRequest().getPath().value();
 
-        NovaResponse<Void> errorBody = NovaResponse.fail("실패", traceId, traceId, path, NovaErrorResponse.of(errorCode));
+        NovaResponse<Void> errorBody = NovaResponse.fail("실패", traceId, spanId, path, NovaErrorResponse.of(errorCode));
 
         // [핵심] 로그 레벨 분기 실행
         logBySeverity(errorCode, ex, traceId, path);

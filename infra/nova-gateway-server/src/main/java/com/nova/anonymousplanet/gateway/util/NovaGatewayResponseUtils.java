@@ -68,13 +68,15 @@ public class NovaGatewayResponseUtils {
                 traceId = Optional.ofNullable(exchange.getRequest().getHeaders().getFirst(LogContextCode.TRACE_ID.getHeaderKey()))
                         .orElse("UNKNOWN");
             }
-            // 2-3. 요청URL
+            // 2-3. Gateway 구간 SpanId (TraceIdFilter에서 생성)
+            String spanId = exchange.getAttribute(LogContextCode.SPAN_ID.getMdcKey());
+            // 2-4. 요청URL
             String path = exchange.getRequest().getPath().value();
 
-            // 2-4. Project Nova 표준 에러 응답 객체 생성
+            // 2-5. Project Nova 표준 에러 응답 객체 생성
             NovaErrorResponse errorDetail = NovaErrorResponse.of(errorCode);
 
-            NovaResponse<Void> novaResponse = NovaResponse.fail(finalMessage, traceId, traceId, path, errorDetail);
+            NovaResponse<Void> novaResponse = NovaResponse.fail(finalMessage, traceId, spanId, path, errorDetail);
 
             try {
                 // 3. JSON 직렬화 및 버퍼 생성
