@@ -157,11 +157,13 @@ public class UserAuthService {
             .orElseThrow(LoginFailedException::new);
 
         if (!passwordEncoder.matches(request.password(), user.getPassword())) {
-            throw new LoginFailedException("패스워드 불일치");
+            throw new LoginFailedException().logContext("reason", "패스워드 불일치");
         }
 
         if(!user.getStatus().isLoginAllowed()) {
-            throw new LoginFailedException("회원 상태가 로그인을 허용하지 않은 상태");
+            throw new LoginFailedException()
+                    .logContext("reason", "회원 상태가 로그인을 허용하지 않은 상태")
+                    .logContext("status", user.getStatus());
         }
 
 

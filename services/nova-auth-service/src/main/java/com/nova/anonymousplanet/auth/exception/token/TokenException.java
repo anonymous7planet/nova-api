@@ -2,7 +2,7 @@ package com.nova.anonymousplanet.auth.exception.token;
 
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.core.constant.error.ErrorCode;
-import com.nova.anonymousplanet.core.exception.category.BusinessException;
+import com.nova.anonymousplanet.core.exception.category.UnauthorizedException;
 
 /**
  * projectName : nova-api
@@ -15,21 +15,16 @@ import com.nova.anonymousplanet.core.exception.category.BusinessException;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-02-28      Jinhong Min      최초 생성
+ * 2026-12-08      Jinhong Min      HTTP 상태별 예외 계층으로 상속 구조 변경
  * ==============================================
  */
-
-public class TokenException extends BusinessException {
-
-    public TokenException(ErrorCode errorCode, String logMessage) {
-        super(errorCode, logMessage);
-    }
-
-    public TokenException(String logMessage) {
-        this(AuthErrorCode.TOKEN_INVALID, logMessage);
-    }
+public class TokenException extends UnauthorizedException {
 
     public TokenException() {
-        this(AuthErrorCode.TOKEN_INVALID.getMessage());
+        this(AuthErrorCode.TOKEN_INVALID);
     }
 
+    protected TokenException(ErrorCode errorCode) {
+        super(errorCode);
+    }
 }

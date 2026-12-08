@@ -1,6 +1,5 @@
 package com.nova.anonymousplanet.core.exception.category;
 
-import com.nova.anonymousplanet.core.constant.DisplayTypeCode;
 import com.nova.anonymousplanet.core.constant.error.CommonErrorCode;
 import com.nova.anonymousplanet.core.constant.error.ErrorCode;
 import com.nova.anonymousplanet.core.exception.NovaApplicationException;
@@ -10,42 +9,33 @@ import com.nova.anonymousplanet.core.exception.NovaApplicationException;
  * packageName : com.nova.anonymousplanet.core.exception.category
  * fileName : ServerException
  * author : Jinhong Min
- * date : 2026-02-27
+ * date : 2026-12-08
  * description :
- * 시스템 및 인프라 예외 (보통 5xx 계열)
- * - DB, 네트워크, 외부 API 등 '당한' 에러라 cause 포함이 권장됨
+ * [500] 서버 내부 장애 (DB·인프라·외부 연동 실패 등, 원인 예외 포함 권장)
+ * - 이 분류에 맞는 HTTP 500 상태의 ErrorCode와 함께 사용한다 (실제 응답 상태는 ErrorCode.status 기준)
+ * - 자주 쓰는 상세 예외는 이 클래스를 상속해서 만든다
+ * - ErrorCode 상태가 5xx이 아니면 WARN 로그를 남긴다 (응답은 ErrorCode 상태 기준)
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
- * 2026-02-27      Jinhong Min      최초 생성
+ * 2026-12-08      Jinhong Min      최초 생성
  * ==============================================
  */
-
 public class ServerException extends NovaApplicationException {
 
-    public ServerException(Throwable cause) {
-       this(CommonErrorCode.INTERNAL_SERVER_ERROR, cause);
+    /**
+     * 범용 500 오류 (CommonErrorCode.INTERNAL_SERVER_ERROR)
+     */
+    public ServerException() {
+        this(CommonErrorCode.INTERNAL_SERVER_ERROR);
     }
 
-    // 시스템 에러는 원인(cause)을 추적하는 것이 핵심이므로 cause 포함 생성자 위주
+    public ServerException(ErrorCode errorCode) {
+        this(errorCode, null);
+    }
+
     public ServerException(ErrorCode errorCode, Throwable cause) {
-        this(errorCode, null, cause);
+        super(errorCode, cause);
+        verifyStatus(status -> status >= 500, "5xx");
     }
-
-    public ServerException(ErrorCode errorCode, String logMessage, Throwable cause) {
-        this(errorCode, null, logMessage, cause);
-    }
-
-    public ServerException(ErrorCode errorCode, String customMessage, String logMessage, Throwable cause) {
-        this(errorCode, errorCode.getMessage(), customMessage, logMessage, cause);
-    }
-
-    public ServerException(ErrorCode errorCode, String errorCustomMessage, String customMessage, String logMessage, Throwable cause) {
-        this(errorCode, errorCustomMessage, errorCode.getDisplayType(), customMessage, logMessage, cause);
-    }
-
-    public ServerException(ErrorCode errorCode, String errorCustomMessage, DisplayTypeCode displayType, String customMessage, String logMessage, Throwable cause) {
-        super(errorCode, errorCustomMessage, displayType, customMessage, logMessage, cause);
-    }
-
 }

@@ -1,8 +1,6 @@
 package com.nova.anonymousplanet.auth.exception.token;
 
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
-import com.nova.anonymousplanet.core.constant.error.CommonErrorCode;
-import com.nova.anonymousplanet.core.exception.NovaApplicationException;
 
 /**
  * projectName : nova-api
@@ -15,17 +13,12 @@ import com.nova.anonymousplanet.core.exception.NovaApplicationException;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-02-14      Jinhong Min      최초 생성
+ * 2026-12-08      Jinhong Min      HTTP 상태별 예외 계층으로 상속 구조 변경
  * ==============================================
  */
-
 public class ExpiredTokenException extends TokenException {
 
-    public ExpiredTokenException(String logMessage) {
-        super(AuthErrorCode.TOKEN_EXPIRED, logMessage);
-    }
-
     public ExpiredTokenException() {
-        this(AuthErrorCode.TOKEN_EXPIRED.getMessage());
+        super(AuthErrorCode.TOKEN_EXPIRED);
     }
-
 }

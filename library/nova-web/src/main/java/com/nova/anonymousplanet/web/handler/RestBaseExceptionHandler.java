@@ -53,15 +53,15 @@ public class RestBaseExceptionHandler {
     // =========================================================
 
     /**
-     * NovaApplicationException 계열 (서비스에서 직접 던진 예외)
+     * NovaApplicationException 계열 (서비스에서 직접 던진 예외, Feign 원격 오류 포함)
      */
     @ExceptionHandler(NovaApplicationException.class)
     public ResponseEntity<NovaResponse<Void>> handleNovaException(NovaApplicationException ex) {
         logNovaException(ex);
-        NovaErrorResponse error = NovaErrorResponse.of(ex.getErrorCode(), ex.getErrorCustomMessage(), ex.getDisplayType());
+        NovaErrorResponse error = NovaErrorResponse.of(ex.getErrorCode(), ex.getUserMessage(), ex.getDisplayType());
         return ResponseEntity
                 .status(ex.getErrorCode().getStatus())
-                .body(NovaResponse.fail(ex.getCustomMessage(), error));
+                .body(NovaResponse.fail(error));
     }
 
     // =========================================================
@@ -128,11 +128,11 @@ public class RestBaseExceptionHandler {
         if (ex.getCause() instanceof ValueInstantiationException vie
                 && vie.getCause() instanceof InvalidEnumCodeException iec) {
             String fieldName = extractLastFieldName(vie.getPath());
-            iec.addContext("field", fieldName);
+            iec.logContext("field", fieldName);
             logNovaException(iec);
 
-            NovaErrorResponse error = NovaErrorResponse.of(iec.getErrorCode(), iec.getErrorCustomMessage(), iec.getDisplayType(),
-                    List.of(new Violation(fieldName, iec.getErrorCustomMessage())));
+            NovaErrorResponse error = NovaErrorResponse.of(iec.getErrorCode(), iec.getUserMessage(), iec.getDisplayType(),
+                    List.of(new Violation(fieldName, iec.getUserMessage())));
             return ResponseEntity
                     .status(iec.getErrorCode().getStatus())
                     .body(NovaResponse.fail(error));
@@ -217,7 +217,7 @@ public class RestBaseExceptionHandler {
      * NovaApplicationException 로그 (로그 메시지 + context)
      */
     protected void logNovaException(NovaApplicationException ex) {
-        String context = ex.getContext().isEmpty() ? "" : " context=" + ex.getContext();
+        String context = ex.getLogContext().isEmpty() ? "" : " context=" + ex.getLogContext();
         log(ex.getErrorCode(), ex.getLogMessage() + context, ex);
     }
 

@@ -1,8 +1,7 @@
 package com.nova.anonymousplanet.auth.exception.auth;
 
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
-import com.nova.anonymousplanet.core.constant.error.ErrorCode;
-import com.nova.anonymousplanet.core.exception.category.BusinessException;
+import com.nova.anonymousplanet.core.exception.category.BadRequestException;
 
 /**
  * projectName : nova-api
@@ -15,21 +14,12 @@ import com.nova.anonymousplanet.core.exception.category.BusinessException;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-02-14      Jinhong Min      최초 생성
+ * 2026-12-08      Jinhong Min      HTTP 상태별 예외 계층으로 상속 구조 변경
  * ==============================================
  */
-
-public class LoginFailedException extends BusinessException {
-
-    public LoginFailedException(ErrorCode errorCode, String logMessage) {
-        super(errorCode, logMessage);
-    }
-
-    public LoginFailedException(String logMessage) {
-        this(AuthErrorCode.LOGIN_FAILED, logMessage);
-    }
+public class LoginFailedException extends BadRequestException {
 
     public LoginFailedException() {
-        this(null);
+        super(AuthErrorCode.LOGIN_FAILED);
     }
-
 }
