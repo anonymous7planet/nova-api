@@ -46,6 +46,7 @@ Docker: 각 모듈의 `Dockerfile`은 `build/libs/`에 **미리 빌드된** jar�
 - **라이브러리 빈은 자동 설정(auto-configuration)이 아니라 컴포넌트 스캔으로 등록됩니다.** 각 `*Application` 클래스가 `@ComponentScan("com.nova.anonymousplanet")`과 `@EntityScan("com.nova.anonymousplanet")`을 선언하므로, 이 패키지 아래 라이브러리 코드는 모든 서비스에서 활성화됩니다. 라이브러리 코드는 `com.nova.anonymousplanet.<lib>` 아래에 두고, 리액티브 게이트웨이가 가져가는 코드(게이트웨이는 `nova-core`에만 의존)에는 서블릿 전용 코드를 넣지 마세요.
 - **인증은 게이트웨이에서만 처리합니다.** 게이트웨이가 JWT를 검증하고(`JwtAuthenticationGatewayFilter`, `JwtTokenProvider`, 리프레시 토큰은 Redis에 저장), `UserHeaderFilter`가 사용자 정보를 헤더로 전달합니다(user id/uuid/role/status, trace id, 클라이언트 IP, locale; 헤더 키는 `LogContextCode`에 정의). 이때 공유 게이트웨이 시크릿도 함께 보냅니다.
 - 하위 서비스에서는 `nova-security`의 `NovaSecurityFilter`가 올바른 `X-Gateway-Secret`이 없는 요청을 거부하고(설정된 free path 제외) 스레드 로컬 `UserContext`를 채웁니다. `NovaFeignInterceptor`는 서비스 간 Feign 호출에도 같은 헤더를 전파합니다. 따라서 서비스는 JWT를 직접 파싱하지 않으며, 게이트웨이 시크릿은 게이트웨이와 설정 저장소의 공유 `application.yml` 사이에서 반드시 일치해야 합니다.
+- **토큰 재발급은 DB를 보지 않고 Redis 세션만 믿습니다.** auth의 `TokenService.reIssue`는 Redis(`refresh:{userUuid}` 해시, 필드는 deviceId)에 저장된 userId/role/status로 새 토큰을 만듭니다. 그러므로 회원 상태(정지·탈퇴 등)나 권한을 바꾸는 코드는 **반드시 그 회원의 Redis 세션을 모두 삭제**해야 합니다(auth 내부는 `JwtRefreshTokenStore.deleteAll`, 다른 서비스는 Kafka 이벤트로 auth에 알림). 세션이 없으면 재발급은 401이 되고, 재로그인 시 `login()`이 DB 상태를 검사합니다.
 - 모든 서비스의 Swagger는 게이트웨이에서 통합 제공됩니다(`SwaggerServiceResolver`, `SwaggerConfigController`).
 
 ## 컨벤션 (`nova-naming-convention.md` 기준)

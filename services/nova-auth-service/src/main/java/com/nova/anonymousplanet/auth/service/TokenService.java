@@ -25,7 +25,16 @@ import org.springframework.stereotype.Service;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2025-05-16      Jinhong Min      최초 생성
+ * 2026-12-08      Jinhong Min      재발급 시 Redis 세션이 없으면 401 처리, 세션 무효화 규칙 문서화
  * ==============================================
+ *
+ * [세션 무효화 규칙]
+ * 재발급(reIssue)은 DB를 조회하지 않고 Redis 세션(userId, role, status)만 믿는다.
+ * 따라서 회원의 상태(정지·탈퇴 등)나 권한이 바뀌면, 바꾸는 쪽에서 반드시 그 회원의 Redis 세션을 모두 삭제해야 한다.
+ * - auth 서비스 안에서 변경: 변경 로직에서 JwtRefreshTokenStore.deleteAll(new DeleteRequest(userUuid, null)) 호출
+ * - 다른 서비스에서 변경: Kafka 이벤트를 발행하고 auth 서비스가 수신해 삭제
+ * 세션이 삭제되면 다음 재발급은 401이 되고, 재로그인 시 login()에서 DB 상태를 검사한다.
+ * 이미 발급된 access 토큰은 만료될 때까지 유효하므로 access 토큰 유효 시간은 짧게 유지한다.
  **/
 @Service
 @RequiredArgsConstructor
@@ -58,7 +67,9 @@ public class TokenService {
         if(!storeValid) {
             throw new TokenException();
         }
-        RefreshTokenStoreDto.GetResponse storeData = tokenStore.get(new RefreshTokenStoreDto.GetRequest(request.userUuid(), request.deviceId())).get();
+        // validate 직후 세션이 삭제(로그아웃·강제 로그아웃)될 수 있으므로 값이 없으면 401로 처리
+        RefreshTokenStoreDto.GetResponse storeData = tokenStore.get(new RefreshTokenStoreDto.GetRequest(request.userUuid(), request.deviceId()))
+                .orElseThrow(TokenException::new);
         return new TokenDto.ReIssueResponse(generateToken(
             new TokenDto.IssueRequest(storeData.userId(), request.userUuid(), request.deviceId(), storeData.userRole(), storeData.userStatus())
         ));
