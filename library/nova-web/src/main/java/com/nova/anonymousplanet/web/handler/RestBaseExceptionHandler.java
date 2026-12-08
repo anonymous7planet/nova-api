@@ -7,167 +7,248 @@ import com.nova.anonymousplanet.core.constant.error.ErrorCode;
 import com.nova.anonymousplanet.core.exception.NovaApplicationException;
 import com.nova.anonymousplanet.core.exception.common.InvalidEnumCodeException;
 import com.nova.anonymousplanet.core.model.response.NovaErrorResponse;
+import com.nova.anonymousplanet.core.model.response.NovaErrorResponse.Violation;
 import com.nova.anonymousplanet.core.model.response.NovaResponse;
-import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
-import org.springframework.validation.BindingResult;
-import org.springframework.web.ErrorResponse;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.List;
-import java.util.stream.Collectors;
 
 /**
  * projectName : nova-api
  * packageName : com.nova.anonymousplanet.web.handler
- * fileName : GlobalExceptionHandler
+ * fileName : RestBaseExceptionHandler
  * author : Jinhong Min
  * date : 2026-02-27
  * description :
+ * 서블릿(MVC) 서비스 공통 예외 처리. 각 서비스는 이 클래스를 상속한 @RestControllerAdvice를 둔다.
+ * - 로그 형식: [코드 상수명] 로그 메시지 ... (exception=클래스명)
+ * - 5xx는 ERROR + 스택 트레이스, 4xx는 WARN (스택 트레이스 없음)
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-02-27      Jinhong Min      최초 생성
+ * 2026-12-08      Jinhong Min      로그 형식 통일, 파라미터 검증/405/415/413/누락·타입 오류 핸들러 추가
  * ==============================================
  */
 
 @Slf4j
 public class RestBaseExceptionHandler {
 
+    // =========================================================
+    // 1. 프로젝트 표준 예외
+    // =========================================================
+
     /**
-     * [Case 1] 프로젝트 표준 예외 처리
+     * NovaApplicationException 계열 (서비스에서 직접 던진 예외)
      */
     @ExceptionHandler(NovaApplicationException.class)
     public ResponseEntity<NovaResponse<Void>> handleNovaException(NovaApplicationException ex) {
-        return createResponse(ex, null);
-    }
-
-    /**
-     * [Case 2] 잘못된 Enum값 예외 처리
-     */
-    @ExceptionHandler(HttpMessageNotReadableException.class)
-    protected ResponseEntity<NovaResponse<Void>> handleHttpMessageNotReadableException(HttpMessageNotReadableException ex) {
-        log.error("[handleHttpMessageNotReadableException] ", ex);
-        // 1. Jackson이 감싼 예외 내부에서 우리가 던진 BusinessException(또는 InvalidEnumCodeException)을 찾음
-        Throwable rootCause = ex.getCause(); // Spring 6+ / Jackson 지원 유틸
-
-        // 1. BusinessException(InvalidEnumCodeException)이 Jackson에 감싸진 경우
-        if (rootCause instanceof ValueInstantiationException vie) {
-            String fieldName = extractLastFieldName(vie.getPath()); // 필드명 추출
-
-            if (vie.getCause() instanceof InvalidEnumCodeException iec) {
-                String refinedMessage = String.format("[%s]%s",
-                        fieldName, iec.getErrorCustomMessage());
-
-                return ResponseEntity
-                        .status(iec.getErrorCode().getStatus())
-                        .body(NovaResponse.fail(NovaErrorResponse.of(iec.getErrorCode(), refinedMessage, iec.getDisplayType())));
-            }
-        }
-
-        // 2. 진짜 JSON 문법이 틀렸거나 파싱이 아예 불안정한 경우
-        log.error("JSON 파싱 에러: {}", ex.getMessage());
-        var errorCode = CommonErrorCode.INVALID_INPUT_VALUE;
-
+        logNovaException(ex);
+        NovaErrorResponse error = NovaErrorResponse.of(ex.getErrorCode(), ex.getErrorCustomMessage(), ex.getDisplayType());
         return ResponseEntity
-                .status(errorCode.getStatus())
-                .body(NovaResponse.fail(NovaErrorResponse.of(errorCode)));
+                .status(ex.getErrorCode().getStatus())
+                .body(NovaResponse.fail(ex.getCustomMessage(), error));
     }
 
+    // =========================================================
+    // 2. 입력값 검증 (400)
+    // =========================================================
+
     /**
-     * [Case 3] Bean Validation 예외
+     * @Valid @RequestBody 검증 실패
      */
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<NovaResponse<Void>> handleValidationException(MethodArgumentNotValidException ex) {
-        log.error("[handleValidationException] ", ex);
-
-        // 1. 공통 에러 코드 정의 (INVALID_INPUT_VALUE 사용)
-        var errorCode = CommonErrorCode.INVALID_INPUT_VALUE;
-        return ResponseEntity
-                .status(errorCode.getStatus())
-                .body(NovaResponse.fail(NovaErrorResponse.from(errorCode, errorCode.getMessage(), errorCode.getDisplayType(), ex.getBindingResult())));
+    public ResponseEntity<NovaResponse<Void>> handleMethodArgumentNotValid(MethodArgumentNotValidException ex) {
+        return respond(CommonErrorCode.INVALID_INPUT_VALUE, ViolationConverter.from(ex.getBindingResult()), ex);
     }
 
     /**
-     * [Project Nova] 404 Not Found 핸들링
-     * 존재하지 않는 API 경로로 요청 시 발생
+     * @RequestParam/@PathVariable 등에 선언한 제약 검증 실패 (Spring 6.1+)
+     */
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<NovaResponse<Void>> handleHandlerMethodValidation(HandlerMethodValidationException ex) {
+        return respond(CommonErrorCode.INVALID_INPUT_VALUE, ViolationConverter.from(ex), ex);
+    }
+
+    /**
+     * @Validated 클래스의 메서드 파라미터 검증 실패
+     */
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<NovaResponse<Void>> handleConstraintViolation(ConstraintViolationException ex) {
+        return respond(CommonErrorCode.INVALID_INPUT_VALUE, ViolationConverter.from(ex.getConstraintViolations()), ex);
+    }
+
+    /**
+     * 필수 쿼리 파라미터 누락
+     */
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<NovaResponse<Void>> handleMissingParameter(MissingServletRequestParameterException ex) {
+        return respond(CommonErrorCode.MISSING_PARAMETER, List.of(new Violation(ex.getParameterName(), "필수 값입니다.")), ex,
+                ex.getParameterName());
+    }
+
+    /**
+     * 필수 요청 헤더 누락
+     */
+    @ExceptionHandler(MissingRequestHeaderException.class)
+    public ResponseEntity<NovaResponse<Void>> handleMissingHeader(MissingRequestHeaderException ex) {
+        return respond(CommonErrorCode.MISSING_PARAMETER, List.of(new Violation(ex.getHeaderName(), "필수 헤더입니다.")), ex,
+                ex.getHeaderName());
+    }
+
+    /**
+     * 쿼리 파라미터/경로 변수 타입 변환 실패 (예: 숫자 자리에 문자)
+     */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<NovaResponse<Void>> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        return respond(CommonErrorCode.TYPE_MISMATCH, List.of(new Violation(ex.getName(), "형식이 올바르지 않습니다.")), ex,
+                ex.getName(), ex.getValue());
+    }
+
+    /**
+     * 요청 본문을 읽을 수 없음 (JSON 문법 오류, Enum 코드 오류 등)
+     */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<NovaResponse<Void>> handleHttpMessageNotReadable(HttpMessageNotReadableException ex) {
+        // Enum 역직렬화 중 던진 InvalidEnumCodeException이 Jackson 예외에 감싸진 경우: 필드명을 붙여 응답
+        if (ex.getCause() instanceof ValueInstantiationException vie
+                && vie.getCause() instanceof InvalidEnumCodeException iec) {
+            String fieldName = extractLastFieldName(vie.getPath());
+            iec.addContext("field", fieldName);
+            logNovaException(iec);
+
+            NovaErrorResponse error = NovaErrorResponse.of(iec.getErrorCode(), iec.getErrorCustomMessage(), iec.getDisplayType(),
+                    List.of(new Violation(fieldName, iec.getErrorCustomMessage())));
+            return ResponseEntity
+                    .status(iec.getErrorCode().getStatus())
+                    .body(NovaResponse.fail(error));
+        }
+        return respond(CommonErrorCode.INVALID_JSON_FORMAT, List.of(), ex);
+    }
+
+    // =========================================================
+    // 3. 요청 경로/방식/형식 (404, 405, 413, 415)
+    // =========================================================
+
+    /**
+     * 매핑되지 않은 경로 (spring.mvc.throw-exception-if-no-handler-found=true 인 경우)
      */
     @ExceptionHandler(NoHandlerFoundException.class)
-    public ResponseEntity<NovaResponse<Void>> handleNoHandlerFoundException(NoHandlerFoundException e, HttpServletRequest request) {
-        log.error("[handleNoHandlerFoundException] {} {}", e.getHttpMethod(), e.getRequestURL());
-        return ResponseEntity
-                .status(CommonErrorCode.NOT_FOUND_ENDPOINT.getStatus())
-                .body(NovaResponse.fail(NovaErrorResponse.of(CommonErrorCode.NOT_FOUND_ENDPOINT)));
+    public ResponseEntity<NovaResponse<Void>> handleNoHandlerFound(NoHandlerFoundException ex) {
+        return respond(CommonErrorCode.NOT_FOUND_ENDPOINT, List.of(), ex, ex.getHttpMethod(), ex.getRequestURL());
     }
 
     /**
-     * [Case 99] 그 외 예상치 못한 예외
+     * 매핑되지 않은 경로 (Spring 6.1+ 기본 동작: 정적 리소스 핸들러에서 발생)
      */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<NovaResponse<Void>> handleNoResourceFound(NoResourceFoundException ex) {
+        return respond(CommonErrorCode.NOT_FOUND_ENDPOINT, List.of(), ex, ex.getHttpMethod(), ex.getResourcePath());
+    }
+
+    /**
+     * 지원하지 않는 HTTP 메소드
+     */
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<NovaResponse<Void>> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex) {
+        return respond(CommonErrorCode.METHOD_NOT_ALLOWED, List.of(), ex, ex.getMethod());
+    }
+
+    /**
+     * 지원하지 않는 Content-Type
+     */
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<NovaResponse<Void>> handleMediaTypeNotSupported(HttpMediaTypeNotSupportedException ex) {
+        return respond(CommonErrorCode.UNSUPPORTED_MEDIA_TYPE, List.of(), ex, ex.getContentType());
+    }
+
+    /**
+     * 업로드 크기 제한 초과
+     */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<NovaResponse<Void>> handleMaxUploadSize(MaxUploadSizeExceededException ex) {
+        return respond(CommonErrorCode.PAYLOAD_TOO_LARGE, List.of(), ex);
+    }
+
+    // =========================================================
+    // 4. 그 외 예상치 못한 예외 (500)
+    // =========================================================
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<NovaResponse<Void>> handleUnexpectedException(Exception ex) {
-        log.error("[handleUnexpectedException] ", ex);
-        return ResponseEntity
-                .status(CommonErrorCode.INTERNAL_SERVER_ERROR.getStatus())
-                .body(NovaResponse.fail(NovaErrorResponse.of(CommonErrorCode.INTERNAL_SERVER_ERROR)));
+        return respond(CommonErrorCode.INTERNAL_SERVER_ERROR, List.of(), ex);
     }
 
-    // --- 내부 헬퍼 메서드 ---
-    private void logError(NovaApplicationException ex) {
-        // 마지막 인자에 'ex'를 그대로 넘겨야 Stack Trace가 출력됩니다.
-        log.error("[{} ERROR] code: {}, logMessage: {}, context: {}",
-                ex.getClass().getSimpleName(),
-                ex.getErrorCode().getFullCode(),
-                ex.getLogMessage(),
-                ex.getContext(),
-                ex // <--- 핵심: {} 자리에 들어가는 인자가 아니라, 마지막 별도 인자로 전달
-        );
+    // =========================================================
+    // 내부 헬퍼
+    // =========================================================
+
+    /**
+     * Spring/Jakarta 예외를 ErrorCode 기반 표준 응답으로 변환하고 로그를 남긴다
+     *
+     * @param args ErrorCode 메시지 템플릿({})에 치환할 값
+     */
+    protected ResponseEntity<NovaResponse<Void>> respond(ErrorCode errorCode, List<Violation> violations, Throwable ex, Object... args) {
+        String violationFields = violations.isEmpty() ? ""
+                : " violations=" + violations.stream().map(Violation::field).toList();
+        log(errorCode, errorCode.formatLogMessage(args) + violationFields, ex);
+
+        NovaErrorResponse error = NovaErrorResponse.of(errorCode, errorCode.formatMessage(args), errorCode.getDisplayType(), violations);
+        return ResponseEntity
+                .status(errorCode.getStatus())
+                .body(NovaResponse.fail(error));
     }
 
     /**
-     * Jackson의 Reference 경로에서 실제 필드명을 추출 (e.g., "data.gender")
+     * NovaApplicationException 로그 (로그 메시지 + context)
+     */
+    protected void logNovaException(NovaApplicationException ex) {
+        String context = ex.getContext().isEmpty() ? "" : " context=" + ex.getContext();
+        log(ex.getErrorCode(), ex.getLogMessage() + context, ex);
+    }
+
+    /**
+     * 표준 로그 형식: [코드 상수명] 로그 메시지 (exception=클래스명)
+     * - 5xx: ERROR + 스택 트레이스 (서버 장애)
+     * - 4xx: WARN, 스택 트레이스 없음 (클라이언트 요청 오류)
+     */
+    private void log(ErrorCode errorCode, String message, Throwable ex) {
+        String line = String.format("[%s %s] %s (exception=%s)",
+                errorCode.getCode(), errorCode.getName(), message, ex.getClass().getSimpleName());
+        if (errorCode.getStatus().is5xxServerError()) {
+            log.error(line, ex); // 마지막 인자로 예외를 넘겨야 스택 트레이스가 출력됨
+        } else {
+            log.warn(line);
+        }
+    }
+
+    /**
+     * Jackson의 Reference 경로에서 실제 필드명을 추출 (e.g., "data.gender" -> "gender")
      */
     private String extractLastFieldName(List<JsonMappingException.Reference> path) {
         if (path == null || path.isEmpty()) return "unknown";
 
-        // 리스트의 마지막 요소를 가져옴
         JsonMappingException.Reference lastReference = path.get(path.size() - 1);
-
-        // 필드명이 있으면 필드명 반환, 없으면 인덱스(리스트인 경우) 반환
         if (lastReference.getFieldName() != null) {
             return lastReference.getFieldName();
         }
-
         if (lastReference.getIndex() >= 0) {
             return String.valueOf(lastReference.getIndex());
         }
-
         return "unknown";
     }
-
-    private String extractFieldName(List<JsonMappingException.Reference> path) {
-        if (path == null || path.isEmpty()) return "unknown";
-
-        return path.stream()
-                .map(ref -> {
-                    if (ref.getFieldName() != null) return ref.getFieldName();
-                    if (ref.getIndex() >= 0) return String.valueOf(ref.getIndex());
-                    return "?";
-                })
-                .collect(Collectors.joining("."));
-    }
-
-    private ResponseEntity<NovaResponse<Void>> createResponse(NovaApplicationException ex, BindingResult bindingResult) {
-        logError(ex);
-        ErrorCode errorCode = ex.getErrorCode(); // 예: CommonErrorCode.INVALID_ENUM_VALUE
-        NovaErrorResponse errorResponse = NovaErrorResponse.from(errorCode, ex.getErrorCustomMessage(), ex.getDisplayType(), bindingResult);
-        return ResponseEntity
-                .status(errorCode.getStatus())
-                .body(NovaResponse.fail(ex.getCustomMessage(), errorResponse));
-    }
-
 }
