@@ -2,88 +2,150 @@ package com.nova.anonymousplanet.auth.exception;
 
 import com.nova.anonymousplanet.core.constant.DisplayTypeCode;
 import com.nova.anonymousplanet.core.constant.error.ErrorCode;
-import com.nova.anonymousplanet.core.constant.error.ErrorGroupCode;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 
 /**
- * [Project Nova: Error Code System]
- * 1. 구성 원칙
- * - status: HTTP 상태 코드 (클라이언트 응답용)
- * - codeGroup: ErrorGroupCode 기반 분류 (Prefix)
- * - codeDetail: 상세 순번 (000 형식)
- * - titleMessage: 시스템/개발자용 에러 명칭 (로깅용)
- * - detailMessage: 사용자 노출용 메시지 (프론트엔드 노출용)
- *
- * * 2. 코드 체계 (Prefix)
- * - A (Auth): 인증 및 권한 관련 (401, 403)
- * - UR (User Register): 회원가입 및 계정 생성 관련 (400, 409)
- * - UI (User Info): 로그인, 조회 및 회원 상태 관련 (400, 404, 410)
- * - C (Common): 공통 유효성 검사 및 요청 관련 (400, 404)
- * - S (System): 서버 내부 장애, DB, 외부 연동 관련 (500)
- * * 3. 보안 가이드
- * - 500 계열(S)은 내부 스택트레이스나 DB 구조가 detailMessage에 노출되지 않도록 추상화함.
- *
- * 400 BAD_REQUEST: 잘못된 입력값
- * 403 FORBIDDEN: 권한 또는 상태 제한
- * 404 RESOURCE_NOT_FOUND: 존재하지 않는 리소스
- * 409 CONFLICT: 중복 리소스 (이메일, 닉네임 등)
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.auth.exception
+ * fileName : AuthErrorCode
+ * author : Jinhong Min
+ * date : 2026-02-27
+ * description : 인증 서비스 에러 코드 (모듈: AUTH)
+ * 코드 형식은 ErrorCode 참고: {모듈}-{HTTP 상태}-{순번 2자리}
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-02-27      Jinhong Min      최초 생성
+ * 2026-12-08      Jinhong Min      코드 형식을 {모듈}-{HTTP 상태}-{순번}으로 변경, 기본 에러 코드 추가, logMessage 추가
+ * ==============================================
  */
-
 @Getter
 @RequiredArgsConstructor
 public enum AuthErrorCode implements ErrorCode {
 
-    /**
-     * ATH: 보안 및 토큰 상세 (Authentication)
-     * Common의 UNAUTHORIZED보다 구체적인 사유를 명시
-     */
-    TOKEN_INVALID(HttpStatus.UNAUTHORIZED, ErrorGroupCode.UNAUTHORIZED, "001-01", "유효하지 않은 인증 토큰입니다.", DisplayTypeCode.ALERT),
-    TOKEN_NOT_FOUND(HttpStatus.UNAUTHORIZED, ErrorGroupCode.UNAUTHORIZED, "001-02", "인증 토큰이 존재하지 않습니다.", DisplayTypeCode.ALERT),
-    TOKEN_EXPIRED(HttpStatus.UNAUTHORIZED, ErrorGroupCode.UNAUTHORIZED, "001-03", "인증 세션이 만료되었습니다. 다시 로그인해주세요.", DisplayTypeCode.ALERT),
+    // --- [400] 잘못된 요청 ---
+    REGISTER_FAILED(HttpStatus.BAD_REQUEST, "AUTH-400-01",
+            "회원 가입 중 문제가 발생했습니다.",
+            "회원 가입 처리 실패",
+            DisplayTypeCode.ALERT),
+    PASSWORD_MISMATCH(HttpStatus.BAD_REQUEST, "AUTH-400-02",
+            "비밀번호를 동일하게 입력해주세요.",
+            "비밀번호 확인 값 불일치",
+            DisplayTypeCode.ALERT),
+    LOGIN_FAILED(HttpStatus.BAD_REQUEST, "AUTH-400-03",
+            "아이디 또는 비밀번호가 올바르지 않습니다.",
+            "로그인 실패 (계정 없음 또는 비밀번호 불일치)",
+            DisplayTypeCode.ALERT),
+    VERIFICATION_CODE_INVALID(HttpStatus.BAD_REQUEST, "AUTH-400-04",
+            "인증번호가 올바르지 않습니다.",
+            "인증번호 불일치",
+            DisplayTypeCode.ALERT),
+    VERIFICATION_CODE_EXPIRED(HttpStatus.BAD_REQUEST, "AUTH-400-05",
+            "인증번호가 만료되었습니다. 다시 요청해주세요.",
+            "인증번호 유효시간 만료",
+            DisplayTypeCode.ALERT),
+    CURRENT_PASSWORD_MISMATCH(HttpStatus.BAD_REQUEST, "AUTH-400-06",
+            "현재 비밀번호가 일치하지 않습니다.",
+            "현재 비밀번호 검증 실패",
+            DisplayTypeCode.ALERT),
+    SAME_AS_OLD_PASSWORD(HttpStatus.BAD_REQUEST, "AUTH-400-07",
+            "기존과 다른 비밀번호를 입력해주세요.",
+            "새 비밀번호가 기존 비밀번호와 동일",
+            DisplayTypeCode.ALERT),
 
-    /**
-     * USER: 회원 관리 비즈니스 (Business Domain)
-     */
-    REGISTER_FAILED(HttpStatus.BAD_REQUEST, ErrorGroupCode.USER, "002-01", "회원 가입 중 문제가 발생했습니다.", DisplayTypeCode.ALERT),
-    EMAIL_ALREADY_EXISTS(HttpStatus.CONFLICT, ErrorGroupCode.USER, "002-02", "이미 사용 중인 이메일입니다.", DisplayTypeCode.ALERT),
-    PASSWORD_MISMATCH(HttpStatus.BAD_REQUEST, ErrorGroupCode.USER, "002-03", "비밀번호를 동일하게 입력해주세요.", DisplayTypeCode.ALERT),
-    REJOIN_RESTRICTED(HttpStatus.FORBIDDEN, ErrorGroupCode.USER, "002-04", "탈퇴 후 30일 이내에는 재가입이 불가능합니다.", DisplayTypeCode.ALERT),
-    USER_NOT_FOUND(HttpStatus.NOT_FOUND, ErrorGroupCode.USER, "002-05", "존재하지 않는 회원입니다.", DisplayTypeCode.ALERT),
-    LOGIN_FAILED(HttpStatus.BAD_REQUEST, ErrorGroupCode.USER, "002-06", "아이디 또는 비밀번호가 올바르지 않습니다.", DisplayTypeCode.ALERT),
-    USER_INACTIVE(HttpStatus.FORBIDDEN, ErrorGroupCode.USER, "002-07", "비활성화된 회원입니다.", DisplayTypeCode.ALERT),
-    USER_WITHDRAWN(HttpStatus.GONE, ErrorGroupCode.USER, "002-08", "이미 탈퇴한 회원입니다.", DisplayTypeCode.ALERT),
-    PROFILE_IMAGE_NOT_FOUND(HttpStatus.NOT_FOUND, ErrorGroupCode.USER, "002-09", "사용자의 프로필 이미지를 찾을 수 없습니다.", DisplayTypeCode.ALERT),
+    // --- [401] 토큰 인증 ---
+    TOKEN_INVALID(HttpStatus.UNAUTHORIZED, "AUTH-401-01",
+            "유효하지 않은 인증 토큰입니다.",
+            "토큰 검증 실패",
+            DisplayTypeCode.ALERT),
+    TOKEN_NOT_FOUND(HttpStatus.UNAUTHORIZED, "AUTH-401-02",
+            "인증 토큰이 존재하지 않습니다.",
+            "토큰 없음",
+            DisplayTypeCode.ALERT),
+    TOKEN_EXPIRED(HttpStatus.UNAUTHORIZED, "AUTH-401-03",
+            "인증 세션이 만료되었습니다. 다시 로그인해주세요.",
+            "토큰 만료",
+            DisplayTypeCode.ALERT),
+    REFRESH_TOKEN_INVALID(HttpStatus.UNAUTHORIZED, "AUTH-401-04",
+            "로그인 정보가 유효하지 않습니다. 다시 로그인해주세요.",
+            "리프레시 토큰 불일치 또는 위변조",
+            DisplayTypeCode.ALERT),
+    REFRESH_TOKEN_NOT_FOUND(HttpStatus.UNAUTHORIZED, "AUTH-401-05",
+            "로그인 정보가 만료되었습니다. 다시 로그인해주세요.",
+            "Redis에 리프레시 토큰 없음 (만료 또는 로그아웃)",
+            DisplayTypeCode.ALERT),
+    DEVICE_MISMATCH(HttpStatus.UNAUTHORIZED, "AUTH-401-06",
+            "다른 기기에서 발급된 인증 정보입니다. 다시 로그인해주세요.",
+            "토큰 발급 기기와 요청 기기 불일치",
+            DisplayTypeCode.ALERT),
 
-    /**
-     * SEC: 인프라/게이트웨이 보안
-     */
-    INVALID_GATEWAY_ACCESS(HttpStatus.FORBIDDEN, ErrorGroupCode.FORBIDDEN, "003-01", "비정상적인 접근이 감지되었습니다.", DisplayTypeCode.ALERT),
+    // --- [403] 접근 제한 ---
+    REJOIN_RESTRICTED(HttpStatus.FORBIDDEN, "AUTH-403-01",
+            "탈퇴 후 30일 이내에는 재가입이 불가능합니다.",
+            "탈퇴 후 재가입 제한 기간 내 가입 시도",
+            DisplayTypeCode.ALERT),
+    USER_INACTIVE(HttpStatus.FORBIDDEN, "AUTH-403-02",
+            "비활성화된 회원입니다.",
+            "로그인 불가 상태 회원의 접근",
+            DisplayTypeCode.ALERT),
+    INVALID_GATEWAY_ACCESS(HttpStatus.FORBIDDEN, "AUTH-403-03",
+            "비정상적인 접근이 감지되었습니다.",
+            "Gateway를 거치지 않은 비정상 접근",
+            DisplayTypeCode.ALERT),
+    USER_SUSPENDED(HttpStatus.FORBIDDEN, "AUTH-403-04",
+            "이용이 정지된 회원입니다.",
+            "정지 회원의 로그인/재발급 시도",
+            DisplayTypeCode.ALERT),
 
+    // --- [404] 리소스 없음 ---
+    USER_NOT_FOUND(HttpStatus.NOT_FOUND, "AUTH-404-01",
+            "존재하지 않는 회원입니다.",
+            "회원 조회 결과 없음",
+            DisplayTypeCode.ALERT),
+    PROFILE_IMAGE_NOT_FOUND(HttpStatus.NOT_FOUND, "AUTH-404-02",
+            "사용자의 프로필 이미지를 찾을 수 없습니다.",
+            "프로필 이미지 조회 결과 없음",
+            DisplayTypeCode.ALERT),
+
+    // --- [409] 중복 ---
+    EMAIL_ALREADY_EXISTS(HttpStatus.CONFLICT, "AUTH-409-01",
+            "이미 사용 중인 이메일입니다.",
+            "이메일 중복",
+            DisplayTypeCode.ALERT),
+    PHONE_ALREADY_EXISTS(HttpStatus.CONFLICT, "AUTH-409-02",
+            "이미 가입된 휴대폰 번호입니다.",
+            "휴대폰 번호 중복",
+            DisplayTypeCode.ALERT),
+
+    // --- [410] 탈퇴 ---
+    USER_WITHDRAWN(HttpStatus.GONE, "AUTH-410-01",
+            "이미 탈퇴한 회원입니다.",
+            "탈퇴 회원의 접근",
+            DisplayTypeCode.ALERT),
+
+    // --- [423] 계정 잠금 ---
+    ACCOUNT_LOCKED(HttpStatus.LOCKED, "AUTH-423-01",
+            "로그인 시도 횟수를 초과하여 계정이 잠겼습니다.",
+            "로그인 실패 횟수 초과로 계정 잠금",
+            DisplayTypeCode.ALERT),
+
+    // --- [429] 요청 제한 ---
+    VERIFICATION_REQUEST_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "AUTH-429-01",
+            "인증번호 요청 횟수를 초과했습니다. 잠시 후 다시 시도해주세요.",
+            "인증번호 요청 횟수 제한 초과",
+            DisplayTypeCode.TOAST),
     ;
 
-    private final HttpStatus status;
-    private final ErrorGroupCode groupCode;
-    private final String detailCode;
-    private final String message;
-    private final DisplayTypeCode displayType;
+    private final HttpStatus status;            // HTTP 응답 상태
+    private final String code;                  // 전체 에러 코드 ({모듈}-{HTTP 상태}-{순번})
+    private final String message;               // 사용자 노출 메시지 템플릿
+    private final String logMessage;            // 개발자용 로그 메시지 템플릿 ({} 자리표시자)
+    private final DisplayTypeCode displayType;  // UI 노출 전략
 
     @Override
     public String getName() {
         return this.name();
-    }
-
-
-    @Override
-    public String getCode() {
-        return this.groupCode+this.detailCode;
-    }
-
-    @Override
-    public String getFullCode() {
-        // Prefix(모듈)-Group-Detail
-        // COM은 Common의 약자로 전사 공통임을 의미
-        return String.format("AUTH-%s-%s", this.groupCode, this.detailCode);
     }
 }

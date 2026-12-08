@@ -35,7 +35,7 @@ public class GatewayAuthenticationEntryPoint implements ServerAuthenticationEntr
         log.error("인증 실패: {}", ex.getMessage());
 
         if(ex instanceof NovaGatewayAuthException novaAuth) {
-            log.error(">>>> [Security EntryPoint] JWT 인증 실패: {} (Code: {})", novaAuth.getCustomMessage(), novaAuth.getErrorCode().getFullCode());
+            log.error(">>>> [Security EntryPoint] JWT 인증 실패: {} (Code: {})", novaAuth.getCustomMessage(), novaAuth.getErrorCode().getCode());
             return NovaGatewayResponseUtils.sendError(exchange, novaAuth.getErrorCode(), novaAuth.getCustomMessage());
         }
 

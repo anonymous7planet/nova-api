@@ -15,6 +15,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.web.reactive.error.ErrorWebExceptionHandler;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.io.buffer.DataBufferFactory;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.server.reactive.ServerHttpResponse;
 import org.springframework.web.server.MethodNotAllowedException;
@@ -139,16 +140,18 @@ public class GatewayExceptionHandler implements ErrorWebExceptionHandler {
      * 에러 코드의 심각도에 따라 로그 레벨을 동적으로 결정
      */
     private void logBySeverity(ErrorCode errorCode, Throwable ex, String traceId, String path) {
+        // 표준 로그 형식: [코드 상수명] 로그 메시지 path=... traceId=... cause=...
         String logMessage = String.format(
-                "[%s] TraceId: %s, Path: %s, Code: %s, Message: %s",
-                errorCode.getName(), traceId, path, errorCode.getCode(), ex.getMessage()
+                "[%s %s] %s path=%s traceId=%s cause=%s",
+                errorCode.getCode(), errorCode.getName(), errorCode.getLogMessage(), path, traceId, ex.getMessage()
         );
 
-        // G5로 시작하는 코드는 시스템 장애(ERROR), 그 외는 단순 경고(WARN) 또는 정보(INFO)
-        if (errorCode.getCode().startsWith("G5")) {
+        // HTTP 상태 기준: 5xx는 시스템 장애(ERROR), 401/403은 보안 경고(WARN), 그 외는 정보(INFO)
+        HttpStatusCode status = errorCode.getStatus();
+        if (status.is5xxServerError()) {
             // Critical Error: 스택 트레이스를 포함하여 상세히 기록 (Sentry/ELK 알람 대상)
             log.error(logMessage, ex);
-        } else if (errorCode.getCode().startsWith("G401") || errorCode.getCode().startsWith("G403")) {
+        } else if (status.value() == 401 || status.value() == 403) {
             // Security Warning: 보안 관련 이슈는 경고 수준으로 기록
             log.warn(logMessage);
         } else {

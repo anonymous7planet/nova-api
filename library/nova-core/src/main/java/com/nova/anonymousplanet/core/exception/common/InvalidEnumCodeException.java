@@ -25,8 +25,8 @@ public class InvalidEnumCodeException extends NotFoundException {
     }
 
     public InvalidEnumCodeException(Class<?> enumType, Object code) {
-        // 부모(NotFoundException -> BusinessException)에게 ErrorCode와 포맷팅된 메시지 전달
-        super(CommonErrorCode.INVALID_ENUM_VALUE,
-                String.format(CommonErrorCode.INVALID_ENUM_VALUE.getMessage(), enumType.getSimpleName(), code), null, null);
+        // 사용자 메시지·로그 메시지 템플릿의 {}에 (Enum 타입명, 코드) 순서로 치환
+        super(CommonErrorCode.INVALID_ENUM_VALUE);
+        args(enumType.getSimpleName(), code);
     }
 }

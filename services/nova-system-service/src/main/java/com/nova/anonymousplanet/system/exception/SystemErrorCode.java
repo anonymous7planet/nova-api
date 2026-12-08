@@ -2,62 +2,70 @@ package com.nova.anonymousplanet.system.exception;
 
 import com.nova.anonymousplanet.core.constant.DisplayTypeCode;
 import com.nova.anonymousplanet.core.constant.error.ErrorCode;
-import com.nova.anonymousplanet.core.constant.error.ErrorGroupCode;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 
 /**
- * [Project Nova: Error Code System]
- * 1. 구성 원칙
- * - status: HTTP 상태 코드 (클라이언트 응답용)
- * - codeGroup: ErrorGroupCode 기반 분류 (Prefix)
- * - codeDetail: 상세 순번 (000 형식)
- * - titleMessage: 시스템/개발자용 에러 명칭 (로깅용)
- * - detailMessage: 사용자 노출용 메시지 (프론트엔드 노출용)
- *
- * * 2. 코드 체계 (Prefix)
- * - A (Auth): 인증 및 권한 관련 (401, 403)
- * - UR (User Register): 회원가입 및 계정 생성 관련 (400, 409)
- * - UI (User Info): 로그인, 조회 및 회원 상태 관련 (400, 404, 410)
- * - C (Common): 공통 유효성 검사 및 요청 관련 (400, 404)
- * - S (System): 서버 내부 장애, DB, 외부 연동 관련 (500)
- * * 3. 보안 가이드
- * - 500 계열(S)은 내부 스택트레이스나 DB 구조가 detailMessage에 노출되지 않도록 추상화함.
- *
- * 400 BAD_REQUEST: 잘못된 입력값
- * 403 FORBIDDEN: 권한 또는 상태 제한
- * 404 RESOURCE_NOT_FOUND: 존재하지 않는 리소스
- * 409 CONFLICT: 중복 리소스 (이메일, 닉네임 등)
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.system.exception
+ * fileName : SystemErrorCode
+ * author : Jinhong Min
+ * date : 2026-02-27
+ * description : 시스템(공통코드) 서비스 에러 코드 (모듈: SYSTEM)
+ * 코드 형식은 ErrorCode 참고: {모듈}-{HTTP 상태}-{순번 2자리}
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-02-27      Jinhong Min      최초 생성
+ * 2026-12-08      Jinhong Min      코드 형식을 {모듈}-{HTTP 상태}-{순번}으로 변경, 기본 에러 코드 추가, logMessage 추가
+ * ==============================================
  */
-
 @Getter
 @RequiredArgsConstructor
 public enum SystemErrorCode implements ErrorCode {
 
+    // --- [400] 잘못된 요청 ---
+    UNSUPPORTED_LANGUAGE(HttpStatus.BAD_REQUEST, "SYSTEM-400-01",
+            "지원하지 않는 언어입니다.",
+            "지원하지 않는 언어 코드 lang={}",
+            DisplayTypeCode.LOG),
+    INVALID_PARENT_CODE(HttpStatus.BAD_REQUEST, "SYSTEM-400-02",
+            "상위 코드가 올바르지 않습니다.",
+            "상위 코드 검증 실패 parentCode={}",
+            DisplayTypeCode.ALERT),
+
+    // --- [404] 리소스 없음 ---
+    CODE_NOT_FOUND(HttpStatus.NOT_FOUND, "SYSTEM-404-01",
+            "존재하지 않는 코드입니다.",
+            "공통 코드 조회 결과 없음 codeId={}",
+            DisplayTypeCode.ALERT),
+    CODE_GROUP_NOT_FOUND(HttpStatus.NOT_FOUND, "SYSTEM-404-02",
+            "존재하지 않는 코드 그룹입니다.",
+            "코드 그룹 조회 결과 없음 groupCode={}",
+            DisplayTypeCode.ALERT),
+
+    // --- [409] 중복 ---
+    CODE_ALREADY_EXISTS(HttpStatus.CONFLICT, "SYSTEM-409-01",
+            "이미 존재하는 코드입니다.",
+            "공통 코드 중복 codeId={}",
+            DisplayTypeCode.ALERT),
+
+    // --- [500] 내부 장애 ---
+    CODE_LOAD_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "SYSTEM-500-01",
+            "코드 정보를 불러오는 중 오류가 발생했습니다.",
+            "공통 코드 조회/캐시 적재 실패",
+            DisplayTypeCode.ALERT),
     ;
 
-    private final HttpStatus status;
-    private final ErrorGroupCode groupCode;
-    private final String detailCode;
-    private final String message;
-    private final DisplayTypeCode displayType;
+    private final HttpStatus status;            // HTTP 응답 상태
+    private final String code;                  // 전체 에러 코드 ({모듈}-{HTTP 상태}-{순번})
+    private final String message;               // 사용자 노출 메시지 템플릿
+    private final String logMessage;            // 개발자용 로그 메시지 템플릿 ({} 자리표시자)
+    private final DisplayTypeCode displayType;  // UI 노출 전략
 
     @Override
     public String getName() {
         return this.name();
-    }
-
-
-    @Override
-    public String getCode() {
-        return this.groupCode+this.detailCode;
-    }
-
-    @Override
-    public String getFullCode() {
-        // Prefix(모듈)-Group-Detail
-        // COM은 Common의 약자로 전사 공통임을 의미
-        return String.format("SYS-%s-%s", this.groupCode, this.detailCode);
     }
 }
