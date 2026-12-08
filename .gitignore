@@ -1,9 +1,9 @@
 # 🌱 Gradle 관련 파일
 .gradle/
-gradle/
 build/
 out/
-!gradle/wrapper/gradle-wrapper.jar
+#gradle/
+#!gradle/wrapper/gradle-wrapper.jar
 
 # 🌱 프로젝트 설정 파일 (IntelliJ)
 .idea/
