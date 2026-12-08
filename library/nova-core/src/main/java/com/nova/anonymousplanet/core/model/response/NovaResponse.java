@@ -21,7 +21,7 @@ import java.time.LocalDateTime;
  * 2026-12-08      Jinhong Min      null 필드는 {} 대신 null로 응답, 추적 정보 주입을 팩토리로 이동, requestId -> spanId
  * ==============================================
  */
-// TODO: Page응답 데이터 필요
+// 페이징 응답은 NovaResponse<NovaPagingResponse<T>> 형태로 사용
 public record NovaResponse<T>(
         @JsonProperty("success") // JSON 응답에서는 success로 보이게 강제
         boolean isSuccess,
