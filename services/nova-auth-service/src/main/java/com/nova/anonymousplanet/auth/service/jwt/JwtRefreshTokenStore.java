@@ -3,13 +3,17 @@ package com.nova.anonymousplanet.auth.service.jwt;
 import com.nova.anonymousplanet.auth.dto.v1.RefreshTokenStoreDto;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
+import com.nova.anonymousplanet.core.constant.error.CommonErrorCode;
+import com.nova.anonymousplanet.core.exception.NovaApplicationException;
+import com.nova.anonymousplanet.core.exception.category.ServerException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Component;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,217 +23,239 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.auth.infrastructure.jwt
+ * packageName : com.nova.anonymousplanet.auth.service.jwt
  * fileName : JwtRefreshTokenStore
  * author : Jinhong Min
  * date : 2025-04-21
- * description : RefreshToken을 Redis에 저장, 조회, 검증, 삭제하는 기능을 제공하는 클래스.
- *               사용자 인증 상태 유지를 위한 RefreshToken 관리 역할을 하며,
- *               Redis를 통해 각 사용자의 토큰 및 관련 정보를 안전하게 처리함.
+ * description : 리프레시 토큰 세션을 Redis에 저장·조회·검증·삭제한다.
+ *
+ * [저장 구조] Redis Hash
+ * - Key   : refresh:{userUuid}  (회원별 묶음)
+ * - Field : deviceId            (기기별 세션)
+ * - Value : { userId, refreshToken, deviceId, role, userStatus }
+ *
+ * [만료] 만료 시간은 Key(회원) 단위로 걸린다. 새 기기에서 로그인하면 그 회원의 모든 기기 세션 만료가 함께 연장되지만,
+ *        refresh 토큰 자체의 만료(JWT exp)는 재발급 시 별도로 검증하므로 만료된 토큰이 다시 쓰이지는 않는다.
+ *
+ * [예외] Redis 연동 실패는 ServerException(INFRASTRUCTURE_ERROR, 500)으로 던지고, 로그는 공통 예외 핸들러가 남긴다.
+ *        저장된 값이 손상된 경우에는 예외 대신 "세션 없음"으로 처리한다. (재발급 401 → 재로그인)
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
- * 2025-04-21         Jinhong Min         최초 생성
+ * 2025-04-21      Jinhong Min      최초 생성
+ * 2026-12-08      Jinhong Min      구조 정비(필드명 상수화, 변환 로직 통합), 예외를 ServerException으로 변경,
+ *                                  토큰 비교를 상수 시간 비교로 변경, 로그 문구 한글화
  * ==============================================
  */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class JwtRefreshTokenStore {
+
+    // Redis Hash Value(세션 데이터) 안의 필드명
+    private static final String FIELD_USER_ID = "userId";
+    private static final String FIELD_REFRESH_TOKEN = "refreshToken";
+    private static final String FIELD_DEVICE_ID = "deviceId";
+    private static final String FIELD_ROLE = "role";
+    private static final String FIELD_USER_STATUS = "userStatus";
+
     private final RedisTemplate<String, Object> redisTemplate;
 
     /**
-     * RefreshToken과 부가 정보를 Redis에 저장합니다.
-     * RefreshToken 정보를 Redis Hash 구조로 저장합니다.
-     * Root Key: 'rt:{userUuid}' (사용자별 묶음)
-     * Hash Field: deviceId (디바이스별 세션)
+     * 기기 세션을 저장한다. 같은 기기의 기존 세션은 덮어쓴다.
+     * 만료 시간은 회원 Key 전체에 다시 설정된다.
      */
-    public void store(RefreshTokenStoreDto.StoreRequest reqDto) {
-        String rootKey = reqDto.getRootKey();
-        String hashField = reqDto.deviceId();
+    public void store(RefreshTokenStoreDto.StoreRequest request) {
+        String rootKey = request.getRootKey();
         try {
-
-            Map<String, Object> sessionData = new HashMap<>();
-            sessionData.put("userId", reqDto.userId().toString());
-            sessionData.put("refreshToken", reqDto.refreshToken());
-            sessionData.put("deviceId", reqDto.deviceId());
-            sessionData.put("role", reqDto.role().getCode());
-            sessionData.put("userStatus", reqDto.userStatus().getCode());
-            // 1. Redis Hash에 세션 정보 저장 (HSET: Key, Field, Value)
-            // Field(deviceId)를 Key가 아닌 Field로 사용하여 덮어쓰기 방지
-            redisTemplate.opsForHash().put(rootKey, hashField, sessionData);
-
-            // 2. 만료 시간 설정: Root Key에 만료 시간을 설정
-            // 이 사용자의 모든 Refresh Token이 만료되는 시점 (가장 긴 유효 기간)
-            redisTemplate.expire(rootKey, reqDto.expirationSeconds(), TimeUnit.SECONDS);
-            log.debug("Stored RefreshToken in Redis. key={}, hashField={}, expiration={}s", rootKey, hashField, reqDto.expirationSeconds());
-        } catch(Exception e) {
-            log.error("Failed to store RefreshToken in Redis. key={}, hashField={}", rootKey, hashField, e);
-            throw new RuntimeException("Redis 저장 실패", e);
+            redisTemplate.opsForHash().put(rootKey, request.deviceId(), toSessionData(request));
+            redisTemplate.expire(rootKey, request.expirationSeconds(), TimeUnit.SECONDS);
+            log.debug("리프레시 토큰 세션 저장 key={}, deviceId={}, 만료={}초", rootKey, request.deviceId(), request.expirationSeconds());
+        } catch (RuntimeException e) {
+            throw redisFailure("저장", rootKey, request.deviceId(), e);
         }
     }
 
     /**
-     * Redis에서 저장된 RefreshToken 정보를 조회합니다.
+     * 기기 세션을 조회한다.
+     * @return 세션이 없거나 저장된 값이 손상되었으면 Optional.empty()
      */
-    public Optional<RefreshTokenStoreDto.GetResponse> get(RefreshTokenStoreDto.GetRequest reqDto) {
-        String rootKey = reqDto.getRootKey();
-        String hashField = reqDto.deviceId();
+    public Optional<RefreshTokenStoreDto.GetResponse> get(RefreshTokenStoreDto.GetRequest request) {
+        String rootKey = request.getRootKey();
+        Object sessionData;
         try {
-            // Redis Hash에서 특정 Field(deviceId)의 Value(Map<String, String>)를 가져옵니다.
-             Object sessionData = redisTemplate.opsForHash().get(rootKey, hashField);
+            sessionData = redisTemplate.opsForHash().get(rootKey, request.deviceId());
+        } catch (RuntimeException e) {
+            throw redisFailure("조회", rootKey, request.deviceId(), e);
+        }
 
-            if (sessionData == null) {
-                // Root Key가 없거나 Hash Field가 없는 경우 (세션 없음)
-                return Optional.empty();
-            }
+        if (sessionData == null) {
+            return Optional.empty();
+        }
+        return toResponse(request.userUuid(), request.deviceId(), sessionData);
+    }
 
-            // Map<String, String> 형태로 저장되었다고 가정하고 캐스팅
-            Map<String, String> entries = (Map<String, String>) sessionData;
+    /**
+     * 회원의 모든 기기 세션을 조회한다. 손상된 세션은 건너뛴다.
+     */
+    public List<RefreshTokenStoreDto.GetResponse> getAll(RefreshTokenStoreDto.GetRequest request) {
+        String rootKey = request.getRootKey();
+        Map<Object, Object> sessions;
+        try {
+            sessions = redisTemplate.opsForHash().entries(rootKey);
+        } catch (RuntimeException e) {
+            throw redisFailure("전체 조회", rootKey, null, e);
+        }
 
-            // 💡 필수 데이터 유효성 검사 (세션 데이터가 파손된 경우)
-            if (!entries.containsKey("refreshToken") || !entries.containsKey("userId")) {
-                log.error("Corrupted RefreshToken data in Redis. rootKey={}, field={}", rootKey, hashField);
-                // 손상된 데이터이므로 삭제를 고려하거나 예외 처리 필요
-                return Optional.empty();
-            }
+        if (sessions == null || sessions.isEmpty()) {
+            return List.of();
+        }
 
-            return Optional.of(
-                    new RefreshTokenStoreDto.GetResponse(
-                        reqDto.userUuid(),
-                        entries.get("deviceId"),
-                        Long.parseLong(entries.get("userId")),
-                        entries.get("refreshToken"),
-                        UserRoleCode.fromCode(entries.get("role")),
-                        UserStatusCode.fromCode(entries.get("userStatus"))
-                    )
-            );
-        } catch (Exception e) {
-            log.error("Failed to get RefreshToken from Redis. key={}", rootKey, e);
-            throw new RuntimeException("Redis 조회 실패", e);
+        List<RefreshTokenStoreDto.GetResponse> responses = new ArrayList<>(sessions.size());
+        sessions.forEach((deviceId, sessionData) ->
+                toResponse(request.userUuid(), String.valueOf(deviceId), sessionData).ifPresent(responses::add));
+        return responses;
+    }
+
+    /**
+     * 전달받은 리프레시 토큰이 Redis에 저장된 토큰과 같은지 검증한다.
+     * 토큰 비교는 비교 시간으로 값을 추측할 수 없도록 상수 시간 비교를 사용한다.
+     */
+    public boolean validate(RefreshTokenStoreDto.ValidateRequest request) {
+        Optional<RefreshTokenStoreDto.GetResponse> stored =
+                get(new RefreshTokenStoreDto.GetRequest(request.userUuid(), request.deviceId()));
+
+        if (stored.isEmpty()) {
+            log.warn("리프레시 토큰 검증 실패: 저장된 세션 없음 userUuid={}, deviceId={}", request.userUuid(), request.deviceId());
+            return false;
+        }
+
+        boolean matched = tokenEquals(stored.get().refreshToken(), request.refreshToken());
+        if (!matched) {
+            log.warn("리프레시 토큰 검증 실패: 저장된 토큰과 불일치 userUuid={}, deviceId={}", request.userUuid(), request.deviceId());
+        }
+        return matched;
+    }
+
+    /**
+     * 기기 세션 하나를 삭제한다. (해당 기기 로그아웃)
+     * 이미 없는 세션이어도 실패로 보지 않는다.
+     */
+    public void delete(RefreshTokenStoreDto.DeleteRequest request) {
+        String rootKey = request.getRootKey();
+        Long deletedCount;
+        try {
+            deletedCount = redisTemplate.opsForHash().delete(rootKey, request.deviceId());
+        } catch (RuntimeException e) {
+            throw redisFailure("삭제", rootKey, request.deviceId(), e);
+        }
+
+        if (deletedCount != null && deletedCount > 0) {
+            log.debug("리프레시 토큰 세션 삭제 key={}, deviceId={}", rootKey, request.deviceId());
+        } else {
+            log.debug("삭제할 리프레시 토큰 세션 없음(이미 삭제됨) key={}, deviceId={}", rootKey, request.deviceId());
         }
     }
 
     /**
-     * Redis에서 rootKey에 해당하는 모든 RefreshToken 정보 (모든 디바이스)를 조회합니다.
+     * 회원의 모든 기기 세션을 삭제한다. (전체 로그아웃·강제 로그아웃)
+     * 회원 상태(정지·탈퇴 등)나 권한이 바뀌면 반드시 호출해야 한다. (TokenService 클래스 주석 참고)
      */
-    public List<RefreshTokenStoreDto.GetResponse> getAll(RefreshTokenStoreDto.GetRequest reqDto) {
-        String rootKey = reqDto.getRootKey();
-        // 최종 반환할 DTO 리스트
-        List<RefreshTokenStoreDto.GetResponse> responseList = new ArrayList<>();
-
+    public void deleteAll(RefreshTokenStoreDto.DeleteRequest request) {
+        String rootKey = request.getRootKey();
+        Boolean deleted;
         try {
-            // 1. Redis Hash의 모든 Field와 Value를 한 번에 가져옵니다. (HGETALL)
-            // 반환 타입: Map<HashKey, HashValue>
-            // 여기서 HashKey = deviceId (String), HashValue = sessionData (Map<String, String>)
-            // redisTemplate 설정에 따라 <Object, Object>로 받는 것이 안전할 수 있습니다.
-            Map<Object, Object> allEntriesMap = redisTemplate.opsForHash().entries(rootKey);
-
-            if (allEntriesMap == null || allEntriesMap.isEmpty()) {
-                // Root Key가 아예 없는 경우 (빈 리스트 반환)
-                return Collections.emptyList();
-            }
-
-            // 2. 가져온 Map의 각 Value(sessionData)를 DTO로 변환합니다.
-            for (Object sessionDataObj : allEntriesMap.values()) {
-                try {
-                    // 'get' 메소드와 동일한 로직 시작
-                    Map<String, String> entries = (Map<String, String>) sessionDataObj;
-
-                    // 💡 필수 데이터 유효성 검사 (get과 동일)
-                    if (!entries.containsKey("refreshToken") || !entries.containsKey("userId")) {
-                        log.warn("Corrupted RefreshToken data in Redis (skipped). rootKey={}, data={}", rootKey, entries);
-                        continue; // 이 항목은 건너뛰고 다음 항목 처리
-                    }
-
-                    // 'get' 메소드의 DTO 생성 로직과 동일
-                    responseList.add(
-                        new RefreshTokenStoreDto.GetResponse(
-                            reqDto.userUuid(), // 요청 DTO에서 userUuid 사용
-                            entries.get("deviceId"),
-                            Long.parseLong(entries.get("userId")),
-                            entries.get("refreshToken"),
-                            UserRoleCode.fromCode(entries.get("role")),
-                            UserStatusCode.fromCode(entries.get("userStatus"))
-                        )
-                    );
-                    // 'get' 메소드와 동일한 로직 끝
-
-                } catch (Exception e) {
-                    // 개별 항목 변환 중 오류 발생 시, 로그만 남기고 계속 진행
-                    log.error("Failed to parse one entry in getAll. rootKey={}, entry={}", rootKey, sessionDataObj, e);
-                }
-            }
-
-            return responseList;
-
-        } catch (Exception e) {
-            log.error("Failed to get ALL RefreshTokens from Redis. key={}", rootKey, e);
-            throw new RuntimeException("Redis HGETALL 조회 실패", e);
+            deleted = redisTemplate.delete(rootKey);
+        } catch (RuntimeException e) {
+            throw redisFailure("전체 삭제", rootKey, null, e);
         }
+
+        if (Boolean.TRUE.equals(deleted)) {
+            log.info("회원의 모든 리프레시 토큰 세션 삭제 userUuid={}", request.userUuid());
+        } else {
+            log.debug("삭제할 리프레시 토큰 세션 없음 userUuid={}", request.userUuid());
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------
+
+    /**
+     * 저장 요청 → Redis에 넣을 세션 데이터
+     * 값은 모두 문자열로 저장한다. (JSON 직렬화 시 타입이 바뀌지 않도록)
+     */
+    private Map<String, String> toSessionData(RefreshTokenStoreDto.StoreRequest request) {
+        Map<String, String> sessionData = new HashMap<>();
+        sessionData.put(FIELD_USER_ID, String.valueOf(request.userId()));
+        sessionData.put(FIELD_REFRESH_TOKEN, request.refreshToken());
+        sessionData.put(FIELD_DEVICE_ID, request.deviceId());
+        sessionData.put(FIELD_ROLE, request.role().getCode());
+        sessionData.put(FIELD_USER_STATUS, request.userStatus().getCode());
+        return sessionData;
     }
 
     /**
-     * 전달받은 RefreshToken이 Redis에 저장된 값과 일치하는지 검증합니다.
+     * Redis에서 읽은 세션 데이터 → 조회 응답
+     * 형식이 다르거나 필수 값이 없거나 코드값이 잘못된 경우 손상된 세션으로 보고 Optional.empty()를 반환한다.
      */
-    public boolean validate(RefreshTokenStoreDto.ValidateRequest reqDto) {
+    private Optional<RefreshTokenStoreDto.GetResponse> toResponse(String userUuid, String deviceId, Object sessionData) {
+        if (!(sessionData instanceof Map<?, ?> data)) {
+            log.error("손상된 리프레시 토큰 세션: 형식 오류 userUuid={}, deviceId={}, type={}",
+                    userUuid, deviceId, sessionData.getClass().getName());
+            return Optional.empty();
+        }
+
+        String userId = stringValue(data, FIELD_USER_ID);
+        String refreshToken = stringValue(data, FIELD_REFRESH_TOKEN);
+        if (userId == null || refreshToken == null) {
+            log.error("손상된 리프레시 토큰 세션: 필수 값 누락 userUuid={}, deviceId={}, fields={}",
+                    userUuid, deviceId, data.keySet());
+            return Optional.empty();
+        }
+
         try {
-            Optional<RefreshTokenStoreDto.GetResponse> stored= get(new RefreshTokenStoreDto.GetRequest(reqDto.userUuid(), reqDto.deviceId()));
-
-            // userUuid를 key값으로 갖는 값이 있는지 확인
-            if (stored.isEmpty()) {
-                log.warn("[Redis] RefreshToken 존재하지 않음 -> userUuid={}, deviceId={}", reqDto.userUuid(), reqDto.deviceId());
-                return false;
-            }
-
-            RefreshTokenStoreDto.GetResponse storedToken = stored.get();
-            boolean valid = storedToken.refreshToken().equals(reqDto.refreshToken());
-            if (!valid) log.warn("[Redis] RefreshToken 검증 실패 -> key={}", reqDto.getKey());
-            return valid;
-
-        } catch (Exception e) {
-            log.error("Failed to validate RefreshToken in Redis. -> key={}", reqDto.getKey());
-            throw new RuntimeException("Redis 검증 실패", e);
+            String storedDeviceId = stringValue(data, FIELD_DEVICE_ID);
+            return Optional.of(new RefreshTokenStoreDto.GetResponse(
+                    userUuid,
+                    storedDeviceId != null ? storedDeviceId : deviceId,
+                    Long.parseLong(userId),
+                    refreshToken,
+                    UserRoleCode.fromCode(stringValue(data, FIELD_ROLE)),
+                    UserStatusCode.fromCode(stringValue(data, FIELD_USER_STATUS))
+            ));
+        } catch (RuntimeException e) {
+            // userId 숫자 변환 실패, 권한·상태 코드값 오류 등
+            log.error("손상된 리프레시 토큰 세션: 값 변환 실패 userUuid={}, deviceId={}, 원인={}",
+                    userUuid, deviceId, e.getMessage());
+            return Optional.empty();
         }
     }
 
-    public void delete(RefreshTokenStoreDto.DeleteRequest reqDto) {
-        String rootKey = reqDto.getRootKey();
-
-        try {
-            // 1. Redis Hash에서 특정 필드(deviceId) 삭제 (HDEL: Key, Field)
-            Long deletedCount = redisTemplate.opsForHash().delete(rootKey, reqDto.deviceId());
-
-            if (deletedCount > 0) {
-                log.debug("Deleted RefreshToken from Redis. key={}, hashField={}", rootKey, reqDto.deviceId());
-            } else {
-                // 키나 필드가 존재하지 않아도 성공으로 간주 (이미 삭제됨)
-                log.warn("No RefreshToken found to delete (or already deleted). key={}, hashField={}", rootKey, reqDto.deviceId());
-            }
-        } catch (Exception e) {
-            log.error("Failed to delete RefreshToken from Redis. key={}, hashField={}", rootKey, reqDto.deviceId(), e);
-            throw new RuntimeException("Redis H-DELETE 실패", e);
-        }
+    private static String stringValue(Map<?, ?> data, String field) {
+        Object value = data.get(field);
+        return value == null ? null : value.toString();
     }
 
     /**
-     * Redis에서 해당 key의 RefreshToken 정보를 삭제합니다.
+     * 상수 시간 문자열 비교 (null이면 불일치)
      */
-    public void deleteAll(RefreshTokenStoreDto.DeleteRequest reqDto) {
-        String rootKey = reqDto.getRootKey();
-
-        try {
-            // DEL 명령어로 Root Key 자체를 삭제하면 Hash 내부의 모든 Field(deviceId)가 함께 삭제됩니다.
-            Boolean deleted = redisTemplate.delete(rootKey);
-
-            if (Boolean.TRUE.equals(deleted)) {
-                log.info("Successfully forced logout for user. userUuid={}", reqDto.userUuid());
-            } else {
-                log.warn("Attempted force logout, but key not found. userUuid={}", reqDto.userUuid());
-            }
-        } catch (Exception e) {
-            log.error("Failed to delete RefreshToken from Redis. key={}", rootKey, e);
-            throw new RuntimeException("Redis 삭제 실패", e);
+    private static boolean tokenEquals(String stored, String given) {
+        if (stored == null || given == null) {
+            return false;
         }
+        return MessageDigest.isEqual(stored.getBytes(StandardCharsets.UTF_8), given.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Redis 연동 실패 예외 (500 INFRASTRUCTURE_ERROR)
+     * 토큰 값은 로그에 남기지 않는다.
+     */
+    private static NovaApplicationException redisFailure(String operation, String rootKey, String deviceId, RuntimeException cause) {
+        NovaApplicationException exception = new ServerException(CommonErrorCode.INFRASTRUCTURE_ERROR, cause)
+                .logContext("operation", "리프레시 토큰 세션 " + operation)
+                .logContext("key", rootKey);
+        if (deviceId != null) {
+            exception.logContext("deviceId", deviceId);
+        }
+        return exception;
     }
 }

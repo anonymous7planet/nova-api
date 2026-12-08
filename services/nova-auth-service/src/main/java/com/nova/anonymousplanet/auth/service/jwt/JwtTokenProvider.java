@@ -30,6 +30,7 @@ import java.util.Date;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2025-04-21         Jinhong Min         최초 생성
+ * 2026-12-08      Jinhong Min      refresh 토큰 서명 키를 refresh 키로 수정, 파싱 실패 로그에서 토큰 원문 제거
  * ==============================================
  */
 @Slf4j
@@ -84,7 +85,7 @@ public class JwtTokenProvider {
                 .issuedAt(now)
                 .expiration(expiry)
                 .claim("deviceId", reqDto.deviceId())
-                .signWith(accessSecretKey, Jwts.SIG.HS256)
+                .signWith(refreshSecretKey, Jwts.SIG.HS256) // 검증(validateRefreshToken)과 같은 refresh 키로 서명
                 .compact();
     }
 
@@ -149,7 +150,7 @@ public class JwtTokenProvider {
                 .parseSignedClaims(token)
                 .getPayload();
         } catch (JwtException | IllegalArgumentException e) {
-            log.error("Failed to parse {} claims. token={}, error={}", tokenType, token, e.getMessage());
+            log.error("{} 클레임 파싱 실패: {}", tokenType, e.getMessage()); // 토큰 원문은 로그에 남기지 않는다
             throw new RuntimeException(tokenType + " 파싱 실패", e);
         }
     }

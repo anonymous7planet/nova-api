@@ -5,18 +5,26 @@ import com.nova.anonymousplanet.core.constant.UserStatusCode;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.auth.domain.jwt.dto
+ * packageName : com.nova.anonymousplanet.auth.dto.v1
  * fileName : RefreshTokenStoreDto
  * author : Jinhong Min
  * date : 2025-04-22
- * description :
+ * description : 리프레시 토큰 세션(Redis) 저장소 요청·응답 DTO
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
- * 2025-04-22         Jinhong Min         최초 생성
+ * 2025-04-22      Jinhong Min      최초 생성
+ * 2026-12-08      Jinhong Min      Redis Key 접두사를 한 곳으로 모음, 사용하지 않는 ValidateRequest.getKey 제거
  * ==============================================
  */
 public record RefreshTokenStoreDto() {
+
+    // Redis Key 접두사: refresh:{userUuid}
+    private static final String ROOT_KEY_PREFIX = "refresh:";
+
+    private static String rootKey(String userUuid) {
+        return ROOT_KEY_PREFIX + userUuid;
+    }
 
     public record StoreRequest(
         Long userId,
@@ -28,7 +36,7 @@ public record RefreshTokenStoreDto() {
         Long expirationSeconds
     ) {
         public String getRootKey() {
-            return "refresh:"+this.userUuid;
+            return rootKey(this.userUuid);
         }
 
         // 💡 정적 팩토리 메서드: IssueRequest와 추가 필드를 받아 StoreRequest를 생성합니다.
@@ -54,7 +62,7 @@ public record RefreshTokenStoreDto() {
         String deviceId
     ) {
         public String getRootKey() {
-            return "refresh:" + this.userUuid;
+            return rootKey(this.userUuid);
         }
     }
 
@@ -73,10 +81,6 @@ public record RefreshTokenStoreDto() {
         String deviceId,
         String refreshToken
     ) {
-        public String getKey() {
-            return "refresh:" + this.userUuid;
-        }
-
         public static ValidateRequest from(String refreshToken, TokenDto.ReIssueRequest request){
             return new ValidateRequest(
                 request.userUuid(),
@@ -91,7 +95,7 @@ public record RefreshTokenStoreDto() {
         String deviceId
     ) {
         public String getRootKey() {
-            return "refresh:" + this.userUuid;
+            return rootKey(this.userUuid);
         }
     }
 }
