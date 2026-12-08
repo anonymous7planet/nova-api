@@ -35,8 +35,9 @@ public class GatewayAuthenticationEntryPoint implements ServerAuthenticationEntr
         log.error("인증 실패: {}", ex.getMessage());
 
         if(ex instanceof NovaGatewayAuthException novaAuth) {
-            log.error(">>>> [Security EntryPoint] JWT 인증 실패: {} (Code: {})", novaAuth.getCustomMessage(), novaAuth.getErrorCode().getCode());
-            return NovaGatewayResponseUtils.sendError(exchange, novaAuth.getErrorCode(), novaAuth.getCustomMessage());
+            log.warn("[{} {}] {}", novaAuth.getErrorCode().getCode(), novaAuth.getErrorCode().getName(), novaAuth.getMessage());
+            // 응답 메시지에는 내부 상세(detail)를 넣지 않고 ErrorCode 기본 메시지를 사용
+            return NovaGatewayResponseUtils.sendError(exchange, novaAuth.getErrorCode(), null);
         }
 
         // Project Nova의 공통 에러 코드 중 401에 해당하는 코드 사용 (예: INVALID_TOKEN)

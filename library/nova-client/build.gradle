@@ -1,0 +1,23 @@
+plugins {
+    id 'java-library'
+}
+
+java {
+    toolchain {
+        // 빌드, 테스트, 실행에 사용할 Java 버전을 21로 강제합니다.
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+dependencies {
+    // 1. 핵심 토대 의존성
+    implementation project(':library:nova-core')
+
+    // 2. openFeign
+    implementation 'org.springframework.cloud:spring-cloud-starter-openfeign'
+
+    // 3. Annotation Processors
+    annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
+    compileOnly 'org.projectlombok:lombok'
+    annotationProcessor 'org.projectlombok:lombok'
+}
