@@ -17,6 +17,7 @@ import java.util.stream.Stream;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-03-05      Jinhong Min      최초 생성
+ * 2026-12-09      Jinhong Min      로그아웃 경로 분리: /token/refresh/** 제거, /v1/logout 추가
  * ==============================================
  */
 
@@ -65,11 +66,12 @@ public final class SecurityConstants {
             "/api/auth/v1/signup",
             "/api/auth/v1/login",
             "/api/auth/v1/token/refresh",
-            "/api/auth/v1/token/refresh/**",
+            "/api/auth/v1/logout",          // 현재 기기 로그아웃 (refresh 토큰으로 본인 확인)
             "/v1/signup",
             "/v1/login",
             "/v1/token/refresh",
-            "/v1/token/refresh/**"
+            "/v1/logout"
+            // 주의: 전체 로그아웃(/v1/logout/all)은 access 토큰 인증이 필요하므로 여기에 넣지 않는다. (/** 패턴 금지)
     );
 
     // [최종] 전사 공통 허용 경로 통합 (Filter에서 참조)

@@ -8,6 +8,8 @@ import com.nova.anonymousplanet.auth.service.jwt.JwtRefreshTokenStore;
 import com.nova.anonymousplanet.auth.service.jwt.JwtTokenProvider;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
+import com.nova.anonymousplanet.core.constant.error.CommonErrorCode;
+import com.nova.anonymousplanet.core.exception.category.UnauthorizedException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -257,40 +259,67 @@ class TokenServiceTest {
     }
 
     @Nested
-    @DisplayName("deleteToken / deleteAllToken (세션 삭제)")
-    class Delete {
+    @DisplayName("logout / logoutAll (로그아웃)")
+    class Logout {
+
+        private TokenDto.LogoutRequest logoutRequest() {
+            return new TokenDto.LogoutRequest(OLD_REFRESH_TOKEN);
+        }
 
         @Test
-        @DisplayName("기기 세션 삭제 시 refresh 토큰이 Redis 값과 다르면 401이고 삭제하지 않는다")
-        void deleteTokenMismatch() {
-            when(tokenStore.validate(any())).thenReturn(false);
+        @DisplayName("현재 기기 로그아웃: refresh 토큰이 유효하면 토큰 안의 uuid·deviceId 세션만 삭제한다")
+        void logoutSuccess() {
+            givenValidRefreshToken(USER_UUID, DEVICE_ID);
+            when(tokenStore.validate(new RefreshTokenStoreDto.ValidateRequest(USER_UUID, DEVICE_ID, OLD_REFRESH_TOKEN))).thenReturn(true);
 
-            TokenException e = assertThrows(TokenException.class,
-                    () -> tokenService.deleteToken(DEVICE_ID, new TokenDto.DeleteRequest(USER_UUID, OLD_REFRESH_TOKEN)));
+            tokenService.logout(logoutRequest());
+
+            verify(tokenStore).delete(new RefreshTokenStoreDto.DeleteRequest(USER_UUID, DEVICE_ID));
+            verify(tokenStore, never()).deleteAll(any());
+        }
+
+        @Test
+        @DisplayName("현재 기기 로그아웃: refresh 토큰 서명·만료 검증에 실패하면 401이고 삭제하지 않는다")
+        void logoutInvalidSignature() {
+            when(tokenProvider.validateRefreshToken(OLD_REFRESH_TOKEN)).thenReturn(false);
+
+            TokenException e = assertThrows(TokenException.class, () -> tokenService.logout(logoutRequest()));
 
             assertTokenInvalid(e);
             verify(tokenStore, never()).delete(any());
         }
 
         @Test
-        @DisplayName("기기 세션 삭제 시 검증에 성공하면 해당 기기 세션만 삭제한다")
-        void deleteTokenSuccess() {
-            when(tokenStore.validate(any())).thenReturn(true);
+        @DisplayName("현재 기기 로그아웃: Redis 저장 토큰과 다르면(이미 재발급·로그아웃됨) 401이고 삭제하지 않는다")
+        void logoutStoreMismatch() {
+            givenValidRefreshToken(USER_UUID, DEVICE_ID);
+            when(tokenStore.validate(any())).thenReturn(false);
 
-            tokenService.deleteToken(DEVICE_ID, new TokenDto.DeleteRequest(USER_UUID, OLD_REFRESH_TOKEN));
+            TokenException e = assertThrows(TokenException.class, () -> tokenService.logout(logoutRequest()));
 
-            verify(tokenStore).delete(new RefreshTokenStoreDto.DeleteRequest(USER_UUID, DEVICE_ID));
+            assertTokenInvalid(e);
+            verify(tokenStore, never()).delete(any());
         }
 
         @Test
-        @DisplayName("전체 세션 삭제는 회원의 모든 기기 세션을 삭제한다 (상태·권한 변경 시 사용)")
-        void deleteAllToken() {
-            tokenService.deleteAllToken(new TokenDto.DeleteRequest(USER_UUID, null));
+        @DisplayName("전체 로그아웃: 인증된 회원 uuid의 모든 기기 세션을 삭제한다")
+        void logoutAllSuccess() {
+            tokenService.logoutAll(USER_UUID);
 
             ArgumentCaptor<RefreshTokenStoreDto.DeleteRequest> captor = ArgumentCaptor.forClass(RefreshTokenStoreDto.DeleteRequest.class);
             verify(tokenStore).deleteAll(captor.capture());
             assertEquals(USER_UUID, captor.getValue().userUuid());
             assertNull(captor.getValue().deviceId());
+        }
+
+        @Test
+        @DisplayName("전체 로그아웃: 인증된 회원 정보가 없으면 401(UNAUTHORIZED)이고 삭제하지 않는다")
+        void logoutAllWithoutAuthentication() {
+            UnauthorizedException nullUuid = assertThrows(UnauthorizedException.class, () -> tokenService.logoutAll(null));
+            assertThrows(UnauthorizedException.class, () -> tokenService.logoutAll(" "));
+
+            assertEquals(CommonErrorCode.UNAUTHORIZED, nullUuid.getErrorCode());
+            verify(tokenStore, never()).deleteAll(any());
         }
     }
 }
