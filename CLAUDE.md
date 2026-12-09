@@ -22,7 +22,11 @@ Nova는 **Anonymous Planet** 프로젝트(친구 찾기 / 맞선 매칭 서비�
 
 테스트는 JUnit 5(루트 `build.gradle`의 `useJUnitPlatform()`)로 실행합니다. 각 모듈의 ErrorCode enum은 `ErrorCodeVerifier`로 규칙을 검사하는 테스트(`*ErrorCodeTest`)를 두고, 예외·Feign 디코더(nova-core)와 공통 예외 핸들러(nova-web, MockMvc standalone) 테스트가 있습니다.
 
-Docker: 각 모듈의 `Dockerfile`은 `build/libs/`에 **미리 빌드된** jar를 복사하므로, `docker compose build` 전에 반드시 `bootJar`를 실행해야 합니다. 루트 `docker-compose.yml`은 MySQL, Redis, Zookeeper/Kafka, config/discovery 서버, 각 서비스, 게이트웨이를 띄우며, 환경 변수는 `env/.env.${TARGET_ENV:-docker}`에서 읽습니다. MySQL 초기화 스크립트는 `infra/mysql/init/`에 있습니다. `docker/compose/`에는 예전 Postgres 기반 로컬 compose 파일과 메모가 남아 있습니다.
+Docker:
+- **로컬 개발**: `docker/local/docker-compose.yml`로 MySQL·Redis·Kafka(KRaft)를 띄우고 서비스는 IntelliJ에서 `local` 프로필로 실행합니다. 계정·포트는 `docker/local/.env`(git 제외, `.env.example` 참고). 선택 프로필: `tools`(Kafka UI), `cloud`(config/discovery 서버 컨테이너). 사용법은 `docker/local/README.md`.
+- **전체 실행**: 루트 `docker-compose.yml`. 각 모듈 `Dockerfile`은 `build/libs/`의 **미리 빌드된** jar를 복사하므로 먼저 `bootJar`를 실행해야 합니다. 환경 파일은 `env/.env.${TARGET_ENV:-docker}`(`env/.env.docker.example` 참고)이며, 컨테이너의 spring 프로필(`docker`)과 인프라 주소는 compose의 `environment`가 덮어씁니다.
+- MySQL 초기화는 `docker/mysql/init/01-create-databases.sh`가 환경 변수(`*_DB_USER`, `*_DB_PASSWORD`)로 서비스별 DB·계정을 만듭니다. 비밀번호를 저장소에 두지 않습니다.
+- Kafka 리스너는 두 개입니다: 호스트용 `localhost:9092`, 컨테이너용 `nova-kafka:29092`.
 
 ## 기동 순서와 설정
 
