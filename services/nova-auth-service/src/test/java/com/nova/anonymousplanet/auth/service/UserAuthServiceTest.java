@@ -98,6 +98,7 @@ class UserAuthServiceTest {
         assertEquals("홍길동", response.name());
         assertEquals(GenderCode.values()[0], response.gender());
         assertSame(token, response.tokenInfo());
+        verify(user).updateLastLogin();
     }
 
     @Test
@@ -126,6 +127,17 @@ class UserAuthServiceTest {
     }
 
     @Test
+    @DisplayName("토큰 발급에 실패하면 마지막 로그인 일시를 갱신하지 않는다")
+    void tokenIssueFailedDoesNotUpdateLastLogin() {
+        when(userRepository.findByEmailHash(EMAIL_HASH)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches(PASSWORD, "encoded")).thenReturn(true);
+        when(tokenService.Issue(any())).thenThrow(new IllegalStateException("redis down"));
+
+        assertThrows(IllegalStateException.class, () -> userAuthService.login(request()));
+        verify(user, never()).updateLastLogin();
+    }
+
+    @Test
     @DisplayName("비밀번호가 틀리면 LOGIN_FAILED이고 토큰을 발급하지 않는다")
     void wrongPassword() {
         when(userRepository.findByEmailHash(EMAIL_HASH)).thenReturn(Optional.of(user));
@@ -133,6 +145,7 @@ class UserAuthServiceTest {
 
         assertThrows(LoginFailedException.class, () -> userAuthService.login(request()));
         verify(tokenService, never()).Issue(any());
+        verify(user, never()).updateLastLogin();
     }
 
     @Test
@@ -144,5 +157,6 @@ class UserAuthServiceTest {
 
         assertThrows(LoginFailedException.class, () -> userAuthService.login(request()));
         verify(tokenService, never()).Issue(any());
+        verify(user, never()).updateLastLogin();
     }
 }

@@ -152,9 +152,10 @@ public class UserAuthService {
      * - 사용자 검증
      * - Access / Refresh Token 발급
      * - Redis에 RefreshToken 상태 저장
+     * - 마지막 로그인 일시 갱신 (계정 단위, 1시간 이내 재로그인은 갱신 생략)
      * - 응답: 이메일, 이름(복호화), 성별, 토큰 정보
      */
-    @Transactional(readOnly = true) // privacy·profile 연관 엔티티를 읽기 위해 트랜잭션 안에서 처리
+    @Transactional // 마지막 로그인 일시 갱신(쓰기) + privacy·profile 연관 엔티티 조회
     public UserAuthDto.LoginResponse login(UserAuthDto.LoginRequest request) {
         UserEntity user = userRepository.findByEmailHash(encryptionProvider.hashForSearch(request.email()))
             .orElseThrow(LoginFailedException::new);
@@ -171,6 +172,9 @@ public class UserAuthService {
 
         // FIXME: 토큰 정보에 회원 구분값 넣기 userTypeCode
         TokenDto.IssueResponse token = tokenService.Issue(new TokenDto.IssueRequest(user.getId(), user.getUuid(), request.deviceId(), user.getRole(), user.getStatus()));
+
+        // 토큰 발급까지 성공한 로그인만 기록한다. (변경 감지로 트랜잭션 종료 시 UPDATE)
+        user.updateLastLogin();
 
         // 이메일은 이메일 해시로 찾은 회원이므로 요청 값과 같다. 이름은 암호화되어 저장되어 있어 복호화한다.
         String name = user.getPrivacy() != null ? encryptionProvider.decrypt(user.getPrivacy().getName()) : null;
