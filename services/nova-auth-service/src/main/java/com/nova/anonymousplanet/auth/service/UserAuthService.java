@@ -14,7 +14,8 @@ import com.nova.anonymousplanet.core.util.RecordMapper;
 import com.nova.anonymousplanet.messaging.schema.email.EmailSendEvent;
 import com.nova.anonymousplanet.messaging.schema.email.InlineImage;
 import com.nova.anonymousplanet.persistence.util.crypto.EncryptionUtils;
-import jakarta.transaction.Transactional;
+import org.springframework.transaction.annotation.Transactional;
+import com.nova.anonymousplanet.core.constant.GenderCode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -151,7 +152,9 @@ public class UserAuthService {
      * - 사용자 검증
      * - Access / Refresh Token 발급
      * - Redis에 RefreshToken 상태 저장
+     * - 응답: 이메일, 이름(복호화), 성별, 토큰 정보
      */
+    @Transactional(readOnly = true) // privacy·profile 연관 엔티티를 읽기 위해 트랜잭션 안에서 처리
     public UserAuthDto.LoginResponse login(UserAuthDto.LoginRequest request) {
         UserEntity user = userRepository.findByEmailHash(encryptionProvider.hashForSearch(request.email()))
             .orElseThrow(LoginFailedException::new);
@@ -166,11 +169,13 @@ public class UserAuthService {
                     .logContext("status", user.getStatus());
         }
 
-
         // FIXME: 토큰 정보에 회원 구분값 넣기 userTypeCode
         TokenDto.IssueResponse token = tokenService.Issue(new TokenDto.IssueRequest(user.getId(), user.getUuid(), request.deviceId(), user.getRole(), user.getStatus()));
 
-//        return new AuthDto.LoginResponse(user.getEmail(), user.getName(), user.getNickname(), user.getGender(), token);
-        return null;
+        // 이메일은 이메일 해시로 찾은 회원이므로 요청 값과 같다. 이름은 암호화되어 저장되어 있어 복호화한다.
+        String name = user.getPrivacy() != null ? encryptionProvider.decrypt(user.getPrivacy().getName()) : null;
+        GenderCode gender = user.getProfile() != null ? user.getProfile().getGender() : null;
+
+        return new UserAuthDto.LoginResponse(request.email(), name, gender, token);
     }
 }

@@ -18,15 +18,20 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
+import io.jsonwebtoken.Claims;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -45,6 +50,7 @@ class TokenServiceTest {
     private static final Duration REFRESH_EXPIRATION = Duration.ofDays(14);
     private static final long ACCESS_EXPIRE = 900L;
     private static final long REFRESH_EXPIRE = 1_209_600L;
+    private static final int MAX_DEVICE = 3;
 
     @Mock
     private JwtTokenProvider tokenProvider;
@@ -59,14 +65,92 @@ class TokenServiceTest {
     void setUp() {
         ReflectionTestUtils.setField(tokenService, "accessTokenExpiration", ACCESS_EXPIRATION);
         ReflectionTestUtils.setField(tokenService, "refreshTokenExpiration", REFRESH_EXPIRATION);
+        ReflectionTestUtils.setField(tokenService, "maxDevice", MAX_DEVICE);
+    }
+
+    private static RefreshTokenStoreDto.GetResponse session(String deviceId, Long issuedAt) {
+        return new RefreshTokenStoreDto.GetResponse(
+                USER_UUID, deviceId, 10L, "token-" + deviceId, UserRoleCode.USER, UserStatusCode.NORMAL, issuedAt);
+    }
+
+    private static TokenDto.IssueRequest issueRequest(String deviceId) {
+        return new TokenDto.IssueRequest(10L, USER_UUID, deviceId, UserRoleCode.USER, UserStatusCode.NORMAL);
     }
 
     private static TokenDto.ReIssueRequest reIssueRequest() {
-        return new TokenDto.ReIssueRequest(USER_UUID, DEVICE_ID);
+        return new TokenDto.ReIssueRequest(OLD_REFRESH_TOKEN);
+    }
+
+    /** refresh 토큰 서명 검증 통과 + 토큰 안의 uuid·deviceId */
+    private void givenValidRefreshToken(String userUuid, String deviceId) {
+        Claims claims = mock(Claims.class);
+        when(claims.getSubject()).thenReturn(userUuid);
+        when(claims.get("deviceId", String.class)).thenReturn(deviceId);
+        when(tokenProvider.validateRefreshToken(OLD_REFRESH_TOKEN)).thenReturn(true);
+        when(tokenProvider.getRefreshTokenClaims(OLD_REFRESH_TOKEN)).thenReturn(claims);
     }
 
     private static void assertTokenInvalid(TokenException e) {
         assertEquals(AuthErrorCode.TOKEN_INVALID, e.getErrorCode());
+    }
+
+    @Nested
+    @DisplayName("Issue (로그인 발급 - 최대 기기 수 제한)")
+    class IssueWithDeviceLimit {
+
+        @BeforeEach
+        void stubTokens() {
+            lenient().when(tokenProvider.createAccessToken(any())).thenReturn("access");
+            lenient().when(tokenProvider.createRefreshToken(any())).thenReturn("refresh");
+        }
+
+        @Test
+        @DisplayName("최대 기기 수 미만이면 세션을 삭제하지 않고 발급한다")
+        void underLimit() {
+            when(tokenStore.getAll(any())).thenReturn(List.of(session("a", 1L), session("b", 2L)));
+
+            tokenService.Issue(issueRequest("new"));
+
+            verify(tokenStore, never()).delete(any());
+            verify(tokenStore).store(any());
+        }
+
+        @Test
+        @DisplayName("최대 기기 수에 도달한 상태에서 새 기기로 로그인하면 마지막 발급 시각이 가장 오래된 세션 1개를 삭제한다")
+        void evictsOldest() {
+            when(tokenStore.getAll(any())).thenReturn(List.of(session("a", 300L), session("b", 100L), session("c", 200L)));
+
+            tokenService.Issue(issueRequest("new"));
+
+            verify(tokenStore).delete(new RefreshTokenStoreDto.DeleteRequest(USER_UUID, "b"));
+            verify(tokenStore, times(1)).delete(any());
+            verify(tokenStore).store(any());
+        }
+
+        @Test
+        @DisplayName("이미 로그인된 기기로 다시 로그인하면 기기 수가 늘지 않으므로 삭제하지 않는다")
+        void sameDeviceRelogin() {
+            when(tokenStore.getAll(any())).thenReturn(List.of(session("a", 1L), session("b", 2L), session("c", 3L)));
+
+            tokenService.Issue(issueRequest("b"));
+
+            verify(tokenStore, never()).delete(any());
+        }
+
+        @Test
+        @DisplayName("설정이 줄어 이미 초과 상태면 새 기기 자리가 생길 때까지 오래된 순으로 삭제한다 (발급 시각 없는 이전 형식이 가장 오래된 것)")
+        void evictsMultipleWhenOverLimit() {
+            when(tokenStore.getAll(any())).thenReturn(List.of(
+                    session("a", 400L), session("legacy", null), session("b", 100L), session("c", 300L), session("d", 200L)));
+
+            tokenService.Issue(issueRequest("new"));
+
+            // 5개 → 새 기기 포함 3개가 되도록 3개 삭제: legacy(null), b(100), d(200)
+            verify(tokenStore).delete(new RefreshTokenStoreDto.DeleteRequest(USER_UUID, "legacy"));
+            verify(tokenStore).delete(new RefreshTokenStoreDto.DeleteRequest(USER_UUID, "b"));
+            verify(tokenStore).delete(new RefreshTokenStoreDto.DeleteRequest(USER_UUID, "d"));
+            verify(tokenStore, times(3)).delete(any());
+        }
     }
 
     @Nested
@@ -79,7 +163,7 @@ class TokenServiceTest {
             when(tokenProvider.validateRefreshToken(OLD_REFRESH_TOKEN)).thenReturn(false);
 
             TokenException e = assertThrows(TokenException.class,
-                    () -> tokenService.reIssue(OLD_REFRESH_TOKEN, reIssueRequest()));
+                    () -> tokenService.reIssue(reIssueRequest()));
 
             assertTokenInvalid(e);
             verify(tokenStore, never()).validate(any());
@@ -87,13 +171,36 @@ class TokenServiceTest {
         }
 
         @Test
+        @DisplayName("토큰에 uuid나 deviceId가 없으면 401이고 Redis를 조회하지 않는다")
+        void missingClaims() {
+            givenValidRefreshToken(USER_UUID, null);
+
+            TokenException e = assertThrows(TokenException.class,
+                    () -> tokenService.reIssue(reIssueRequest()));
+
+            assertTokenInvalid(e);
+            verify(tokenStore, never()).validate(any());
+        }
+
+        @Test
+        @DisplayName("Redis 비교는 요청 값이 아닌 토큰 안의 uuid·deviceId와 요청 refresh 토큰으로 한다")
+        void validatesWithTokenClaims() {
+            givenValidRefreshToken(USER_UUID, DEVICE_ID);
+            when(tokenStore.validate(any())).thenReturn(false);
+
+            assertThrows(TokenException.class, () -> tokenService.reIssue(reIssueRequest()));
+
+            verify(tokenStore).validate(new RefreshTokenStoreDto.ValidateRequest(USER_UUID, DEVICE_ID, OLD_REFRESH_TOKEN));
+        }
+
+        @Test
         @DisplayName("Redis에 저장된 토큰과 다르면 401이고 새 토큰을 만들지 않는다")
         void storeMismatch() {
-            when(tokenProvider.validateRefreshToken(OLD_REFRESH_TOKEN)).thenReturn(true);
+            givenValidRefreshToken(USER_UUID, DEVICE_ID);
             when(tokenStore.validate(any())).thenReturn(false);
 
             TokenException e = assertThrows(TokenException.class,
-                    () -> tokenService.reIssue(OLD_REFRESH_TOKEN, reIssueRequest()));
+                    () -> tokenService.reIssue(reIssueRequest()));
 
             assertTokenInvalid(e);
             verify(tokenProvider, never()).createAccessToken(any());
@@ -103,12 +210,12 @@ class TokenServiceTest {
         @Test
         @DisplayName("검증 직후 세션이 삭제되어 조회 결과가 없으면 500이 아니라 401이다")
         void sessionDeletedAfterValidate() {
-            when(tokenProvider.validateRefreshToken(OLD_REFRESH_TOKEN)).thenReturn(true);
+            givenValidRefreshToken(USER_UUID, DEVICE_ID);
             when(tokenStore.validate(any())).thenReturn(true);
             when(tokenStore.get(any())).thenReturn(Optional.empty());
 
             TokenException e = assertThrows(TokenException.class,
-                    () -> tokenService.reIssue(OLD_REFRESH_TOKEN, reIssueRequest()));
+                    () -> tokenService.reIssue(reIssueRequest()));
 
             assertTokenInvalid(e);
             verify(tokenProvider, never()).createAccessToken(any());
@@ -118,14 +225,14 @@ class TokenServiceTest {
         @Test
         @DisplayName("정상이면 Redis 세션의 userId·권한·상태로 새 토큰을 만들고 새 refresh 토큰을 저장한다 (유효 시간은 초 단위)")
         void success() {
-            when(tokenProvider.validateRefreshToken(OLD_REFRESH_TOKEN)).thenReturn(true);
+            givenValidRefreshToken(USER_UUID, DEVICE_ID);
             when(tokenStore.validate(any())).thenReturn(true);
             when(tokenStore.get(any())).thenReturn(Optional.of(new RefreshTokenStoreDto.GetResponse(
-                    USER_UUID, DEVICE_ID, 10L, OLD_REFRESH_TOKEN, UserRoleCode.USER, UserStatusCode.NORMAL)));
+                    USER_UUID, DEVICE_ID, 10L, OLD_REFRESH_TOKEN, UserRoleCode.USER, UserStatusCode.NORMAL, 1L)));
             when(tokenProvider.createAccessToken(any())).thenReturn("new-access-token");
             when(tokenProvider.createRefreshToken(any())).thenReturn("new-refresh-token");
 
-            TokenDto.ReIssueResponse response = tokenService.reIssue(OLD_REFRESH_TOKEN, reIssueRequest());
+            TokenDto.ReIssueResponse response = tokenService.reIssue(reIssueRequest());
 
             // 새 토큰의 주인 정보는 Redis 세션 값 그대로
             ArgumentCaptor<TokenDto.IssueRequest> issueCaptor = ArgumentCaptor.forClass(TokenDto.IssueRequest.class);

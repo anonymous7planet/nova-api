@@ -1,0 +1,148 @@
+package com.nova.anonymousplanet.auth.service;
+
+import com.nova.anonymousplanet.auth.dto.v1.TokenDto;
+import com.nova.anonymousplanet.auth.dto.v1.UserAuthDto;
+import com.nova.anonymousplanet.auth.entity.UserEntity;
+import com.nova.anonymousplanet.auth.entity.UserPrivacyEntity;
+import com.nova.anonymousplanet.auth.entity.UserProfileEntity;
+import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
+import com.nova.anonymousplanet.auth.exception.auth.LoginFailedException;
+import com.nova.anonymousplanet.auth.messaging.producer.UserEventProducer;
+import com.nova.anonymousplanet.auth.provider.crypto.EncryptionProvider;
+import com.nova.anonymousplanet.auth.repository.UserRepository;
+import com.nova.anonymousplanet.core.constant.GenderCode;
+import com.nova.anonymousplanet.core.constant.UserRoleCode;
+import com.nova.anonymousplanet.core.constant.UserStatusCode;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * UserAuthService.login 단위 테스트
+ */
+@ExtendWith(MockitoExtension.class)
+class UserAuthServiceTest {
+
+    private static final String EMAIL = "user@example.com";
+    private static final String PASSWORD = "Password1!";
+    private static final String DEVICE_ID = "device-1";
+    private static final String EMAIL_HASH = "email-hash";
+
+    @Mock private UserRepository userRepository;
+    @Mock private TokenService tokenService;
+    @Mock private PasswordEncoder passwordEncoder;
+    @Mock private EncryptionProvider encryptionProvider;
+    @Mock private UserEventProducer userEventProducer;
+
+    @InjectMocks
+    private UserAuthService userAuthService;
+
+    private UserEntity user;
+
+    @BeforeEach
+    void setUp() {
+        user = mock(UserEntity.class);
+        lenient().when(user.getId()).thenReturn(10L);
+        lenient().when(user.getUuid()).thenReturn("user-uuid");
+        lenient().when(user.getPassword()).thenReturn("encoded");
+        lenient().when(user.getRole()).thenReturn(UserRoleCode.USER);
+        lenient().when(user.getStatus()).thenReturn(UserStatusCode.NORMAL);
+        when(encryptionProvider.hashForSearch(EMAIL)).thenReturn(EMAIL_HASH);
+    }
+
+    private static UserAuthDto.LoginRequest request() {
+        return new UserAuthDto.LoginRequest(EMAIL, PASSWORD, DEVICE_ID);
+    }
+
+    private static TokenDto.IssueResponse token() {
+        return new TokenDto.IssueResponse("access", "Bearer", 900L, "refresh", 1_209_600L);
+    }
+
+    @Test
+    @DisplayName("로그인에 성공하면 이메일, 복호화한 이름, 성별, 토큰 정보를 돌려준다")
+    void loginSuccess() {
+        UserPrivacyEntity privacy = mock(UserPrivacyEntity.class);
+        when(privacy.getName()).thenReturn("encrypted-name");
+        UserProfileEntity profile = mock(UserProfileEntity.class);
+        when(profile.getGender()).thenReturn(GenderCode.values()[0]);
+        when(user.getPrivacy()).thenReturn(privacy);
+        when(user.getProfile()).thenReturn(profile);
+        when(userRepository.findByEmailHash(EMAIL_HASH)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches(PASSWORD, "encoded")).thenReturn(true);
+        when(encryptionProvider.decrypt("encrypted-name")).thenReturn("홍길동");
+        TokenDto.IssueResponse token = token();
+        when(tokenService.Issue(new TokenDto.IssueRequest(10L, "user-uuid", DEVICE_ID, UserRoleCode.USER, UserStatusCode.NORMAL)))
+                .thenReturn(token);
+
+        UserAuthDto.LoginResponse response = userAuthService.login(request());
+
+        assertEquals(EMAIL, response.email());
+        assertEquals("홍길동", response.name());
+        assertEquals(GenderCode.values()[0], response.gender());
+        assertSame(token, response.tokenInfo());
+    }
+
+    @Test
+    @DisplayName("개인정보·프로필이 없어도 실패하지 않고 이름·성별을 비워서 돌려준다")
+    void loginWithoutPrivacyAndProfile() {
+        when(userRepository.findByEmailHash(EMAIL_HASH)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches(PASSWORD, "encoded")).thenReturn(true);
+        when(tokenService.Issue(any())).thenReturn(token());
+
+        UserAuthDto.LoginResponse response = userAuthService.login(request());
+
+        assertNull(response.name());
+        assertNull(response.gender());
+        assertEquals(EMAIL, response.email());
+    }
+
+    @Test
+    @DisplayName("회원이 없으면 LOGIN_FAILED")
+    void userNotFound() {
+        when(userRepository.findByEmailHash(EMAIL_HASH)).thenReturn(Optional.empty());
+
+        LoginFailedException e = assertThrows(LoginFailedException.class, () -> userAuthService.login(request()));
+
+        assertEquals(AuthErrorCode.LOGIN_FAILED, e.getErrorCode());
+        verify(tokenService, never()).Issue(any());
+    }
+
+    @Test
+    @DisplayName("비밀번호가 틀리면 LOGIN_FAILED이고 토큰을 발급하지 않는다")
+    void wrongPassword() {
+        when(userRepository.findByEmailHash(EMAIL_HASH)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches(PASSWORD, "encoded")).thenReturn(false);
+
+        assertThrows(LoginFailedException.class, () -> userAuthService.login(request()));
+        verify(tokenService, never()).Issue(any());
+    }
+
+    @Test
+    @DisplayName("로그인이 허용되지 않는 상태(정지)면 LOGIN_FAILED이고 토큰을 발급하지 않는다")
+    void loginNotAllowedStatus() {
+        when(user.getStatus()).thenReturn(UserStatusCode.SUSPENDED);
+        when(userRepository.findByEmailHash(EMAIL_HASH)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches(PASSWORD, "encoded")).thenReturn(true);
+
+        assertThrows(LoginFailedException.class, () -> userAuthService.login(request()));
+        verify(tokenService, never()).Issue(any());
+    }
+}

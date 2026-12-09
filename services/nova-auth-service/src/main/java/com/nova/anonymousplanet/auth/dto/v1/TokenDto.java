@@ -36,11 +36,13 @@ public record TokenDto() {
         long refreshTokenExpiresIn // Refresh Token의 남은 유효 시간 (초 단위)
     ) {}
 
+    /**
+     * 토큰 재발급 요청
+     * 회원 uuid와 deviceId는 refresh 토큰 안에 들어 있으므로 따로 받지 않는다. (다른 회원 uuid로 조작하는 것을 막는다)
+     */
     public record ReIssueRequest(
-        @NotBlank(message = "회원 uuid는 필수 값 입니다.")
-        String userUuid,
-        @NotBlank(message = "deviceId는 필수 값 입니다.")
-        String deviceId
+        @NotBlank(message = "refreshToken은 필수 값 입니다.")
+        String refreshToken
     ) {
     }
 

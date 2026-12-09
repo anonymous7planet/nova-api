@@ -7,7 +7,6 @@ import com.nova.anonymousplanet.core.model.response.NovaResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -42,15 +41,13 @@ public class TokenController {
 
     /**
      * 토큰 재발급
-     * @param request
-     * @return
+     * 요청 본문의 refresh 토큰으로 새 access·refresh 토큰을 발급한다.
      */
     @PostMapping("/refresh")
     public ResponseEntity<NovaResponse<TokenDto.ReIssueResponse>> refresh(
-        @CookieValue(value = "refreshToken", required = true) String refreshToken,
         @RequestBody @Valid NovaRequest<TokenDto.ReIssueRequest> request) {
         return ResponseEntity.ok(
-            NovaResponse.success(tokenService.reIssue(refreshToken, request.body())));
+            NovaResponse.success(tokenService.reIssue(request.body())));
     }
 
     /**

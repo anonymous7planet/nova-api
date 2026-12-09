@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.redis.RedisConnectionFailureException;
@@ -34,6 +35,7 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -85,12 +87,21 @@ class JwtRefreshTokenStoreTest {
     class Store {
 
         @Test
-        @DisplayName("세션 데이터를 문자열 값으로 Hash에 저장하고 회원 Key에 만료 시간을 초 단위로 설정한다")
+        @DisplayName("세션 데이터를 문자열 값으로 Hash에 저장하고(발급 시각 포함) 회원 Key에 만료 시간을 초 단위로 설정한다")
+        @SuppressWarnings("unchecked")
         void storesSession() {
+            long before = System.currentTimeMillis();
             store.store(new RefreshTokenStoreDto.StoreRequest(
                     10L, USER_UUID, DEVICE_ID, REFRESH_TOKEN, UserRoleCode.USER, UserStatusCode.NORMAL, 3_600L));
+            long after = System.currentTimeMillis();
 
-            verify(hashOperations).put(ROOT_KEY, DEVICE_ID, sessionData());
+            ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
+            verify(hashOperations).put(eq(ROOT_KEY), eq(DEVICE_ID), captor.capture());
+            Map<String, String> saved = new HashMap<>((Map<String, String>) captor.getValue());
+
+            long issuedAt = Long.parseLong(saved.remove("issuedAt"));
+            assertTrue(before <= issuedAt && issuedAt <= after);
+            assertEquals(sessionData(), saved);
             verify(redisTemplate).expire(ROOT_KEY, 3_600L, TimeUnit.SECONDS);
         }
 
@@ -123,7 +134,17 @@ class JwtRefreshTokenStoreTest {
             Optional<RefreshTokenStoreDto.GetResponse> result = store.get(getRequest());
 
             assertEquals(Optional.of(new RefreshTokenStoreDto.GetResponse(
-                    USER_UUID, DEVICE_ID, 10L, REFRESH_TOKEN, UserRoleCode.USER, UserStatusCode.NORMAL)), result);
+                    USER_UUID, DEVICE_ID, 10L, REFRESH_TOKEN, UserRoleCode.USER, UserStatusCode.NORMAL, null)), result);
+        }
+
+        @Test
+        @DisplayName("발급 시각이 있으면 함께 읽고, 없으면(이전 형식) null로 읽는다")
+        void readsIssuedAt() {
+            Map<String, String> data = sessionData();
+            data.put("issuedAt", "1700000000000");
+            givenStored(data);
+
+            assertEquals(1_700_000_000_000L, store.get(getRequest()).orElseThrow().issuedAt());
         }
 
         @Test
