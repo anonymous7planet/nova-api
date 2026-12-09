@@ -1,4 +1,4 @@
-package com.nova.anonymousplanet.core.configuration.feign;
+package com.nova.anonymousplanet.client.configuration;
 
 import com.nova.anonymousplanet.core.constant.DisplayTypeCode;
 import com.nova.anonymousplanet.core.constant.error.CommonErrorCode;

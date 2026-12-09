@@ -93,10 +93,15 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
 |---|---|
 | `infra/` | `nova-config-server`, `nova-discovery-server`(Eureka, Basic 인증), `nova-gateway-server`(Spring Cloud Gateway, **WebFlux**) |
 | `services/` | `nova-auth-service`, `nova-user-service`(auth를 복제한 초기 골격), `nova-system-service`, `nova-notification-service` — 모두 Servlet/MVC |
-| `library/` | 공유 jar(Boot 플러그인 없음): `nova-core`(상수·예외·`NovaRequest`·`LogContextCode`·i18n), `nova-web`, `nova-security`, `nova-persistence`(JPA + QueryDSL, MySQL), `nova-messaging`(Kafka), `nova-logging`(MDC·AOP·logback), `nova-client`(Feign) |
+| `library/` | 공유 jar(Boot 플러그인 없음): `nova-core`(상수·예외·`NovaRequest`·`LogContextCode`·i18n), `nova-web`, `nova-security`, `nova-persistence`(JPA + QueryDSL, MySQL), `nova-messaging`(Kafka), `nova-logging`(MDC·logback), `nova-client`(Feign 기본 설정·오류 디코더) |
 
-- 루트 `build.gradle`이 `:infra`, `:services`에 Boot 플러그인과 `common-dependencies.gradle`을 적용합니다.
-- 서비스는 7개 라이브러리 모두에 의존합니다. 게이트웨이는 `nova-core`에만 의존합니다.
+- 루트 `build.gradle`이 모듈 종류별 공통 설정을 한 번만 적용합니다.
+  - 모든 모듈: Java 21, BOM, Lombok, JUnit
+  - `library/*`: `java-library`. 공개 타입에 쓰이는 의존성만 `api`, 나머지는 `implementation`으로 둡니다.
+  - `infra/*`, `services/*`: Boot 플러그인, actuator
+  - `services/*`: 7개 공통 라이브러리, Config·Eureka·Bus 클라이언트, Redis. 각 서비스 `build.gradle`에는 그 서비스에만 필요한 의존성만 둡니다.
+- 게이트웨이는 `nova-core`에만 의존합니다. 그래서 `nova-core`에는 Feign·서블릿 구현을 넣지 않고, Feign 설정은 `nova-client`에 둡니다.
+- 외부 라이브러리 버전은 `gradle/libs.versions.toml`(버전 카탈로그)에서 관리합니다. Spring Boot·Cloud BOM이 관리하는 라이브러리는 버전 없이 적습니다.
 
 ## 7. 공통 아키텍처
 

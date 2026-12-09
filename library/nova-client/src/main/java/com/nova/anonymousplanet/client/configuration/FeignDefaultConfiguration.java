@@ -1,4 +1,4 @@
-package com.nova.anonymousplanet.core.configuration;
+package com.nova.anonymousplanet.client.configuration;
 
 import feign.Logger;
 import feign.Retryer;
@@ -10,7 +10,7 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.core.configuration
+ * packageName : com.nova.anonymousplanet.client.configuration
  * fileName : FeignDefaultConfiguration
  * author : Jinhong Min
  * date : 2026-03-15

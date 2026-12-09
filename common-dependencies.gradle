@@ -1,8 +1,0 @@
-// infra·services(Spring Boot 앱) 공통 의존성 (library 모듈에는 적용하지 않음)
-dependencies {
-    // 헬스체크·메트릭 (/nova/management)
-    implementation 'org.springframework.boot:spring-boot-starter-actuator'
-
-    // === Test ===
-    testImplementation 'org.springframework.boot:spring-boot-starter-test'
-}

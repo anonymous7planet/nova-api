@@ -1,0 +1,49 @@
+# =====================================================================
+# 버전 카탈로그: 외부 라이브러리 버전을 이 파일 한곳에서 관리한다.
+# - Spring Boot·Spring Cloud가 관리하는 라이브러리(BOM)는 버전 없이 build.gradle에 직접 적는다.
+# - BOM이 관리하지 않는 라이브러리만 여기에 버전과 함께 등록한다.
+# 사용: build.gradle에서 libs.<이름> (예: implementation libs.jjwt.api)
+# =====================================================================
+[versions]
+spring-boot = "3.4.4"
+spring-dependency-management = "1.1.7"
+spring-cloud = "2024.0.1"
+
+jjwt = "0.12.6"
+querydsl = "7.0"                 # io.github.openfeign.querydsl (QueryDSL 포크, Jakarta 지원)
+jasypt-spring-boot = "3.0.5"
+springdoc = "2.8.5"
+logstash-logback = "7.4"
+commons-text = "1.11.0"
+commons-lang3 = "3.17.0"         # 취약점(GHSA-j288-q9x7-2f5v) 대응 버전. nova-security에서 strictly로 고정
+jsoup = "1.18.1"
+
+[libraries]
+# JWT
+jjwt-api = { module = "io.jsonwebtoken:jjwt-api", version.ref = "jjwt" }
+jjwt-impl = { module = "io.jsonwebtoken:jjwt-impl", version.ref = "jjwt" }
+jjwt-jackson = { module = "io.jsonwebtoken:jjwt-jackson", version.ref = "jjwt" }
+
+# QueryDSL
+querydsl-core = { module = "io.github.openfeign.querydsl:querydsl-core", version.ref = "querydsl" }
+querydsl-jpa = { module = "io.github.openfeign.querydsl:querydsl-jpa", version.ref = "querydsl" }
+querydsl-apt = { module = "io.github.openfeign.querydsl:querydsl-apt", version.ref = "querydsl" }
+
+# 설정 값 암호화
+jasypt-spring-boot-starter = { module = "com.github.ulisesbocchio:jasypt-spring-boot-starter", version.ref = "jasypt-spring-boot" }
+
+# Swagger (Servlet / WebFlux)
+springdoc-webmvc-ui = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version.ref = "springdoc" }
+springdoc-webflux-ui = { module = "org.springdoc:springdoc-openapi-starter-webflux-ui", version.ref = "springdoc" }
+
+# 로그 (JSON 형식)
+logstash-logback-encoder = { module = "net.logstash.logback:logstash-logback-encoder", version.ref = "logstash-logback" }
+
+# 보안 유틸 (XSS)
+commons-text = { module = "org.apache.commons:commons-text", version.ref = "commons-text" }
+commons-lang3 = { module = "org.apache.commons:commons-lang3", version.ref = "commons-lang3" }
+jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
+
+[plugins]
+spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
+spring-dependency-management = { id = "io.spring.dependency-management", version.ref = "spring-dependency-management" }

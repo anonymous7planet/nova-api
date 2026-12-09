@@ -1,23 +1,8 @@
-plugins {
-    id 'java-library'
-}
-
-java {
-    toolchain {
-        // 빌드, 테스트, 실행에 사용할 Java 버전을 21로 강제합니다.
-        languageVersion = JavaLanguageVersion.of(21)
-    }
-}
-
+// nova-client: 서비스 간 호출(OpenFeign) 공통 설정과 Feign 클라이언트
+// 서블릿 서비스에서만 사용한다. (게이트웨이는 의존하지 않음)
 dependencies {
-    // 1. 핵심 토대 의존성
-    implementation project(':library:nova-core')
+    api project(':library:nova-core')
+    api 'org.springframework.cloud:spring-cloud-starter-openfeign'
 
-    // 2. openFeign
-    implementation 'org.springframework.cloud:spring-cloud-starter-openfeign'
-
-    // 3. Annotation Processors
     annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
-    compileOnly 'org.projectlombok:lombok'
-    annotationProcessor 'org.projectlombok:lombok'
 }
