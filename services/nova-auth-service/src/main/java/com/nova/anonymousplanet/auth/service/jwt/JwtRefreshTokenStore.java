@@ -32,7 +32,8 @@ import java.util.concurrent.TimeUnit;
  * [저장 구조] Redis Hash
  * - Key   : refresh:{userUuid}  (회원별 묶음)
  * - Field : deviceId            (기기별 세션)
- * - Value : { userId, refreshToken, deviceId, role, userStatus }
+ * - Value : { userId, refreshToken, deviceId, role, userStatus, issuedAt }
+ *           issuedAt: 마지막 발급(로그인·재발급) 시각(epoch millis). 최대 기기 수 초과 시 가장 오래된 세션을 고르는 데 쓴다.
  *
  * [만료] 만료 시간은 Key(회원) 단위로 걸린다. 새 기기에서 로그인하면 그 회원의 모든 기기 세션 만료가 함께 연장되지만,
  *        refresh 토큰 자체의 만료(JWT exp)는 재발급 시 별도로 검증하므로 만료된 토큰이 다시 쓰이지는 않는다.
@@ -45,6 +46,7 @@ import java.util.concurrent.TimeUnit;
  * 2025-04-21      Jinhong Min      최초 생성
  * 2026-12-08      Jinhong Min      구조 정비(필드명 상수화, 변환 로직 통합), 예외를 ServerException으로 변경,
  *                                  토큰 비교를 상수 시간 비교로 변경, 로그 문구 한글화
+ * 2026-12-09      Jinhong Min      세션에 마지막 발급 시각(issuedAt) 저장
  * ==============================================
  */
 @Slf4j
@@ -58,6 +60,7 @@ public class JwtRefreshTokenStore {
     private static final String FIELD_DEVICE_ID = "deviceId";
     private static final String FIELD_ROLE = "role";
     private static final String FIELD_USER_STATUS = "userStatus";
+    private static final String FIELD_ISSUED_AT = "issuedAt";
 
     private final RedisTemplate<String, Object> redisTemplate;
 
@@ -190,6 +193,7 @@ public class JwtRefreshTokenStore {
         sessionData.put(FIELD_DEVICE_ID, request.deviceId());
         sessionData.put(FIELD_ROLE, request.role().getCode());
         sessionData.put(FIELD_USER_STATUS, request.userStatus().getCode());
+        sessionData.put(FIELD_ISSUED_AT, String.valueOf(System.currentTimeMillis()));
         return sessionData;
     }
 
@@ -214,13 +218,15 @@ public class JwtRefreshTokenStore {
 
         try {
             String storedDeviceId = stringValue(data, FIELD_DEVICE_ID);
+            String issuedAt = stringValue(data, FIELD_ISSUED_AT); // 이전 형식 세션에는 없을 수 있다
             return Optional.of(new RefreshTokenStoreDto.GetResponse(
                     userUuid,
                     storedDeviceId != null ? storedDeviceId : deviceId,
                     Long.parseLong(userId),
                     refreshToken,
                     UserRoleCode.fromCode(stringValue(data, FIELD_ROLE)),
-                    UserStatusCode.fromCode(stringValue(data, FIELD_USER_STATUS))
+                    UserStatusCode.fromCode(stringValue(data, FIELD_USER_STATUS)),
+                    issuedAt != null ? Long.parseLong(issuedAt) : null
             ));
         } catch (RuntimeException e) {
             // userId 숫자 변환 실패, 권한·상태 코드값 오류 등

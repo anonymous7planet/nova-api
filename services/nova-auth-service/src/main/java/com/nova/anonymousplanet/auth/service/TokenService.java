@@ -7,11 +7,16 @@ import com.nova.anonymousplanet.auth.dto.v1.TokenDto;
 import com.nova.anonymousplanet.auth.exception.token.TokenException;
 import com.nova.anonymousplanet.auth.service.jwt.JwtRefreshTokenStore;
 import com.nova.anonymousplanet.auth.service.jwt.JwtTokenProvider;
+import io.jsonwebtoken.Claims;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 import java.time.Duration;
+import java.util.Comparator;
+import java.util.List;
 
 /**
  * projectName : nova-api
@@ -20,15 +25,20 @@ import java.time.Duration;
  * author : Jinhong Min
  * date : 2025-05-16
  * description : 토큰 발급, 재발급, 제거 정의
- * userUuid 프론트에 저장
- * devicedId localStorage저장
- * refershToken cookie저장
+ * - 앱은 로그인 응답의 accessToken·refreshToken을 저장하고, 재발급 시 refreshToken을 요청 본문으로 보낸다.
+ * - deviceId는 앱이 생성해 보관하며, 계정당 로그인 기기 수를 제한하는 단위다.
+ *
+ * [최대 기기 수 제한] (nova.auth.jwt.max-device, 기본 5)
+ * 새 기기로 로그인할 때 이미 최대 기기 수만큼 로그인되어 있으면, 마지막 발급(로그인·재발급) 시각이 가장 오래된 기기 세션을 삭제한다.
+ * 삭제된 기기는 gateway 세션 확인에서 즉시 401이 되고, 재발급도 실패하므로 다시 로그인해야 한다.
+ * 이미 로그인된 기기로 다시 로그인하면 기존 세션을 덮어쓰므로 기기 수가 늘지 않는다.
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2025-05-16      Jinhong Min      최초 생성
  * 2026-12-08      Jinhong Min      재발급 시 Redis 세션이 없으면 401 처리, 세션 무효화 규칙 문서화
  * 2026-12-09      Jinhong Min      만료 시간을 Duration으로 변경, Redis TTL과 응답 유효 시간을 초 단위로 수정
+ * 2026-12-09      Jinhong Min      재발급 요청을 refresh 토큰 본문 방식으로 변경, 계정당 최대 로그인 기기 수 제한 추가
  * ==============================================
  *
  * [세션 무효화 규칙]
@@ -39,6 +49,7 @@ import java.time.Duration;
  * 세션이 삭제되면 다음 재발급은 401이 되고, 재로그인 시 login()에서 DB 상태를 검사한다.
  * 이미 발급된 access 토큰은 만료될 때까지 유효하므로 access 토큰 유효 시간은 짧게 유지한다.
  **/
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class TokenService {
@@ -53,29 +64,78 @@ public class TokenService {
     @Value("${nova.auth.jwt.refresh-token.expiration}")
     private Duration refreshTokenExpiration;
 
+    // 계정당 최대 로그인 기기 수
+    @Value("${nova.auth.jwt.max-device:5}")
+    private int maxDevice;
 
+
+    /**
+     * 로그인 시 토큰 발급
+     * 새 기기이고 최대 기기 수에 도달했으면 가장 오래된 기기 세션을 먼저 삭제한다.
+     */
     public TokenDto.IssueResponse Issue(TokenDto.IssueRequest request) {
+        evictOldestSessionsIfFull(request.userUuid(), request.deviceId());
         return generateToken(request);
     }
 
+    /**
+     * 최대 기기 수를 넘지 않도록 오래된 기기 세션을 삭제한다.
+     * 정렬 기준은 마지막 발급 시각이며, 시각이 없는 이전 형식 세션을 가장 오래된 것으로 본다.
+     */
+    private void evictOldestSessionsIfFull(String userUuid, String deviceId) {
+        List<RefreshTokenStoreDto.GetResponse> sessions = tokenStore.getAll(new RefreshTokenStoreDto.GetRequest(userUuid, null));
 
-    public TokenDto.ReIssueResponse reIssue(String refreshToken, TokenDto.ReIssueRequest request) {
-        // 유효한 refreshToken인지 확인
-        boolean tokenValid = tokenProvider.validateRefreshToken(refreshToken);
-        if(!tokenValid) {
+        boolean alreadyLoggedIn = sessions.stream().anyMatch(session -> deviceId.equals(session.deviceId()));
+        if (alreadyLoggedIn) {
+            return; // 같은 기기 재로그인: 세션을 덮어쓰므로 기기 수가 늘지 않는다
+        }
+
+        int overflow = sessions.size() - maxDevice + 1; // 새 기기 1대가 들어갈 자리를 만든다
+        if (overflow <= 0) {
+            return;
+        }
+
+        sessions.stream()
+                .sorted(Comparator.comparing((RefreshTokenStoreDto.GetResponse session) ->
+                        session.issuedAt() != null ? session.issuedAt() : 0L))
+                .limit(overflow)
+                .forEach(oldest -> {
+                    tokenStore.delete(new RefreshTokenStoreDto.DeleteRequest(userUuid, oldest.deviceId()));
+                    log.info("최대 로그인 기기 수({}) 초과로 가장 오래된 기기 세션 삭제 userUuid={}, deviceId={}",
+                            maxDevice, userUuid, oldest.deviceId());
+                });
+    }
+
+
+    /**
+     * 토큰 재발급
+     * refresh 토큰 서명·만료 검증 → 토큰에서 회원 uuid·deviceId 추출 → Redis 저장 토큰과 비교 → 새 토큰 발급
+     */
+    public TokenDto.ReIssueResponse reIssue(TokenDto.ReIssueRequest request) {
+        String refreshToken = request.refreshToken();
+
+        // 유효한 refreshToken인지 확인 (서명·만료)
+        if(!tokenProvider.validateRefreshToken(refreshToken)) {
             throw new TokenException();
         }
 
-        // redis에 토큰 정보 저장되어있는지 확인
-        boolean storeValid = tokenStore.validate(RefreshTokenStoreDto.ValidateRequest.from(refreshToken, request));
-        if(!storeValid) {
+        // 회원 uuid와 deviceId는 서명된 토큰 안의 값만 믿는다
+        Claims claims = tokenProvider.getRefreshTokenClaims(refreshToken);
+        String userUuid = claims.getSubject();
+        String deviceId = claims.get("deviceId", String.class);
+        if (!StringUtils.hasText(userUuid) || !StringUtils.hasText(deviceId)) {
+            throw new TokenException();
+        }
+
+        // redis에 저장된 토큰과 같은지 확인
+        if(!tokenStore.validate(new RefreshTokenStoreDto.ValidateRequest(userUuid, deviceId, refreshToken))) {
             throw new TokenException();
         }
         // validate 직후 세션이 삭제(로그아웃·강제 로그아웃)될 수 있으므로 값이 없으면 401로 처리
-        RefreshTokenStoreDto.GetResponse storeData = tokenStore.get(new RefreshTokenStoreDto.GetRequest(request.userUuid(), request.deviceId()))
+        RefreshTokenStoreDto.GetResponse storeData = tokenStore.get(new RefreshTokenStoreDto.GetRequest(userUuid, deviceId))
                 .orElseThrow(TokenException::new);
         return new TokenDto.ReIssueResponse(generateToken(
-            new TokenDto.IssueRequest(storeData.userId(), request.userUuid(), request.deviceId(), storeData.userRole(), storeData.userStatus())
+            new TokenDto.IssueRequest(storeData.userId(), userUuid, deviceId, storeData.userRole(), storeData.userStatus())
         ));
     }
 

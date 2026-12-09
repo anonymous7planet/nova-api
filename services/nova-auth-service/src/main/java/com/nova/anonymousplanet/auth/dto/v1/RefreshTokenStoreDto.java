@@ -15,6 +15,7 @@ import com.nova.anonymousplanet.core.constant.UserStatusCode;
  * ----------------------------------------------
  * 2025-04-22      Jinhong Min      최초 생성
  * 2026-12-08      Jinhong Min      Redis Key 접두사를 한 곳으로 모음, 사용하지 않는 ValidateRequest.getKey 제거
+ * 2026-12-09      Jinhong Min      재발급 요청 변경에 따라 ValidateRequest.from 제거, GetResponse에 issuedAt 추가
  * ==============================================
  */
 public record RefreshTokenStoreDto() {
@@ -72,7 +73,8 @@ public record RefreshTokenStoreDto() {
         Long userId,
         String refreshToken,
         UserRoleCode userRole,
-        UserStatusCode userStatus
+        UserStatusCode userStatus,
+        Long issuedAt           // 마지막 발급(로그인·재발급) 시각, epoch millis. 이전 형식 세션이면 null
     ) {
     }
 
@@ -81,13 +83,6 @@ public record RefreshTokenStoreDto() {
         String deviceId,
         String refreshToken
     ) {
-        public static ValidateRequest from(String refreshToken, TokenDto.ReIssueRequest request){
-            return new ValidateRequest(
-                request.userUuid(),
-                request.deviceId(),
-                refreshToken
-            );
-        }
     }
 
     public record DeleteRequest (
