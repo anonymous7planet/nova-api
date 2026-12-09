@@ -49,6 +49,7 @@ dependencies {
     // --- [4. Test] ---
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.springframework.security:spring-security-test'
+    testImplementation 'org.springframework.boot:spring-boot-starter-web' // 본 코드는 compileOnly라 테스트에서 서블릿·MVC API가 필요
     testCompileOnly 'org.projectlombok:lombok'
     testAnnotationProcessor 'org.projectlombok:lombok'
 

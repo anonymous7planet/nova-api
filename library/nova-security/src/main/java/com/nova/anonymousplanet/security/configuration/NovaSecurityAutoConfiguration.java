@@ -17,7 +17,9 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import com.nova.anonymousplanet.security.interceptor.NovaAdminAccessInterceptor;
 
 import java.util.List;
 
@@ -32,6 +34,7 @@ import java.util.List;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-02-02      Jinhong Min      최초 생성
+ * 2026-12-09      Jinhong Min      관리자 API(/v1/admin/**) 권한 검사 인터셉터 등록
  * ==============================================
  */
 @Configuration
@@ -90,6 +93,16 @@ public class NovaSecurityAutoConfiguration implements WebMvcConfigurer {
     @Override
     public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
         resolvers.add(new NovaUserArgumentResolver());
+    }
+
+    /**
+     * 관리자 API 권한 검사 인터셉터 등록
+     * /v1/admin/** 경로는 ADMIN·MANAGER만 호출할 수 있다.
+     */
+    @Override
+    public void addInterceptors(InterceptorRegistry registry) {
+        registry.addInterceptor(new NovaAdminAccessInterceptor())
+                .addPathPatterns(NovaAdminAccessInterceptor.ADMIN_PATH_PATTERN);
     }
 
     /**
