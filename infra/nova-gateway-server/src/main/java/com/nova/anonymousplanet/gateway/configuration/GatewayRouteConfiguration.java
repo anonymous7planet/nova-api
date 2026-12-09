@@ -2,7 +2,6 @@ package com.nova.anonymousplanet.gateway.configuration;
 
 import com.nova.anonymousplanet.core.constant.LogContextCode;
 import com.nova.anonymousplanet.gateway.configuration.properties.NovaGatewaySecurityProperties;
-import com.nova.anonymousplanet.gateway.filter.JwtAuthenticationGatewayFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -40,19 +39,10 @@ public class GatewayRouteConfiguration {
 
     @Bean
     public RouteLocator routeLocator(RouteLocatorBuilder builder,
-//                                     JwtAuthenticationGatewayFilter jwtAuthenticationGatewayFilter,
                                      NovaGatewaySecurityProperties novaGatewaySecurityProperties // 👈 위에서 만든 클래스 주입
     ) {
-        // 필터에 적용할 설정 객체 생성
-//        JwtAuthenticationGatewayFilter.Config jwtAuthConfig = new JwtAuthenticationGatewayFilter.Config();
-        // YML에서 읽어온 제외 경로 리스트를 주입
-//        jwtAuthConfig.setNovaGatewaySecurityProperties(novaGatewaySecurityProperties);
-//        GatewayFilter jwtFilter = jwtAuthenticationGatewayFilter.apply(jwtAuthConfig);
 
         return builder.routes()
-//                .route("system-service", r -> createSystemServiceRoute(r, jwtFilter))
-//                .route("notification-service", r -> createNotificationServiceRoute(r, jwtFilter))
-//                .route("auth-service", r -> createAuthServiceRoute(r, jwtFilter))
                 .route("system-service", this::createSystemServiceRoute)
                 .route("notification-service", this::createNotificationServiceRoute)
                 .route("auth-service", this::createAuthServiceRoute)
@@ -109,7 +99,6 @@ public class GatewayRouteConfiguration {
      */
     private GatewayFilterSpec applyCommonFilters(GatewayFilterSpec f) {
         return f.stripPrefix(2)
-//                .filter(jwtFilter)
                 .addRequestHeader(LogContextCode.GATEWAY_SECRET.getHeaderKey(), gatewaySecret)
                 .addRequestHeader(LogContextCode.SERVICE_NAME.getHeaderKey(), serviceName);
     }
