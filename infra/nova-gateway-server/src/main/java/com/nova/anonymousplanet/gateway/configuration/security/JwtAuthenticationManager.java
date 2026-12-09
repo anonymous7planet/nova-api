@@ -15,6 +15,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
 import java.util.Collections;
 import java.util.Map;
@@ -25,11 +26,12 @@ import java.util.Map;
  * fileName : JwtAuthenticationManager
  * author : Jinhong Min
  * date : 2026-03-10
- * description :
+ * description : access 토큰 검증 + Redis 세션 확인으로 인증 정보(UserPrincipal)를 만든다.
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-03-10      Jinhong Min      최초 생성
+ * 2026-12-09      Jinhong Min      Redis 세션 조회를 1회로 통합, 블로킹 호출을 boundedElastic 스레드로 분리
  * ==============================================
  */
 @Slf4j
@@ -60,18 +62,14 @@ public class JwtAuthenticationManager implements ReactiveAuthenticationManager {
                     String userRole = jwtTokenProvider.getRole(token);
                     String deviceId = jwtTokenProvider.getDeviceId(token);
 
-                    // 2. Redis 유효성 검증 및 추가 정보 조회 (Reactive Flow)
-                    // Redis 조회를 Mono로 래핑하여 비동기 처리
-                    return Mono.fromCallable(() -> jwtRefreshTokenStore.validate(new RefreshTokenStoreDto.ValidateRequest(uuid, deviceId)))
-                            .flatMap(isValid -> {
-                                if (!isValid) {
-                                    return Mono.error(new NovaGatewayAuthException(GatewayErrorCode.TOKEN_INVALID));
-                                }
-
-                                // 3. Redis에서 상세 정보(userId, status) 가져오기
-                                return Mono.fromCallable(() -> jwtRefreshTokenStore.get(new RefreshTokenStoreDto.GetRequest(uuid, deviceId))
-                                        .orElseThrow(() -> new NovaGatewayAuthException(GatewayErrorCode.USER_NOT_FOUND)));
-                            })
+                    // 3. Redis 세션 조회 (세션 확인 + userId·회원 상태 조회를 한 번에)
+                    //    RedisTemplate은 블로킹 방식이므로 이벤트 루프가 아닌 별도 스레드에서 실행한다.
+                    return Mono.fromCallable(() -> jwtRefreshTokenStore.get(new RefreshTokenStoreDto.GetRequest(uuid, deviceId)))
+                            .subscribeOn(Schedulers.boundedElastic())
+                            .flatMap(session -> session
+                                    .map(Mono::just)
+                                    // 세션 없음 = 로그아웃·정지·권한 변경 등으로 세션이 지워진 상태
+                                    .orElseGet(() -> Mono.error(new NovaGatewayAuthException(GatewayErrorCode.TOKEN_INVALID, "리프레시 토큰 세션 없음"))))
                             .map(redisStore -> {
                                 // 4. 모든 정보가 취합된 최종 UserPrincipal 생성
                                 UserPrincipal principal = new UserPrincipal(
@@ -92,7 +90,7 @@ public class JwtAuthenticationManager implements ReactiveAuthenticationManager {
                             })
                             .onErrorResume(e -> {
                                 if (e instanceof NovaGatewayAuthException) return Mono.error(e);
-                                log.error(">>>> [AuthManager] Unexpected Error: {}", e.getMessage());
+                                log.error(">>>> [AuthManager] 인증 처리 중 오류", e);
                                 return Mono.error(new NovaGatewayAuthException(GatewayErrorCode.UNAUTHORIZED));
                             });
                 });

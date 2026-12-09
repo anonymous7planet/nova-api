@@ -18,45 +18,39 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 
+/**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.gateway.service.jwt
+ * fileName : JwtTokenProvider
+ * description : access 토큰을 검증하고 클레임(uuid, role, deviceId)을 꺼낸다.
+ *
+ * gateway는 토큰을 만들지 않고 검증만 하므로 다음 설정은 필요 없다.
+ * - 토큰 유효 시간: 만료 시각(exp)이 토큰 안에 들어 있어 검증할 때 자동으로 확인된다.
+ * - refresh 토큰 시크릿: refresh 토큰은 auth 서비스(재발급)에서만 검증한다.
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-12-09      Jinhong Min      사용하지 않는 유효 시간·refresh 시크릿 설정 제거
+ * ==============================================
+ */
 @Slf4j
 @Component
 public class JwtTokenProvider {
 
-    private final long accessTokenExpireMillis;
-    private final long refreshTokenExpireMillis;
     private final SecretKey accessSecretKey;
-    private final SecretKey refreshSecretKey;
 
-    public JwtTokenProvider(
-        @Value("${nova.auth.jwt.access-token.secret}") String accessSecretKey,
-        @Value("${nova.auth.jwt.refresh-token.secret}") String refreshSecretKey,
-        @Value("${nova.auth.jwt.access-token.expiration}") long accessTokenExpireMillis,
-        @Value("${nova.auth.jwt.refresh-token.expiration}") long refreshTokenExpireMillis
-    ) {
-        this.accessTokenExpireMillis = accessTokenExpireMillis;
-        this.refreshTokenExpireMillis = refreshTokenExpireMillis;
+    public JwtTokenProvider(@Value("${nova.auth.jwt.access-token.secret}") String accessSecretKey) {
         this.accessSecretKey = Keys.hmacShaKeyFor(accessSecretKey.getBytes(StandardCharsets.UTF_8));
-        this.refreshSecretKey = Keys.hmacShaKeyFor(refreshSecretKey.getBytes(StandardCharsets.UTF_8));
     }
 
     /**
-     * AccessToken의 유효성을 검증합니다.
+     * AccessToken의 유효성(서명·형식·만료)을 검증합니다.
+     * @return 정상이면 null, 실패하면 code·message가 담긴 Map
      */
     public Map<String, String> validateAccessToken(String token) {
-        return validateToken(token, accessSecretKey);
-    }
-
-    /**
-     * RefreshToken의 유효성을 검증합니다.
-     */
-    public Map<String, String> validateRefreshToken(String token) {
-        return validateToken(token, refreshSecretKey);
-    }
-
-    private Map<String, String> validateToken(String token, SecretKey key) {
         Map<String, String> errorMap = new HashMap<>();
         try {
-            Jwts.parser().verifyWith(key).build().parseSignedClaims(token);
+            Jwts.parser().verifyWith(accessSecretKey).build().parseSignedClaims(token);
             return null;
         } catch (io.jsonwebtoken.security.SecurityException | MalformedJwtException e) {
             log.error("잘못된 JWT 서명입니다.");
@@ -79,34 +73,29 @@ public class JwtTokenProvider {
     }
 
     public String getUserUuid(String token){
-        Claims claims = parseClaims(token, accessSecretKey);
-        return Objects.requireNonNull(claims).getSubject();
+        return Objects.requireNonNull(parseClaims(token)).getSubject();
     }
 
     public String getRole(String token) {
-        Claims claims = parseClaims(token, accessSecretKey);
-        return Objects.requireNonNull(claims).get("role", String.class);
+        return Objects.requireNonNull(parseClaims(token)).get("role", String.class);
     }
 
     public String getDeviceId(String token) {
-        Claims claims = parseClaims(token, accessSecretKey);
-        return Objects.requireNonNull(claims).get("deviceId", String.class);
+        return Objects.requireNonNull(parseClaims(token)).get("deviceId", String.class);
     }
 
-
-
     /**
-     * JWT 토큰에서 Claims를 파싱하여 반환합니다.
+     * JWT 토큰에서 Claims를 파싱하여 반환합니다. 실패하면 null (토큰 값은 로그에 남기지 않는다)
      */
-    private Claims parseClaims(String token, SecretKey key) {
+    private Claims parseClaims(String token) {
         try {
             return Jwts.parser()
-                .verifyWith(key)
+                .verifyWith(accessSecretKey)
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
         } catch (JwtException | IllegalArgumentException e) {
-            log.error("Failed to parse");
+            log.error("JWT 클레임 파싱 실패: {}", e.getClass().getSimpleName());
             return null;
         }
     }

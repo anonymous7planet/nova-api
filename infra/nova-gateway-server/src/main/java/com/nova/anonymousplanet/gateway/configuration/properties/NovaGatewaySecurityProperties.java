@@ -18,7 +18,7 @@ import java.util.stream.Stream;
  * description :
  * JWT 인증 검증을 제외할 API 경로 목록입니다.
  * AntPathMatcher 패턴을 지원하며(예: /v1/code/**),
- * 이 목록에 포함된 경로는 JwtAuthenticationGatewayFilter에서 인증 로직을 건너뜁니다.
+ * 이 목록에 포함된 경로는 SecurityConfiguration(JwtAuthenticationManager)에서 인증 로직을 건너뜁니다.
  * Project Nova: 게이트웨이 전용 보안 설정 속성 (Record)
  * @param freePaths YAML에서 주입받는 유동 경로 (nova.security.free-paths)
  * ==============================================
