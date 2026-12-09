@@ -13,10 +13,6 @@ allprojects {
     }
 }
 
-ext {
-    commonsLangVersion = "3.14.0"
-}
-
 subprojects {
     apply plugin: 'java' // library 간 의존성 최적화를 위해 java-library 권장
     apply plugin: 'io.spring.dependency-management' // ✅ root프로젝트에서만 적용하기 때문에 선언 필요
@@ -51,11 +47,6 @@ subprojects {
         // [Test] 공통 테스트 라이브러리
         testImplementation 'org.junit.jupiter:junit-jupiter'
         testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
-
-        constraints {
-            implementation "org.springframework:spring-webmvc:6.1.15"
-            implementation "org.apache.commons:commons-lang3:${commonsLangVersion}"
-        }
     }
 
     // JUnit 5(Jupiter) 실행: 설정이 없으면 Gradle이 JUnit 5 테스트를 찾지 못해 0건 실행됨
@@ -85,8 +76,8 @@ subprojects {
 //    }
 
 
-    // library 계열은 공통 설정 제외
-    if (!project.path.startsWith(":library")) {
+    // Spring Boot 앱(infra·services 하위 모듈)에만 공통 의존성 적용 (library와 묶음 폴더 자체는 제외)
+    if (project.path.startsWith(":infra:") || project.path.startsWith(":services:")) {
         apply from: "${rootDir}/common-dependencies.gradle"
     }
 
@@ -94,12 +85,12 @@ subprojects {
 
 // === 개별 서비스별 Spring Boot 플러그인 적용 ===
 // Infra Modules 공통
-configure(subprojects.findAll { it.path.startsWith(':infra') }) {
+configure(subprojects.findAll { it.path.startsWith(':infra:') }) {   // ':infra' 묶음 폴더 자체는 제외
     apply plugin: 'org.springframework.boot'
 }
 
 // Service Modules 공통
-configure(subprojects.findAll { it.path.startsWith(':services') }) {
+configure(subprojects.findAll { it.path.startsWith(':services:') }) {   // ':services' 묶음 폴더 자체는 제외
     apply plugin: 'org.springframework.boot'
 }
 

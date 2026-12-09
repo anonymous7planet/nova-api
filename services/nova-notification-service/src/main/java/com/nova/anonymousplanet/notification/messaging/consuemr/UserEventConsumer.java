@@ -37,7 +37,7 @@ public class UserEventConsumer {
      * [회원가입 완료] 이벤트 리스너
      */
     @KafkaListener(
-            topics = "#{T(com.nova.messaging.topic.UserTopic).REGISTERED.getTopic()}",
+            topics = "#{T(com.nova.anonymousplanet.messaging.topic.UserTopic).REGISTERED.getTopic()}",
             groupId = "${spring.kafka.consumer.group-id}"
     )
     public void onUserRegistered(NovaEvent<UserEvent.Registered> event) {
@@ -61,7 +61,7 @@ public class UserEventConsumer {
      * 새로운 이벤트가 추가되어도 파일 하나에서 관리 가능!
      */
     @KafkaListener(
-            topics = "#{T(com.nova.messaging.topic.UserTopic).PROFILE_UPDATED.getTopic()}",
+            topics = "#{T(com.nova.anonymousplanet.messaging.topic.UserTopic).PROFILE_UPDATED.getTopic()}",
             groupId = "${spring.kafka.consumer.group-id}"
     )
     public void onUserProfileUpdated(NovaEvent<UserEvent.Updated> event) {

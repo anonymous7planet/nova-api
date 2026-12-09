@@ -18,13 +18,15 @@ dependencies {
 
     // 3. Validation (Controller 파라미터 검증용)
     implementation 'org.springframework.boot:spring-boot-starter-validation'
+    // 비동기 예외 처리(AsyncUncaughtExceptionHandler)·AOP
+    implementation 'org.springframework.boot:spring-boot-starter-aop'
 
     // 4. 자동 설정 인프라
     implementation 'org.springframework.boot:spring-boot-autoconfigure'
     annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
 
     // 3. Swagger UI (SpringDoc 2.8.5)
-    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.4'
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.5'
 
 
     // 5. Test (MockMvc 기반 예외 핸들러 테스트)
