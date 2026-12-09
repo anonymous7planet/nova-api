@@ -46,3 +46,5 @@ Thumbs.db
 /docker/data
 /data
 /env/.env.docker
+# 로컬 인프라 비밀 값 (docker/local/.env.example을 복사해서 사용)
+/docker/local/.env

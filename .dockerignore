@@ -7,3 +7,9 @@ out/
 *.iml
 docker-compose.yml
 .env
+
+# 빌드 컨텍스트에서 제외: 로컬 데이터·비밀 값·Docker 설정 (이미지에는 build/libs의 jar만 필요)
+data/
+docker/
+env/
+**/.env
