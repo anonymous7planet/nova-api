@@ -11,6 +11,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
+
 /**
  * projectName : nova-api
  * packageName : com.nova.anonymousplanet.auth.application.service
@@ -26,6 +28,7 @@ import org.springframework.stereotype.Service;
  * ----------------------------------------------
  * 2025-05-16      Jinhong Min      최초 생성
  * 2026-12-08      Jinhong Min      재발급 시 Redis 세션이 없으면 401 처리, 세션 무효화 규칙 문서화
+ * 2026-12-09      Jinhong Min      만료 시간을 Duration으로 변경, Redis TTL과 응답 유효 시간을 초 단위로 수정
  * ==============================================
  *
  * [세션 무효화 규칙]
@@ -43,11 +46,12 @@ public class TokenService {
     private final JwtTokenProvider tokenProvider;
     private final JwtRefreshTokenStore tokenStore;
 
+    // 설정값이 숫자만 있으면 밀리초로 해석된다. (예: 900000 = 15분)
     @Value("${nova.auth.jwt.access-token.expiration}")
-    private long accessTokenExpireMillis;
+    private Duration accessTokenExpiration;
 
     @Value("${nova.auth.jwt.refresh-token.expiration}")
-    private long refreshTokenExpireMillis;
+    private Duration refreshTokenExpiration;
 
 
     public TokenDto.IssueResponse Issue(TokenDto.IssueRequest request) {
@@ -100,7 +104,9 @@ public class TokenService {
         String accessToken = tokenProvider.createAccessToken(request);
         String refreshToken = tokenProvider.createRefreshToken(request);
         // refreshToken저장
-        tokenStore.store(RefreshTokenStoreDto.StoreRequest.from(request,refreshToken, refreshTokenExpireMillis));
-        return new TokenDto.IssueResponse(accessToken, "Bearer", accessTokenExpireMillis, refreshToken, refreshTokenExpireMillis);
+        // Redis TTL과 응답의 유효 시간은 모두 초 단위
+        long refreshTokenExpiresInSeconds = refreshTokenExpiration.toSeconds();
+        tokenStore.store(RefreshTokenStoreDto.StoreRequest.from(request, refreshToken, refreshTokenExpiresInSeconds));
+        return new TokenDto.IssueResponse(accessToken, "Bearer", accessTokenExpiration.toSeconds(), refreshToken, refreshTokenExpiresInSeconds);
     }
 }

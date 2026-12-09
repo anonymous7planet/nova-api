@@ -6,6 +6,9 @@ import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import io.jsonwebtoken.Claims;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.convert.ApplicationConversionService;
+
+import java.time.Duration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -21,9 +24,10 @@ class JwtTokenProviderTest {
     // HS256은 32바이트 이상의 키가 필요하다. (테스트 전용 값)
     private static final String ACCESS_SECRET = "test-access-secret-key-0123456789-abcdef";
     private static final String REFRESH_SECRET = "test-refresh-secret-key-0123456789-abcdef";
-    private static final long EXPIRATION = 60L;
+    private static final Duration ACCESS_EXPIRATION = Duration.ofMinutes(15);
+    private static final Duration REFRESH_EXPIRATION = Duration.ofDays(14);
 
-    private final JwtTokenProvider provider = new JwtTokenProvider(ACCESS_SECRET, REFRESH_SECRET, EXPIRATION, EXPIRATION);
+    private final JwtTokenProvider provider = new JwtTokenProvider(ACCESS_SECRET, REFRESH_SECRET, ACCESS_EXPIRATION, REFRESH_EXPIRATION);
 
     private static TokenDto.IssueRequest issueRequest() {
         return new TokenDto.IssueRequest(10L, "user-uuid-1", "device-1", UserRoleCode.USER, UserStatusCode.NORMAL);
@@ -81,5 +85,33 @@ class JwtTokenProviderTest {
 
         assertFalse(provider.validateRefreshToken(tampered));
         assertThrows(RuntimeException.class, () -> provider.getRefreshTokenClaims(tampered));
+    }
+
+    @Test
+    @DisplayName("access 토큰은 발급 시각부터 설정한 시간(15분) 뒤에 만료된다")
+    void accessTokenExpiration() {
+        Claims claims = provider.getAccessTokenClaims(provider.createAccessToken(issueRequest()));
+
+        long seconds = (claims.getExpiration().getTime() - claims.getIssuedAt().getTime()) / 1000;
+        assertEquals(ACCESS_EXPIRATION.toSeconds(), seconds);
+    }
+
+    @Test
+    @DisplayName("refresh 토큰은 발급 시각부터 설정한 시간(14일) 뒤에 만료된다")
+    void refreshTokenExpiration() {
+        Claims claims = provider.getRefreshTokenClaims(provider.createRefreshToken(issueRequest()));
+
+        long seconds = (claims.getExpiration().getTime() - claims.getIssuedAt().getTime()) / 1000;
+        assertEquals(REFRESH_EXPIRATION.toSeconds(), seconds);
+    }
+
+    @Test
+    @DisplayName("숫자만 있는 설정값은 밀리초로 해석된다 (설정 저장소의 900000 = 15분, 1209600000 = 14일)")
+    void numericConfigIsMilliseconds() {
+        ApplicationConversionService conversion = (ApplicationConversionService) ApplicationConversionService.getSharedInstance();
+
+        assertEquals(Duration.ofMinutes(15), conversion.convert("900000", Duration.class));
+        assertEquals(Duration.ofDays(14), conversion.convert("1209600000", Duration.class));
+        assertEquals(Duration.ofMinutes(15), conversion.convert("15m", Duration.class));
     }
 }

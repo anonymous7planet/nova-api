@@ -19,6 +19,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.time.Duration;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -39,7 +40,10 @@ class TokenServiceTest {
     private static final String USER_UUID = "user-uuid-1";
     private static final String DEVICE_ID = "device-1";
     private static final String OLD_REFRESH_TOKEN = "old-refresh-token";
-    private static final long ACCESS_EXPIRE = 1_800L;
+    // 설정과 같은 값: access 15분, refresh 14일 → 응답·Redis TTL은 초 단위
+    private static final Duration ACCESS_EXPIRATION = Duration.ofMinutes(15);
+    private static final Duration REFRESH_EXPIRATION = Duration.ofDays(14);
+    private static final long ACCESS_EXPIRE = 900L;
     private static final long REFRESH_EXPIRE = 1_209_600L;
 
     @Mock
@@ -53,8 +57,8 @@ class TokenServiceTest {
 
     @BeforeEach
     void setUp() {
-        ReflectionTestUtils.setField(tokenService, "accessTokenExpireMillis", ACCESS_EXPIRE);
-        ReflectionTestUtils.setField(tokenService, "refreshTokenExpireMillis", REFRESH_EXPIRE);
+        ReflectionTestUtils.setField(tokenService, "accessTokenExpiration", ACCESS_EXPIRATION);
+        ReflectionTestUtils.setField(tokenService, "refreshTokenExpiration", REFRESH_EXPIRATION);
     }
 
     private static TokenDto.ReIssueRequest reIssueRequest() {
@@ -112,7 +116,7 @@ class TokenServiceTest {
         }
 
         @Test
-        @DisplayName("정상이면 Redis 세션의 userId·권한·상태로 새 토큰을 만들고 새 refresh 토큰을 저장한다")
+        @DisplayName("정상이면 Redis 세션의 userId·권한·상태로 새 토큰을 만들고 새 refresh 토큰을 저장한다 (유효 시간은 초 단위)")
         void success() {
             when(tokenProvider.validateRefreshToken(OLD_REFRESH_TOKEN)).thenReturn(true);
             when(tokenStore.validate(any())).thenReturn(true);

@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Date;
 
 
@@ -31,24 +32,26 @@ import java.util.Date;
  * ----------------------------------------------
  * 2025-04-21         Jinhong Min         최초 생성
  * 2026-12-08      Jinhong Min      refresh 토큰 서명 키를 refresh 키로 수정, 파싱 실패 로그에서 토큰 원문 제거
+ * 2026-12-09      Jinhong Min      만료 시간을 Duration으로 변경 (밀리초 설정값을 초로 보고 1000배 길어지던 문제 수정)
  * ==============================================
  */
 @Slf4j
 @Component
 public class JwtTokenProvider {
-    private final long accessTokenExpireMillis;
-    private final long refreshTokenExpireMillis;
+    // 설정값이 숫자만 있으면 밀리초로 해석된다. (예: 900000 = 15분, "15m"/"14d" 형식도 가능)
+    private final Duration accessTokenExpiration;
+    private final Duration refreshTokenExpiration;
     private final SecretKey accessSecretKey;
     private final SecretKey refreshSecretKey;
 
     public JwtTokenProvider(
             @Value("${nova.auth.jwt.access-token.secret}") String accessSecretKey,
             @Value("${nova.auth.jwt.refresh-token.secret}") String refreshSecretKey,
-            @Value("${nova.auth.jwt.access-token.expiration}") long accessTokenExpireMillis,
-            @Value("${nova.auth.jwt.refresh-token.expiration}") long refreshTokenExpireMillis
+            @Value("${nova.auth.jwt.access-token.expiration}") Duration accessTokenExpiration,
+            @Value("${nova.auth.jwt.refresh-token.expiration}") Duration refreshTokenExpiration
     ) {
-        this.accessTokenExpireMillis = accessTokenExpireMillis;
-        this.refreshTokenExpireMillis = refreshTokenExpireMillis;
+        this.accessTokenExpiration = accessTokenExpiration;
+        this.refreshTokenExpiration = refreshTokenExpiration;
         this.accessSecretKey = Keys.hmacShaKeyFor(accessSecretKey.getBytes(StandardCharsets.UTF_8));
         this.refreshSecretKey = Keys.hmacShaKeyFor(refreshSecretKey.getBytes(StandardCharsets.UTF_8));
     }
@@ -59,7 +62,7 @@ public class JwtTokenProvider {
      */
     public String createAccessToken(TokenDto.IssueRequest reqDto) {
         Date now = new Date();
-        Date expiry = new Date(now.getTime() + accessTokenExpireMillis * 1000);
+        Date expiry = new Date(now.getTime() + accessTokenExpiration.toMillis());
 
         return Jwts.builder()
                 .subject(reqDto.userUuid())
@@ -78,7 +81,7 @@ public class JwtTokenProvider {
      */
     public String createRefreshToken(TokenDto.IssueRequest reqDto) {
         Date now = new Date();
-        Date expiry = new Date(now.getTime() + refreshTokenExpireMillis * 1000);
+        Date expiry = new Date(now.getTime() + refreshTokenExpiration.toMillis());
 
         return Jwts.builder()
                 .subject(reqDto.userUuid())
