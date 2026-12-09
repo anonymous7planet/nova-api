@@ -1,56 +1,33 @@
-plugins {
-    id 'java-library'
-}
-
-java {
-    toolchain {
-        // 빌드, 테스트, 실행에 사용할 Java 버전을 21로 강제합니다.
-        languageVersion = JavaLanguageVersion.of(21)
-    }
-}
-
+// nova-security: 하위 서비스 보안 (게이트웨이 시크릿 검증, UserContext, 관리자 권한, XSS, Feign 헤더 전파)
 dependencies {
-
-    // --- [1. Core Framework] ---
-    implementation project(':library:nova-core') // 내부 참조로 캡슐화
+    implementation project(':library:nova-core')
     implementation project(':library:nova-logging')
+
+    // 서비스가 SecurityFilterChain·PasswordEncoder 등을 직접 사용한다
     api 'org.springframework.boot:spring-boot-starter-security'
-    api 'org.springframework.cloud:spring-cloud-starter-openfeign' // 각 서비스에서 Feign을 사용 중일 때만 이 인터셉터가 활성화되도록 설계
+    // Feign 호출에 사용자 헤더를 전파하는 인터셉터 (NovaFeignInterceptor)
+    api 'org.springframework.cloud:spring-cloud-starter-openfeign'
 
-
-    // 서블릿 API 및 Jackson 활용을 위해 최소한의 의존성 유지
+    // 서블릿 API (실행 환경은 각 서비스가 제공)
     compileOnly 'org.springframework.boot:spring-boot-starter-web'
-    implementation 'com.fasterxml.jackson.core:jackson-databind'  // Jackson 설정을 위한 기본 의존성 (Spring Boot 환경이라면 포함되어 있겠지만 명시적 선언)
 
-    // --- [2. Security & Utilities] ---
-    // HTML 이스케이프 및 텍스트 처리
-    implementation('org.apache.commons:commons-text:1.11.0') {
+    // XSS 방어: HTML 이스케이프·정제
+    implementation(libs.commons.text) {
         exclude group: 'org.apache.commons', module: 'commons-lang3'
     }
-    // 2. 취약점 방어를 위한 버전 강제 고정 (전이 의존성 포함 제어)
+    implementation libs.jsoup
     constraints {
-        // 'implementation' 구성에 대해 제약을 겁니다.
-        implementation('org.apache.commons:commons-lang3') {
+        implementation(libs.commons.lang3) {
             version {
-                strictly '3.17.0' // 취약점이 해결된 버전으로 강제 고정
+                strictly libs.versions.commons.lang3.get()
             }
             because 'GHSA-j288-q9x7-2f5v: 무한 재귀 호출을 통한 DoS 공격 방어'
         }
     }
 
-    // HTML Sanitize (XSS 방지용)
-    implementation 'org.jsoup:jsoup:1.18.1' // 2026년 기준 안정 버전
-
-    // --- [3. Annotation Processors] ---
-    compileOnly 'org.projectlombok:lombok'
-    annotationProcessor 'org.projectlombok:lombok'
     annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
 
-    // --- [4. Test] ---
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.springframework.security:spring-security-test'
     testImplementation 'org.springframework.boot:spring-boot-starter-web' // 본 코드는 compileOnly라 테스트에서 서블릿·MVC API가 필요
-    testCompileOnly 'org.projectlombok:lombok'
-    testAnnotationProcessor 'org.projectlombok:lombok'
-
 }

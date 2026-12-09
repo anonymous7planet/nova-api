@@ -1,11 +1,20 @@
+// =====================================================================
+// nova-api 루트 빌드 설정
+//
+// 모듈 종류별로 공통 설정을 한 번만 적용한다. 각 모듈 build.gradle에는 그 모듈에만 필요한 의존성만 둔다.
+//   - library/*  : 공유 jar (java-library). api = 사용하는 모듈에도 노출, implementation = 내부에서만 사용
+//   - infra/*    : Spring Boot 앱 (config, discovery, gateway)
+//   - services/* : Spring Boot 앱 (비즈니스 서비스). 공통 라이브러리와 Spring Cloud 클라이언트를 함께 적용
+// 외부 라이브러리 버전은 gradle/libs.versions.toml(버전 카탈로그)에서 관리한다.
+// =====================================================================
 plugins {
-    id 'java'
-    id 'org.springframework.boot' version '3.4.4' apply false // apply false는 플러그인을 로드만 하고 적용하지는 않음
-    id 'io.spring.dependency-management' version '1.1.7' apply false
+    // 플러그인을 로드만 하고, 실제 적용은 아래에서 모듈 종류별로 한다
+    alias(libs.plugins.spring.boot) apply false
+    alias(libs.plugins.spring.dependency.management) apply false
 }
 
 allprojects {
-    group = 'com.nova.anonymousplanet' // ✅ 네이밍 일관성 유지
+    group = 'com.nova.anonymousplanet'
     version = '1.0.0'
 
     repositories {
@@ -13,97 +22,94 @@ allprojects {
     }
 }
 
-subprojects {
-    apply plugin: 'java' // library 간 의존성 최적화를 위해 java-library 권장
-    apply plugin: 'io.spring.dependency-management' // ✅ root프로젝트에서만 적용하기 때문에 선언 필요
+// ':infra', ':services', ':library' 같은 묶음 폴더 자체는 제외하고 실제 모듈만 고른다
+def libraryModules = subprojects.findAll { it.path.startsWith(':library:') }
+def infraModules = subprojects.findAll { it.path.startsWith(':infra:') }
+def serviceModules = subprojects.findAll { it.path.startsWith(':services:') }
+def bootModules = infraModules + serviceModules
 
-    // Java 21 설정 적용
+// === [모든 모듈] Java 21, BOM, Lombok, 테스트 ===
+configure(libraryModules + bootModules) {
+    apply plugin: 'java'
+    apply plugin: 'io.spring.dependency-management'
+
     java {
         toolchain {
             languageVersion = JavaLanguageVersion.of(21)
         }
     }
 
+    // 버전 없이 적은 Spring 계열 의존성의 버전을 결정하는 BOM
     dependencyManagement {
         imports {
-            mavenBom "org.springframework.boot:spring-boot-dependencies:3.4.4"
-            mavenBom "org.springframework.cloud:spring-cloud-dependencies:2024.0.1"
-        }
-    }
-
-    configurations {
-        compileOnly {
-            extendsFrom annotationProcessor
+            mavenBom "org.springframework.boot:spring-boot-dependencies:${libs.versions.spring.boot.get()}"
+            mavenBom "org.springframework.cloud:spring-cloud-dependencies:${libs.versions.spring.cloud.get()}"
         }
     }
 
     dependencies {
-        // [Lombok] 전 모듈 공통
         compileOnly 'org.projectlombok:lombok'
         annotationProcessor 'org.projectlombok:lombok'
         testCompileOnly 'org.projectlombok:lombok'
         testAnnotationProcessor 'org.projectlombok:lombok'
 
-        // [Test] 공통 테스트 라이브러리
         testImplementation 'org.junit.jupiter:junit-jupiter'
         testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     }
 
-    // JUnit 5(Jupiter) 실행: 설정이 없으면 Gradle이 JUnit 5 테스트를 찾지 못해 0건 실행됨
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+        // 생성자·메서드 파라미터 이름 보존 (Record 역직렬화, @PathVariable 등)
+        options.compilerArgs << '-parameters'
+    }
+
+    // JUnit 5(Jupiter) 실행: 설정이 없으면 Gradle이 테스트를 찾지 못해 0건 실행됨
     tasks.withType(Test).configureEach {
         useJUnitPlatform()
     }
+}
 
-    tasks.withType(JavaCompile).configureEach {
-        options.encoding = 'UTF-8'
+// === [library] 공유 jar ===
+configure(libraryModules) {
+    apply plugin: 'java-library'
+}
+
+// === [infra·services] Spring Boot 앱 ===
+configure(bootModules) {
+    apply plugin: 'org.springframework.boot'
+
+    // 실행용 bootJar만 만들고 plain jar는 만들지 않는다 (Dockerfile이 build/libs/*.jar를 복사)
+    jar {
+        enabled = false
     }
 
-//    afterEvaluate { project ->
-//        if (project.path.startsWith(':infra')) {
-//            apply from: "${rootDir}/common-infra.gradle"
-//        }
-//        else if (project.path.startsWith(':services')) {
-//            apply from: "${rootDir}/common-service.gradle"
-//        }
-//
-//        // library 모듈은 bootJar 비활성화 유지
-//        if (project.path.startsWith(':library')) {
-//            if (project.plugins.hasPlugin('org.springframework.boot')) {
-//                bootJar { enabled = false }
-//                jar { enabled = true }
-//            }
-//        }
-//    }
+    dependencies {
+        // 헬스체크·메트릭 (/nova/management)
+        implementation 'org.springframework.boot:spring-boot-starter-actuator'
 
-
-    // Spring Boot 앱(infra·services 하위 모듈)에만 공통 의존성 적용 (library와 묶음 폴더 자체는 제외)
-    if (project.path.startsWith(":infra:") || project.path.startsWith(":services:")) {
-        apply from: "${rootDir}/common-dependencies.gradle"
+        testImplementation 'org.springframework.boot:spring-boot-starter-test'
     }
-
 }
 
-// === 개별 서비스별 Spring Boot 플러그인 적용 ===
-// Infra Modules 공통
-configure(subprojects.findAll { it.path.startsWith(':infra:') }) {   // ':infra' 묶음 폴더 자체는 제외
-    apply plugin: 'org.springframework.boot'
-}
+// === [services] 비즈니스 서비스 공통 ===
+configure(serviceModules) {
+    dependencies {
+        // 공통 라이브러리 (web: MVC·검증·Swagger, security: 게이트웨이 시크릿·UserContext·Feign 헤더 전파,
+        //               persistence: JPA·QueryDSL·암호화, messaging: Kafka, client: Feign 기본 설정)
+        implementation project(':library:nova-core')
+        implementation project(':library:nova-web')
+        implementation project(':library:nova-security')
+        implementation project(':library:nova-persistence')
+        implementation project(':library:nova-messaging')
+        implementation project(':library:nova-logging')
+        implementation project(':library:nova-client')
 
-// Service Modules 공통
-configure(subprojects.findAll { it.path.startsWith(':services:') }) {   // ':services' 묶음 폴더 자체는 제외
-    apply plugin: 'org.springframework.boot'
-}
+        // Spring Cloud: 설정 서버, 서비스 디스커버리, 설정 갱신 전파(Bus)
+        implementation 'org.springframework.cloud:spring-cloud-starter-config'
+        implementation 'org.springframework.cloud:spring-cloud-starter-netflix-eureka-client'
+        implementation 'org.springframework.cloud:spring-cloud-starter-bus-kafka'
 
-// ✅ Spring Boot가 필요한 모듈에서 개별 적용 (예: discovery-server, gateway 등)
-project(':infra:nova-config-server') {
-}
-project(':infra:nova-gateway-server') {
-}
-project(':infra:nova-gateway-server') {
-}
-project(':services:nova-system-service') {
-}
-project(':services:nova-notification-service') {
-}
-project(':services:nova-auth-service') {
+        // Redis (캐시: spring.cache.type=redis)
+        implementation 'org.springframework.boot:spring-boot-starter-data-redis'
+    }
 }

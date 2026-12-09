@@ -1,4 +1,4 @@
-package com.nova.anonymousplanet.core.configuration.feign;
+package com.nova.anonymousplanet.client.configuration;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.nova.anonymousplanet.core.constant.DisplayTypeCode;
@@ -19,7 +19,7 @@ import java.util.Arrays;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.core.configuration.feign
+ * packageName : com.nova.anonymousplanet.client.configuration
  * fileName : NovaErrorDecoder
  * author : Jinhong Min
  * date : 2026-03-15

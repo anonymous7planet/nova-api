@@ -1,55 +1,8 @@
-jar {
-    enabled = false
-}
-
-
+// nova-auth-service: 회원가입·로그인·토큰 발급/재발급·세션(Redis) 관리
+// 공통 라이브러리·Spring Cloud·Redis는 루트 build.gradle에서 모든 서비스에 적용된다.
 dependencies {
-    // SpringBootWeb
-    implementation 'org.springframework.boot:spring-boot-starter-web'
-
-    // Spring Cloud Config Client
-    implementation 'org.springframework.cloud:spring-cloud-starter-config'
-
-    // Spring Cloud Eureka Client
-    implementation 'org.springframework.cloud:spring-cloud-starter-netflix-eureka-client'
-
-    // Spring Cloud Starter Bus Kafka
-    // Kafak로 bus-refresh 메세지를 전송하여 Config Client들에게 모두 변경된 설정 정보가 적용될 수 있도록 한다.
-    implementation 'org.springframework.cloud:spring-cloud-starter-bus-kafka'
-
-    // redis
-    implementation "org.springframework.boot:spring-boot-starter-data-redis"
-
-    // JWT (jjwt API + impl + jackson)
-    implementation 'io.jsonwebtoken:jjwt-api:0.12.6'
-    runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.12.6'
-    runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.12.6'
-
-    // PasswordEncoder용 BCrypt
-
-
-    // swagger
-    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.5'
-
-
-    // nova-core
-    implementation project(path : ':library:nova-core', configuration : 'default')
-
-    // nova-persistence
-    implementation project(path : ':library:nova-persistence', configuration : 'default')
-
-    // nova-logging
-    implementation project(path : ':library:nova-logging', configuration : 'default')
-
-    // nova-messaging
-    implementation project(path : ':library:nova-messaging', configuration : 'default')
-
-    // nova-security
-    implementation project(path : ':library:nova-security', configuration : 'default')
-
-    // nova-web
-    implementation project(path : ':library:nova-web', configuration : 'default')
-
-    // nova-client
-    implementation project(path : ':library:nova-client', configuration : 'default')
+    // JWT 발급
+    implementation libs.jjwt.api
+    runtimeOnly libs.jjwt.impl
+    runtimeOnly libs.jjwt.jackson
 }

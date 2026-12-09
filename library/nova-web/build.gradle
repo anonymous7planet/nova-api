@@ -1,39 +1,17 @@
-plugins {
-    id 'java-library'
-}
-
-java {
-    toolchain {
-        // 빌드, 테스트, 실행에 사용할 Java 버전을 21로 강제합니다.
-        languageVersion = JavaLanguageVersion.of(21)
-    }
-}
-
+// nova-web: 서블릿(MVC) 서비스 공통 웹 설정 — 예외 핸들러, Locale, 비동기, Swagger
 dependencies {
-    // 1. 핵심 토대 의존성
     implementation project(':library:nova-core')
 
-    // 2. Web MVC & Servlet (NovaLocaleResolver 등을 위해 필요)
-    implementation 'org.springframework.boot:spring-boot-starter-web'
+    // 서비스는 MVC·요청 검증·Swagger를 이 모듈을 통해 사용한다
+    api 'org.springframework.boot:spring-boot-starter-web'
+    api 'org.springframework.boot:spring-boot-starter-validation'
+    api libs.springdoc.webmvc.ui
 
-    // 3. Validation (Controller 파라미터 검증용)
-    implementation 'org.springframework.boot:spring-boot-starter-validation'
     // 비동기 예외 처리(AsyncUncaughtExceptionHandler)·AOP
     implementation 'org.springframework.boot:spring-boot-starter-aop'
 
-    // 4. 자동 설정 인프라
-    implementation 'org.springframework.boot:spring-boot-autoconfigure'
     annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
 
-    // 3. Swagger UI (SpringDoc 2.8.5)
-    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.5'
-
-
-    // 5. Test (MockMvc 기반 예외 핸들러 테스트)
+    // 테스트 (MockMvc 기반 예외 핸들러 테스트)
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
-
-    // 4. Annotation Processors
-    annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
-    compileOnly 'org.projectlombok:lombok'
-    annotationProcessor 'org.projectlombok:lombok'
 }
