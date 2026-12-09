@@ -7,8 +7,9 @@ import com.nova.anonymousplanet.auth.entity.UserPrivacyEntity;
 import com.nova.anonymousplanet.auth.entity.UserProfileEntity;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.exception.auth.LoginFailedException;
+import com.nova.anonymousplanet.auth.exception.user.DuplicateEmailException;
 import com.nova.anonymousplanet.auth.messaging.producer.UserEventProducer;
-import com.nova.anonymousplanet.auth.provider.crypto.EncryptionProvider;
+import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
 import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.core.constant.GenderCode;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
@@ -24,6 +25,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.Optional;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -158,5 +160,22 @@ class UserAuthServiceTest {
         assertThrows(LoginFailedException.class, () -> userAuthService.login(request()));
         verify(tokenService, never()).Issue(any());
         verify(user, never()).updateLastLogin();
+    }
+
+    @Test
+    @DisplayName("이메일 중복 검사는 저장된 email_hash와 같은 해시로 조회하고, 있으면 DuplicateEmailException")
+    void existsEmailDuplicate() {
+        when(userRepository.existsByEmailHash(EMAIL_HASH)).thenReturn(true);
+
+        assertThrows(DuplicateEmailException.class, () -> userAuthService.existsEmail(EMAIL));
+        verify(encryptionProvider, never()).encrypt(any());
+    }
+
+    @Test
+    @DisplayName("이메일 해시로 조회해서 없으면 통과한다")
+    void existsEmailAvailable() {
+        when(userRepository.existsByEmailHash(EMAIL_HASH)).thenReturn(false);
+
+        assertDoesNotThrow(() -> userAuthService.existsEmail(EMAIL));
     }
 }

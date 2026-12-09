@@ -7,13 +7,12 @@ import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.auth.LoginFailedException;
 import com.nova.anonymousplanet.auth.exception.user.DuplicateEmailException;
 import com.nova.anonymousplanet.auth.messaging.producer.UserEventProducer;
-import com.nova.anonymousplanet.auth.provider.crypto.EncryptionProvider;
+import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
 import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.util.RecordMapper;
 import com.nova.anonymousplanet.messaging.schema.email.EmailSendEvent;
 import com.nova.anonymousplanet.messaging.schema.email.InlineImage;
-import com.nova.anonymousplanet.persistence.util.crypto.EncryptionUtils;
 import org.springframework.transaction.annotation.Transactional;
 import com.nova.anonymousplanet.core.constant.GenderCode;
 import lombok.RequiredArgsConstructor;
@@ -51,11 +50,10 @@ public class UserAuthService {
 
     private final UserEventProducer userEventProducer;
 
-    // 이메일 중복 검사
-    @Transactional
-    public void existsEmail(String email) throws Exception {
-        String encodedEmail = EncryptionUtils.encrypt(email);
-        if(userRepository.existsByEmailHash(encodedEmail)) {
+    // 이메일 중복 검사 (저장된 email_hash와 같은 방식으로 해시해서 비교)
+    @Transactional(readOnly = true)
+    public void existsEmail(String email) {
+        if(userRepository.existsByEmailHash(encryptionProvider.hashForSearch(email))) {
             throw new DuplicateEmailException();
         }
     }
