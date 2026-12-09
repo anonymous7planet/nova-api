@@ -29,14 +29,12 @@ dependencies {
     // Spring Cloud Starter Bus Kafka
     // Kafka로 bus-refresh 메세지를 전송하여 Config Client들에게 모두 변경된 설정 정보가 적용될 수 있도록 한다.
     implementation 'org.springframework.cloud:spring-cloud-starter-bus-kafka'
-    implementation 'org.springframework.cloud:spring-cloud-starter-stream-kafka'
 
     /**
      * Spring Cloud 기타 사용
      */
     // Spring Cloud Bootstrap
     // 현재 사용 용도는 마이크로 서비스 모듈에서 컨피그 서버 정보를 유레카 서버에 등록된 서비스 아이디로 설정하기 위해서 사용
-    implementation 'org.springframework.cloud:spring-cloud-starter-bootstrap'
 
     // Spring Security
 //    implementation 'org.springframework.boot:spring-boot-starter-security'
@@ -50,7 +48,6 @@ dependencies {
      */
     implementation 'org.springframework.boot:spring-boot-starter-webflux'
     implementation 'org.springframework.boot:spring-boot-starter-data-redis-reactive'
-    implementation 'org.springframework.boot:spring-boot-starter-logging'
 
     /**
      * JWT관련 의존성
@@ -63,18 +60,15 @@ dependencies {
     // implementation "org.springframework.boot:spring-boot-starter-data-redis"
 
     // 로그
-    implementation 'org.springframework.boot:spring-boot-starter-logging'
-    implementation 'org.slf4j:slf4j-api:2.0.9'
 
     implementation 'net.logstash.logback:logstash-logback-encoder:7.4'
 
     // Java 21 & Jackson 호환성을 위해 필요
-    implementation 'com.fasterxml.jackson.core:jackson-databind'
 
 
     // Logback 조건부 설정(<if>)을 위한 라이브러리
-    implementation 'org.codehaus.janino:janino:3.1.12'
-    implementation 'org.codehaus.janino:commons-compiler:3.1.12'
+    implementation 'org.codehaus.janino:janino'               // logback <if> 조건식 (버전은 Boot BOM)
+    implementation 'org.codehaus.janino:commons-compiler'
 
     // Swagger
     implementation 'org.springdoc:springdoc-openapi-starter-webflux-ui:2.8.5'
