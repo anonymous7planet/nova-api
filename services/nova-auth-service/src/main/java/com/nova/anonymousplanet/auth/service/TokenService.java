@@ -7,6 +7,7 @@ import com.nova.anonymousplanet.auth.dto.v1.TokenDto;
 import com.nova.anonymousplanet.auth.exception.token.TokenException;
 import com.nova.anonymousplanet.auth.service.jwt.JwtRefreshTokenStore;
 import com.nova.anonymousplanet.auth.service.jwt.JwtTokenProvider;
+import com.nova.anonymousplanet.core.exception.category.UnauthorizedException;
 import io.jsonwebtoken.Claims;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -39,6 +40,7 @@ import java.util.List;
  * 2026-12-08      Jinhong Min      재발급 시 Redis 세션이 없으면 401 처리, 세션 무효화 규칙 문서화
  * 2026-12-09      Jinhong Min      만료 시간을 Duration으로 변경, Redis TTL과 응답 유효 시간을 초 단위로 수정
  * 2026-12-09      Jinhong Min      재발급 요청을 refresh 토큰 본문 방식으로 변경, 계정당 최대 로그인 기기 수 제한 추가
+ * 2026-12-09      Jinhong Min      로그아웃 변경: 현재 기기는 refresh 토큰으로 본인 확인, 전체는 인증된 사용자 uuid만 사용
  * ==============================================
  *
  * [세션 무효화 규칙]
@@ -112,10 +114,42 @@ public class TokenService {
      * refresh 토큰 서명·만료 검증 → 토큰에서 회원 uuid·deviceId 추출 → Redis 저장 토큰과 비교 → 새 토큰 발급
      */
     public TokenDto.ReIssueResponse reIssue(TokenDto.ReIssueRequest request) {
-        String refreshToken = request.refreshToken();
+        RefreshTokenOwner owner = verifyRefreshToken(request.refreshToken());
 
-        // 유효한 refreshToken인지 확인 (서명·만료)
-        if(!tokenProvider.validateRefreshToken(refreshToken)) {
+        // validate 직후 세션이 삭제(로그아웃·강제 로그아웃)될 수 있으므로 값이 없으면 401로 처리
+        RefreshTokenStoreDto.GetResponse storeData = tokenStore.get(new RefreshTokenStoreDto.GetRequest(owner.userUuid(), owner.deviceId()))
+                .orElseThrow(TokenException::new);
+        return new TokenDto.ReIssueResponse(generateToken(
+            new TokenDto.IssueRequest(storeData.userId(), owner.userUuid(), owner.deviceId(), storeData.userRole(), storeData.userStatus())
+        ));
+    }
+
+    /**
+     * 현재 기기 로그아웃
+     * refresh 토큰을 가진 본인만 그 기기의 세션을 지울 수 있다. (회원 uuid·deviceId는 토큰 안의 값)
+     */
+    public void logout(TokenDto.LogoutRequest request) {
+        RefreshTokenOwner owner = verifyRefreshToken(request.refreshToken());
+        tokenStore.delete(new RefreshTokenStoreDto.DeleteRequest(owner.userUuid(), owner.deviceId()));
+    }
+
+    /**
+     * 전체 기기 로그아웃
+     * 회원 uuid는 요청 본문이 아니라 인증된 사용자 정보(gateway가 access 토큰 검증 후 전달)에서만 받는다.
+     */
+    public void logoutAll(String authenticatedUserUuid) {
+        if (!StringUtils.hasText(authenticatedUserUuid)) {
+            throw new UnauthorizedException();
+        }
+        tokenStore.deleteAll(new RefreshTokenStoreDto.DeleteRequest(authenticatedUserUuid, null));
+    }
+
+    /**
+     * refresh 토큰 검증: 서명·만료 → 토큰 안의 uuid·deviceId 추출 → Redis 저장 토큰과 일치 확인
+     * 하나라도 실패하면 401(TOKEN_INVALID)
+     */
+    private RefreshTokenOwner verifyRefreshToken(String refreshToken) {
+        if (!tokenProvider.validateRefreshToken(refreshToken)) {
             throw new TokenException();
         }
 
@@ -127,31 +161,14 @@ public class TokenService {
             throw new TokenException();
         }
 
-        // redis에 저장된 토큰과 같은지 확인
-        if(!tokenStore.validate(new RefreshTokenStoreDto.ValidateRequest(userUuid, deviceId, refreshToken))) {
+        if (!tokenStore.validate(new RefreshTokenStoreDto.ValidateRequest(userUuid, deviceId, refreshToken))) {
             throw new TokenException();
         }
-        // validate 직후 세션이 삭제(로그아웃·강제 로그아웃)될 수 있으므로 값이 없으면 401로 처리
-        RefreshTokenStoreDto.GetResponse storeData = tokenStore.get(new RefreshTokenStoreDto.GetRequest(userUuid, deviceId))
-                .orElseThrow(TokenException::new);
-        return new TokenDto.ReIssueResponse(generateToken(
-            new TokenDto.IssueRequest(storeData.userId(), userUuid, deviceId, storeData.userRole(), storeData.userStatus())
-        ));
+        return new RefreshTokenOwner(userUuid, deviceId);
     }
 
-    public void deleteToken(String deviceId, TokenDto.DeleteRequest request) {
-        boolean valid = tokenStore.validate(new RefreshTokenStoreDto.ValidateRequest(request.userUuid(), deviceId, request.refreshToken()));
-        if(!valid){
-            // 검증 실패
-            throw new TokenException();
-        }
-        tokenStore.delete(new RefreshTokenStoreDto.DeleteRequest(request.userUuid(), deviceId));
+    private record RefreshTokenOwner(String userUuid, String deviceId) {
     }
-
-    public void deleteAllToken(TokenDto.DeleteRequest request) {
-        tokenStore.deleteAll(new RefreshTokenStoreDto.DeleteRequest(request.userUuid(), null));
-    }
-
 
     /**
      * 토큰 생성 메소드

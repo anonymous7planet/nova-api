@@ -7,8 +7,6 @@ import com.nova.anonymousplanet.core.model.response.NovaResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -48,28 +46,5 @@ public class TokenController {
         @RequestBody @Valid NovaRequest<TokenDto.ReIssueRequest> request) {
         return ResponseEntity.ok(
             NovaResponse.success(tokenService.reIssue(request.body())));
-    }
-
-    /**
-     * redis에 저장된 특정 사용자의 특정 기기의 refreshToken삭제
-     * @param deviceId
-     * @param request
-     * @return
-     */
-    @DeleteMapping("/refresh/{deviceId}")
-    public ResponseEntity<NovaResponse<Void>> delete(@PathVariable String deviceId, @RequestBody @Valid NovaRequest<TokenDto.DeleteRequest> request) {
-        tokenService.deleteToken(deviceId, request.body());
-        return ResponseEntity.ok(NovaResponse.success());
-    }
-
-    /**
-     * redis에 저장된 특정 사용자의 refreshToken 모두 삭제
-     * @param request
-     * @return
-     */
-    @DeleteMapping("/refresh")
-    public ResponseEntity<NovaResponse<Void>> deleteAll(@RequestBody @Valid NovaRequest<TokenDto.DeleteRequest> request) {
-        tokenService.deleteAllToken(request.body());
-        return ResponseEntity.ok(NovaResponse.success());
     }
 }

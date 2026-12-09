@@ -51,9 +51,12 @@ public record TokenDto() {
     ) {
     }
 
-    public record DeleteRequest(
-        @NotBlank(message = "회원 uuid는 필수 값 입니다.")
-        String userUuid,
+    /**
+     * 현재 기기 로그아웃 요청
+     * 회원 uuid와 deviceId는 refresh 토큰 안의 값을 쓴다.
+     */
+    public record LogoutRequest(
+        @NotBlank(message = "refreshToken은 필수 값 입니다.")
         String refreshToken
     ) {
     }

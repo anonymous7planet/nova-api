@@ -35,7 +35,8 @@ public class SecurityConfiguration {
     private static final String[] SERVICE_FREE_PATHS = {
             "/v1/signup",
             "/v1/login",
-            "/v1/token/refresh"
+            "/v1/token/refresh",
+            "/v1/logout"      // 현재 기기 로그아웃. 전체 로그아웃(/v1/logout/all)은 인증 필요
     };
 
 
