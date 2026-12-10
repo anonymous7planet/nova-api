@@ -15,10 +15,19 @@
 # =====================================================================
 name: nova
 
+# [공통] 컨테이너 로그 크기 제한
+# Docker는 기본적으로 컨테이너 로그(stdout)를 끝없이 쌓아 디스크를 차지한다. 최대 10MB × 3개만 보관한다.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 # [공통] Spring 애플리케이션 컨테이너 설정
 x-spring-app: &spring-app
   env_file: ./env/.env.${TARGET_ENV:-docker}
   restart: unless-stopped
+  logging: *default-logging
   environment: &spring-env
     SPRING_PROFILES_ACTIVE: docker
     CONFIG_SERVER_HOST: nova-config-server
@@ -48,6 +57,7 @@ x-service-depends: &service-depends
 services:
   # --- [DATABASE] MySQL: 서비스별 DB·계정은 docker/mysql/init 스크립트가 최초 1회 생성 ---
   nova-mysql:
+    logging: *default-logging
     image: mysql:8.0
     container_name: nova-mysql
     restart: unless-stopped
@@ -73,6 +83,7 @@ services:
 
   # --- [CACHE] Redis: 리프레시 토큰 세션 ---
   nova-redis:
+    logging: *default-logging
     image: redis:7-alpine
     container_name: nova-redis
     restart: unless-stopped
@@ -89,6 +100,7 @@ services:
   # --- [MESSAGE BROKER] Kafka (KRaft, Zookeeper 없음) ---
   # HOST 리스너(localhost:9092)는 내 PC의 도구용, DOCKER 리스너(nova-kafka:29092)는 컨테이너용
   nova-kafka:
+    logging: *default-logging
     image: apache/kafka:3.8.1
     container_name: nova-kafka
     restart: unless-stopped

@@ -13,9 +13,18 @@
 # =====================================================================
 name: nova-local
 
+# [공통] 컨테이너 로그 크기 제한
+# Docker는 기본적으로 컨테이너 로그(stdout)를 끝없이 쌓아 디스크를 차지한다. 최대 10MB × 3개만 보관한다.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   # --- MySQL: 서비스별 DB와 계정은 ../mysql/init 스크립트가 최초 1회 생성 ---
   nova-mysql:
+    logging: *default-logging
     image: mysql:8.0
     container_name: nova-local-mysql
     restart: unless-stopped
@@ -41,6 +50,7 @@ services:
 
   # --- Redis: 리프레시 토큰 세션 저장 ---
   nova-redis:
+    logging: *default-logging
     image: redis:7-alpine
     container_name: nova-local-redis
     restart: unless-stopped
@@ -59,6 +69,7 @@ services:
   #   HOST   : 내 PC(IntelliJ)에서 실행한 서비스용  → localhost:${KAFKA_PORT}
   #   DOCKER : 같은 compose 안의 컨테이너용        → nova-kafka:29092
   nova-kafka:
+    logging: *default-logging
     image: apache/kafka:3.8.1
     container_name: nova-local-kafka
     restart: unless-stopped
@@ -78,6 +89,12 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      # 메시지 저장 위치를 볼륨으로 지정 (기본값 /tmp/kafka-logs는 컨테이너 내부라 재생성 시 사라짐)
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      # 로컬 개발용: 메시지는 24시간 또는 토픽 파티션당 100MB까지만 보관
+      KAFKA_LOG_RETENTION_HOURS: 24
+      KAFKA_LOG_RETENTION_BYTES: 104857600
+      KAFKA_LOG_SEGMENT_BYTES: 52428800
     volumes:
       - nova-kafka-data:/var/lib/kafka/data
     healthcheck:
@@ -91,6 +108,7 @@ services:
 
   # --- [선택: tools] Kafka UI → http://localhost:${KAFKA_UI_PORT} ---
   kafka-ui:
+    logging: *default-logging
     image: provectuslabs/kafka-ui:v0.7.2
     container_name: nova-local-kafka-ui
     profiles: ["tools"]
@@ -109,6 +127,7 @@ services:
   # 실행 전: ./gradlew :infra:nova-config-server:bootJar
   # .env에 GITHUB_USERNAME, GITHUB_TOKEN 필요
   config-server:
+    logging: *default-logging
     build:
       context: ../..
       dockerfile: infra/nova-config-server/Dockerfile
@@ -138,6 +157,7 @@ services:
   # 실행 전: ./gradlew :infra:nova-discovery-server:bootJar
   # Eureka 대시보드·헬스체크 계정(admin/admin)은 discovery 코드(SecurityConfiguration)에 고정되어 있다.
   discovery-server:
+    logging: *default-logging
     build:
       context: ../..
       dockerfile: infra/nova-discovery-server/Dockerfile
