@@ -1,0 +1,3 @@
+com.nova.anonymousplanet.persistence.configuration.NovaJpaAutoConfiguration
+com.nova.anonymousplanet.persistence.configuration.NovaJpaAuditingAutoConfiguration
+com.nova.anonymousplanet.persistence.configuration.NovaEncryptionAutoConfiguration
