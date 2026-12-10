@@ -1,14 +1,68 @@
-# nova-library-security
+# nova-security
 
-## 📘 설명
-JWT, Security 설정 및 인증 관련 유틸
+게이트웨이 뒤에 있는 **하위 서비스의 보안** 라이브러리입니다(서블릿 앱 전용).
+서비스는 JWT를 직접 파싱하지 않고, 게이트웨이가 검증한 뒤 넘겨 준 사용자 헤더를 믿습니다.
 
-## 📁 패키지 구조
+## 요청이 처리되는 순서
+
+1. `NovaSecurityFilter`가 `X-Gateway-Secret` 헤더를 검사합니다. 값이 맞지 않으면 거부합니다(인증 없이 열린 경로는 제외).
+2. 사용자 헤더(id·uuid·role·status)를 읽어 `UserContext`(스레드 로컬)에 담습니다.
+3. 게이트웨이 IP이거나 Eureka에 등록된 서비스의 IP인 요청만 허용합니다(`GatewayIpProvider`, `DiscoveryIpProvider`).
+4. `/v1/admin/**`는 `NovaAdminAccessInterceptor`가 ADMIN·MANAGER인지 확인합니다. 사용자 정보가 없으면 401, 권한이 없으면 403입니다.
+5. 서비스가 다른 서비스를 Feign으로 부르면 `NovaFeignInterceptor`가 같은 헤더(시크릿, 사용자, trace id, IP, 언어)를 자동으로 붙입니다.
+
+## 제공하는 것
+
+| 분류 | 클래스 | 설명 |
+|---|---|---|
+| 공통 보안 설정 | `NovaSecurityConfigurer` | 서비스의 `SecurityFilterChain`에 공통 설정(CSRF·세션 끄기, 필터, 예외 처리기, IP 검사)을 적용 |
+| 사용자 정보 | `UserContext`, `UserInfo` | 현재 요청의 사용자 (`UserContext.getUserId()`) |
+| | `@CurrentUserId`, `@CurrentUserUserInfo` | 컨트롤러 파라미터로 사용자 id·정보 받기 |
+| 예외 처리 | `NovaAuthenticationEntryPoint`, `NovaAccessDeniedHandler` | 401·403을 Nova 표준 오류 응답으로 |
+| XSS | `xssObjectMapper` | 모든 JSON 응답의 HTML 특수문자를 이스케이프 |
+| | `rawObjectMapper` (`@XssRaw`) | 서비스 간 통신용 원본 ObjectMapper |
+| | `InternalFeignConfiguration` | 원본 그대로 주고받아야 하는 Feign 클라이언트에 지정 (`@FeignClient(configuration = ...)`) |
+
+## 자동 등록되는 빈
+
+| auto-configuration | 켜지는 조건 | 등록하는 빈 |
+|---|---|---|
+| `NovaSecurityAutoConfiguration` | 서블릿 앱 | `NovaSecurityFilter`, `NovaSecurityConfigurer`, `GatewayIpProvider`, `DiscoveryIpProvider`, 401·403 처리기, `NovaFeignInterceptor`, 사용자 파라미터 리졸버, 관리자 인터셉터 |
+| `XssAutoConfiguration` | 항상 (Boot Jackson 설정 이후) | `xssObjectMapper`, `rawObjectMapper` |
+| `XssWebMvcAutoConfiguration` | 서블릿 앱 | MVC JSON 응답에 `xssObjectMapper` 적용 |
+
+- 서비스가 같은 타입의 빈을 등록하면 그것을 씁니다.
+
+## 설정
+
+| 키 | 설명 |
+|---|---|
+| `nova.security.x-gateway-secret` | 게이트웨이와 맞춰야 하는 시크릿. 설정 저장소의 공통 `application.yml`에서 관리합니다. |
+| `nova.security.free-paths` | 서비스 전용으로 인증 없이 열 경로 (공통 경로는 `SecurityConstants`에 있음) |
+
+## 사용 예
+
+```java
+@Configuration
+@RequiredArgsConstructor
+public class SecurityConfiguration {
+
+    private final NovaSecurityConfigurer novaConfigurer;
+
+    // 인증 없이 열 경로 (게이트웨이에도 같은 경로 등록 필요)
+    private static final String[] SERVICE_FREE_PATHS = {"/v1/signup", "/v1/login"};
+
+    @Bean
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        return novaConfigurer.applyCommonConfig(http, SERVICE_FREE_PATHS).build();
+    }
+}
+
+// 컨트롤러에서 현재 사용자 id 받기
+@GetMapping("/v1/me")
+public NovaResponse<MeDto> me(@CurrentUserId Long userId) { ... }
 ```
-com.nova.anonymousplanet.library.security
-```
-## ⚙️ Gradle 설정
-해당 모듈은 `settings.gradle`에 아래와 같이 추가됩니다.
-```
-include 'library:nova-library-security'
-```
+
+## 테스트
+
+`src/test/java/.../security/` — `NovaFeignInterceptorTest`, `NovaAdminAccessInterceptorTest`, `configuration/*AutoConfigurationTest`
