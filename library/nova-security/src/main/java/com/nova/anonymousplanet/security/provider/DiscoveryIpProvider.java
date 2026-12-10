@@ -3,7 +3,6 @@ package com.nova.anonymousplanet.security.provider;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cloud.client.discovery.DiscoveryClient;
-import org.springframework.stereotype.Component;
 
 /**
  * projectName : nova-api
@@ -19,7 +18,6 @@ import org.springframework.stereotype.Component;
  * ==============================================
  */
 @Slf4j
-@Component
 @RequiredArgsConstructor
 public class DiscoveryIpProvider {
     private final DiscoveryClient discoveryClient;
