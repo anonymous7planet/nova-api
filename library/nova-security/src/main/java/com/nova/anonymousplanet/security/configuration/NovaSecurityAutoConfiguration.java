@@ -15,7 +15,10 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.cloud.client.discovery.DiscoveryClient;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -35,9 +38,12 @@ import java.util.List;
  * ----------------------------------------------
  * 2026-02-02      Jinhong Min      최초 생성
  * 2026-12-09      Jinhong Min      관리자 API(/v1/admin/**) 권한 검사 인터셉터 등록
+ * 2026-12-10      Jinhong Min      auto-configuration으로 전환(imports 등록, 서블릿 앱 전용), Gateway/DiscoveryIpProvider를 빈으로 등록
  * ==============================================
  */
-@Configuration
+@AutoConfiguration
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+@EnableScheduling // GatewayIpProvider의 게이트웨이 IP 주기 갱신(@Scheduled)에 필요
 @EnableConfigurationProperties(NovaServiceSecurityProperties.class) // 중요: 프로퍼티 활성화
 @RequiredArgsConstructor
 public class NovaSecurityAutoConfiguration implements WebMvcConfigurer {
@@ -66,6 +72,24 @@ public class NovaSecurityAutoConfiguration implements WebMvcConfigurer {
     @ConditionalOnMissingBean
     public NovaAccessDeniedHandler novaAccessDeniedHandler() {
         return new NovaAccessDeniedHandler();
+    }
+
+    /**
+     * Eureka에 등록된 게이트웨이 인스턴스 IP 목록 (30초마다 갱신)
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    public GatewayIpProvider gatewayIpProvider(DiscoveryClient discoveryClient) {
+        return new GatewayIpProvider(discoveryClient);
+    }
+
+    /**
+     * Eureka에 등록된 서비스 인스턴스인지 확인 (서비스 간 직접 호출 허용 판단)
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    public DiscoveryIpProvider discoveryIpProvider(DiscoveryClient discoveryClient) {
+        return new DiscoveryIpProvider(discoveryClient);
     }
 
     @Bean

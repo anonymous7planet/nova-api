@@ -4,6 +4,9 @@ dependencies {
     api project(':library:nova-core')
     api 'org.springframework.kafka:spring-kafka'
 
+    // 공통 Kafka 설정을 auto-configuration으로 등록 (@AutoConfiguration, @ConditionalOn*)
+    implementation 'org.springframework.boot:spring-boot-autoconfigure'
+
     implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310'
     implementation 'com.fasterxml.jackson.module:jackson-module-parameter-names'
     implementation 'org.slf4j:slf4j-api'
