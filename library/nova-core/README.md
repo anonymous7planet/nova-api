@@ -1,14 +1,59 @@
-# nova-library-core
+# nova-core
 
-## 📘 설명
-공통 핵심 로직 (DTO, Entity, Exception, Util 등)
+모든 앱(서비스·게이트웨이)이 공유하는 **가장 기본 라이브러리**입니다. 응답·예외 형식, 공통 Enum, 유틸을 담고 있습니다.
 
-## 📁 패키지 구조
+> 게이트웨이(WebFlux)도 이 모듈을 쓰므로 **서블릿·Feign 전용 코드는 넣지 않습니다.** (서블릿은 `nova-web`, Feign은 `nova-client`)
+
+## 제공하는 것
+
+| 분류 | 클래스 | 설명 |
+|---|---|---|
+| 요청·응답 | `NovaRequest<T>` | 요청 본문 형식 `{header, body}` (`header` 필수) |
+| | `NovaResponse<T>`, `NovaPagingResponse<T>`, `NovaErrorResponse` | 성공·페이지·오류 응답 형식 |
+| 예외 | `NovaApplicationException` | 모든 비즈니스 예외의 부모. `ErrorCode`, 사용자 메시지, 로그 문맥을 담음 |
+| | `category/*Exception` | `BadRequest`, `Unauthorized`, `Forbidden`, `NotFound`, `Conflict`, `Server` |
+| 오류 코드 | `ErrorCode`, `CommonErrorCode`, `RemoteErrorCode` | 서비스별 ErrorCode enum의 기준 |
+| | `ErrorCodeVerifier` | 각 서비스의 `*ErrorCodeTest`에서 코드 규칙(중복·형식) 검사 |
+| Enum | `BaseEnum<T>` | DB·API에 코드 값(`getCode()`)으로 저장·전달되는 Enum의 기준 |
+| | `GenderCode`, `YesNoCode`, `UserRoleCode` 등 | 공통 코드 Enum |
+| 상수 | `LogContextCode` | 서비스 간 전달 헤더 키와 MDC 키 (`X-Trace-Id`, `X-User-Id` 등) |
+| | `SecurityConstants` | 인증 없이 열리는 경로 목록 |
+| | `FilterOrder` | 서블릿 필터 실행 순서 |
+| 유틸 | `JsonUtils`, `EnumUtils`, `MaskingUtils`, `PathUtils`, `StringUtils`, `UUIDUtils` 등 | |
+| i18n | `resources/i18n/messages/*.properties` | 메시지 파일 |
+
+## 자동 등록되는 빈
+
+| auto-configuration | 켜지는 조건 | 등록하는 빈 |
+|---|---|---|
+| `NovaJacksonAutoConfiguration` | Jackson이 있을 때 (Boot 기본 Jackson 설정보다 먼저) | 기본 `ObjectMapper`(@Primary), `JsonUtils` |
+| `NovaPropertyEncryptAutoConfiguration` | `jasypt.encryptor.password`가 있을 때 | 설정 값 복호화기 `jasyptStringEncryptor` |
+
+- 서비스가 같은 타입의 빈을 직접 등록하면 그 빈을 씁니다.
+
+## 설정
+
+| 키 | 기본값 | 설명 |
+|---|---|---|
+| `jasypt.encryptor.password` | 없음 | 있으면 `ENC(...)` 형태의 설정 값을 복호화합니다. 값은 환경 변수로만 넣습니다. |
+
+## 사용 예
+
+```java
+// 서비스 예외 정의: 상태 코드 분류(404)에 맞는 부모를 상속하고 서비스 ErrorCode를 넘긴다
+public class UserNotFoundException extends NotFoundException {
+    public UserNotFoundException() {
+        super(AuthErrorCode.USER_NOT_FOUND);
+    }
+}
+
+// 던질 때 로그에만 남길 정보를 붙인다 (응답에는 나가지 않음, 개인정보 금지)
+throw new UserNotFoundException().logContext("userId", userId);
+
+// 컨트롤러 응답
+return ResponseEntity.ok(NovaResponse.success(dto));
 ```
-com.nova.anonymousplanet.library.core
-```
-## ⚙️ Gradle 설정
-해당 모듈은 `settings.gradle`에 아래와 같이 추가됩니다.
-```
-include 'library:nova-library-core'
-```
+
+## 테스트
+
+`src/test/java/.../core/configuration/*AutoConfigurationTest`

@@ -1,66 +1,191 @@
-# Anonymous Planet - Nova
+# Nova API
 
-Nova는 **Anonymous Planet** 프로젝트의 백엔드 서버 아키텍처입니다.  
-Spring Boot 3.4.4, Spring Cloud 2024.0.1, Java 21을 기반으로 MSA 구조로 설계되었습니다.
+**Anonymous Planet**(친구 찾기 / 맞선 매칭 서비스)의 백엔드이자, **새 MSA 프로젝트를 시작할 때 그대로 가져다 쓰는 Spring Cloud 표준 템플릿**입니다.
+서비스 도메인(회원·인증·알림 등)은 예시이고, 핵심은 공통 라이브러리와 인프라 구성입니다.
 
-## 📦 프로젝트 구조
-
-```
-nova/
-├── common/
-│   └── nova-common              # 공통 라이브러리 (Exception, 상수, Security 설정 등)
-├── infrastructure/
-│   ├── nova-config-server       # Spring Cloud Config Server
-│   ├── nova-discovery-server    # Eureka Discovery Server
-│   └── nova-gateway-server      # Gateway (Spring Cloud Gateway + JWT 인증)
-├── services/
-│   └── nova-auth-service        # 인증 서비스 (로그인, 회원가입, JWT 발급/재발급)
-└── build.gradle                 # 루트 빌드 설정
-```
-
-### 📦 패키지 구조 (각 서비스 공통)
-
-```
-com.nova.anonymousplanet.{service}
-├── domain         // Entity, Enum 등 핵심 도메인 모델
-├── application    // UseCase, Service, Command/Query 핸들링
-├── interfaces     // Controller, DTO, 외부 요청 처리
-├── infrastructure // Repository, 외부 시스템 연동 (JPA, Kafka 등)
-```
+| 항목 | 버전 / 도구 |
+|---|---|
+| 언어 | Java 21 |
+| 프레임워크 | Spring Boot 3.4.4, Spring Cloud 2024.0.1 |
+| 빌드 | Gradle (Groovy DSL) 멀티 프로젝트, 버전 카탈로그(`gradle/libs.versions.toml`) |
+| 인프라 | Config Server, Eureka, Spring Cloud Gateway(WebFlux), Spring Cloud Bus |
+| 저장소 | MySQL(JPA + QueryDSL), Redis(세션), Kafka(이벤트·설정 갱신) |
+| 테스트·CI | JUnit 5, GitHub Actions(`.github/workflows/ci.yml`) |
 
 ---
 
-## 🧱 기술 스택
+## 목차
 
-- Java 21
-- Spring Boot 3.4.4
-- Spring Cloud 2024.0.1
-- Gradle (Groovy DSL)
-- Spring Cloud Config, Eureka, Gateway
-- JWT, Spring Security
-- Docker (Redis 등 인프라 구성 예정)
-
-## 🔐 인증
-
-`nova-auth-service`는 다음 기능을 담당합니다:
-
-- 회원가입
-- 로그인
-- JWT 토큰 발급 및 재발급
-
-인증이 필요한 서비스는 JWT를 헤더로 전달받아 처리합니다.  
-인증 관련된 공통 로직은 `nova-common`에 정의됩니다.
-
-## 📁 공통 모듈
-
-- `nova-common`: 모든 서비스에서 사용할 수 있는 공통 유틸, 예외 처리, 상수, Security 설정 등을 포함합니다.
-- DTO, BaseEntity, ErrorCode, ExceptionHandler 등도 여기에 위치합니다.
-
-## 🔧 빌드/설정
-
-루트 `build.gradle`에서 공통 설정과 Spring Boot / Spring Cloud BOM을 관리합니다.  
-공통 Java 버전, BOM 버전, 의존성 관리, 인코딩 설정 등을 적용합니다.
+1. [구성](#1-구성)
+2. [빠르게 실행하기](#2-빠르게-실행하기)
+3. [빌드와 테스트](#3-빌드와-테스트)
+4. [공통 라이브러리](#4-공통-라이브러리)
+5. [인증 흐름](#5-인증-흐름)
+6. [설정](#6-설정)
+7. [새 서비스 추가하기](#7-새-서비스-추가하기)
+8. [문서와 규칙](#8-문서와-규칙)
 
 ---
 
-> ✅ MSA 구조를 깔끔하게 정리하고, 각 역할에 맞게 모듈을 나눠 유지보수성과 확장성을 고려한 프로젝트입니다.
+## 1. 구성
+
+```mermaid
+flowchart LR
+    Client([클라이언트]) --> GW[Gateway :8080<br/>JWT 검증 · 헤더 전달]
+    GW --> AUTH[auth :9002]
+    GW --> SYS[system :9000]
+    GW --> NOTI[notification :9001]
+    USER[user :9003<br/>라우트 없음]
+
+    AUTH & SYS & NOTI & USER -.설정.-> CFG[Config Server :8888]
+    AUTH & SYS & NOTI & USER & GW -.등록.-> EUREKA[Eureka :8761]
+
+    AUTH --> REDIS[(Redis)]
+    GW --> REDIS
+    AUTH & SYS & NOTI & USER --> MYSQL[(MySQL)]
+    AUTH & USER & NOTI <--> KAFKA[(Kafka)]
+```
+
+### 모듈
+
+```
+nova-api/
+├── infra/                       # 인프라 서버 (Spring Boot 앱)
+│   ├── nova-config-server       # 설정 서버. nova-api-config 저장소(GitHub)를 제공
+│   ├── nova-discovery-server    # Eureka (Basic 인증)
+│   └── nova-gateway-server      # API 게이트웨이 (WebFlux). JWT 검증, 라우팅, Swagger 통합
+├── services/                    # 비즈니스 서비스 (Servlet/MVC) — 도메인은 예시
+│   ├── nova-auth-service        # 회원가입·로그인·토큰 재발급·세션 관리
+│   ├── nova-system-service      # 공통 코드 조회
+│   ├── nova-notification-service# 이메일 등 알림 (Kafka 이벤트 구독)
+│   └── nova-user-service        # 회원 (초기 골격)
+├── library/                     # 공통 라이브러리 jar (auto-configuration)
+│   ├── nova-core  nova-logging  nova-client  nova-web
+│   └── nova-persistence  nova-security  nova-messaging
+├── docker/                      # 로컬 인프라 compose, MySQL 초기화 스크립트
+├── docker-compose.yml           # 전체 시스템 컨테이너 실행
+├── docs/                        # 기획·화면 명세
+└── nova-naming-convention.md    # 코드 컨벤션
+```
+
+### 포트와 게이트웨이 경로
+
+| 앱 | 포트 | 게이트웨이 경로 |
+|---|---|---|
+| nova-config-server | 8888 | - |
+| nova-discovery-server | 8761 | - |
+| nova-gateway-server | 8080 | - |
+| nova-system-service | 9000 | `/api/system/**` |
+| nova-notification-service | 9001 | `/api/notification/**` |
+| nova-auth-service | 9002 | `/api/auth/**` |
+| nova-user-service | 9003 | 아직 없음 |
+
+---
+
+## 2. 빠르게 실행하기
+
+인프라(MySQL·Redis·Kafka)는 Docker로, 서비스는 IntelliJ에서 `local` 프로필로 실행합니다.
+자세한 방법은 **[docker/local/README.md](docker/local/README.md)** 를 보세요.
+
+```powershell
+# 1) 인프라 실행 (docker/local 폴더)
+Copy-Item .env.example .env      # 처음 한 번
+docker compose up -d
+```
+
+2) IntelliJ에서 아래 순서로 실행합니다(앞 서버가 뜬 뒤 다음 서버).
+
+**config-server → discovery-server → system → notification → auth → gateway**
+
+| 확인할 곳 | 주소 |
+|---|---|
+| 헬스체크 | `http://localhost:{포트}/nova/management/health` |
+| Eureka 대시보드 | http://localhost:8761 |
+| 통합 Swagger (local·dev) | http://localhost:8080/swagger-ui.html |
+
+> 전체를 컨테이너로 띄우려면 루트 `docker-compose.yml`을 사용합니다. 먼저 `bootJar`로 jar를 만들고, `env/.env.docker.example`을 복사해 `env/.env.docker`를 준비합니다.
+
+---
+
+## 3. 빌드와 테스트
+
+Gradle Wrapper를 사용합니다. 프로젝트는 **폴더를 포함한 전체 경로**로 지정합니다(`:services:nova-auth-service`).
+
+```powershell
+.\gradlew.bat build                                   # 전체 빌드 + 테스트 (CI와 같음: build -x bootJar)
+.\gradlew.bat :services:nova-auth-service:test        # 모듈 테스트
+.\gradlew.bat :services:nova-auth-service:bootJar     # 실행 jar
+```
+
+- PR과 `main` push마다 GitHub Actions가 전체 빌드·테스트를 실행합니다.
+- 코드를 바꿀 때는 JUnit 테스트를 함께 작성합니다. 라이브러리 설정은 `ApplicationContextRunner` 기반 `*AutoConfigurationTest`로 검증합니다.
+
+---
+
+## 4. 공통 라이브러리
+
+서비스는 **의존성만 추가하면** 공통 기능이 켜집니다(Spring Boot auto-configuration). 서비스가 같은 빈을 직접 등록하면 그것이 우선합니다.
+`services/*`에는 루트 `build.gradle`이 7개 라이브러리를 모두 넣어 줍니다. 게이트웨이는 `nova-core`만 사용합니다.
+
+| 라이브러리 | 하는 일 | 문서 |
+|---|---|---|
+| nova-core | 공통 응답·예외·ErrorCode, Enum(`BaseEnum`), 유틸, Jackson·Jasypt 설정 | [README](library/nova-core/README.md) |
+| nova-logging | 요청 추적 ID·MDC 필터, 환경별 logback 설정 | [README](library/nova-logging/README.md) |
+| nova-client | Feign 기본값(타임아웃, 조회만 재시도), 원격 오류 변환 | [README](library/nova-client/README.md) |
+| nova-web | MVC 공통 예외 처리, 언어(i18n), 비동기, 서비스 Swagger | [README](library/nova-web/README.md) |
+| nova-persistence | `BaseEntity`·Auditing, QueryDSL, Enum·JSON 컨버터, 개인정보 암호화 | [README](library/nova-persistence/README.md) |
+| nova-security | 게이트웨이 시크릿 검증, `UserContext`, 관리자 권한, XSS, Feign 헤더 전파 | [README](library/nova-security/README.md) |
+| nova-messaging | Kafka 발행·구독 공통 설정, 이벤트·토픽 정의 | [README](library/nova-messaging/README.md) |
+
+---
+
+## 5. 인증 흐름
+
+1. **게이트웨이**가 JWT를 검증하고, Redis에 세션이 살아 있는지 확인합니다. 세션을 지우면 access token도 바로 막힙니다.
+2. 사용자 정보(id·uuid·role·status), trace id, IP, 언어를 헤더로 붙이고 **게이트웨이 시크릿**(`X-Gateway-Secret`)을 추가해 서비스로 넘깁니다.
+3. **서비스**에서는 `nova-security`가 시크릿을 검증하고 `UserContext`에 사용자 정보를 담습니다. 서비스는 JWT를 직접 파싱하지 않습니다.
+4. 서비스 간 Feign 호출에도 같은 헤더가 자동으로 전파됩니다.
+5. `/v1/admin/**`는 ADMIN·MANAGER만 호출할 수 있습니다(없으면 401, 권한 부족은 403).
+
+토큰·세션은 auth가 관리합니다. 세션은 Redis 해시 `refresh:{userUuid}`(필드: 기기 ID)에 저장하고, 계정당 최대 로그인 기기 수는 `nova.auth.jwt.max-device`(기본 5)입니다.
+
+---
+
+## 6. 설정
+
+- 각 앱의 `application.yml`에는 `spring.config.import: optional:configserver:...`만 있습니다. **실제 설정은 별도 비공개 저장소 `nova-api-config`** 에 있고 Config Server가 제공합니다.
+- 파일 구성: `<앱이름>.yml`, `<앱이름>-{local,dev,staging,prod,docker}.yml`, 모든 앱이 공유하는 `application.yml`
+- 설정 변경은 Kafka 위의 Spring Cloud Bus로 전파됩니다(`/nova/management/busrefresh`).
+- 비밀 값은 Jasypt로 암호화할 수 있습니다(`jasypt.encryptor.password`가 있을 때만 켜짐).
+- Actuator 기본 경로는 `/nova/management`입니다.
+
+> 이 저장소는 공개 저장소입니다. 비밀번호·키·토큰은 절대 이 저장소에 넣지 않습니다.
+
+---
+
+## 7. 새 서비스 추가하기
+
+1. `services/` 아래에 기존 서비스(예: `nova-system-service`)를 복사해 `nova-<이름>-service`를 만듭니다.
+2. `settings.gradle`에 모듈을 추가합니다.
+   ```groovy
+   include 'services:nova-<이름>-service'
+   findProject(':services:nova-<이름>-service')?.name = 'nova-<이름>-service'
+   ```
+3. 패키지를 `com.nova.anonymousplanet.<이름>`으로 바꾸고, `application.yml`의 `spring.application.name`을 수정합니다.
+   - `@SpringBootApplication`만 두면 됩니다. `@ComponentScan`·`@EntityScan`은 필요 없습니다.
+4. `nova-api-config`에 `nova-<이름>-service*.yml`을 추가합니다(포트, DB 등).
+5. 게이트웨이에 노출하려면 `GatewayRouteConfiguration`에 라우트를 추가합니다.
+6. 로컬 DB가 필요하면 `docker/mysql/init/01-create-databases.sh`와 `docker/local/.env.example`에 DB·계정을 추가합니다.
+
+---
+
+## 8. 문서와 규칙
+
+| 문서 | 내용 |
+|---|---|
+| [CLAUDE.md](CLAUDE.md) | 작업 규칙, 아키텍처 상세, 라이브러리 빈 추가 규칙 |
+| [nova-naming-convention.md](nova-naming-convention.md) | 패키지·이름 규칙 |
+| [docs/](docs/) | 서비스 기획·화면 명세 |
+| [docker/local/README.md](docker/local/README.md) | 로컬 개발 환경 |
+
+**Git 규칙**: `main`에 직접 커밋하지 않고 작업마다 새 브랜치 → PR로 진행합니다. 커밋 메시지는 `[Type] 한국어 요약` 형식입니다(`Feat`, `Fix`, `Refactor`, `Chore`, `Docs`, `Test`).
