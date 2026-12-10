@@ -5,7 +5,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
 
 import java.util.Optional;
 
@@ -20,10 +19,10 @@ import java.util.Optional;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-03-15      Jinhong Min      최초 생성
+ * 2026-12-10      Jinhong Min      @Component 제거, NovaJacksonAutoConfiguration에서 빈으로 등록
  * ==============================================
  */
 @Slf4j
-@Component
 @RequiredArgsConstructor
 public class JsonUtils {
 

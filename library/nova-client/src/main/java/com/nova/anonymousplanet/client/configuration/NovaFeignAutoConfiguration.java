@@ -2,25 +2,29 @@ package com.nova.anonymousplanet.client.configuration;
 
 import com.nova.anonymousplanet.client.configuration.properties.NovaClientProperties;
 import com.nova.anonymousplanet.client.retry.IdempotentOnlyRetryer;
+import feign.Feign;
 import feign.Logger;
 import feign.Request;
 import feign.Retryer;
+import feign.codec.ErrorDecoder;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 
 import java.util.concurrent.TimeUnit;
 
 /**
  * projectName : nova-api
  * packageName : com.nova.anonymousplanet.client.configuration
- * fileName : FeignDefaultConfiguration
+ * fileName : NovaFeignAutoConfiguration
  * author : Jinhong Min
  * date : 2026-03-15
  * description :
  * Feign Client 전역 공통 설정
- * - 컴포넌트 스캔으로 등록되어 모든 @FeignClient에 기본값으로 적용된다.
+ * - nova-client 의존성만 추가하면 켜지고(auto-configuration), 모든 @FeignClient에 기본값으로 적용된다.
+ * - 서비스가 같은 타입의 빈(Retryer, Request.Options, Logger.Level, ErrorDecoder)을 직접 등록하면 그것을 쓴다.
  * - 값은 nova.client.* 설정으로 바꿀 수 있다. ({@link NovaClientProperties})
  * - 특정 클라이언트만 다르게 하려면 spring.cloud.openfeign.client.config.{클라이언트 이름}.* 를 사용한다.
  * ==============================================
@@ -28,11 +32,22 @@ import java.util.concurrent.TimeUnit;
  * ----------------------------------------------
  * 2026-03-15      Jinhong Min      최초 생성
  * 2026-12-10      Jinhong Min      모든 요청을 재시도하던 문제 수정(조회 요청만 재시도), 타임아웃 기본값 추가, 로그 레벨 기본값 FULL → BASIC
+ * 2026-12-10      Jinhong Min      auto-configuration으로 전환 (FeignDefaultConfiguration → NovaFeignAutoConfiguration), NovaErrorDecoder 빈 등록 이동
  * ==============================================
  */
-@Configuration
+@AutoConfiguration
+@ConditionalOnClass(Feign.class)
 @EnableConfigurationProperties(NovaClientProperties.class)
-public class FeignDefaultConfiguration {
+public class NovaFeignAutoConfiguration {
+
+    /**
+     * Feign 오류 응답을 Nova 예외(RemoteServiceException 등)로 바꾼다.
+     */
+    @Bean
+    @ConditionalOnMissingBean(ErrorDecoder.class)
+    public NovaErrorDecoder novaErrorDecoder() {
+        return new NovaErrorDecoder();
+    }
 
     /**
      * Feign 로그 레벨 (기본 BASIC: 메서드·URL·상태 코드·소요 시간)

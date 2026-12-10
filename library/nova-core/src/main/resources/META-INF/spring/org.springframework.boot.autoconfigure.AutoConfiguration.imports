@@ -1,0 +1,2 @@
+com.nova.anonymousplanet.core.configuration.NovaJacksonAutoConfiguration
+com.nova.anonymousplanet.core.configuration.NovaPropertyEncryptAutoConfiguration
