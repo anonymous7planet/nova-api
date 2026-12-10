@@ -105,10 +105,17 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
 
 ## 7. 공통 아키텍처
 
-**빈 등록**
-- 라이브러리 빈은 auto-configuration이 아니라 **컴포넌트 스캔**으로 등록됩니다.
-  - 각 `*Application`이 `@ComponentScan("com.nova.anonymousplanet")`, `@EntityScan("com.nova.anonymousplanet")`을 선언합니다.
-  - 따라서 `com.nova.anonymousplanet.<lib>` 아래 코드는 모든 서비스에서 활성화됩니다.
+**빈 등록 (auto-configuration)**
+- 라이브러리 빈은 **Spring Boot auto-configuration**으로 등록됩니다. 서비스는 라이브러리를 의존성에 추가하기만 하면 됩니다.
+  - 각 라이브러리의 `src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`에 `Nova*AutoConfiguration` 클래스를 적습니다.
+  - `*Application`에는 `@ComponentScan`, `@EntityScan`을 두지 않습니다. 서비스는 자기 패키지(`com.nova.anonymousplanet.<service>`)만 스캔합니다.
+  - 공통 엔티티(`BaseEntity`)와 `@Converter(autoApply = true)` 컨버터는 `NovaJpaAutoConfiguration`의 `@AutoConfigurationPackage`로 JPA에 등록됩니다.
+- 라이브러리에 빈을 추가할 때 지킬 것:
+  - `@Component`·`@Configuration`을 쓰지 않습니다. auto-configuration 클래스 안에 `@Bean`으로 등록하고 imports 파일에 적습니다.
+  - 빈에는 `@ConditionalOnMissingBean`을 붙여 서비스가 직접 등록한 빈이 우선하게 합니다.
+  - Boot 기본 빈을 대신하는 빈은 `@AutoConfiguration(before = ...)`로 순서를 지정합니다(예: Kafka, Locale, Async).
+  - 서블릿 전용은 `@ConditionalOnWebApplication(type = SERVLET)`, 리액티브 전용은 `REACTIVE`를 붙입니다.
+  - `ApplicationContextRunner`로 조건·우선순위를 검증하는 `*AutoConfigurationTest`를 함께 작성합니다.
 - 게이트웨이가 가져가는 `nova-core`에는 서블릿 전용 코드를 넣지 않습니다.
 
 **인증 흐름**
