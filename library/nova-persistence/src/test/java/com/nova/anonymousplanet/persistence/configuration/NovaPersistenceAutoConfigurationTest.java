@@ -14,6 +14,9 @@ import org.springframework.boot.autoconfigure.AutoConfigurationPackages;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.context.annotation.ImportCandidates;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.core.io.DefaultResourceLoader;
+import org.springframework.orm.jpa.persistenceunit.PersistenceManagedTypes;
+import org.springframework.orm.jpa.persistenceunit.PersistenceManagedTypesScanner;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -87,6 +90,20 @@ class NovaPersistenceAutoConfigurationTest {
     void registersLibraryPackages() {
         withJpa().run(context -> assertThat(AutoConfigurationPackages.get(context.getBeanFactory()))
                 .contains(BaseEntity.class.getPackageName(), CommonConverters.class.getPackageName()));
+    }
+
+    @Test
+    @DisplayName("등록한 패키지를 Boot의 JPA 스캐너로 읽으면 공통 엔티티와 autoApply 컨버터가 잡힌다")
+    void libraryPackagesContainManagedTypes() {
+        withJpa().run(context -> {
+            String[] packages = AutoConfigurationPackages.get(context.getBeanFactory()).toArray(String[]::new);
+            // Boot(HibernateJpaConfiguration)가 @EntityScan이 없을 때 쓰는 것과 같은 방식으로 스캔한다
+            PersistenceManagedTypes managedTypes = new PersistenceManagedTypesScanner(new DefaultResourceLoader()).scan(packages);
+            assertThat(managedTypes.getManagedClassNames())
+                    .contains(BaseEntity.class.getName(),
+                            CommonConverters.YesNoCodeConverter.class.getName(),
+                            CommonConverters.UserStatusCodeConverter.class.getName());
+        });
     }
 
     @Test
