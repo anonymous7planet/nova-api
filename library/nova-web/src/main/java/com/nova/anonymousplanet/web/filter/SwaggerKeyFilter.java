@@ -10,7 +10,6 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
@@ -27,9 +26,9 @@ import java.util.Arrays;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-03-04      Jinhong Min      최초 생성
+ * 2026-12-10      Jinhong Min      @Component 제거 (NovaSwaggerAutoConfiguration에서 등록)
  * ==============================================
  */
-@Component
 @RequiredArgsConstructor
 public class SwaggerKeyFilter extends OncePerRequestFilter {
 

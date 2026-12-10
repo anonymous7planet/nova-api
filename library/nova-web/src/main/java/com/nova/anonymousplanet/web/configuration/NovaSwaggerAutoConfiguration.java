@@ -2,8 +2,8 @@ package com.nova.anonymousplanet.web.configuration;
 
 import com.nova.anonymousplanet.core.constant.SecurityConstants;
 import com.nova.anonymousplanet.core.filter.FilterOrder;
-import com.nova.anonymousplanet.web.filter.SwaggerKeyFilter;
 import com.nova.anonymousplanet.web.configuration.properties.SwaggerProperties;
+import com.nova.anonymousplanet.web.filter.SwaggerKeyFilter;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Contact;
@@ -11,15 +11,17 @@ import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
-import lombok.RequiredArgsConstructor;
 import org.springdoc.core.properties.SpringDocConfigProperties;
 import org.springdoc.core.properties.SwaggerUiConfigProperties;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 import org.springframework.context.annotation.Profile;
 
@@ -27,35 +29,41 @@ import java.util.List;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.core.configuration
- * fileName : SwaggerConfiguration
+ * packageName : com.nova.anonymousplanet.web.configuration
+ * fileName : NovaSwaggerAutoConfiguration
  * author : Jinhong Min
  * date : 2026-02-25
  * description :
+ * 서비스 Swagger(OpenAPI) 문서 설정 (서블릿 앱 전용)
+ * - local·dev 프로필이고 nova.swagger.enabled=true일 때만 켜진다.
+ * - 문서 요청은 {@link SwaggerKeyFilter}가 Swagger 키 헤더를 검사한다.
+ *   이 필터도 이 설정 안에서만 만든다(이전에는 @Component라 Swagger가 꺼진 환경에서도 만들어졌다).
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
- * 2026-02-25      Jinhong Min      최초 생성
+ * 2026-02-25      Jinhong Min      최초 생성 (SwaggerConfiguration)
+ * 2026-12-10      Jinhong Min      auto-configuration으로 전환, SwaggerKeyFilter를 이 설정에서 등록
  * ==============================================
  */
-
-@Configuration
+@AutoConfiguration(beforeName = "org.springdoc.core.configuration.SpringDocConfiguration")
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+@ConditionalOnClass(OpenAPI.class)
 @Profile({"local", "dev"})
-@RequiredArgsConstructor
 @ConditionalOnProperty(prefix = "nova.swagger", name = "enabled", havingValue = "true")
 @EnableConfigurationProperties(SwaggerProperties.class)
-public class SwaggerConfiguration {
-
-    private final SwaggerProperties properties;
-    private final SwaggerKeyFilter swaggerKeyFilter;
+public class NovaSwaggerAutoConfiguration {
 
     private static final String BEARER_TOKEN_NAME = "Bearer_Auth";
 
-    @Value("${spring.application.name}")
-    private String serviceName;
+    @Bean
+    @ConditionalOnMissingBean
+    public SwaggerKeyFilter swaggerKeyFilter(SwaggerProperties properties) {
+        return new SwaggerKeyFilter(properties);
+    }
 
     @Bean
-    public FilterRegistrationBean<SwaggerKeyFilter> swaggerKeyFilterRegistration() {
+    @ConditionalOnMissingBean(name = "swaggerKeyFilterRegistration")
+    public FilterRegistrationBean<SwaggerKeyFilter> swaggerKeyFilterRegistration(SwaggerKeyFilter swaggerKeyFilter) {
         FilterRegistrationBean<SwaggerKeyFilter> registrationBean = new FilterRegistrationBean<>();
 
         registrationBean.setFilter(swaggerKeyFilter);
@@ -69,7 +77,7 @@ public class SwaggerConfiguration {
 
     @Bean
     @Primary
-    public SpringDocConfigProperties springDocConfigProperties() {
+    public SpringDocConfigProperties springDocConfigProperties(SwaggerProperties properties) {
         SpringDocConfigProperties props = new SpringDocConfigProperties();
         SpringDocConfigProperties.ApiDocs apiDocs = new SpringDocConfigProperties.ApiDocs();
         apiDocs.setEnabled(properties.enabled());
@@ -77,10 +85,9 @@ public class SwaggerConfiguration {
         return props;
     }
 
-
     @Bean
     @Primary
-    public SwaggerUiConfigProperties swaggerUiConfigProperties() {
+    public SwaggerUiConfigProperties swaggerUiConfigProperties(SwaggerProperties properties) {
         SwaggerUiConfigProperties props = new SwaggerUiConfigProperties();
         props.setEnabled(properties.enabled());
         props.setPath("/swagger-ui.html");
@@ -89,12 +96,12 @@ public class SwaggerConfiguration {
         return props;
     }
 
-
     @Bean
-    public OpenAPI openAPI() {
+    @ConditionalOnMissingBean
+    public OpenAPI openAPI(SwaggerProperties properties, @Value("${spring.application.name}") String serviceName) {
         return new OpenAPI()
                 .info(apiInfo())
-                .servers(List.of(new Server().url("/api/"+serviceName.split("-")[1])))
+                .servers(List.of(new Server().url("/api/" + serviceName.split("-")[1])))
                 .addSecurityItem(new SecurityRequirement()
                         .addList(properties.headerName())
                         .addList(properties.gatewayHeader())

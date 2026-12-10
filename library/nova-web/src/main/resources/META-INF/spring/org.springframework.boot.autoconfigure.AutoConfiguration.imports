@@ -1,0 +1,4 @@
+com.nova.anonymousplanet.web.configuration.NovaWebMvcAutoConfiguration
+com.nova.anonymousplanet.web.configuration.NovaLocaleAutoConfiguration
+com.nova.anonymousplanet.web.configuration.NovaAsyncAutoConfiguration
+com.nova.anonymousplanet.web.configuration.NovaSwaggerAutoConfiguration
