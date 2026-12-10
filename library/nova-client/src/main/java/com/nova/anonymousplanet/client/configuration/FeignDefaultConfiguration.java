@@ -1,8 +1,12 @@
 package com.nova.anonymousplanet.client.configuration;
 
+import com.nova.anonymousplanet.client.configuration.properties.NovaClientProperties;
+import com.nova.anonymousplanet.client.retry.IdempotentOnlyRetryer;
 import feign.Logger;
+import feign.Request;
 import feign.Retryer;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -16,43 +20,55 @@ import java.util.concurrent.TimeUnit;
  * date : 2026-03-15
  * description :
  * Feign Client 전역 공통 설정
- * 각 서비스의 ClientEntity에서 configuration으로 참조하여 사용
+ * - 컴포넌트 스캔으로 등록되어 모든 @FeignClient에 기본값으로 적용된다.
+ * - 값은 nova.client.* 설정으로 바꿀 수 있다. ({@link NovaClientProperties})
+ * - 특정 클라이언트만 다르게 하려면 spring.cloud.openfeign.client.config.{클라이언트 이름}.* 를 사용한다.
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-03-15      Jinhong Min      최초 생성
+ * 2026-12-10      Jinhong Min      모든 요청을 재시도하던 문제 수정(조회 요청만 재시도), 타임아웃 기본값 추가, 로그 레벨 기본값 FULL → BASIC
  * ==============================================
  */
 @Configuration
+@EnableConfigurationProperties(NovaClientProperties.class)
 public class FeignDefaultConfiguration {
 
     /**
-     * Feign 로깅 레벨 설정
-     * FULL: Header, Body, Metadata를 모두 로깅 (개발 단계에서 유용)
-     */
-    @Bean
-    Logger.Level feignLoggerLevel() {
-        return Logger.Level.FULL;
-    }
-
-    /**
-     * 재시도 전략 설정
-     * 기본적으로는 재시도하지 않도록 설정 (안정성을 위해 필요 시 서비스별 별도 설정 권장)
+     * Feign 로그 레벨 (기본 BASIC: 메서드·URL·상태 코드·소요 시간)
+     * FULL은 요청·응답 본문까지 남기므로 개인정보·토큰이 로그에 남을 수 있다. 로컬에서만 사용한다.
+     * 로그가 실제로 출력되려면 해당 Feign 클라이언트 패키지의 로그 레벨이 DEBUG여야 한다.
      */
     @Bean
     @ConditionalOnMissingBean
-    public Retryer retryer() {
-        // 100ms 간격으로 시작하여 최대 1s 간격으로 3번 재시도
-        return new Retryer.Default(100, TimeUnit.SECONDS.toMillis(1L), 3);
+    public Logger.Level feignLoggerLevel(NovaClientProperties properties) {
+        return properties.loggerLevel();
     }
 
-    /*
-     * 타임아웃 설정 (Connect: 5초, Read: 10초)
-     * 서비스 성격에 따라 각 Client별로 커스텀 가능
+    /**
+     * 재시도 정책: 조회(GET·HEAD·OPTIONS) 요청만 재시도한다.
+     * 저장·변경 요청을 재시도하면 상대 서비스에서 중복 실행될 수 있기 때문이다.
      */
-    // @Bean
-    // public Request.Options options() {
-    //     return new Request.Options(5, TimeUnit.SECONDS, 10, TimeUnit.SECONDS, true);
-    // }
+    @Bean
+    @ConditionalOnMissingBean
+    public Retryer feignRetryer(NovaClientProperties properties) {
+        NovaClientProperties.Retry retry = properties.retry();
+        if (!retry.enabled() || retry.maxAttempts() <= 1) {
+            return Retryer.NEVER_RETRY;
+        }
+        return new IdempotentOnlyRetryer(retry.period().toMillis(), retry.maxPeriod().toMillis(), retry.maxAttempts());
+    }
 
+    /**
+     * 타임아웃: 상대 서비스가 응답하지 않을 때 호출한 쪽까지 오래 붙잡혀 멈추지 않도록 한다.
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    public Request.Options feignRequestOptions(NovaClientProperties properties) {
+        return new Request.Options(
+                properties.connectTimeout().toMillis(), TimeUnit.MILLISECONDS,
+                properties.readTimeout().toMillis(), TimeUnit.MILLISECONDS,
+                true
+        );
+    }
 }
