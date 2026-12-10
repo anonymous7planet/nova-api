@@ -1,0 +1,2 @@
+com.nova.anonymousplanet.logging.configuration.NovaLoggingServletAutoConfiguration
+com.nova.anonymousplanet.logging.configuration.NovaLoggingReactiveAutoConfiguration

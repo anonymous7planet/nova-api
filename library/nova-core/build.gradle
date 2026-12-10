@@ -28,4 +28,6 @@ dependencies {
     // 서블릿 환경에서만 쓰는 코드용 (실제 구현은 각 서비스가 제공)
     compileOnly 'jakarta.servlet:jakarta.servlet-api'
     compileOnly 'org.springframework:spring-webmvc'
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
 }

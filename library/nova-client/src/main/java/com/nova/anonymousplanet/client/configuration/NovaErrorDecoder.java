@@ -11,7 +11,6 @@ import feign.Response;
 import feign.codec.ErrorDecoder;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Component;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -32,10 +31,10 @@ import java.util.Arrays;
  * ----------------------------------------------
  * 2026-03-15      Jinhong Min      최초 생성
  * 2026-12-08      Jinhong Min      존재하지 않는 error.status 참조로 항상 RuntimeException이 반환되던 문제 수정, 빈 등록
+ * 2026-12-10      Jinhong Min      @Component 제거, NovaFeignAutoConfiguration에서 빈으로 등록
  * ==============================================
  */
 @Slf4j
-@Component
 public class NovaErrorDecoder implements ErrorDecoder {
 
     @Override

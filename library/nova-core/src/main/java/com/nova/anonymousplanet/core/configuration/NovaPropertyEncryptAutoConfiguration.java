@@ -5,35 +5,38 @@ import org.jasypt.encryption.StringEncryptor;
 import org.jasypt.encryption.pbe.PooledPBEStringEncryptor;
 import org.jasypt.encryption.pbe.config.SimpleStringPBEConfig;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 
 /**
  * projectName : nova-api
  * packageName : com.nova.anonymousplanet.core.configuration
- * fileName : PropertyEncryptConfiguration
+ * fileName : NovaPropertyEncryptAutoConfiguration
  * author : Jinhong Min
  * date : 2026-03-18
  * description :
- * Project Nova: 전사 공통 암호화(Jasypt) 설정
- * 패키지: com.nova.library.security.config.jasypt
+ * 설정 값 암호화(Jasypt, ENC(...)) 복호화기 등록
+ * - jasypt.encryptor.password가 있을 때만 켜진다.
+ * - 이미 암호화된 설정 값과 호환되도록 기존 알고리즘(PBEWithMD5AndDES)을 유지한다.
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-03-18      Jinhong Min      최초 생성
+ * 2026-12-10      Jinhong Min      auto-configuration으로 전환 (PropertyEncryptConfiguration → NovaPropertyEncryptAutoConfiguration), 비밀번호가 있을 때만 켜지도록 변경
  * ==============================================
  */
-@Configuration
-@EnableEncryptableProperties // Spring은 application.yml이나 bootstrap.yml을 읽을 때 ENC( ... )로 감싸진 값이 있는지 전수 조사
-public class PropertyEncryptConfiguration {
-
-    @Value("${jasypt.encryptor.password}")
-    private String encryptKey;
+@AutoConfiguration
+@ConditionalOnClass(StringEncryptor.class)
+@ConditionalOnProperty(prefix = "jasypt.encryptor", name = "password")
+@EnableEncryptableProperties // application.yml 등에서 ENC( ... )로 감싼 값을 찾아 복호화
+public class NovaPropertyEncryptAutoConfiguration {
 
     @Bean("jasyptStringEncryptor")
-    @ConditionalOnMissingBean(name = "jasyptStringEncryptor") // jasyptStringEncryptor이 없을경우 bean생성
-    public StringEncryptor jasyptStringEncryptor() {
+    @ConditionalOnMissingBean(name = "jasyptStringEncryptor")
+    public StringEncryptor jasyptStringEncryptor(@Value("${jasypt.encryptor.password}") String encryptKey) {
         // PooledPaddedStringEncryptor 대신 PooledPBEStringEncryptor 사용
         PooledPBEStringEncryptor encryptor = new PooledPBEStringEncryptor();
         SimpleStringPBEConfig config = new SimpleStringPBEConfig();

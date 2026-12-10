@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /**
  * projectName : nova-api
  * packageName : com.nova.anonymousplanet.client.configuration
- * fileName : FeignDefaultConfigurationIntegrationTest
+ * fileName : NovaFeignAutoConfigurationIntegrationTest
  * author : Jinhong Min
  * date : 2026-12-10
  * description :
@@ -41,7 +41,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * 2026-12-10      Jinhong Min      최초 생성
  * ==============================================
  */
-class FeignDefaultConfigurationIntegrationTest {
+class NovaFeignAutoConfigurationIntegrationTest {
 
     private HttpServer server;
     private final AtomicInteger hits = new AtomicInteger();
@@ -74,8 +74,9 @@ class FeignDefaultConfigurationIntegrationTest {
                 .withConfiguration(AutoConfigurations.of(
                         JacksonAutoConfiguration.class,
                         HttpMessageConvertersAutoConfiguration.class,
-                        FeignAutoConfiguration.class))
-                .withUserConfiguration(FeignDefaultConfiguration.class, TestFeignConfig.class)
+                        FeignAutoConfiguration.class,
+                        NovaFeignAutoConfiguration.class))
+                .withUserConfiguration(TestFeignConfig.class)
                 .withPropertyValues(
                         "test.server.url=http://127.0.0.1:" + server.getAddress().getPort(),
                         "nova.client.read-timeout=200ms",

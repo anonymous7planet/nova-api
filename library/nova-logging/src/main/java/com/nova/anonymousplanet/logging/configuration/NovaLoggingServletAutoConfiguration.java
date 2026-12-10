@@ -3,46 +3,48 @@ package com.nova.anonymousplanet.logging.configuration;
 import com.nova.anonymousplanet.core.filter.FilterOrder;
 import com.nova.anonymousplanet.logging.filter.MdcClearFilter;
 import com.nova.anonymousplanet.logging.filter.MdcFilter;
-import com.nova.anonymousplanet.logging.filter.ReactiveMdcWebFilter;
 import com.nova.anonymousplanet.logging.filter.TraceAndSpanIdFilter;
 import jakarta.servlet.Filter;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.core.Ordered;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.core.configuration
- * fileName : FilterConfiguration
+ * packageName : com.nova.anonymousplanet.logging.configuration
+ * fileName : NovaLoggingServletAutoConfiguration
  * author : Jinhong Min
  * date : 2025-12-04
  * description :
+ * 서블릿(MVC) 앱의 로그 추적 필터 등록
+ * - TraceAndSpanIdFilter: trace id(요청 전체)·span id(서비스 구간) 생성
+ * - MdcFilter: 요청 헤더의 사용자·기기 정보를 MDC(로그 문맥)에 넣음
+ * - MdcClearFilter: 요청이 끝나면 MDC를 비움
+ * 서비스가 같은 이름의 빈을 직접 등록하면 그것을 쓴다.
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2025-12-04      Jinhong Min      최초 생성
+ * 2026-12-10      Jinhong Min      auto-configuration으로 전환 (FilterConfiguration → 서블릿·리액티브 설정 분리)
  * ==============================================
  */
-@Configuration(proxyBeanMethods = false)
-public class FilterConfiguration {
-
-
-    @Value("${spring.application.name}")
-    private String serviceName;
+@AutoConfiguration
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+public class NovaLoggingServletAutoConfiguration {
 
     @Bean
-    public FilterRegistrationBean<TraceAndSpanIdFilter> traceFilterRegistration() {
+    @ConditionalOnMissingBean(name = "traceFilterRegistration")
+    public FilterRegistrationBean<TraceAndSpanIdFilter> traceFilterRegistration(
+            @Value("${spring.application.name:application}") String serviceName) {
         FilterRegistrationBean<TraceAndSpanIdFilter> filter = new FilterRegistrationBean<>(new TraceAndSpanIdFilter(serviceName));
         filter.setOrder(FilterOrder.TRACE_FILTER); // 서비스 내에서 최우선으로 적용
         return filter;
     }
 
     @Bean
-    @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
     @ConditionalOnMissingBean(name = "mdcFilterRegistration")
     public FilterRegistrationBean<Filter> mdcFilterRegistration() {
         FilterRegistrationBean<Filter> reg = new FilterRegistrationBean<>();
@@ -53,14 +55,6 @@ public class FilterConfiguration {
     }
 
     @Bean
-    @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.REACTIVE)
-    @ConditionalOnMissingBean
-    public ReactiveMdcWebFilter reactiveMdcWebFilter() {
-        return new ReactiveMdcWebFilter();
-    }
-
-    @Bean
-    @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
     @ConditionalOnMissingBean(name = "mdcClearFilterRegistration")
     public FilterRegistrationBean<Filter> mdcClearFilterRegistration() {
         FilterRegistrationBean<Filter> reg = new FilterRegistrationBean<>();

@@ -5,6 +5,7 @@ import com.nova.anonymousplanet.security.xss.HtmlCharacterEscapes;
 import com.nova.anonymousplanet.security.xss.XssRaw;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
@@ -20,10 +21,12 @@ import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-02-23      Jinhong Min      최초 생성
+ * 2026-12-10      Jinhong Min      AutoConfiguration.imports에 등록 (그동안 패키지 스캔으로만 켜지고 있었음),
+ *                                   기본 ObjectMapper 결정(@ConditionalOnMissingBean) 뒤에 등록되도록 JacksonAutoConfiguration 이후로 순서 지정
  * ==============================================
  */
 
-@AutoConfiguration
+@AutoConfiguration(after = JacksonAutoConfiguration.class) // 기본 ObjectMapper가 먼저 정해진 뒤에 XSS용 ObjectMapper를 추가한다
 @ConditionalOnClass(HtmlCharacterEscapes.class) // HtmlCharacterEscapes가 있을 때만 활성화
 public class XssAutoConfiguration {
 
