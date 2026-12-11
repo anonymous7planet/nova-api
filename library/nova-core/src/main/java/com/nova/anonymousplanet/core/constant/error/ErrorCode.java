@@ -51,6 +51,14 @@ public interface ErrorCode {
     String getName();                   // enum 상수명 (로그용)
 
     /**
+     * 다국어 메시지 파일에서 사용자 메시지를 찾을 때 쓰는 키 (예: error.AUTH-401-01)
+     * 파일에 키가 없으면 {@link #getMessage()}(한국어 기본 메시지)를 쓴다.
+     */
+    default String getMessageKey() {
+        return "error." + getCode();
+    }
+
+    /**
      * 사용자 메시지의 {}에 값을 치환하여 반환
      */
     default String formatMessage(Object... args) {

@@ -14,13 +14,16 @@
 | | `category/*Exception` | `BadRequest`, `Unauthorized`, `Forbidden`, `NotFound`, `Conflict`, `Server` |
 | 오류 코드 | `ErrorCode`, `CommonErrorCode`, `RemoteErrorCode` | 서비스별 ErrorCode enum의 기준 |
 | | `ErrorCodeVerifier` | 각 서비스의 `*ErrorCodeTest`에서 코드 규칙(중복·형식) 검사 |
+| | `ErrorMessageFileVerifier` | 각 서비스의 `*ErrorCodeTest`에서 번역 파일(`errors_en·ja·zh`)이 ErrorCode와 맞는지 검사 |
 | Enum | `BaseEnum<T>` | DB·API에 코드 값(`getCode()`)으로 저장·전달되는 Enum의 기준 |
 | | `GenderCode`, `YesNoCode`, `UserRoleCode` 등 | 공통 코드 Enum |
 | 상수 | `LogContextCode` | 서비스 간 전달 헤더 키와 MDC 키 (`X-Trace-Id`, `X-User-Id` 등) |
 | | `SecurityConstants` | 인증 없이 열리는 경로 목록 |
 | | `FilterOrder` | 서블릿 필터 실행 순서 |
 | 유틸 | `JsonUtils`, `EnumUtils`, `MaskingUtils`, `PathUtils`, `StringUtils`, `UUIDUtils` 등 | |
-| i18n | `resources/i18n/messages/*.properties` | 메시지 파일 |
+| 언어 | `NovaLocales` | 지원 언어(ko 기본·en·ja·zh)와 `Accept-Language` → 지원 언어 결정 규칙 (게이트웨이·서비스 공통) |
+| | `resources/i18n/nova/errors_<언어>.properties` | 공통 오류 메시지 번역 (키: `error.<코드>`, `violation.<종류>`). 한국어 원본은 ErrorCode |
+| | `resources/i18n/nova/messages_<언어>.properties` | 공통 일반 메시지 (키: `msg.<영역>.<이름>`) |
 
 ## 자동 등록되는 빈
 

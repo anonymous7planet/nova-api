@@ -94,6 +94,5 @@ public class NovaFeignInterceptor implements RequestInterceptor {
         Locale locale = LocaleContextHolder.getLocale();
         String languageTag = locale.toLanguageTag();
         template.header(LogContextCode.ACCEPT_LANGUAGE.getHeaderKey(), languageTag);
-        template.header(LogContextCode.LOCALE.getHeaderKey(), languageTag);
     }
 }

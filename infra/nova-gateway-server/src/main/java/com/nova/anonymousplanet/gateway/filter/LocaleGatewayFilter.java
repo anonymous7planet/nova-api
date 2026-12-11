@@ -1,6 +1,7 @@
 package com.nova.anonymousplanet.gateway.filter;
 
 import com.nova.anonymousplanet.core.constant.LogContextCode;
+import com.nova.anonymousplanet.core.i18n.NovaLocales;
 import com.nova.anonymousplanet.gateway.filter.order.FilterOrder;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
@@ -11,7 +12,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
-import java.util.Locale;
 
 /**
  * projectName : nova-api
@@ -20,10 +20,13 @@ import java.util.Locale;
  * author : Jinhong Min
  * date : 2025-12-04
  * description :
+ * 요청 언어 결정: 클라이언트의 Accept-Language 에서 지원 언어(ko·en·ja·zh) 하나를 고른다. 없으면 한국어 ({@link NovaLocales})
+ * 고른 언어를 Accept-Language 헤더에 다시 넣어 하위 서비스에 넘긴다.
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2025-12-04      Jinhong Min      최초 생성
+ * 2026-12-11      Jinhong Min      Accept-Language 하나로 통일, 지원 언어로 맞추고 기본 언어는 한국어로 고정
  * ==============================================
  */
 
@@ -33,43 +36,16 @@ public class LocaleGatewayFilter implements GlobalFilter, Ordered {
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
-
         ServerHttpRequest request = exchange.getRequest();
+        String requested = request.getHeaders().getFirst(LogContextCode.ACCEPT_LANGUAGE.getHeaderKey());
+        String language = NovaLocales.resolve(requested).toLanguageTag();
 
-        String localeHeader = request.getHeaders().getFirst(LogContextCode.LOCALE.getHeaderKey());
+        log.debug("[LocaleGatewayFilter] Accept-Language={} -> {}", requested, language);
 
-        if (localeHeader == null || localeHeader.isBlank()) {
-            String lang = request.getHeaders().getFirst(LogContextCode.LANG.getHeaderKey());
-            if (lang != null && !lang.isBlank()) {
-                localeHeader = Locale.forLanguageTag(lang).toLanguageTag();
-                log.debug("[LocaleGatewayFilter] X-Lang -> normalized localeHeader={}", localeHeader);
-            }
-        } else {
-            localeHeader = Locale.forLanguageTag(localeHeader).toLanguageTag();
-            log.debug("[LocaleGatewayFilter] X-Locale provided normalized={}", localeHeader);
-        }
-
-        if (localeHeader == null || localeHeader.isBlank()) {
-            String acceptLang = request.getHeaders().getFirst(LogContextCode.ACCEPT_LANGUAGE.getHeaderKey());
-            if (acceptLang != null && !acceptLang.isBlank()) {
-                String first = acceptLang.split(",")[0].trim();
-                localeHeader = Locale.forLanguageTag(first).toLanguageTag();
-                log.debug("[LocaleGatewayFilter] Accept-Language -> resolved localeHeader={}", localeHeader);
-            }
-        }
-
-        if (localeHeader == null || localeHeader.isBlank()) {
-            localeHeader = Locale.getDefault().toLanguageTag();
-            log.debug("[LocaleGatewayFilter] No lang found - default locale applied: {}", localeHeader);
-        }
-
+        // 하위 서비스에는 지원 언어 하나만 넘긴다 (서비스는 이 값을 그대로 쓴다)
         ServerHttpRequest mutated = request.mutate()
-                .header(LogContextCode.LOCALE.getHeaderKey(), localeHeader)
-                .header(LogContextCode.ACCEPT_LANGUAGE.getHeaderKey(), localeHeader)
+                .headers(headers -> headers.set(LogContextCode.ACCEPT_LANGUAGE.getHeaderKey(), language))
                 .build();
-
-        log.info("[LocaleGatewayFilter] Locale resolved and injected: {}", localeHeader);
-
         return chain.filter(exchange.mutate().request(mutated).build());
     }
 
