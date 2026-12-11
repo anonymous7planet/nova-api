@@ -34,11 +34,9 @@ public enum LogContextCode {
     DEVICE_TYPE("X-Device-Type", "deviceType", true),
     OS_TYPE("X-Os-Type", "osType", false),
     OS_VERSION("X-Os-Version", "osVersion", false),
-    LANG("X-Lang", "lang", true),
-    LOCALE("X-Locale", "locale", false), // MDC 키가 정의되지 않은 경우 대응
     APP_VERSION("X-App-Version", "appVersion", false),
 
-    ACCEPT_LANGUAGE("Accept-Language", null, false),
+    ACCEPT_LANGUAGE("Accept-Language", "lang", true), // 요청 언어. 게이트웨이가 지원 언어(ko·en·ja·zh) 하나로 맞춰 넘긴다
 
     GATEWAY_SECRET("X-Gateway-Secret", null, false),
     SERVICE_NAME("X-Service-Name", null, false),

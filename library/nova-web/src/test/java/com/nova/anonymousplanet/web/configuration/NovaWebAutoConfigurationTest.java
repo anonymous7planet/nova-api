@@ -72,21 +72,44 @@ class NovaWebAutoConfigurationTest {
         }
 
         @Test
-        @DisplayName("N-Lang 헤더 → Accept-Language → 기본 언어(한국어) 순서로 언어를 정한다")
+        @DisplayName("Accept-Language 에서 지원 언어(ko·en·ja·zh) 하나를 고르고, 없으면 한국어 (게이트웨이와 같은 규칙)")
         void resolveLocale() {
             runner.run(context -> {
                 LocaleResolver resolver = context.getBean("localeResolver", LocaleResolver.class);
 
-                MockHttpServletRequest custom = new MockHttpServletRequest();
-                custom.addHeader("N-Lang", "en-US");
-                custom.addHeader("Accept-Language", "ja");
-                assertThat(resolver.resolveLocale(custom)).isEqualTo(Locale.US);
+                MockHttpServletRequest english = new MockHttpServletRequest();
+                english.addHeader("Accept-Language", "en-US,en;q=0.9");
+                assertThat(resolver.resolveLocale(english)).isEqualTo(Locale.ENGLISH);
 
-                MockHttpServletRequest acceptOnly = new MockHttpServletRequest();
-                acceptOnly.addHeader("Accept-Language", "ja");
-                assertThat(resolver.resolveLocale(acceptOnly)).isEqualTo(Locale.JAPANESE);
+                MockHttpServletRequest chinese = new MockHttpServletRequest();
+                chinese.addHeader("Accept-Language", "zh-Hans-CN");
+                assertThat(resolver.resolveLocale(chinese)).isEqualTo(Locale.CHINESE);
 
-                assertThat(resolver.resolveLocale(new MockHttpServletRequest())).isEqualTo(Locale.KOREA);
+                MockHttpServletRequest unsupported = new MockHttpServletRequest();
+                unsupported.addHeader("Accept-Language", "fr");
+                assertThat(resolver.resolveLocale(unsupported)).isEqualTo(Locale.KOREAN);
+
+                MockHttpServletRequest oldHeader = new MockHttpServletRequest();
+                oldHeader.addHeader("X-Locale", "ja"); // 예전 헤더는 더 이상 읽지 않는다
+                assertThat(resolver.resolveLocale(oldHeader)).isEqualTo(Locale.KOREAN);
+
+                assertThat(resolver.resolveLocale(new MockHttpServletRequest())).isEqualTo(Locale.KOREAN);
+            });
+        }
+
+        @Test
+        @DisplayName("오류(i18n/nova/errors)·일반(i18n/nova/messages) 메시지 파일을 읽고, 파일이 없는 언어는 서버 OS 언어로 넘어가지 않는다")
+        void readsCommonMessages() {
+            runner.run(context -> {
+                MessageSource messageSource = context.getBean(MessageSource.class);
+                assertThat(messageSource.getMessage("error.COMMON-400-06", null, Locale.ENGLISH))
+                        .isEqualTo("A required request value is missing.");
+                assertThat(messageSource.getMessage("error.COMMON-400-06", null, Locale.JAPANESE))
+                        .isEqualTo("必須のリクエスト値がありません。");
+                assertThat(messageSource.getMessage("error.COMMON-400-06", null, Locale.CHINESE))
+                        .isEqualTo("缺少必填的请求值。");
+                assertThat(messageSource.getMessage("error.COMMON-400-06", null, "기본", Locale.FRENCH))
+                        .isEqualTo("기본");
             });
         }
 

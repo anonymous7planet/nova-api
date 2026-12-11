@@ -103,14 +103,13 @@ class NovaFeignInterceptorTest {
     }
 
     @Test
-    @DisplayName("현재 요청의 언어를 Accept-Language·X-Locale로 넘긴다")
+    @DisplayName("현재 요청의 언어를 Accept-Language로 넘긴다")
     void propagatesLocale() {
         LocaleContextHolder.setLocale(Locale.forLanguageTag("en-US"));
 
         RequestTemplate template = apply();
 
         assertHeader(template, LogContextCode.ACCEPT_LANGUAGE, "en-US");
-        assertHeader(template, LogContextCode.LOCALE, "en-US");
     }
 
     private RequestTemplate apply() {

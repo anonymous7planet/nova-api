@@ -9,8 +9,11 @@ import com.nova.anonymousplanet.core.exception.common.InvalidEnumCodeException;
 import com.nova.anonymousplanet.core.model.response.NovaErrorResponse;
 import com.nova.anonymousplanet.core.model.response.NovaErrorResponse.Violation;
 import com.nova.anonymousplanet.core.model.response.NovaResponse;
+import com.nova.anonymousplanet.web.i18n.ErrorMessageResolver;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.MessageSource;
+import org.springframework.context.MessageSourceAware;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
@@ -37,6 +40,7 @@ import java.util.List;
  * 서블릿(MVC) 서비스 공통 예외 처리. 각 서비스는 이 클래스를 상속한 @RestControllerAdvice를 둔다.
  * - 로그 형식: [코드 상수명] 로그 메시지 ... (exception=클래스명)
  * - 5xx는 ERROR + 스택 트레이스, 4xx는 WARN (스택 트레이스 없음)
+ * - 사용자 메시지는 요청 언어에 맞게 고른다 ({@link ErrorMessageResolver}). 메시지 파일에 없으면 ErrorCode의 한국어 메시지
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
@@ -46,7 +50,17 @@ import java.util.List;
  */
 
 @Slf4j
-public class RestBaseExceptionHandler {
+public class RestBaseExceptionHandler implements MessageSourceAware {
+
+    private ErrorMessageResolver messages = new ErrorMessageResolver(null);
+
+    /**
+     * 빈으로 등록되면 Spring이 messageSource를 넣어 준다. (직접 new로 만들면 한국어 기본 메시지만 쓴다)
+     */
+    @Override
+    public void setMessageSource(MessageSource messageSource) {
+        this.messages = new ErrorMessageResolver(messageSource);
+    }
 
     // =========================================================
     // 1. 프로젝트 표준 예외
@@ -58,7 +72,7 @@ public class RestBaseExceptionHandler {
     @ExceptionHandler(NovaApplicationException.class)
     public ResponseEntity<NovaResponse<Void>> handleNovaException(NovaApplicationException ex) {
         logNovaException(ex);
-        NovaErrorResponse error = NovaErrorResponse.of(ex.getErrorCode(), ex.getUserMessage(), ex.getDisplayType());
+        NovaErrorResponse error = NovaErrorResponse.of(ex.getErrorCode(), userMessage(ex), ex.getDisplayType());
         return ResponseEntity
                 .status(ex.getErrorCode().getStatus())
                 .body(NovaResponse.fail(error));
@@ -97,7 +111,7 @@ public class RestBaseExceptionHandler {
      */
     @ExceptionHandler(MissingServletRequestParameterException.class)
     public ResponseEntity<NovaResponse<Void>> handleMissingParameter(MissingServletRequestParameterException ex) {
-        return respond(CommonErrorCode.MISSING_PARAMETER, List.of(new Violation(ex.getParameterName(), "필수 값입니다.")), ex,
+        return respond(CommonErrorCode.MISSING_PARAMETER, List.of(new Violation(ex.getParameterName(), messages.text("violation.required", "필수 값입니다."))), ex,
                 ex.getParameterName());
     }
 
@@ -106,7 +120,7 @@ public class RestBaseExceptionHandler {
      */
     @ExceptionHandler(MissingRequestHeaderException.class)
     public ResponseEntity<NovaResponse<Void>> handleMissingHeader(MissingRequestHeaderException ex) {
-        return respond(CommonErrorCode.MISSING_PARAMETER, List.of(new Violation(ex.getHeaderName(), "필수 헤더입니다.")), ex,
+        return respond(CommonErrorCode.MISSING_PARAMETER, List.of(new Violation(ex.getHeaderName(), messages.text("violation.required-header", "필수 헤더입니다."))), ex,
                 ex.getHeaderName());
     }
 
@@ -115,7 +129,7 @@ public class RestBaseExceptionHandler {
      */
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<NovaResponse<Void>> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
-        return respond(CommonErrorCode.TYPE_MISMATCH, List.of(new Violation(ex.getName(), "형식이 올바르지 않습니다.")), ex,
+        return respond(CommonErrorCode.TYPE_MISMATCH, List.of(new Violation(ex.getName(), messages.text("violation.invalid-format", "형식이 올바르지 않습니다."))), ex,
                 ex.getName(), ex.getValue());
     }
 
@@ -131,8 +145,9 @@ public class RestBaseExceptionHandler {
             iec.logContext("field", fieldName);
             logNovaException(iec);
 
-            NovaErrorResponse error = NovaErrorResponse.of(iec.getErrorCode(), iec.getUserMessage(), iec.getDisplayType(),
-                    List.of(new Violation(fieldName, iec.getUserMessage())));
+            String message = userMessage(iec);
+            NovaErrorResponse error = NovaErrorResponse.of(iec.getErrorCode(), message, iec.getDisplayType(),
+                    List.of(new Violation(fieldName, message)));
             return ResponseEntity
                     .status(iec.getErrorCode().getStatus())
                     .body(NovaResponse.fail(error));
@@ -207,10 +222,17 @@ public class RestBaseExceptionHandler {
                 : " violations=" + violations.stream().map(Violation::field).toList();
         log(errorCode, errorCode.formatLogMessage(args) + violationFields, ex);
 
-        NovaErrorResponse error = NovaErrorResponse.of(errorCode, errorCode.formatMessage(args), errorCode.getDisplayType(), violations);
+        NovaErrorResponse error = NovaErrorResponse.of(errorCode, messages.resolve(errorCode, args), errorCode.getDisplayType(), violations);
         return ResponseEntity
                 .status(errorCode.getStatus())
                 .body(NovaResponse.fail(error));
+    }
+
+    /**
+     * 예외의 사용자 메시지: userMessage(...)로 직접 지정했으면 그 문구, 아니면 요청 언어의 ErrorCode 메시지
+     */
+    protected String userMessage(NovaApplicationException ex) {
+        return ex.hasCustomUserMessage() ? ex.getUserMessage() : messages.resolve(ex.getErrorCode(), ex.getMessageArgs());
     }
 
     /**

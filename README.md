@@ -142,7 +142,7 @@ Gradle Wrapper를 사용합니다. 프로젝트는 **폴더를 포함한 전체 
 ## 5. 인증 흐름
 
 1. **게이트웨이**가 JWT를 검증하고, Redis에 세션이 살아 있는지 확인합니다. 세션을 지우면 access token도 바로 막힙니다.
-2. 사용자 정보(id·uuid·role·status), trace id, IP, 언어를 헤더로 붙이고 **게이트웨이 시크릿**(`X-Gateway-Secret`)을 추가해 서비스로 넘깁니다.
+2. 사용자 정보(id·uuid·role·status), trace id, IP를 헤더로 붙이고, 언어(`Accept-Language`)는 지원 언어(ko·en·ja·zh) 하나로 맞춘 뒤 **게이트웨이 시크릿**(`X-Gateway-Secret`)을 추가해 서비스로 넘깁니다.
 3. **서비스**에서는 `nova-security`가 시크릿을 검증하고 `UserContext`에 사용자 정보를 담습니다. 서비스는 JWT를 직접 파싱하지 않습니다.
 4. 서비스 간 Feign 호출에도 같은 헤더가 자동으로 전파됩니다.
 5. `/v1/admin/**`는 ADMIN·MANAGER만 호출할 수 있습니다(없으면 401, 권한 부족은 403).
@@ -185,6 +185,7 @@ Gradle Wrapper를 사용합니다. 프로젝트는 **폴더를 포함한 전체 
 |---|---|
 | [CLAUDE.md](CLAUDE.md) | 작업 규칙, 아키텍처 상세, 라이브러리 빈 추가 규칙 |
 | [nova-naming-convention.md](nova-naming-convention.md) | 패키지·이름 규칙 |
+| [docs/api-client-guide.md](docs/api-client-guide.md) | **프론트 연동 안내**: 보내야 하는 헤더, 언어, 요청·응답 형식, 오류 처리 |
 | [docs/](docs/) | 서비스 기획·화면 명세 |
 | [docker/local/README.md](docker/local/README.md) | 로컬 개발 환경 |
 

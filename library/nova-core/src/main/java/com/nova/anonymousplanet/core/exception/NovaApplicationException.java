@@ -150,6 +150,14 @@ public abstract class NovaApplicationException extends RuntimeException {
         return Collections.unmodifiableMap(logContext);
     }
 
+    /**
+     * userMessage(...)로 사용자 메시지를 직접 지정했는지 여부.
+     * 지정했다면 다국어 메시지 파일 대신 그 문구를 그대로 쓴다.
+     */
+    public boolean hasCustomUserMessage() {
+        return userMessage != null;
+    }
+
     public Object[] getMessageArgs() {
         return messageArgs.clone();
     }

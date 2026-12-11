@@ -10,7 +10,8 @@
 | `RestBaseExceptionHandler` | 공통 예외 처리. 각 서비스는 이 클래스를 **상속한 `@RestControllerAdvice`** 를 둡니다. |
 | `ViolationConverter` | 검증 오류를 `NovaErrorResponse.Violation` 목록으로 변환 (입력값은 담지 않음) |
 | `AsyncBaseExceptionHandler` | `@Async` 메서드에서 난 예외를 로그로 남김 |
-| `NovaLocaleResolver` | 언어 결정: `N-Lang` 헤더 → `Accept-Language` → 기본(한국어) |
+| `NovaLocaleResolver` | 언어 결정: `Accept-Language`에서 지원 언어(ko·en·ja·zh) 하나, 없으면 한국어. 게이트웨이와 같은 규칙 |
+| `ErrorMessageResolver` | 오류 응답 메시지를 요청 언어로 고름 (메시지 파일에 없으면 ErrorCode의 한국어 메시지) |
 | `StringToEnumConverterFactory` | 쿼리 파라미터·경로 변수를 `BaseEnum` 코드 값으로 Enum에 바꿈 (`?gender=M`) |
 | `SwaggerKeyFilter` | Swagger 문서 요청에 키 헤더 검사 |
 
@@ -24,6 +25,36 @@
 | 그 외 예외 | 500 | ERROR + 스택 |
 
 로그 형식: `[코드 상수명] 로그 메시지 context={...} (exception=클래스명)`
+
+### 다국어 메시지
+
+오류 응답의 `message`는 요청 언어로 나갑니다. 언어는 `Accept-Language`에서 지원 언어 **ko(기본)·en·ja·zh(간체)** 중 하나를 고릅니다(`NovaLocales`, 게이트웨이와 같은 규칙).
+
+**파일 구성** (`src/main/resources/i18n/`)
+
+| 파일 | 내용 | 키 |
+|---|---|---|
+| `errors_<언어>.properties` | 오류 응답 메시지 | `error.<오류 코드>`, `violation.<종류>` |
+| `messages_<언어>.properties` | 오류가 아닌 일반 메시지 (안내 문구, 알림 제목 등) | `msg.<영역>.<이름>` |
+
+**찾는 순서**
+
+| 순서 | 위치 | 용도 |
+|---|---|---|
+| 1 | 서비스의 `i18n/errors_<언어>`, `i18n/messages_<언어>` | 서비스 코드(예: `AUTH-401-01`), 공통 문구 덮어쓰기 |
+| 2 | nova-core의 `i18n/nova/errors_<언어>`, `i18n/nova/messages_<언어>` | 공통 오류(`COMMON-*`), 입력값 오류 문구 |
+| 3 | 없으면 | ErrorCode의 한국어 메시지 |
+
+```properties
+# services/nova-auth-service/src/main/resources/i18n/errors_en.properties
+error.AUTH-404-01=The member does not exist.
+```
+
+- **한국어 오류 메시지의 원본은 ErrorCode enum**입니다. `errors_ko`에는 쓰지 않습니다(두 곳을 함께 고치지 않도록).
+- 메시지의 `{}` 자리에는 ErrorCode와 **같은 순서로** 값이 들어갑니다.
+- 지원하지 않는 언어(예: 프랑스어)는 서버 OS 언어로 넘어가지 않고 한국어 기본 메시지를 씁니다.
+- `userMessage(...)`로 직접 지정한 문구와 원격 서비스 오류(Feign)의 메시지는 그대로 전달합니다.
+- ErrorCode를 추가·변경하면 `errors_en·ja·zh`도 고쳐야 합니다. 각 서비스의 `*ErrorCodeTest`가 `ErrorMessageFileVerifier`로 빠진 번역을 잡아냅니다.
 
 ## 자동 등록되는 빈
 
@@ -55,4 +86,4 @@ public class RestExceptionHandler extends RestBaseExceptionHandler {
 
 ## 테스트
 
-`src/test/java/.../web/` — `RestBaseExceptionHandlerTest`(MockMvc), `ViolationConverterTest`, `configuration/NovaWebAutoConfigurationTest`
+`src/test/java/.../web/` — `RestBaseExceptionHandlerTest`(MockMvc), `RestBaseExceptionHandlerI18nTest`(언어별 메시지), `ViolationConverterTest`, `configuration/NovaWebAutoConfigurationTest`

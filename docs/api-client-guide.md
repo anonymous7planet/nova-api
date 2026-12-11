@@ -1,0 +1,172 @@
+# 프론트(API 요청자) 연동 안내
+
+앱·웹이 API를 부를 때 **보내야 하는 헤더**, **보내면 안 되는 헤더**, **응답을 읽는 방법**을 정리한 문서입니다.
+모든 요청은 **게이트웨이(8080)** 로 보냅니다. 서비스(9000~)를 직접 부르지 않습니다.
+
+---
+
+## 1. 보내야 하는 헤더
+
+| 헤더 | 언제 | 값 | 없으면 |
+|---|---|---|---|
+| `X-Nova-Secret` | **모든 요청** | 앱 식별 키 (환경별 값은 백엔드 담당자에게 받습니다) | 403 `COMMON-403-00` |
+| `Authorization` | 로그인 후 | `Bearer <액세스 토큰>` | 로그인이 필요한 API는 401 |
+| `Accept-Language` | 권장 | 사용자가 고른 언어 (아래 2장) | 한국어로 응답 |
+| `Content-Type` | 본문이 있을 때 | `application/json` | 415 `COMMON-415-00` |
+
+### 기기·앱 정보 (선택, 로그에만 남습니다)
+
+| 헤더 | 예 |
+|---|---|
+| `X-Device-Type` | `IOS`, `ANDROID`, `WEB` |
+| `X-Os-Type` | `iOS`, `Android`, `Windows` |
+| `X-Os-Version` | `17.4` |
+| `X-App-Version` | `1.2.0` |
+
+장애를 추적할 때 큰 도움이 되니 가능하면 보내 주세요.
+
+---
+
+## 2. 언어 (`Accept-Language`)
+
+- 지원 언어는 4개입니다: **한국어 `ko`(기본)**, **영어 `en`**, **일본어 `ja`**, **중국어 간체 `zh`**
+- 게이트웨이가 받은 값에서 지원 언어 하나를 골라 서비스에 넘깁니다.
+
+| 보낸 값 | 응답 언어 |
+|---|---|
+| (없음) | 한국어 |
+| `en-US`, `en-GB,en;q=0.9` | 영어 |
+| `ja-JP` | 일본어 |
+| `zh-CN`, `zh-Hans-CN`, `zh-TW` | 중국어 간체 |
+| `fr-FR,ja;q=0.8` | 일본어 (지원하는 언어 중 우선순위가 가장 높은 것) |
+| `fr`, `de` (지원하지 않는 언어뿐) | 한국어 |
+
+- **브라우저**는 `Accept-Language`를 자동으로 보냅니다. 사용자가 앱에서 언어를 직접 고르면 그 값(`ko`, `en`, `ja`, `zh`)으로 바꿔 보내세요.
+- **모바일 앱**은 기기 언어나 사용자가 고른 언어를 직접 넣어야 합니다.
+- 예전 헤더 `X-Lang`, `X-Locale`, `N-Lang`은 더 이상 읽지 않습니다.
+
+---
+
+## 3. 보내면 안 되는 헤더
+
+아래 헤더는 **게이트웨이가 직접 만들어 서비스에 넘기는 값**입니다. 프론트에서 보내지 마세요.
+
+| 헤더 | 넣는 곳 | 내용 |
+|---|---|---|
+| `X-User-Id`, `X-User-Uuid`, `X-User-Role`, `X-User-Status` | 게이트웨이 | 토큰에서 꺼낸 사용자 정보 |
+| `X-Gateway-Secret` | 게이트웨이 | 게이트웨이를 거쳤다는 증표 |
+| `X-Client-IP`, `X-Request-Path` | 게이트웨이 | 접속 IP, 원래 요청 경로 |
+| `X-Span-Id` | 게이트웨이·서비스 | 구간별 추적 ID |
+
+`X-Trace-Id`는 보내지 않아도 됩니다. 보내면 그 값을 추적 ID로 그대로 씁니다(앱 로그와 서버 로그를 이어 보고 싶을 때만 사용).
+
+---
+
+## 4. 요청 본문
+
+`POST`·`PUT`·`PATCH` 요청 본문은 `header`(기기 정보)와 `body`(실제 데이터)로 감쌉니다. `header`는 필수입니다.
+
+```json
+{
+  "header": {
+    "deviceType": "IOS",
+    "deviceId": "6F1C2B9A-...",
+    "appVersion": "1.2.0"
+  },
+  "body": {
+    "email": "user@example.com",
+    "password": "********"
+  }
+}
+```
+
+| 필드 | 필수 | 설명 |
+|---|---|---|
+| `header.deviceType` | ✅ | `IOS`, `ANDROID`, `WEB` |
+| `header.deviceId` | ✅ | 기기 고유 ID. 로그인 세션을 기기별로 구분합니다 (계정당 최대 5대) |
+| `header.appVersion` | ✅ | 앱 버전 |
+| `header.requestTime` | | 요청 시각 (없으면 서버 시각) |
+
+> 토큰 재발급(`POST /api/auth/v1/token/refresh`)은 리프레시 토큰을 **요청 본문**으로 보냅니다.
+
+---
+
+## 5. 응답 형식
+
+성공과 실패 모두 같은 형식입니다.
+
+```json
+{
+  "success": false,
+  "message": null,
+  "data": null,
+  "traceId": "3f2a9c1e-...",
+  "spanId": "nova-auth-service-...",
+  "path": "/api/auth/v1/login",
+  "error": {
+    "code": "AUTH-400-03",
+    "message": "The ID or password is incorrect.",
+    "displayType": "TOAST",
+    "violations": []
+  },
+  "timestamp": "2026-12-11T10:15:30"
+}
+```
+
+| 필드 | 설명 |
+|---|---|
+| `success` | 성공 여부 |
+| `data` | 성공 시 결과 (없으면 `null`) |
+| `traceId` | 요청 추적 ID. 응답 헤더 `X-Trace-Id`에도 있습니다. **문의·버그 신고 때 함께 전달해 주세요.** 서버 로그를 바로 찾을 수 있습니다 |
+| `error.code` | 오류 코드 (`{모듈}-{HTTP 상태}-{순번}`). **화면 분기는 이 값으로 합니다** |
+| `error.message` | 사용자에게 보여 줄 문구. 요청 언어로 옵니다 |
+| `error.displayType` | 문구를 보여 주는 방식 (아래 표) |
+| `error.violations` | 입력값 오류 목록 `[{ "field": "email", "message": "..." }]`. 입력칸 아래 표시용 |
+
+### `displayType` 처리
+
+| 값 | 화면 처리 |
+|---|---|
+| `TOAST` | 잠깐 떴다 사라지는 안내 |
+| `ALERT` | 확인 버튼이 있는 경고창 |
+| `CONFIRM` | 확인·취소를 고르는 창 |
+| `PAGE` | 오류 페이지로 이동 |
+| `LOG` / `NONE` | 화면에 보여 주지 않음 |
+
+### 자주 처리해야 하는 오류
+
+| 코드 | 상황 | 프론트 처리 |
+|---|---|---|
+| `GATEWAY-401-04` | 액세스 토큰 만료 | 리프레시 토큰으로 재발급 후 원래 요청 재시도 |
+| `GATEWAY-401-02`, `GATEWAY-401-03` | 토큰이 잘못됐거나 없음 | 로그인 화면으로 |
+| `AUTH-401-03` ~ `AUTH-401-06` | 재발급 실패 (세션 만료, 다른 기기 등) | 저장된 토큰을 지우고 로그인 화면으로 |
+| `GATEWAY-403-04`, `AUTH-403-04` | 이용 정지 회원 | 안내 후 로그아웃 |
+| `COMMON-429-00` | 요청이 너무 많음 | 잠시 후 재시도 |
+| `COMMON-5xx-xx`, `GATEWAY-5xx-xx` | 서버 오류 | 일반 오류 안내 (`traceId`와 함께 신고) |
+
+---
+
+## 6. 요청 예 (JavaScript)
+
+```javascript
+const api = axios.create({ baseURL: 'https://<게이트웨이 주소>' });
+
+api.interceptors.request.use((config) => {
+  config.headers['X-Nova-Secret'] = APP_SECRET;            // 환경별 값
+  config.headers['Accept-Language'] = userLanguage ?? 'ko'; // ko | en | ja | zh
+  config.headers['X-Device-Type'] = 'WEB';
+  config.headers['X-App-Version'] = APP_VERSION;
+  if (accessToken) config.headers['Authorization'] = `Bearer ${accessToken}`;
+  return config;
+});
+```
+
+---
+
+## 7. 앞으로 바뀔 수 있는 것
+
+아래 항목은 보안 개선 단계(로드맵 ③)에서 정리할 예정입니다. 바뀌면 이 문서를 먼저 고칩니다.
+
+- **기기 정보 위치 통일**: 지금은 요청 본문 `header`와 `X-Device-*` 헤더 두 곳에 있습니다. 본문이 없는 `GET` 요청도 보낼 수 있도록 헤더(`X-Device-Id` 추가)로 통일할 예정입니다.
+- **`X-Nova-Secret` 방식 개선**: 앱 안에 들어가는 값이라 보안 효과가 약해서 다른 방식으로 바꿀 수 있습니다.
+- **게이트웨이 전용 헤더 차단**: 3장의 헤더를 프론트가 보내면 게이트웨이가 지우도록 바꿀 예정입니다.
