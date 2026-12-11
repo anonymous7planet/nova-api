@@ -31,7 +31,7 @@
 |---|---|---|
 | `NovaWebMvcAutoConfiguration` | 서블릿 앱 | String → `BaseEnum` 변환기 |
 | `NovaLocaleAutoConfiguration` | 서블릿 앱 (Boot 기본보다 먼저) | `localeResolver`, `messageSource` |
-| `NovaAsyncAutoConfiguration` | 항상 (`@EnableAsync`) | `taskExecutor`(core 10 / max 50 / queue 100), `AsyncConfigurer` |
+| `NovaAsyncAutoConfiguration` | 항상 (`@EnableAsync`) | `taskExecutor`(core 10 / max 50 / queue 100, `TaskDecorator` 빈이 있으면 적용), `AsyncConfigurer` |
 | `NovaSwaggerAutoConfiguration` | 서블릿 앱 + `local`·`dev` 프로필 + `nova.swagger.enabled=true` | `SwaggerKeyFilter`, `OpenAPI` 등 |
 
 - 서비스가 같은 이름(또는 타입)의 빈을 등록하면 그것을 씁니다.

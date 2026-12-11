@@ -17,8 +17,11 @@ import org.springframework.core.Ordered;
  * ==============================================
  */
 public interface FilterOrder {
+    // 0단계: MDC 정리. 가장 바깥에서 감싸야 다른 필터가 요청 처리 뒤에 남기는 로그에도 MDC가 붙는다
+    int MDC_CLEAR_FILTER = Ordered.HIGHEST_PRECEDENCE;
+
     // 1단계: 인프라/로깅 계층 (MDC 정보 주입)
-    int TRACE_FILTER = Ordered.HIGHEST_PRECEDENCE;          // 최우선
+    int TRACE_FILTER = MDC_CLEAR_FILTER + 1;                // trace·span id 생성
     int MDC_SETUP_FILTER = TRACE_FILTER + 1;                // 로그 설정
 
     // 2단계: 보안 검증 계층 (인증 필터 전처리)
@@ -27,7 +30,4 @@ public interface FilterOrder {
 
     // 3단계: 비즈니스 공통 계층
     int COMMON_CONTEXT_FILTER = 0;
-
-    // 4단계: 마무리 계층 (MDC 정리)
-    int MDC_CLEAR_FILTER = Ordered.LOWEST_PRECEDENCE;
 }

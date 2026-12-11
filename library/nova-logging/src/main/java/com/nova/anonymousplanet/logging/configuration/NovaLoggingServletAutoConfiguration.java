@@ -22,7 +22,7 @@ import org.springframework.context.annotation.Bean;
  * 서블릿(MVC) 앱의 로그 추적 필터 등록
  * - TraceAndSpanIdFilter: trace id(요청 전체)·span id(서비스 구간) 생성
  * - MdcFilter: 요청 헤더의 사용자·기기 정보를 MDC(로그 문맥)에 넣음
- * - MdcClearFilter: 요청이 끝나면 MDC를 비움
+ * - MdcClearFilter: 가장 바깥에서 요청 전체를 감싸고, 모든 필터가 끝난 뒤 MDC를 비움
  * 서비스가 같은 이름의 빈을 직접 등록하면 그것을 쓴다.
  * ==============================================
  * DATE            AUTHOR          NOTE
@@ -40,7 +40,7 @@ public class NovaLoggingServletAutoConfiguration {
     public FilterRegistrationBean<TraceAndSpanIdFilter> traceFilterRegistration(
             @Value("${spring.application.name:application}") String serviceName) {
         FilterRegistrationBean<TraceAndSpanIdFilter> filter = new FilterRegistrationBean<>(new TraceAndSpanIdFilter(serviceName));
-        filter.setOrder(FilterOrder.TRACE_FILTER); // 서비스 내에서 최우선으로 적용
+        filter.setOrder(FilterOrder.TRACE_FILTER); // MDC 정리 필터 바로 안쪽
         return filter;
     }
 
@@ -59,7 +59,7 @@ public class NovaLoggingServletAutoConfiguration {
     public FilterRegistrationBean<Filter> mdcClearFilterRegistration() {
         FilterRegistrationBean<Filter> reg = new FilterRegistrationBean<>();
         reg.setFilter(new MdcClearFilter());
-        reg.setOrder(FilterOrder.MDC_CLEAR_FILTER); // 항상 가장 나중에 실행되도록
+        reg.setOrder(FilterOrder.MDC_CLEAR_FILTER); // 가장 바깥: 모든 필터가 끝난 뒤 정리
         reg.addUrlPatterns("/*");
         return reg;
     }
