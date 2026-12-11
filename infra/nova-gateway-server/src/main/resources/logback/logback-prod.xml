@@ -2,28 +2,30 @@
 <included>
     <!-- ============================= -->
     <!-- Prod 환경 -->
+    <!-- 코드의 로거 이름: access.log(AccessLogFilter), slow.log(SlowLogFilter), error.log(GatewayExceptionHandler) -->
     <!-- ============================= -->
 
     <!-- 우리 코드 -->
-    <logger name="com.nova" level="INFO"/>
+    <logger name="com.nova.anonymousplanet" level="INFO"/>
 
-    <!-- Gateway Access Log -->
-    <logger name="gateway.access" level="INFO" additivity="false">
-        <appender-ref ref="ASYNC_JSON"/>
+    <!-- Gateway 접근·느린 요청·오류 로그: 각자 파일로만 -->
+    <logger name="access.log" level="INFO" additivity="false">
+        <appender-ref ref="ASYNC_ACCESS"/>
     </logger>
-
-    <!-- Gateway Slow Log -->
-    <logger name="gateway.slow" level="WARN" additivity="false">
-        <appender-ref ref="ASYNC_JSON"/>
+    <logger name="slow.log" level="WARN" additivity="false">
+        <appender-ref ref="ASYNC_SLOW"/>
+    </logger>
+    <logger name="error.log" level="ERROR" additivity="false">
+        <appender-ref ref="ASYNC_ERROR"/>
     </logger>
 
     <!-- Spring -->
     <logger name="org.springframework" level="WARN"/>
     <logger name="org.springframework.web" level="WARN"/>
 
-    <!-- Root -->
+    <!-- Root: 일반 로그 파일, ERROR 는 오류 파일에도 -->
     <root level="WARN">
-        <appender-ref ref="CONSOLE"/>
-        <appender-ref ref="ASYNC_JSON"/>
+        <appender-ref ref="ASYNC_APP"/>
+        <appender-ref ref="ASYNC_ERROR"/>
     </root>
 </included>

@@ -6,35 +6,34 @@
     <!-- Spring Boot 기본 converter (%clr 등) -->
     <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
 
-    <!--30초 동안 메모리에 남은 로그(데이터)를 파일에 다 쓰고 나서 종료해라, 메모리 큐에 데이터 없을 시 바로 종료-->
-    <shutdownHook class="ch.qos.logback.core.hook.DelayingShutdownHook">
-        <delay>30s</delay>
-    </shutdownHook>
-
-    <!-- 서비스 환경 가져오기 -->
-    <springProperty scope="context" name="springProfile" source="spring.profiles.active" defaultValue="local"/>
+    <!-- 종료 처리: logback shutdownHook 은 두지 않는다(무조건 delay 만큼 기다림).
+         Spring Boot 가 종료 시 로그 시스템을 멈추고, 비동기 출력은 maxFlushTime 동안 남은 로그를 쓴다. -->
 
     <!-- 서비스 이름 -->
     <springProperty scope="context" name="SERVICE_NAME" source="spring.application.name"/>
 
-<!--    <if condition='property("springProfile").contains("local") || property("springProfile").contains("docker")'>-->
-<!--        <then><property name="LOG_BASE_DIR" value="./logs"/></then>-->
-<!--        <else><property name="LOG_BASE_DIR" value="/var/log/nova"/></else>-->
-<!--    </if>-->
-
-    <!-- 파일 로그 위치: 기본 /var/log/nova, nova.logging.base-dir 로 변경 가능 (local·docker는 아래에서 ./logs) -->
+    <!-- 파일 로그 위치: 기본 /var/log/nova, nova.logging.base-dir 로 변경 가능 (서버 환경이 아니면 아래에서 ./logs) -->
     <springProperty scope="context" name="LOG_BASE_DIR" source="nova.logging.base-dir" defaultValue="/var/log/nova"/>
-    <!-- Appender 정의 -->
-    <springProfile name="local | docker">
+
+    <!-- 서버 환경(dev·staging·prod)이 아니면 콘솔 -->
+    <springProfile name="!(dev | staging | prod)">
         <property name="LOG_BASE_DIR" value="./logs"/>
         <include resource="logback/appender/console-appender.xml"/>
     </springProfile>
 
+    <!-- 서버 환경이면 파일 + 오류 전용 파일 -->
     <springProfile name="dev | staging | prod">
         <include resource="logback/appender/file-appender.xml"/>
         <include resource="logback/appender/error-appender.xml"/>
     </springProfile>
 
-    <!-- 환경별 설정 파일-->
-    <include resource="logback/logback-${springProfile}.xml" />
+    <!-- 환경별 로그 레벨·출력 연결
+         프로필을 여러 개 켜도(예: prod,swagger) 해당 환경 파일을 고르도록 springProfile 로 나눈다.
+         어느 환경 프로필도 없으면 local 설정을 쓴다. -->
+    <springProfile name="local"><include resource="logback/logback-local.xml"/></springProfile>
+    <springProfile name="docker"><include resource="logback/logback-docker.xml"/></springProfile>
+    <springProfile name="dev"><include resource="logback/logback-dev.xml"/></springProfile>
+    <springProfile name="staging"><include resource="logback/logback-staging.xml"/></springProfile>
+    <springProfile name="prod"><include resource="logback/logback-prod.xml"/></springProfile>
+    <springProfile name="!(local | docker | dev | staging | prod)"><include resource="logback/logback-local.xml"/></springProfile>
 </configuration>

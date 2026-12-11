@@ -28,10 +28,18 @@ MDC(로그 문맥) 필터와 환경별 logback 설정을 제공합니다.
 
 | 프로필 | 출력 |
 |---|---|
-| `local`, `docker` | 콘솔 (`./logs` 기준) |
-| `dev`, `staging`, `prod` | 파일(`/var/log/nova`) + 오류 전용 파일 |
+| `dev`, `staging`, `prod` | 파일(`/var/log/nova/<앱이름>/`) + 오류 전용 파일 |
+| 그 밖의 경우(`local`, `docker`, 프로필 없음) | 콘솔 |
 
+- 환경 프로필은 `springProfile`로 고릅니다. 프로필을 여러 개 켜도(예: `prod,swagger`) 해당 환경 설정이 적용되고, 환경 프로필이 없으면 local 설정을 씁니다.
 - 파일 위치는 `nova.logging.base-dir`로 바꿀 수 있습니다(기본 `/var/log/nova`).
+
+| 파일 | 분할 | 보관 | 전체 용량 상한 |
+|---|---|---|---|
+| `<앱이름>.log` (일반) | 하루 또는 100MB | 30일 | 3GB |
+| `<앱이름>-error.log` (ERROR만) | 하루 또는 100MB | 60일 | 1GB |
+
+- 종료할 때 logback 종료 훅은 쓰지 않습니다. Spring Boot가 로그 시스템을 멈추고, 비동기 출력은 최대 5초 동안 남은 로그를 씁니다.
 
 ## 테스트
 

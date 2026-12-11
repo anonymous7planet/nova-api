@@ -2,13 +2,14 @@
 <included>
     <appender name="ACCESS_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
         <file>${LOG_BASE_DIR}/${SERVICE_NAME}/${SERVICE_NAME}-access.json</file>
-        <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
-            <fileNamePattern>${LOG_BASE_DIR}/${SERVICE_NAME}/logs/${SERVICE_NAME}-access.%d{yyyy-MM-dd}.json</fileNamePattern>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>${LOG_BASE_DIR}/${SERVICE_NAME}/logs/${SERVICE_NAME}-access.%d{yyyy-MM-dd}.%i.json</fileNamePattern>
+            <maxFileSize>100MB</maxFileSize>
             <maxHistory>14</maxHistory>
+            <totalSizeCap>2GB</totalSizeCap>
         </rollingPolicy>
         <encoder class="net.logstash.logback.encoder.LogstashEncoder">
             <customFields>{"logType":"access","service":"${SERVICE_NAME}"}</customFields>
-            <charset>UTF-8</charset>
         </encoder>
         <filter class="ch.qos.logback.classic.filter.ThresholdFilter">
             <level>INFO</level>
@@ -21,5 +22,6 @@
         <discardingThreshold>0</discardingThreshold>
         <neverBlock>true</neverBlock>
         <includeCallerData>false</includeCallerData>
+        <maxFlushTime>5000</maxFlushTime>
     </appender>
 </included>
