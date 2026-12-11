@@ -22,14 +22,15 @@
 <!--        <else><property name="LOG_BASE_DIR" value="/var/log/nova"/></else>-->
 <!--    </if>-->
 
-    <property name="LOG_BASE_DIR" value="/var/log/nova"/>
+    <!-- 파일 로그 위치: 기본 /var/log/nova, nova.logging.base-dir 로 변경 가능 (local·docker는 아래에서 ./logs) -->
+    <springProperty scope="context" name="LOG_BASE_DIR" source="nova.logging.base-dir" defaultValue="/var/log/nova"/>
     <!-- Appender 정의 -->
     <springProfile name="local | docker">
         <property name="LOG_BASE_DIR" value="./logs"/>
         <include resource="logback/appender/console-appender.xml"/>
     </springProfile>
 
-    <springProfile name="dev | prod | stage">
+    <springProfile name="dev | staging | prod">
         <include resource="logback/appender/file-appender.xml"/>
         <include resource="logback/appender/error-appender.xml"/>
     </springProfile>

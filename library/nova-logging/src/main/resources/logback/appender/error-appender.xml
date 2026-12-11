@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <included>
     <property name="ERROR_LOG_PATTERN"
-                value="%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [${SERVICE_NAME}] [%thread] %logger{36} - %msg%replace( [traceId=%X{traceId}]){' \[traceId=\]', ''}%replace( [spanId=%X{spanId}]){' \[spanId=\]', ''}%replace( [clientIp=%X{clientIp}]){' \[clientIp=\]', ''}%replace( [userId=%X{userId}]){' \[userId=\]', ''}%replace( [userUuid=%X{userUuid}]){' \[userUuid=\]', ''}%replace( [userRole=%X{userRole}]){' \[userRole=\]', ''}%n%fullException"/>
+                value="%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [${SERVICE_NAME}] [%thread] %logger{36} - %msg%replace( [traceId=%X{traceId}]){' \[traceId=\]', ''}%replace( [spanId=%X{spanId}]){' \[spanId=\]', ''}%replace( [clientIp=%X{clientIp}]){' \[clientIp=\]', ''}%replace( [userId=%X{userId}]){' \[userId=\]', ''}%replace( [userUuid=%X{userUuid}]){' \[userUuid=\]', ''}%replace( [userRole=%X{userRole}]){' \[userRole=\]', ''}%n%ex{full}"/>
 
     <appender name="ERROR_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
         <file>${LOG_BASE_DIR}/${SERVICE_NAME}/${SERVICE_NAME}-error.log</file>
