@@ -29,8 +29,11 @@ MDC(로그 문맥) 필터와 환경별 logback 설정을 제공합니다.
 | 프로필 | 출력 |
 |---|---|
 | `local`, `docker` | 콘솔 (`./logs` 기준) |
-| `dev`, `prod` | 파일(`/var/log/nova`) + 오류 전용 파일 |
+| `dev`, `staging`, `prod` | 파일(`/var/log/nova`) + 오류 전용 파일 |
+
+- 파일 위치는 `nova.logging.base-dir`로 바꿀 수 있습니다(기본 `/var/log/nova`).
 
 ## 테스트
 
-`src/test/java/.../logging/configuration/NovaLoggingAutoConfigurationTest`
+- `src/test/java/.../logging/configuration/NovaLoggingAutoConfigurationTest`: 앱 종류별 필터 등록
+- `src/test/java/.../logging/configuration/LogbackProfileConfigurationTest`: 프로필별 로그 출력 연결
