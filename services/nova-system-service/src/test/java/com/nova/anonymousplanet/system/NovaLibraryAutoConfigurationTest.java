@@ -36,6 +36,7 @@ class NovaLibraryAutoConfigurationTest {
             "com.nova.anonymousplanet.client.configuration.NovaFeignAutoConfiguration",
             "com.nova.anonymousplanet.logging.configuration.NovaLoggingServletAutoConfiguration",
             "com.nova.anonymousplanet.logging.configuration.NovaLoggingReactiveAutoConfiguration",
+            "com.nova.anonymousplanet.logging.configuration.NovaLoggingTaskAutoConfiguration",
             "com.nova.anonymousplanet.web.configuration.NovaWebMvcAutoConfiguration",
             "com.nova.anonymousplanet.web.configuration.NovaLocaleAutoConfiguration",
             "com.nova.anonymousplanet.web.configuration.NovaAsyncAutoConfiguration",
@@ -49,7 +50,7 @@ class NovaLibraryAutoConfigurationTest {
             "com.nova.anonymousplanet.messaging.configuration.NovaKafkaAutoConfiguration");
 
     @Test
-    @DisplayName("서비스 classpath에 공통 라이브러리 auto-configuration 16개가 모두 등록되어 있다")
+    @DisplayName("서비스 classpath에 공통 라이브러리 auto-configuration 17개가 모두 등록되어 있다")
     void allLibraryAutoConfigurationsRegistered() {
         assertThat(ImportCandidates.load(AutoConfiguration.class, getClass().getClassLoader()))
                 .containsAll(NOVA_AUTO_CONFIGURATIONS);

@@ -22,6 +22,7 @@ import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.MessageSource;
 import org.springframework.context.support.ReloadableResourceBundleMessageSource;
 import org.springframework.core.convert.ConversionService;
+import org.springframework.core.task.TaskDecorator;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.scheduling.annotation.AsyncConfigurer;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
@@ -163,6 +164,21 @@ class NovaWebAutoConfigurationTest {
                 AsyncConfigurer configurer = context.getBean(AsyncConfigurer.class);
                 assertThat(configurer.getAsyncExecutor()).isSameAs(context.getBean("taskExecutor"));
                 assertThat(configurer.getAsyncUncaughtExceptionHandler()).isInstanceOf(AsyncBaseExceptionHandler.class);
+            });
+        }
+
+        @Test
+        @DisplayName("TaskDecorator 빈이 있으면 taskExecutor 작업에 적용한다 (nova-logging의 MDC 전달)")
+        void taskDecoratorApplied() {
+            java.util.concurrent.atomic.AtomicBoolean decorated = new java.util.concurrent.atomic.AtomicBoolean();
+            TaskDecorator decorator = runnable -> () -> {
+                decorated.set(true);
+                runnable.run();
+            };
+            runner.withBean(TaskDecorator.class, () -> decorator).run(context -> {
+                ThreadPoolTaskExecutor executor = context.getBean("taskExecutor", ThreadPoolTaskExecutor.class);
+                executor.submit(() -> { }).get(5, java.util.concurrent.TimeUnit.SECONDS);
+                assertThat(decorated).isTrue();
             });
         }
 
