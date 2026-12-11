@@ -17,11 +17,11 @@
 
     <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
         <file>${LOG_BASE_DIR}/${SERVICE_NAME}/${SERVICE_NAME}.log</file>
-        <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
-            <fileNamePattern>
-                ${LOG_BASE_DIR}/${SERVICE_NAME}/logs/${SERVICE_NAME}.%d{yyyy-MM-dd}.log
-            </fileNamePattern>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>${LOG_BASE_DIR}/${SERVICE_NAME}/logs/${SERVICE_NAME}.%d{yyyy-MM-dd}.%i.log</fileNamePattern>
+            <maxFileSize>100MB</maxFileSize>
             <maxHistory>30</maxHistory>
+            <totalSizeCap>3GB</totalSizeCap>
         </rollingPolicy>
         <encoder>
             <pattern>${FILE_LOG_PATTERN}</pattern>
@@ -35,5 +35,6 @@
         <discardingThreshold>0</discardingThreshold>
         <neverBlock>true</neverBlock>
         <includeCallerData>false</includeCallerData>
+        <maxFlushTime>5000</maxFlushTime> <!-- 종료 시 남은 로그를 쓰는 최대 시간(ms) -->
     </appender>
 </included>

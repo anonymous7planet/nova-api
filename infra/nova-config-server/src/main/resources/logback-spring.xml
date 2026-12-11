@@ -6,11 +6,17 @@
     <!-- Spring Boot 기본 converter (%clr 등) -->
     <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
 
-    <!-- 서비스 환경 가져오기 -->
-    <springProperty scope="context" name="springProfile" source="spring.profiles.active" defaultValue="local"/>
 
     <!-- Appender 정의 -->
     <include resource="logback-appender.xml"/>
 
-    <include resource="logback/logback-${springProfile}.xml" />
+    <!-- 환경별 로그 레벨·출력 연결
+         프로필을 여러 개 켜도(예: prod,swagger) 해당 환경 파일을 고르도록 springProfile 로 나눈다.
+         어느 환경 프로필도 없으면 local 설정을 쓴다. -->
+    <springProfile name="local"><include resource="logback/logback-local.xml"/></springProfile>
+    <springProfile name="docker"><include resource="logback/logback-docker.xml"/></springProfile>
+    <springProfile name="dev"><include resource="logback/logback-dev.xml"/></springProfile>
+    <springProfile name="staging"><include resource="logback/logback-staging.xml"/></springProfile>
+    <springProfile name="prod"><include resource="logback/logback-prod.xml"/></springProfile>
+    <springProfile name="!(local | docker | dev | staging | prod)"><include resource="logback/logback-local.xml"/></springProfile>
 </configuration>
