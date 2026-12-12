@@ -32,6 +32,7 @@ import java.util.Map;
  * ----------------------------------------------
  * 2026-03-10      Jinhong Min      최초 생성
  * 2026-12-09      Jinhong Min      Redis 세션 조회를 1회로 통합, 블로킹 호출을 boundedElastic 스레드로 분리
+ * 2026-12-12      Jinhong Min      권한 이름에 ROLE_ 이 두 번 붙던 문제 수정 (toAuthority)
  * ==============================================
  */
 @Slf4j
@@ -85,7 +86,7 @@ public class JwtAuthenticationManager implements ReactiveAuthenticationManager {
                                 return new UsernamePasswordAuthenticationToken(
                                         principal,
                                         null,
-                                        Collections.singletonList(new SimpleGrantedAuthority("ROLE_" + principal.role()))
+                                        Collections.singletonList(new SimpleGrantedAuthority(toAuthority(principal.role())))
                                 );
                             })
                             .onErrorResume(e -> {
@@ -97,4 +98,14 @@ public class JwtAuthenticationManager implements ReactiveAuthenticationManager {
 
     }
 
+    /**
+     * 토큰의 권한 값 → Spring Security 권한 이름.
+     * 토큰에는 이미 ROLE_USER 형식으로 들어 있으므로 ROLE_ 을 다시 붙이지 않는다 (ROLE_ROLE_USER 방지).
+     */
+    static String toAuthority(String role) {
+        if (role == null || role.isBlank()) {
+            return "ROLE_USER";
+        }
+        return role.startsWith("ROLE_") ? role : "ROLE_" + role;
+    }
 }

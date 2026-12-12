@@ -25,11 +25,17 @@ public interface FilterOrder {
     int GLOBAL_ERROR_HANDLER = -1;
 
     /**
-     * 0: TraceId 생성 필터
-     * → 가장 먼저 실행되어 모든 로그와 요청 흐름을 추적 가능한 ID 저장
+     * 가장 먼저: 클라이언트가 보낸 게이트웨이 전용 헤더(X-User-*, X-Gateway-Secret 등) 제거
+     * → 이후 필터가 넣는 값만 하위 서비스에 전달되도록 (사용자 위조 방지)
+     */
+    int STRIP_INTERNAL_HEADERS = Ordered.HIGHEST_PRECEDENCE;
+
+    /**
+     * TraceId 생성 필터 (헤더 제거 바로 다음)
+     * → 모든 로그와 요청 흐름을 추적 가능한 ID 저장
      * → 모든 요청에 대해 Trace-Id 생성 및 MDC 로그 설정.
      */
-    int TRACE_ID = Ordered.HIGHEST_PRECEDENCE;
+    int TRACE_ID = STRIP_INTERNAL_HEADERS + 1;
 
 
     /**

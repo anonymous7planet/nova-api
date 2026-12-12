@@ -13,11 +13,13 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import com.nova.anonymousplanet.gateway.filter.order.FilterOrder;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.Ordered;
+import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
 import java.net.URI;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -31,6 +33,7 @@ import java.util.Set;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-03-10      Jinhong Min      최초 생성
+ * 2026-12-12      Jinhong Min      헤더를 덮어쓰기(set)로 넣음, 로그인 요청이 두 번 처리되던 문제 수정
  * ==============================================
  */
 @Slf4j
@@ -42,23 +45,24 @@ public class UserHeaderFilter implements GlobalFilter, Ordered {
         String originalUrl = getOriginalPath(exchange);
         String clientIp = ClientUtils.getClientIp(exchange.getRequest());  // X-Forwarded-For 우선, 없으면 remote address 사용
 
+        // 인증 정보를 먼저 Optional 로 확정한 뒤 다음 단계를 "한 번만" 실행한다.
+        // (예전에는 chain.filter 가 빈 Mono 를 돌려주면 switchIfEmpty 가 다시 실행되어, 로그인 요청이 두 번 처리됐다)
         return ReactiveSecurityContextHolder.getContext()
                 .map(SecurityContext::getAuthentication)
                 .filter(Authentication::isAuthenticated)
-                .cast(UsernamePasswordAuthenticationToken.class)
-                .map(auth -> (UserPrincipal) auth.getPrincipal())
-                // 1. 인증 정보가 있는 경우: 헤더를 주입한 요청으로 진행
+                .filter(UsernamePasswordAuthenticationToken.class::isInstance)
+                .map(auth -> auth.getPrincipal())
+                .filter(UserPrincipal.class::isInstance)
+                .map(principal -> Optional.of((UserPrincipal) principal))
+                .defaultIfEmpty(Optional.empty())
                 .flatMap(principal -> {
-                    log.info("[UserHeaderFilter] Authenticated User: {}, IP: {}", principal.userId(), clientIp);
-                    return chain.filter(injectHeaders(exchange, principal, originalUrl , clientIp));
-                })
-                // 2. 인증 정보가 없는 경우: 여기서 switchIfEmpty가 작동합니다!
-                // ReactiveSecurityContextHolder가 비어있기 때문이죠.
-                // 3. 인증 정보가 없는 경우: 공통 정보(Path, IP)만 주입하여 진행
-                .switchIfEmpty(Mono.defer(() -> {
+                    if (principal.isPresent()) {
+                        log.info("[UserHeaderFilter] Authenticated User: {}, IP: {}", principal.get().userId(), clientIp);
+                        return chain.filter(injectHeaders(exchange, principal.get(), originalUrl, clientIp));
+                    }
                     log.debug("[UserHeaderFilter] Anonymous User, IP: {}", clientIp);
                     return chain.filter(injectCommonHeaders(exchange, originalUrl, clientIp));
-                }));
+                });
     }
 
     private String getOriginalPath(ServerWebExchange exchange) {
@@ -76,20 +80,34 @@ public class UserHeaderFilter implements GlobalFilter, Ordered {
      */
     private ServerWebExchange injectCommonHeaders(ServerWebExchange exchange, String requestPath, String clientIp) {
         return exchange.mutate()
-                .request(r -> r.header(LogContextCode.REQUEST_PATH.getHeaderKey(), requestPath)
-                        .header(LogContextCode.CLIENT_IP.getHeaderKey(), clientIp))
+                .request(r -> r.headers(h -> {
+                    setIfPresent(h, LogContextCode.REQUEST_PATH, requestPath);
+                    setIfPresent(h, LogContextCode.CLIENT_IP, clientIp);
+                }))
                 .build();
     }
 
+    /**
+     * 로그인 사용자 헤더 주입. add 가 아니라 set 으로 덮어써서 값이 하나만 가도록 한다.
+     */
     private ServerWebExchange injectHeaders(ServerWebExchange exchange, UserPrincipal principal, String requestPath, String clientIp) {
         return exchange.mutate()
-                .request(r -> r.header(LogContextCode.USER_ID.getHeaderKey(), String.valueOf(principal.userId()))
-                        .header(LogContextCode.USER_UUID.getHeaderKey(), principal.uuid())
-                        .header(LogContextCode.USER_ROLE.getHeaderKey(), principal.role())
-                        .header(LogContextCode.USER_STATUS.getHeaderKey(), principal.userStatus())
-                        .header(LogContextCode.REQUEST_PATH.getHeaderKey(), requestPath)
-                        .header(LogContextCode.CLIENT_IP.getHeaderKey(), clientIp)
-                ).build();
+                .request(r -> r.headers(h -> {
+                    setIfPresent(h, LogContextCode.USER_ID, String.valueOf(principal.userId()));
+                    setIfPresent(h, LogContextCode.USER_UUID, principal.uuid());
+                    setIfPresent(h, LogContextCode.USER_ROLE, principal.role());
+                    setIfPresent(h, LogContextCode.USER_STATUS, principal.userStatus());
+                    setIfPresent(h, LogContextCode.REQUEST_PATH, requestPath);
+                    setIfPresent(h, LogContextCode.CLIENT_IP, clientIp);
+                }))
+                .build();
+    }
+
+    /** 값이 있을 때만 덮어쓴다 (없으면 헤더를 넣지 않음) */
+    private static void setIfPresent(HttpHeaders headers, LogContextCode code, String value) {
+        if (value != null && !value.isBlank()) {
+            headers.set(code.getHeaderKey(), value);
+        }
     }
 
     @Override

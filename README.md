@@ -141,7 +141,7 @@ Gradle Wrapper를 사용합니다. 프로젝트는 **폴더를 포함한 전체 
 
 ## 5. 인증 흐름
 
-1. **게이트웨이**가 JWT를 검증하고, Redis에 세션이 살아 있는지 확인합니다. 세션을 지우면 access token도 바로 막힙니다.
+1. **게이트웨이**가 먼저 클라이언트가 보낸 게이트웨이 전용 헤더(`X-User-*`, `X-Gateway-Secret` 등)를 지웁니다(사용자 위조 방지). 그다음 JWT를 검증하고, Redis에 세션이 살아 있는지 확인합니다. 세션을 지우면 access token도 바로 막힙니다.
 2. 사용자 정보(id·uuid·role·status), trace id, IP를 헤더로 붙이고, 언어(`Accept-Language`)는 지원 언어(ko·en·ja·zh) 하나로 맞춘 뒤 **게이트웨이 시크릿**(`X-Gateway-Secret`)을 추가해 서비스로 넘깁니다.
 3. **서비스**에서는 `nova-security`가 시크릿을 검증하고 `UserContext`에 사용자 정보를 담습니다. 서비스는 JWT를 직접 파싱하지 않습니다.
 4. 서비스 간 Feign 호출에도 같은 헤더가 자동으로 전파됩니다.
