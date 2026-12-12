@@ -1,8 +1,8 @@
 package com.nova.anonymousplanet.security.feign;
 
 import com.nova.anonymousplanet.core.constant.LogContextCode;
-import com.nova.anonymousplanet.security.constant.UserRoleCode;
-import com.nova.anonymousplanet.security.constant.UserStatusCode;
+import com.nova.anonymousplanet.core.constant.UserRoleCode;
+import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.security.context.UserContext;
 import com.nova.anonymousplanet.security.context.UserInfo;
 import feign.RequestTemplate;

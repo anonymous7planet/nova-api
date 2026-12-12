@@ -1,9 +1,9 @@
 package com.nova.anonymousplanet.security.filter;
 
 import com.nova.anonymousplanet.core.constant.LogContextCode;
+import com.nova.anonymousplanet.core.constant.UserRoleCode;
+import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.security.configuration.properties.NovaServiceSecurityProperties;
-import com.nova.anonymousplanet.security.constant.UserRoleCode;
-import com.nova.anonymousplanet.security.constant.UserStatusCode;
 import com.nova.anonymousplanet.security.context.UserContext;
 import com.nova.anonymousplanet.security.context.UserInfo;
 import com.nova.anonymousplanet.security.handler.NovaAccessDeniedHandler;
@@ -32,6 +32,7 @@ import java.util.List;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-02-02      Jinhong Min      최초 생성
+ * 2026-12-12      Jinhong Min      권한·상태 Enum을 nova-core 것으로 통일, 헤더 변환을 toRole·toStatus로 분리
  * ==============================================
  */
 @Slf4j
@@ -72,7 +73,7 @@ public class NovaSecurityFilter extends OncePerRequestFilter {
 
         try {
             if (userId != null && !userId.isBlank()) {
-                UserContext.setUserInfo(new UserInfo(Long.parseLong(userId), userUuid, UserRoleCode.from(userRole), UserStatusCode.from(userStatus), ipAddress));
+                UserContext.setUserInfo(new UserInfo(Long.parseLong(userId), userUuid, toRole(userRole), toStatus(userStatus), ipAddress));
             } else {
                 // [선택] 서비스 간 시스템 통신일 경우 특정 'SYSTEM' 권한 ID를 부여하거나 비워둠
                 log.debug("Internal service call without User context");
@@ -81,5 +82,25 @@ public class NovaSecurityFilter extends OncePerRequestFilter {
         } finally {
             UserContext.clear();
         }
+    }
+
+    /**
+     * X-User-Role 헤더 → 권한. 코드(ROLE_USER)와 상수 이름(USER) 모두 받는다. 없거나 모르는 값이면 가장 낮은 권한(USER).
+     */
+    static UserRoleCode toRole(String value) {
+        return Arrays.stream(UserRoleCode.values())
+                .filter(role -> role.getCode().equalsIgnoreCase(value) || role.name().equalsIgnoreCase(value))
+                .findFirst()
+                .orElse(UserRoleCode.USER);
+    }
+
+    /**
+     * X-User-Status 헤더 → 회원 상태. 없거나 모르는 값이면 null.
+     */
+    static UserStatusCode toStatus(String value) {
+        return Arrays.stream(UserStatusCode.values())
+                .filter(status -> status.getCode().equalsIgnoreCase(value))
+                .findFirst()
+                .orElse(null);
     }
 }

@@ -1,6 +1,6 @@
 // nova-security: 하위 서비스 보안 (게이트웨이 시크릿 검증, UserContext, 관리자 권한, XSS, Feign 헤더 전파)
 dependencies {
-    implementation project(':library:nova-core')
+    api project(':library:nova-core')            // 공개 타입(UserInfo)이 nova-core의 UserRoleCode·UserStatusCode를 쓴다
     implementation project(':library:nova-logging')
 
     // 서비스가 SecurityFilterChain·PasswordEncoder 등을 직접 사용한다
