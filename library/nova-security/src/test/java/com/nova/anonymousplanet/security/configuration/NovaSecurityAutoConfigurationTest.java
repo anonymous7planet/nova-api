@@ -72,6 +72,17 @@ class NovaSecurityAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("게이트웨이 시크릿 설정이 없으면 시작 단계에서 실패한다 (기본값으로 동작하지 않음)")
+    void failsWithoutGatewaySecret() {
+        new WebApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(NovaSecurityAutoConfiguration.class))
+                .withBean(DiscoveryClient.class, () -> discoveryClient)
+                .withPropertyValues("spring.application.name=nova-test-service")
+                .run(context -> assertThat(context).hasFailed()
+                        .getFailure().rootCause().hasMessageContaining("nova.security.x-gateway-secret"));
+    }
+
+    @Test
     @DisplayName("스케줄링이 켜져 시작하자마자 Eureka에서 게이트웨이 IP 목록을 가져온다")
     void gatewayIpsRefreshedOnStartup() {
         runner.run(context -> verify(discoveryClient, timeout(3000).atLeastOnce()).getInstances("nova-gateway-server"));

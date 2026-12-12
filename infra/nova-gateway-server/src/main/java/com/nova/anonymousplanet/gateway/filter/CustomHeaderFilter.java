@@ -2,6 +2,7 @@ package com.nova.anonymousplanet.gateway.filter;
 
 import com.nova.anonymousplanet.core.constant.LogContextCode;
 import com.nova.anonymousplanet.core.constant.error.CommonErrorCode;
+import com.nova.anonymousplanet.core.util.SecretUtils;
 import com.nova.anonymousplanet.gateway.filter.order.FilterOrder;
 import com.nova.anonymousplanet.gateway.util.NovaGatewayResponseUtils;
 import lombok.extern.slf4j.Slf4j;
@@ -32,21 +33,26 @@ import java.util.Locale;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-03-15      Jinhong Min      최초 생성
+ * 2026-12-12      Jinhong Min      기본값(aaa) 제거: 설정이 없으면 시작 실패, 고정 시간 비교
  * ==============================================
  */
 @Slf4j
 @Component
 public class CustomHeaderFilter implements GlobalFilter, Ordered {
 
-    @Value("${nova.security.client-header-value:aaa}")
-    private String expectedHeaderValue;
+    /** 앱 식별 키 (X-Nova-Secret). 기본값 없음: 설정이 없으면 게이트웨이가 시작하지 않는다 */
+    private final String expectedHeaderValue;
+
+    public CustomHeaderFilter(@Value("${nova.security.client-header-value:}") String expectedHeaderValue) {
+        this.expectedHeaderValue = SecretUtils.require(expectedHeaderValue, "nova.security.client-header-value");
+    }
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         String clientHeader = exchange.getRequest().getHeaders().getFirst(LogContextCode.NOVA_SECRET.getHeaderKey());
 
         // 1. 헤더 검증: 없거나 값이 틀리면 즉시 차단
-        if (clientHeader == null || !clientHeader.equals(expectedHeaderValue)) {
+        if (!SecretUtils.matches(expectedHeaderValue, clientHeader)) {
             return NovaGatewayResponseUtils.sendError(exchange, CommonErrorCode.FORBIDDEN, "Header에 Nova-Secret정보를 확인해주세요.");
         }
 

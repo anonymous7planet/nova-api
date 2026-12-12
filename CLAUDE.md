@@ -135,6 +135,7 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
 
 - 인증 없이 열리는 경로는 `SecurityConstants`(`AUTH_API_PATS`, `MONITORING_PATHS` 등)에 있습니다.
 - 게이트웨이 시크릿은 게이트웨이와 설정 저장소 `application.yml`에서 반드시 일치해야 합니다.
+- 시크릿 설정(`nova.security.x-gateway-secret`, `nova.security.client-header-value`)에는 **기본값을 두지 않습니다.** 없으면 `SecretUtils.require`로 시작 단계에서 실패시키고, 비교는 `SecretUtils.matches`(고정 시간 비교)로 합니다.
 
 **토큰·세션 (auth)**
 - 세션은 Redis 해시 `refresh:{userUuid}`에 저장합니다.
