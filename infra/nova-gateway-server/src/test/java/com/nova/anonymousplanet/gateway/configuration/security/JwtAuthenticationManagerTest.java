@@ -98,4 +98,23 @@ class JwtAuthenticationManagerTest {
 
         assertEquals(GatewayErrorCode.UNAUTHORIZED, errorCodeOf(() -> manager.authenticate(request()).block()));
     }
+
+    @Test
+    @DisplayName("토큰의 권한 값이 실제 형식(ROLE_ADMIN)이면 ROLE_ 을 다시 붙이지 않는다")
+    void authorityFromRealTokenFormat() {
+        when(tokenProvider.getRole(TOKEN)).thenReturn("ROLE_ADMIN");
+        when(store.get(new RefreshTokenStoreDto.GetRequest(UUID, DEVICE_ID)))
+                .thenReturn(Optional.of(new RefreshTokenStoreDto.GetResponse(42L, "NORMAL")));
+
+        Authentication result = manager.authenticate(request()).block();
+
+        assertEquals("ROLE_ADMIN", result.getAuthorities().iterator().next().getAuthority());
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest(name = "\"{0}\" → {1}")
+    @org.junit.jupiter.params.provider.CsvSource({"ROLE_USER, ROLE_USER", "ROLE_MANAGER, ROLE_MANAGER", "ADMIN, ROLE_ADMIN", "'', ROLE_USER"})
+    @DisplayName("권한 이름 변환: ROLE_ 은 한 번만 붙고, 값이 없으면 ROLE_USER")
+    void toAuthority(String role, String expected) {
+        assertEquals(expected, JwtAuthenticationManager.toAuthority(role));
+    }
 }
