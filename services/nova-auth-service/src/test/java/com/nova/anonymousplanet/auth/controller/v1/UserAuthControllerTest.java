@@ -2,8 +2,8 @@ package com.nova.anonymousplanet.auth.controller.v1;
 
 import com.nova.anonymousplanet.auth.service.TokenService;
 import com.nova.anonymousplanet.auth.service.UserAuthService;
-import com.nova.anonymousplanet.security.constant.UserRoleCode;
-import com.nova.anonymousplanet.security.constant.UserStatusCode;
+import com.nova.anonymousplanet.core.constant.UserRoleCode;
+import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.security.context.UserContext;
 import com.nova.anonymousplanet.security.context.UserInfo;
 import org.junit.jupiter.api.AfterEach;

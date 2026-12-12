@@ -6,7 +6,7 @@
 ## 요청이 처리되는 순서
 
 1. `NovaSecurityFilter`가 `X-Gateway-Secret` 헤더를 검사합니다. 값이 맞지 않으면 거부합니다(인증 없이 열린 경로는 제외).
-2. 사용자 헤더(id·uuid·role·status)를 읽어 `UserContext`(스레드 로컬)에 담습니다.
+2. 사용자 헤더(id·uuid·role·status)를 읽어 `UserContext`(스레드 로컬)에 담습니다. 권한·상태는 nova-core의 `UserRoleCode`·`UserStatusCode`로 바꿉니다(권한 헤더가 없거나 모르는 값이면 가장 낮은 `USER`).
 3. 게이트웨이 IP이거나 Eureka에 등록된 서비스의 IP인 요청만 허용합니다(`GatewayIpProvider`, `DiscoveryIpProvider`).
 4. `/v1/admin/**`는 `NovaAdminAccessInterceptor`가 ADMIN·MANAGER인지 확인합니다. 사용자 정보가 없으면 401, 권한이 없으면 403입니다.
 5. 서비스가 다른 서비스를 Feign으로 부르면 `NovaFeignInterceptor`가 같은 헤더(시크릿, 사용자, trace id, IP, 언어)를 자동으로 붙입니다.
@@ -16,7 +16,7 @@
 | 분류 | 클래스 | 설명 |
 |---|---|---|
 | 공통 보안 설정 | `NovaSecurityConfigurer` | 서비스의 `SecurityFilterChain`에 공통 설정(CSRF·세션 끄기, 필터, 예외 처리기, IP 검사)을 적용 |
-| 사용자 정보 | `UserContext`, `UserInfo` | 현재 요청의 사용자 (`UserContext.getUserId()`) |
+| 사용자 정보 | `UserContext`, `UserInfo` | 현재 요청의 사용자 (`UserContext.getUserId()`). 권한·상태 타입은 nova-core의 `UserRoleCode`·`UserStatusCode` |
 | | `@CurrentUserId`, `@CurrentUserUserInfo` | 컨트롤러 파라미터로 사용자 id·정보 받기 |
 | 예외 처리 | `NovaAuthenticationEntryPoint`, `NovaAccessDeniedHandler` | 401·403을 Nova 표준 오류 응답으로 |
 | XSS | `xssObjectMapper` | 모든 JSON 응답의 HTML 특수문자를 이스케이프 |
@@ -65,4 +65,4 @@ public NovaResponse<MeDto> me(@CurrentUserId Long userId) { ... }
 
 ## 테스트
 
-`src/test/java/.../security/` — `NovaFeignInterceptorTest`, `NovaAdminAccessInterceptorTest`, `configuration/*AutoConfigurationTest`
+`src/test/java/.../security/` — `filter/NovaSecurityFilterTest`(헤더 → UserContext), `NovaFeignInterceptorTest`, `NovaAdminAccessInterceptorTest`, `configuration/*AutoConfigurationTest`

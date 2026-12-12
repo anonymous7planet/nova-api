@@ -1,7 +1,7 @@
 package com.nova.anonymousplanet.security.context;
 
-import com.nova.anonymousplanet.security.constant.UserRoleCode;
-import com.nova.anonymousplanet.security.constant.UserStatusCode;
+import com.nova.anonymousplanet.core.constant.UserRoleCode;
+import com.nova.anonymousplanet.core.constant.UserStatusCode;
 
 /**
  * projectName : nova-api
