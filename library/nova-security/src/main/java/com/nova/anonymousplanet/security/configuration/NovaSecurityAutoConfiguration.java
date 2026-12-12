@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.security.configuration;
 
+import com.nova.anonymousplanet.core.util.SecretUtils;
 import com.nova.anonymousplanet.security.configuration.properties.NovaServiceSecurityProperties;
 import com.nova.anonymousplanet.security.feign.NovaFeignInterceptor;
 import com.nova.anonymousplanet.security.filter.NovaSecurityFilter;
@@ -39,6 +40,7 @@ import java.util.List;
  * 2026-02-02      Jinhong Min      최초 생성
  * 2026-12-09      Jinhong Min      관리자 API(/v1/admin/**) 권한 검사 인터셉터 등록
  * 2026-12-10      Jinhong Min      auto-configuration으로 전환(imports 등록, 서블릿 앱 전용), Gateway/DiscoveryIpProvider를 빈으로 등록
+ * 2026-12-12      Jinhong Min      게이트웨이 시크릿이 비어 있으면 시작 실패
  * ==============================================
  */
 @AutoConfiguration
@@ -136,7 +138,9 @@ public class NovaSecurityAutoConfiguration implements WebMvcConfigurer {
     @Bean
     @ConditionalOnMissingBean
     public NovaSecurityFilter novaSecurityFilter(NovaAccessDeniedHandler novaAccessDeniedHandler) {
-        return new NovaSecurityFilter(gatewaySecret, novaAccessDeniedHandler, novaServiceSecurityProperties);
+        // 게이트웨이 시크릿이 없으면 모든 요청이 막히거나(불일치) 빈 값끼리 통과할 수 있으므로 시작 단계에서 막는다
+        String secret = SecretUtils.require(gatewaySecret, "nova.security.x-gateway-secret");
+        return new NovaSecurityFilter(secret, novaAccessDeniedHandler, novaServiceSecurityProperties);
     }
 
     /**

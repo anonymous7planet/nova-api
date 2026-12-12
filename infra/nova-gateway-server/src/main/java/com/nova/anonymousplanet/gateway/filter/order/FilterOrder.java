@@ -60,13 +60,6 @@ public interface FilterOrder {
      */
     int LOCALE = 20;
 
-    /**
-     * 25: LocalMasterTokenFilter
-     * → Local에서 테스트 편하게 하기 위해서
-     * → (개발 환경 전용) 로컬 테스트용 마스터 권한 부여.
-     */
-    int LOCAL_MASTER = 25;
-
 
     /**
      * 40: UserHeaderFilter

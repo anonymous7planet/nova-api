@@ -159,6 +159,13 @@ Gradle Wrapper를 사용합니다. 프로젝트는 **폴더를 포함한 전체 
 - 비밀 값은 Jasypt로 암호화할 수 있습니다(`jasypt.encryptor.password`가 있을 때만 켜짐).
 - Actuator 기본 경로는 `/nova/management`입니다.
 
+**반드시 넣어야 하는 비밀 설정** (기본값이 없어서, 없으면 앱이 시작하지 않습니다)
+
+| 키 | 쓰는 앱 | 내용 |
+|---|---|---|
+| `nova.security.x-gateway-secret` | 게이트웨이, 모든 서비스 | 게이트웨이를 거쳤다는 증표. 모든 앱이 같은 값이어야 합니다 (`application.yml`) |
+| `nova.security.client-header-value` | 게이트웨이 | 앱 식별 키 (`X-Nova-Secret` 헤더 값) |
+
 > 이 저장소는 공개 저장소입니다. 비밀번호·키·토큰은 절대 이 저장소에 넣지 않습니다.
 
 ---

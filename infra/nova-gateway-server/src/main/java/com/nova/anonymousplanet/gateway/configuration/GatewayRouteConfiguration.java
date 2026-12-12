@@ -1,6 +1,7 @@
 package com.nova.anonymousplanet.gateway.configuration;
 
 import com.nova.anonymousplanet.core.constant.LogContextCode;
+import com.nova.anonymousplanet.core.util.SecretUtils;
 import com.nova.anonymousplanet.gateway.configuration.properties.NovaGatewaySecurityProperties;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -41,6 +42,8 @@ public class GatewayRouteConfiguration {
     public RouteLocator routeLocator(RouteLocatorBuilder builder,
                                      NovaGatewaySecurityProperties novaGatewaySecurityProperties // 👈 위에서 만든 클래스 주입
     ) {
+        // 게이트웨이 시크릿이 비어 있으면 하위 서비스에 빈 값이 전달되므로 시작 단계에서 막는다
+        SecretUtils.require(gatewaySecret, "nova.security.x-gateway-secret");
 
         return builder.routes()
                 .route("system-service", this::createSystemServiceRoute)

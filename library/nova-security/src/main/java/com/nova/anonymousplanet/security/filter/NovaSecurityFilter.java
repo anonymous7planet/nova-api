@@ -3,6 +3,7 @@ package com.nova.anonymousplanet.security.filter;
 import com.nova.anonymousplanet.core.constant.LogContextCode;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
+import com.nova.anonymousplanet.core.util.SecretUtils;
 import com.nova.anonymousplanet.security.configuration.properties.NovaServiceSecurityProperties;
 import com.nova.anonymousplanet.security.context.UserContext;
 import com.nova.anonymousplanet.security.context.UserInfo;
@@ -33,6 +34,7 @@ import java.util.List;
  * ----------------------------------------------
  * 2026-02-02      Jinhong Min      최초 생성
  * 2026-12-12      Jinhong Min      권한·상태 Enum을 nova-core 것으로 통일, 헤더 변환을 toRole·toStatus로 분리
+ * 2026-12-12      Jinhong Min      시크릿을 고정 시간 비교
  * ==============================================
  */
 @Slf4j
@@ -56,7 +58,7 @@ public class NovaSecurityFilter extends OncePerRequestFilter {
         String incomingSecret = request.getHeader(LogContextCode.GATEWAY_SECRET.getHeaderKey());
 
         // 1. Secret 검증은 여전히 필수 (Gateway든 Feign이든 이게 없으면 차단)
-        if (incomingSecret == null || !incomingSecret.equals(gatewaySecret)) {
+        if (!SecretUtils.matches(gatewaySecret, incomingSecret)) {
             // [수정] sendError 대신 커스텀 핸들러의 로직을 직접 실행
             accessDeniedHandler.handle(request, response,
                     new AccessDeniedException("Invalid Internal Secret"));
