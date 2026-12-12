@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><link rel="stylesheet" href="style.css"></head>
+<body>
+<h1>① 전체 구조</h1>
+<div class="sub">프론트는 게이트웨이 하나에만 요청하고, 게이트웨이가 알맞은 서비스로 넘겨 줍니다.</div>
+
+<div class="zone fe"><div class="zt">📱 프론트 (앱·웹)</div>
+  <div class="do">모든 요청을 <code>게이트웨이:8080/api/{서비스}/...</code> 로 보냄</div>
+</div>
+<div class="arrow">▼</div>
+
+<div class="zone gw"><div class="zt">🚪 게이트웨이 <code>:8080</code> — 문지기</div>
+  <div class="step"><div class="do">① 위조 헤더 지우기 · ② 추적 번호 붙이기 · ③ 로그인 토큰 확인 · ④ 앱 비밀값 확인 · ⑤ 사용자 정보 헤더 붙이기</div></div>
+  <div class="step"><div class="do">주소 바꾸기: <code>/api/auth/v1/login</code> → auth 서비스의 <code>/v1/login</code> <span class="p" style="color:#6b7280">(앞 두 칸을 잘라냄)</span></div></div>
+</div>
+<div class="arrow">▼ <span>Eureka에 물어서 서비스 위치를 찾아 전달</span></div>
+
+<div class="row" style="margin-bottom:14px">
+  <div class="box"><b>auth</b><div class="p">:9002<br>로그인·회원가입·토큰</div></div>
+  <div class="box"><b>system</b><div class="p">:9000<br>공통 코드 등</div></div>
+  <div class="box"><b>notification</b><div class="p">:9001<br>알림</div></div>
+  <div class="box off"><b>user</b><div class="p">:9003<br>⚠️ 게이트웨이 경로 없음</div></div>
+</div>
+
+<div class="zone etc"><div class="zt">🗄️ 함께 쓰는 저장소</div>
+  <div class="row">
+    <div class="box"><b>Redis</b><div class="p">로그인 세션<br>(auth가 저장, 게이트웨이가 확인)</div></div>
+    <div class="box"><b>MySQL</b><div class="p">서비스별 DB</div></div>
+    <div class="box"><b>Eureka</b> <span class="p">:8761</span><div class="p">서비스 주소록</div></div>
+  </div>
+</div>
+
+<div class="note"><b>핵심:</b> 로그인 토큰(JWT)은 <b>게이트웨이만</b> 검사합니다. 서비스는 토큰을 보지 않고, 게이트웨이가 붙여 준 <code>X-User-*</code> 헤더와 <code>X-Gateway-Secret</code>(게이트웨이가 보냈다는 증명)만 믿습니다.</div>
+<script>document.documentElement.setAttribute("data-h", document.documentElement.scrollHeight)</script>
+</body></html>

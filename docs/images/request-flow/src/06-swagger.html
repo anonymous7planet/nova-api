@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><link rel="stylesheet" href="style.css"></head>
+<body>
+<h1>⑥ Swagger (API 문서)</h1>
+<div class="sub">게이트웨이 한 곳에서 모든 서비스의 문서를 모아 보여 줍니다. <b>local · dev 에서만</b> 켜집니다.</div>
+
+<div class="zone fe"><div class="zt">💻 브라우저</div>
+  <div class="do"><code>http://게이트웨이:8080/swagger-ui.html</code> 접속</div>
+</div>
+<div class="arrow">▼</div>
+
+<div class="zone gw"><div class="zt">🚪 게이트웨이</div>
+  <div class="step"><div class="do"><b class="n">1</b>Swagger 화면 보여 주기<div class="d">공개 경로라 로그인 필요 없음</div></div></div>
+  <div class="step"><div class="do"><b class="n">2</b>화면이 <code>/swagger-dynamic</code> 호출 → 서비스 목록 만들기<div class="d">Eureka에 등록된 <code>nova-*-service</code> 를 모두 찾아서 문서 주소 목록으로 돌려줌<br>예: <code>/nova-auth-service/v3/api-docs</code></div></div></div>
+  <div class="step"><div class="do"><b class="n">3</b>화면이 서비스 문서 요청 → 서비스로 전달<div class="d">Swagger 전용 경로가 <code>X-Gateway-Secret</code>, <code>X-Nova-Swagger-Key</code> 를 붙여서 전달<br>현재 auth·system·notification 3개만 경로가 있음 (user 없음)</div></div></div>
+</div>
+<div class="arrow">▼</div>
+
+<div class="zone svc"><div class="zt">⚙️ 각 서비스</div>
+  <div class="step"><div class="do"><b class="n">4</b><code>SwaggerKeyFilter</code> 가 <code>X-Nova-Swagger-Key</code> 확인</div><div class="fail"><b>403</b>키가 없거나 틀림</div></div>
+  <div class="step"><div class="do"><b class="n">5</b>API 문서(JSON) 응답 → 화면에 표시<div class="d">문서의 서버 주소는 <code>/api/{서비스}</code> → "Try it out"도 게이트웨이를 거침</div></div></div>
+</div>
+
+<div class="bad"><b>⚠️ 코드를 보고 찾은 문제 (실행해서 확인은 안 함)</b><br>
+① <b>문서가 안 열릴 수 있음:</b> 게이트웨이의 <code>X-Nova-Secret</code> 검사가 3번 문서 요청에도 적용됩니다. 브라우저는 이 헤더를 보내지 않아서 403이 날 것으로 보입니다.<br>
+② <b>"Try it out"에 <code>X-Nova-Secret</code> 입력 칸이 없음:</b> Authorize 창에는 Swagger 키·게이트웨이 시크릿·Bearer 토큰만 있습니다.<br>
+③ <b>Swagger 전용 경로가 운영에도 열려 있음:</b> <code>/nova-auth-service/**</code> 경로는 프로필과 관계없이 등록되고, 문서뿐 아니라 그 서비스의 <b>모든 API</b>로 이어집니다. (토큰 검사는 똑같이 받지만, 같은 API가 두 주소로 열려 있는 셈)<br>
+④ <b>기본 키가 코드에 있음:</b> Swagger 키와 게이트웨이 시크릿에 기본값(<code>nova-default-secret</code> 등)이 남아 있습니다.<br>
+⑤ Authorize 창에 <code>X-Gateway-Secret</code> 입력 칸이 있음 → 게이트웨이가 어차피 지우므로 필요 없음</div>
+<script>document.documentElement.setAttribute("data-h", document.documentElement.scrollHeight)</script>
+</body></html>

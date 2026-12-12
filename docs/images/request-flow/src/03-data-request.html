@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><link rel="stylesheet" href="style.css"></head>
+<body>
+<h1>③ 로그인 후 데이터 요청</h1>
+<div class="sub">예: system 서비스 API 호출. 오른쪽 빨간 칸은 그 단계에서 막히면 받는 응답입니다.</div>
+
+<div class="zone fe"><div class="zt">📱 프론트가 보내는 것</div>
+  <div class="do"><code>GET /api/system/v1/...</code><br>
+    헤더: <code>Authorization: Bearer {accessToken}</code>, <code>X-Nova-Secret</code>, <code>Accept-Language</code></div>
+</div>
+<div class="arrow">▼</div>
+
+<div class="zone gw"><div class="zt">🚪 게이트웨이</div>
+  <div class="step"><div class="do"><b class="n">1</b>위조 헤더 지우기 · 추적 번호 만들기</div><div class="pass"></div></div>
+  <div class="step"><div class="do"><b class="n">2</b>토큰이 있는지</div><div class="fail"><b>401 GATEWAY-401-01</b>"로그인이 필요한 서비스입니다"</div></div>
+  <div class="step"><div class="do"><b class="n">3</b>토큰이 진짜인지, 만료됐는지</div><div class="fail"><b>401 GATEWAY-401-02 / 04</b>위조 / 만료<br><span style="font-size:15px">04면 refreshToken으로 재발급 요청</span></div></div>
+  <div class="step"><div class="do"><b class="n">4</b>Redis에 로그인 세션이 있는지<div class="d">로그아웃·강제 로그아웃·정지되면 세션이 지워져서 여기서 막힘</div></div><div class="fail"><b>401 GATEWAY-401-02</b>세션 없음</div></div>
+  <div class="step"><div class="do"><b class="n">5</b>앱 비밀값 <code>X-Nova-Secret</code> 확인</div><div class="fail"><b>403 COMMON-403</b>없거나 틀림</div></div>
+  <div class="step"><div class="do"><b class="n">6</b>헤더 붙이기 (전부 <b>덮어쓰기</b>)<div class="d">
+    <span class="tag t-add">X-User-Id</span><span class="tag t-add">X-User-Uuid</span><span class="tag t-add">X-User-Role</span><span class="tag t-add">X-User-Status</span><br>
+    <span class="tag t-add">X-Gateway-Secret</span><span class="tag t-add">X-Client-IP</span><span class="tag t-chg">Accept-Language → ko·en·ja·zh</span></div></div><div class="pass"></div></div>
+</div>
+<div class="arrow">▼ <span>주소를 <code>/v1/...</code> 로 바꿔서 전달</span></div>
+
+<div class="zone svc"><div class="zt">⚙️ system 서비스</div>
+  <div class="step"><div class="do"><b class="n">7</b><code>X-Gateway-Secret</code> 확인<div class="d">게이트웨이가 보낸 요청인지 확인</div></div><div class="fail"><b>403</b>없거나 틀림</div></div>
+  <div class="step"><div class="do"><b class="n">8</b>보낸 곳의 IP 확인<div class="d">게이트웨이 IP(또는 등록된 서비스 IP)여야 함</div></div><div class="fail"><b>403</b>허용되지 않은 IP</div></div>
+  <div class="step"><div class="do"><b class="n">9</b><code>X-User-*</code> 로 로그인 사용자 정보(<code>UserContext</code>) 만들기</div><div class="pass"></div></div>
+  <div class="step"><div class="do"><b class="n">10</b>관리자 경로(<code>/v1/admin/**</code>)면 권한 확인</div><div class="fail"><b>403</b>ADMIN·MANAGER가 아님</div></div>
+  <div class="step"><div class="do"><b class="n">11</b>컨트롤러 실행</div><div class="fail"><b>4xx·5xx</b>업무 오류<br><span style="font-size:15px">메시지는 요청 언어로</span></div></div>
+</div>
+<div class="arrow">▼</div>
+
+<div class="zone ok"><div class="zt">✅ 200 성공 응답</div>
+  <div class="do">본문 <code>NovaResponse</code> (데이터 + <code>traceId</code>) · 응답 헤더 <code>X-Trace-Id</code><br>
+  <span style="color:#4b5563;font-size:17px">→ 문제가 생기면 이 <code>traceId</code>로 게이트웨이·서비스 로그를 한 번에 찾을 수 있습니다.</span></div>
+</div>
+<script>document.documentElement.setAttribute("data-h", document.documentElement.scrollHeight)</script>
+</body></html>
