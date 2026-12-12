@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><link rel="stylesheet" href="style.css"></head>
+<body>
+<h1>⑤ 서비스에 직접 요청하면? (게이트웨이 거치지 않고)</h1>
+<div class="sub">Postman 등으로 서비스 포트(9000–9003)에 바로 요청하는 경우입니다.</div>
+
+<div class="zone etc"><div class="zt">지금 — 환경(local·dev·staging·prod) 구분 없이 모두 같음</div>
+<table>
+  <tr><th style="width:42%">요청 경로</th><th style="width:22%">검사</th><th>결과</th></tr>
+  <tr><td>로그인·회원가입·토큰 재발급·로그아웃<br><code>/v1/*/public/**</code></td><td>없음</td><td>⚠️ <b>누구나 호출 가능</b></td></tr>
+  <tr><td>관리 엔드포인트 <code>/nova/management/**</code><br><span style="font-size:16px;color:#6b7280">health, metrics, refresh 등</span></td><td>없음</td><td>⚠️ <b>누구나 호출 가능</b></td></tr>
+  <tr><td>Swagger 문서</td><td>Swagger 키</td><td>local·dev에서만 켜짐</td></tr>
+  <tr><td>그 밖의 모든 API</td><td>① 게이트웨이 비밀값<br>② 보낸 곳 IP</td><td>둘 다 맞으면 통과</td></tr>
+</table>
+<div class="bad"><b>문제</b><br>
+· 허용 IP에 <code>172.30.1.96</code>, <code>127.0.0.1</code> 이 코드에 고정 → <b>운영에도 그대로 적용</b><br>
+· 공개 경로·관리 엔드포인트는 서비스 포트에 닿기만 하면 호출됨<br>
+· 서비스 포트를 외부에서 막는 네트워크 설정 없음</div>
+</div>
+
+<div class="arrow">▼ <span>다음 주 작업 (로드맵 ③)</span></div>
+
+<div class="zone ok"><div class="zt">목표</div>
+<div class="row">
+  <div class="box" style="text-align:left"><b>local · dev</b><br>
+    ✅ Postman으로 서비스에 직접 호출 가능<br>
+    ✅ 허용 IP 목록(설정 파일)에 있는 곳만</div>
+  <div class="box" style="text-align:left"><b>staging · prod</b><br>
+    ✅ <b>게이트웨이를 거친 요청만</b><br>
+    ✅ 공개 경로도 게이트웨이 경유 필수<br>
+    ✅ 헬스체크만 예외</div>
+</div>
+<div class="note" style="margin-top:12px"><b>할 일:</b> ① 환경별 "직접 접근 허용"·"허용 IP 목록"을 설정 저장소로 ② 코드의 고정 IP 삭제 ③ 공개 경로에도 IP 검사 ④ 관리 엔드포인트 제한 ⑤ 배포 때 서비스 포트를 내부망 전용으로 (로드맵 ⑧)</div>
+</div>
+<script>document.documentElement.setAttribute("data-h", document.documentElement.scrollHeight)</script>
+</body></html>

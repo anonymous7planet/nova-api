@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><link rel="stylesheet" href="style.css"></head>
+<body>
+<h1>④ 헤더가 어떻게 바뀌나요?</h1>
+<div class="sub">로그인한 사용자가 데이터를 요청할 때, 게이트웨이를 지나며 헤더가 바뀌는 모습입니다.</div>
+
+<table>
+  <tr><th style="width:30%">헤더</th><th style="width:22%">프론트</th><th style="width:24%">게이트웨이가 하는 일</th><th>서비스에서 쓰는 곳</th></tr>
+  <tr class="grp"><td colspan="4">프론트가 보내는 헤더</td></tr>
+  <tr><td><code>X-Nova-Secret</code></td><td>✅ 항상 필수</td><td><span class="tag t-keep">확인 후 그대로</span></td><td>쓰지 않음</td></tr>
+  <tr><td><code>Authorization</code></td><td>✅ 로그인 후</td><td><span class="tag t-keep">확인 후 그대로</span></td><td>쓰지 않음 (게이트웨이가 이미 검사)</td></tr>
+  <tr><td><code>Accept-Language</code></td><td>선택</td><td><span class="tag t-chg">ko·en·ja·zh로 덮어씀</span></td><td>오류 메시지 언어</td></tr>
+  <tr><td><code>X-Trace-Id</code></td><td>선택</td><td><span class="tag t-add">없으면 새로 만듦</span></td><td>로그 추적, 응답에 포함</td></tr>
+  <tr><td><code>X-Device-Type</code> 등</td><td>선택</td><td><span class="tag t-keep">그대로</span></td><td>로그</td></tr>
+  <tr class="grp"><td colspan="4">게이트웨이만 넣는 헤더 — 프론트가 보내도 먼저 지움 🧹</td></tr>
+  <tr><td><code>X-User-Id</code></td><td>❌</td><td><span class="tag t-add">Redis 세션의 회원 번호</span></td><td>로그인 사용자 (<code>@CurrentUserId</code>)</td></tr>
+  <tr><td><code>X-User-Uuid</code></td><td>❌</td><td><span class="tag t-add">토큰의 uuid</span></td><td>로그인 사용자</td></tr>
+  <tr><td><code>X-User-Role</code></td><td>❌</td><td><span class="tag t-add">토큰의 권한</span></td><td>관리자 확인</td></tr>
+  <tr><td><code>X-User-Status</code></td><td>❌</td><td><span class="tag t-add">Redis 세션의 상태</span></td><td>로그인 사용자</td></tr>
+  <tr><td><code>X-Gateway-Secret</code></td><td>❌</td><td><span class="tag t-add">설정 값</span></td><td>게이트웨이가 보냈는지 확인</td></tr>
+  <tr><td><code>X-Service-Name</code></td><td>❌</td><td><span class="tag t-add">nova-gateway-server</span></td><td>IP 확인</td></tr>
+  <tr><td><code>X-Client-IP</code></td><td>❌</td><td><span class="tag t-add">요청자 IP</span></td><td>로그</td></tr>
+  <tr><td><code>X-Request-Path</code></td><td>❌</td><td><span class="tag t-add">원래 주소</span></td><td>로그</td></tr>
+  <tr><td><code>X-Span-Id</code></td><td>❌</td><td><span class="tag t-add">구간 번호</span></td><td>로그 (서비스가 새로 만듦)</td></tr>
+</table>
+
+<div class="legend"><span class="tag t-keep">그대로</span> 바꾸지 않음 &nbsp; <span class="tag t-chg">덮어씀</span> 값을 정리해서 바꿈 &nbsp; <span class="tag t-add">새로 넣음</span> 게이트웨이가 만든 값</div>
+
+<div class="note"><b>로그인하지 않은 요청</b>은 <code>X-User-*</code> 4개만 빠지고 나머지는 같습니다.<br>
+<b>왜 먼저 지우나요?</b> 프론트가 <code>X-User-Id: 1</code> 을 넣어 다른 사람인 척하는 것을 막기 위해서입니다. (PR #29)</div>
+<script>document.documentElement.setAttribute("data-h", document.documentElement.scrollHeight)</script>
+</body></html>
