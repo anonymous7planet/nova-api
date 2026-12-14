@@ -131,6 +131,7 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
    - 올바른 `X-Gateway-Secret`이 없는 요청을 거부합니다(헬스체크·Swagger·정적 파일만 제외, `SecurityConstants.SERVICE_IGNORED_PATH_PATTERNS`).
    - 게이트웨이·Eureka 서비스·`nova.security.allowed-ips`(local·dev 전용)에서 온 요청만 허용합니다(`TrustedSourceVerifier`).
    - 스레드 로컬 `UserContext`를 채웁니다.
+   - 클라이언트 IP는 게이트웨이가 넣은 `X-Client-IP`만 씁니다. `X-Forwarded-For`는 게이트웨이에서만, `nova.gateway.trusted-proxies`에 있는 프록시가 붙인 부분만 믿습니다(`ClientIpResolveFilter`). 게이트웨이·서비스 모두 `server.forward-headers-strategy: none`입니다.
    - 서비스는 JWT를 직접 파싱하지 않습니다.
 4. `NovaFeignInterceptor`가 서비스 간 Feign 호출에도 같은 헤더를 전파합니다.
 5. `/v1/admin/**`는 `NovaAdminAccessInterceptor`가 검사합니다.

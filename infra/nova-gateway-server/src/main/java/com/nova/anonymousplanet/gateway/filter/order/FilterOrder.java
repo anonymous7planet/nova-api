@@ -37,6 +37,12 @@ public interface FilterOrder {
      */
     int TRACE_ID = STRIP_INTERNAL_HEADERS + 1;
 
+    /**
+     * 클라이언트 IP 결정 (믿을 수 있는 프록시가 붙인 X-Forwarded-For 만 신뢰)
+     * → 로그 MDC 필터(HIGHEST_PRECEDENCE + 10)보다 먼저
+     */
+    int CLIENT_IP_RESOLVE = STRIP_INTERNAL_HEADERS + 2;
+
 
     /**
      * 5: Client IP / User-Agent 수집 필터

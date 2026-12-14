@@ -2,7 +2,6 @@ package com.nova.anonymousplanet.gateway.filter;
 
 import com.nova.anonymousplanet.core.constant.LogContextCode;
 import com.nova.anonymousplanet.gateway.filter.order.FilterOrder;
-import com.nova.anonymousplanet.gateway.util.ClientUtils;
 import com.nova.anonymousplanet.gateway.util.LogContextUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
@@ -49,8 +48,7 @@ public class ClientInfoFilter implements GlobalFilter, Ordered {
 
         ServerHttpRequest request = exchange.getRequest();
 
-        // X-Forwarded-For 우선, 없으면 remote address 사용
-        String clientIp = ClientUtils.getClientIp(request);
+        String clientIp = ClientIpResolveFilter.clientIp(exchange);
 
         log.info("[ClientInfoFilter] {}", clientIp);
 
