@@ -12,7 +12,7 @@
 <div class="zone gw"><div class="zt">🚪 게이트웨이</div>
   <div class="step"><div class="do"><b class="n">1</b>Swagger 화면 보여 주기<div class="d">공개 경로라 로그인 필요 없음</div></div></div>
   <div class="step"><div class="do"><b class="n">2</b>화면이 <code>/swagger-dynamic</code> 호출 → 서비스 목록 만들기<div class="d">Eureka에 등록된 <code>nova-*-service</code> 를 모두 찾아서 문서 주소 목록으로 돌려줌<br>예: <code>/nova-auth-service/v3/api-docs</code></div></div></div>
-  <div class="step"><div class="do"><b class="n">3</b>화면이 서비스 문서 요청 → 서비스로 전달<div class="d">Swagger 전용 경로(<code>/nova-xxx-service/v3/api-docs</code> 만)가 <code>X-Gateway-Secret</code>, <code>X-Nova-Swagger-Key</code> 를 붙여서 전달<br>이 경로는 <code>X-Nova-Secret</code> 검사를 건너뜀 (브라우저가 보내지 않음)<br>현재 auth·system·notification 3개만 경로가 있음 (user 없음)</div></div></div>
+  <div class="step"><div class="do"><b class="n">3</b>화면이 서비스 문서 요청 → 서비스로 전달<div class="d">Swagger 전용 경로(<code>/nova-xxx-service/v3/api-docs</code> 만)가 <code>X-Gateway-Secret</code>, <code>X-Nova-Swagger-Key</code> 를 붙여서 전달<br>이 경로는 <code>X-Nova-Secret</code> 검사를 건너뜀 (브라우저가 보내지 않음)<br>auth·system·notification·user 4개 서비스 경로가 있음</div></div></div>
 </div>
 <div class="arrow">▼</div>
 

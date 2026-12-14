@@ -73,7 +73,7 @@ class SwaggerRouteTest {
     void noSwaggerRoutesInProd() {
         try (ConfigurableApplicationContext context = start("prod")) {
             assertThat(routes(context)).extracting(Route::getId)
-                    .containsExactlyInAnyOrder("system-service", "notification-service", "auth-service");
+                    .containsExactlyInAnyOrder("system-service", "notification-service", "auth-service", "user-service");
             ConfigurableEnvironment environment = context.getEnvironment();
             assertThat(environment.getProperty("springdoc.api-docs.enabled")).isEqualTo("false");
             assertThat(environment.getProperty("springdoc.swagger-ui.enabled")).isEqualTo("false");
@@ -90,6 +90,22 @@ class SwaggerRouteTest {
             assertThat(matches(authDocs, "/nova-auth-service/v3/api-docs/swagger-config")).isTrue();
             assertThat(matches(authDocs, "/nova-auth-service/v1/login")).isFalse();
             assertThat(matches(authDocs, "/nova-auth-service/v1/admin/sessions")).isFalse();
+        }
+    }
+
+    @Test
+    @DisplayName("user-service: /api/user/** 는 user-service 로, 문서 라우트는 dev 에서만 API 문서 경로를 받는다")
+    void userServiceRoutes() {
+        try (ConfigurableApplicationContext context = start("dev")) {
+            List<Route> routes = routes(context);
+            Route user = routes.stream().filter(r -> r.getId().equals("user-service")).findFirst().orElseThrow();
+            Route userDocs = routes.stream().filter(r -> r.getId().equals("user-api-docs")).findFirst().orElseThrow();
+
+            assertThat(user.getUri().toString()).isEqualTo("lb://NOVA-USER-SERVICE");
+            assertThat(matches(user, "/api/user/v1/profile")).isTrue();
+            assertThat(matches(user, "/api/auth/v1/login")).isFalse();
+            assertThat(matches(userDocs, "/nova-user-service/v3/api-docs")).isTrue();
+            assertThat(matches(userDocs, "/nova-user-service/v1/profile")).isFalse();
         }
     }
 

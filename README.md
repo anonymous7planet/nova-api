@@ -35,7 +35,7 @@ flowchart LR
     GW --> AUTH[auth :9002]
     GW --> SYS[system :9000]
     GW --> NOTI[notification :9001]
-    USER[user :9003<br/>라우트 없음]
+    GW --> USER[user :9003]
 
     AUTH & SYS & NOTI & USER -.설정.-> CFG[Config Server :8888]
     AUTH & SYS & NOTI & USER & GW -.등록.-> EUREKA[Eureka :8761]
@@ -78,7 +78,7 @@ nova-api/
 | nova-system-service | 9000 | 19000 | `/api/system/**` |
 | nova-notification-service | 9001 | 19001 | `/api/notification/**` |
 | nova-auth-service | 9002 | 19002 | `/api/auth/**` |
-| nova-user-service | 9003 | 19003 | 아직 없음 |
+| nova-user-service | 9003 | 19003 | `/api/user/**` |
 
 **관리 포트**는 헬스체크·Prometheus 지표 같은 관리 엔드포인트 전용 "직원 출입문"입니다(아래 5장 "관리 포트와 Prometheus").
 
