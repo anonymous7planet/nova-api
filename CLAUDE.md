@@ -156,7 +156,9 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
 - 관리자 세션 조회·강제 로그아웃은 `AdminSessionController`가 담당합니다.
 
 **요청·문서**
-- 요청 DTO는 `NovaRequest<T>(header, body)` 형태입니다. `header`는 필수입니다.
+- 요청 DTO는 `NovaRequest<T>(header, body)` 형태입니다. `body`만 필수이고 `header`는 선택이며 서버가 읽지 않습니다.
+- 기기 정보는 HTTP 헤더로만 받습니다(`X-Device-Id`, `X-Device-Type`, `X-App-Version`). 로그인은 `X-Device-Id`가 필수입니다.
+- `X-Nova-Secret`(`CustomHeaderFilter`)은 앱 구분용 이름표입니다. 앱에 들어가는 값이라 보안 장치로 쓰지 않습니다.
 - Swagger는 게이트웨이에서 통합 제공합니다(`SwaggerServiceResolver`, `SwaggerConfigController`).
 
 ## 8. 코드 컨벤션 (`nova-naming-convention.md`)

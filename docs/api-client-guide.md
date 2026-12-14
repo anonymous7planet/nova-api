@@ -9,12 +9,15 @@
 
 | 헤더 | 언제 | 값 | 없으면 |
 |---|---|---|---|
-| `X-Nova-Secret` | **모든 요청** | 앱 식별 키 (환경별 값은 백엔드 담당자에게 받습니다) | 403 `COMMON-403-00` |
+| `X-Nova-Secret` | **모든 요청** | 앱 구분 값 (환경별 값은 백엔드 담당자에게 받습니다). 앱에 들어가는 값이라 비밀이 아니며 보안 장치도 아닙니다 | 403 `COMMON-403-00` |
+| `X-Device-Id` | **로그인** (모든 요청 권장) | 기기 고유 ID. 앱 설치·브라우저마다 한 번 만들어 저장해 두고 계속 씁니다 (최대 128자). 로그인 세션을 기기별로 구분합니다 (계정당 최대 5대) | 로그인 400 `COMMON-400-*` |
 | `Authorization` | 로그인 후 | `Bearer <액세스 토큰>` | 로그인이 필요한 API는 401 |
 | `Accept-Language` | 권장 | 사용자가 고른 언어 (아래 2장) | 한국어로 응답 |
 | `Content-Type` | 본문이 있을 때 | `application/json` | 415 `COMMON-415-00` |
 
-### 기기·앱 정보 (선택, 로그에만 남습니다)
+### 기기·앱 정보 (선택, 로그에 남습니다)
+
+기기 정보는 **HTTP 헤더로만** 보냅니다. 요청 본문에 넣지 않습니다.
 
 | 헤더 | 예 |
 |---|---|
@@ -64,15 +67,10 @@
 
 ## 4. 요청 본문
 
-`POST`·`PUT`·`PATCH` 요청 본문은 `header`(기기 정보)와 `body`(실제 데이터)로 감쌉니다. `header`는 필수입니다.
+`POST`·`PUT`·`PATCH` 요청 본문은 `body`(실제 데이터)로 감쌉니다. 기기 정보는 본문이 아니라 헤더(1장)로 보냅니다.
 
 ```json
 {
-  "header": {
-    "deviceType": "IOS",
-    "deviceId": "6F1C2B9A-...",
-    "appVersion": "1.2.0"
-  },
   "body": {
     "email": "user@example.com",
     "password": "********"
@@ -82,10 +80,10 @@
 
 | 필드 | 필수 | 설명 |
 |---|---|---|
-| `header.deviceType` | ✅ | `IOS`, `ANDROID`, `WEB` |
-| `header.deviceId` | ✅ | 기기 고유 ID. 로그인 세션을 기기별로 구분합니다 (계정당 최대 5대) |
-| `header.appVersion` | ✅ | 앱 버전 |
-| `header.requestTime` | | 요청 시각 (없으면 서버 시각) |
+| `body` | ✅ | 실제 데이터 |
+| `header` | | 예전 형식 호환용. 보내도 서버가 읽지 않습니다 |
+
+로그인 예: 헤더 `X-Device-Id: 6F1C2B9A-...` + 본문 `{"body": {"email": ..., "password": ...}}`
 
 > 토큰 재발급(`POST /api/auth/v1/token/refresh`)은 리프레시 토큰을 **요청 본문**으로 보냅니다.
 
@@ -154,6 +152,7 @@ const api = axios.create({ baseURL: 'https://<게이트웨이 주소>' });
 api.interceptors.request.use((config) => {
   config.headers['X-Nova-Secret'] = APP_SECRET;            // 환경별 값
   config.headers['Accept-Language'] = userLanguage ?? 'ko'; // ko | en | ja | zh
+  config.headers['X-Device-Id'] = deviceId;               // 처음 한 번 만들어 localStorage 에 저장
   config.headers['X-Device-Type'] = 'WEB';
   config.headers['X-App-Version'] = APP_VERSION;
   if (accessToken) config.headers['Authorization'] = `Bearer ${accessToken}`;
@@ -167,5 +166,4 @@ api.interceptors.request.use((config) => {
 
 아래 항목은 보안 개선 단계(로드맵 ③)에서 정리할 예정입니다. 바뀌면 이 문서를 먼저 고칩니다.
 
-- **기기 정보 위치 통일**: 지금은 요청 본문 `header`와 `X-Device-*` 헤더 두 곳에 있습니다. 본문이 없는 `GET` 요청도 보낼 수 있도록 헤더(`X-Device-Id` 추가)로 통일할 예정입니다.
-- **`X-Nova-Secret` 방식 개선**: 앱 안에 들어가는 값이라 보안 효과가 약해서 다른 방식으로 바꿀 수 있습니다.
+- **`X-Nova-Secret`**: 앱 구분용 이름표입니다. 보안이 필요한 부분은 로그인 토큰(JWT)이 맡습니다. 앱 위·변조 확인이 필요해지면 Play Integrity·App Attest 같은 플랫폼 기능을 따로 검토합니다.

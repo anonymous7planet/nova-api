@@ -154,7 +154,7 @@ public class UserAuthService {
      * - 응답: 이메일, 이름(복호화), 성별, 토큰 정보
      */
     @Transactional // 마지막 로그인 일시 갱신(쓰기) + privacy·profile 연관 엔티티 조회
-    public UserAuthDto.LoginResponse login(UserAuthDto.LoginRequest request) {
+    public UserAuthDto.LoginResponse login(UserAuthDto.LoginRequest request, String deviceId) {
         UserEntity user = userRepository.findByEmailHash(encryptionProvider.hashForSearch(request.email()))
             .orElseThrow(LoginFailedException::new);
 
@@ -169,7 +169,7 @@ public class UserAuthService {
         }
 
         // FIXME: 토큰 정보에 회원 구분값 넣기 userTypeCode
-        TokenDto.IssueResponse token = tokenService.Issue(new TokenDto.IssueRequest(user.getId(), user.getUuid(), request.deviceId(), user.getRole(), user.getStatus()));
+        TokenDto.IssueResponse token = tokenService.Issue(new TokenDto.IssueRequest(user.getId(), user.getUuid(), deviceId, user.getRole(), user.getStatus()));
 
         // 토큰 발급까지 성공한 로그인만 기록한다. (변경 감지로 트랜잭션 종료 시 UPDATE)
         user.updateLastLogin();

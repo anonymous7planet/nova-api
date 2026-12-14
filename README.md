@@ -171,7 +171,7 @@ Gradle Wrapper를 사용합니다. 프로젝트는 **폴더를 포함한 전체 
 | 환경변수 | 설정 키 | 쓰는 앱 | 내용 |
 |---|---|---|---|
 | `X_GATEWAY_SECRET` | `nova.security.x-gateway-secret` | 게이트웨이, 모든 서비스 | 게이트웨이를 거쳤다는 증표. 모든 앱이 같은 값 |
-| `NOVA_CLIENT_HEADER_VALUE` | `nova.security.client-header-value` | 게이트웨이 | 앱 식별 키(`X-Nova-Secret` 헤더 값) |
+| `NOVA_CLIENT_HEADER_VALUE` | `nova.security.client-header-value` | 게이트웨이 | 앱 구분 값(`X-Nova-Secret` 헤더 값, 보안 장치 아님) |
 | `JWT_ACCESS_SECRET` | `nova.auth.jwt.access-token.secret` | 게이트웨이, auth | access token 서명 키 (두 앱이 같은 값) |
 | `JWT_REFRESH_SECRET` | `nova.auth.jwt.refresh-token.secret` | auth | refresh token 서명 키 |
 | `DB_PASSWORD` | `nova.datasource.password` | DB를 쓰는 서비스 | 서비스별 DB 계정 비밀번호 |

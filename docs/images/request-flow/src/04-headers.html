@@ -7,7 +7,8 @@
 <table>
   <tr><th style="width:30%">헤더</th><th style="width:22%">프론트</th><th style="width:24%">게이트웨이가 하는 일</th><th>서비스에서 쓰는 곳</th></tr>
   <tr class="grp"><td colspan="4">프론트가 보내는 헤더</td></tr>
-  <tr><td><code>X-Nova-Secret</code></td><td>✅ 항상 필수</td><td><span class="tag t-keep">확인 후 그대로</span></td><td>쓰지 않음</td></tr>
+  <tr><td><code>X-Nova-Secret</code></td><td>✅ 항상 필수</td><td><span class="tag t-keep">확인 후 그대로</span></td><td>쓰지 않음 (앱 구분용)</td></tr>
+  <tr><td><code>X-Device-Id</code></td><td>✅ 로그인 필수</td><td><span class="tag t-keep">그대로</span></td><td>로그인 세션 기기 구분, 로그</td></tr>
   <tr><td><code>Authorization</code></td><td>✅ 로그인 후</td><td><span class="tag t-keep">확인 후 그대로</span></td><td>쓰지 않음 (게이트웨이가 이미 검사)</td></tr>
   <tr><td><code>Accept-Language</code></td><td>선택</td><td><span class="tag t-chg">ko·en·ja·zh로 덮어씀</span></td><td>오류 메시지 언어</td></tr>
   <tr><td><code>X-Trace-Id</code></td><td>선택</td><td><span class="tag t-add">없으면 새로 만듦</span></td><td>로그 추적, 응답에 포함</td></tr>

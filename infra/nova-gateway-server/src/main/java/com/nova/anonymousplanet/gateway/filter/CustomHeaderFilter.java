@@ -29,18 +29,22 @@ import java.util.Locale;
  * author : Jinhong Min
  * date : 2026-03-15
  * description :
+ * X-Nova-Secret 확인: 우리 앱에서 온 요청인지 구분하는 "이름표"다.
+ * - 앱 안에 들어가는 값이라 누구나 꺼낼 수 있다. 보안 장치가 아니다 (인증·권한은 JWT 가 맡는다).
+ * - 잘못된 클라이언트·봇의 무분별한 호출을 거르는 1차 구분용으로만 쓴다.
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-03-15      Jinhong Min      최초 생성
  * 2026-12-12      Jinhong Min      기본값(aaa) 제거: 설정이 없으면 시작 실패, 고정 시간 비교
+ * 2026-12-14      Jinhong Min      역할 설명 보강 (앱 구분용, 보안 장치 아님)
  * ==============================================
  */
 @Slf4j
 @Component
 public class CustomHeaderFilter implements GlobalFilter, Ordered {
 
-    /** 앱 식별 키 (X-Nova-Secret). 기본값 없음: 설정이 없으면 게이트웨이가 시작하지 않는다 */
+    /** 앱 구분 값 (X-Nova-Secret). 기본값 없음: 설정이 없으면 게이트웨이가 시작하지 않는다 */
     private final String expectedHeaderValue;
 
     public CustomHeaderFilter(@Value("${nova.security.client-header-value:}") String expectedHeaderValue) {

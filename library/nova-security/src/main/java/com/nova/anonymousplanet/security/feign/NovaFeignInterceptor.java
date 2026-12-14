@@ -29,6 +29,7 @@ import java.util.Locale;
  * ----------------------------------------------
  * 2026-02-02      Jinhong Min      최초 생성
  * 2026-12-10      Jinhong Min      회원 상태·trace id·클라이언트 IP·언어가 전달되지 않던 문제 수정
+ * 2026-12-14      Jinhong Min      기기 ID(X-Device-Id) 전달 추가
  * ==============================================
  */
 @RequiredArgsConstructor
@@ -41,6 +42,7 @@ public class NovaFeignInterceptor implements RequestInterceptor {
     private static final List<LogContextCode> PROPAGATED_MDC_CODES = List.of(
             LogContextCode.TRACE_ID,
             LogContextCode.CLIENT_IP,
+            LogContextCode.DEVICE_ID,
             LogContextCode.DEVICE_TYPE
     );
 
