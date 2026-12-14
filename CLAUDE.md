@@ -60,9 +60,9 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
 
 ## 4. 로컬 실행
 
-**기동 순서:** config-server(8888) → discovery-server(8761) → system(9000) → notification(9001) → auth(9002) → gateway(8080)
+**기동 순서:** config-server(8888) → discovery-server(8761) → system(9000) → notification(9001) → auth(9002) → user(9003) → gateway(8080)
 
-- user-service(9003)는 아직 게이트웨이 라우트가 없습니다.
+- user-service(9003)는 게이트웨이 `/api/user/**`로 연결됩니다(아직 API는 골격만 있음).
 - Spring Cloud Bus 때문에 모든 서비스에 Kafka가 필요합니다.
 
 **인프라는 Docker로 띄우고 서비스는 IntelliJ에서 `local` 프로필로 실행합니다.**

@@ -42,7 +42,7 @@ flowchart LR
     GW -->|"lb://서비스 (Eureka)"| AUTH[auth :9002]
     GW --> SYS[system :9000]
     GW --> NOTI[notification :9001]
-    GW -. 라우트 없음 .-> USER[user :9003]
+    GW --> USER[user :9003]
     GW <-->|토큰 세션 조회| REDIS[(Redis)]
     AUTH <-->|토큰 세션 저장| REDIS
     AUTH --> DB[(MySQL)]
