@@ -6,7 +6,7 @@
 | 항목 | 버전 / 도구 |
 |---|---|
 | 언어 | Java 21 |
-| 프레임워크 | Spring Boot 3.4.4, Spring Cloud 2024.0.1 |
+| 프레임워크 | Spring Boot 3.5.16, Spring Cloud 2025.0.3 |
 | 빌드 | Gradle (Groovy DSL) 멀티 프로젝트, 버전 카탈로그(`gradle/libs.versions.toml`) |
 | 인프라 | Config Server, Eureka, Spring Cloud Gateway(WebFlux), Spring Cloud Bus |
 | 저장소 | MySQL(JPA + QueryDSL), Redis(세션), Kafka(이벤트·설정 갱신) |

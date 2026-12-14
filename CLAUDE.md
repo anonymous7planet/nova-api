@@ -36,7 +36,7 @@ Claude Code가 이 저장소에서 작업할 때 따르는 안내서입니다. �
 ## 2. 프로젝트 개요
 
 - **Anonymous Planet**(친구 찾기 / 맞선 매칭 서비스)의 백엔드입니다. 기획·화면 명세는 `docs/`에 있습니다.
-- Spring Cloud MSA: Java 21, Spring Boot 3.4.4, Spring Cloud 2024.0.1, Gradle(Groovy DSL) 멀티 프로젝트.
+- Spring Cloud MSA: Java 21, Spring Boot 3.5.16, Spring Cloud 2025.0.3, Gradle(Groovy DSL) 멀티 프로젝트.
 - 사람용 안내는 루트 `README.md`(전체 구성·실행·새 서비스 추가), `library/*/README.md`(라이브러리별 빈·설정), `docker/local/README.md`(로컬 환경)에 있습니다.
   - 모듈·빈·설정·포트를 바꾸면 해당 README도 함께 고칩니다.
 
