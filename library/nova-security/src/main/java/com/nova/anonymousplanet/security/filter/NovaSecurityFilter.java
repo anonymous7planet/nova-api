@@ -35,6 +35,7 @@ import java.util.List;
  * 2026-02-02      Jinhong Min      최초 생성
  * 2026-12-12      Jinhong Min      권한·상태 Enum을 nova-core 것으로 통일, 헤더 변환을 toRole·toStatus로 분리
  * 2026-12-12      Jinhong Min      시크릿을 고정 시간 비교
+ * 2026-12-14      Jinhong Min      시크릿 검사 제외를 헬스체크·Swagger·정적 파일로 축소
  * ==============================================
  */
 @Slf4j
@@ -49,8 +50,8 @@ public class NovaSecurityFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        String path = request.getRequestURI();
-        return novaServiceSecurityProperties.isFreePath(path);
+        // 헬스체크·Swagger·정적 파일만 시크릿 검사를 건너뛴다. 로그인·공개 API 도 시크릿은 확인한다.
+        return novaServiceSecurityProperties.isIgnoredPath(request.getRequestURI());
     }
 
     @Override

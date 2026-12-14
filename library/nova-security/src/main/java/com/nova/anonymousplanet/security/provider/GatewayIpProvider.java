@@ -21,6 +21,7 @@ import java.util.Set;
   DATE            AUTHOR          NOTE
   ----------------------------------------------
   2025-11-04      Jinhong Min      최초 생성
+  2026-12-14      Jinhong Min      하드코딩 IP(172.30.1.96, 127.0.0.1) 제거, 목록 교체를 스레드 안전하게
   ==============================================
  */
 @Slf4j
@@ -28,7 +29,7 @@ import java.util.Set;
 public class GatewayIpProvider {
     private final DiscoveryClient discoveryClient;
 
-    private final Set<String> gatewayIps = new HashSet<>();
+    private volatile Set<String> gatewayIps = Set.of();
 
     /**
      * Eureka에 등록된 gateway 인스턴스들의 IP 목록을 주기적으로 갱신
@@ -43,13 +44,9 @@ public class GatewayIpProvider {
                 newIps.add(instance.getHost());
             }
 
-            // TODO: 수정필요
-            // 개발용 고정
-            newIps.add("172.30.1.96");
-            newIps.add("127.0.0.1");
+            // 개발 PC 등 직접 호출 허용 IP는 코드에 두지 않고 설정(nova.security.allowed-ips)으로 관리한다 (TrustedSourceVerifier)
 
-            gatewayIps.clear();
-            gatewayIps.addAll(newIps);
+            gatewayIps = Set.copyOf(newIps); // 조회 중인 요청 스레드와 충돌하지 않도록 통째로 교체
 
             log.debug("Updated Gateway IPs: {}", gatewayIps);
         } catch (Exception e) {
