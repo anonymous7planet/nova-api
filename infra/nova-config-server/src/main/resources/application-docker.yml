@@ -43,7 +43,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: busrefresh,refresh,httptrace,shutdown,health,prometheus,metrics
+        include: busrefresh,refresh,health,prometheus,metrics # shutdown(원격 종료, 위험)·httptrace(Boot 3부터 없음) 제거
       base-path: /nova/management
   endpoint:
     refresh:
