@@ -8,6 +8,7 @@ import com.nova.anonymousplanet.security.configuration.properties.NovaServiceSec
 import com.nova.anonymousplanet.security.context.UserContext;
 import com.nova.anonymousplanet.security.context.UserInfo;
 import com.nova.anonymousplanet.security.handler.NovaAccessDeniedHandler;
+import com.nova.anonymousplanet.security.matcher.ManagementPortRequestMatcher;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -36,6 +37,7 @@ import java.util.List;
  * 2026-12-12      Jinhong Min      권한·상태 Enum을 nova-core 것으로 통일, 헤더 변환을 toRole·toStatus로 분리
  * 2026-12-12      Jinhong Min      시크릿을 고정 시간 비교
  * 2026-12-14      Jinhong Min      시크릿 검사 제외를 헬스체크·Swagger·정적 파일로 축소
+ * 2026-12-14      Jinhong Min      관리 전용 포트로 온 요청은 시크릿 검사 제외
  * ==============================================
  */
 @Slf4j
@@ -45,13 +47,15 @@ public class NovaSecurityFilter extends OncePerRequestFilter {
     private final String gatewaySecret;
     private final NovaAccessDeniedHandler accessDeniedHandler; // 추가
     private final NovaServiceSecurityProperties novaServiceSecurityProperties;
+    private final ManagementPortRequestMatcher managementPortRequestMatcher;
 
 
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        // 헬스체크·Swagger·정적 파일만 시크릿 검사를 건너뛴다. 로그인·공개 API 도 시크릿은 확인한다.
-        return novaServiceSecurityProperties.isIgnoredPath(request.getRequestURI());
+        // 헬스체크·Swagger·정적 파일, 관리 전용 포트(내부망)만 시크릿 검사를 건너뛴다. 로그인·공개 API 도 시크릿은 확인한다.
+        return managementPortRequestMatcher.matches(request)
+                || novaServiceSecurityProperties.isIgnoredPath(request.getRequestURI());
     }
 
     @Override
