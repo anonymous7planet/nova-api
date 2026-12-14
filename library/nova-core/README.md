@@ -29,7 +29,7 @@
 
 | auto-configuration | 켜지는 조건 | 등록하는 빈 |
 |---|---|---|
-| `NovaJacksonAutoConfiguration` | Jackson이 있을 때 (Boot 기본 Jackson 설정보다 먼저) | 기본 `ObjectMapper`(@Primary), `JsonUtils` |
+| `NovaJacksonAutoConfiguration` | Jackson 3가 있을 때 | Boot 기본 `JsonMapper`에 Nova 설정(날짜 `yyyy-MM-dd HH:mm:ss`, 모르는 필드 허용)을 넣는 `novaJsonMapperBuilderCustomizer`, `JsonUtils` |
 | `NovaPropertyEncryptAutoConfiguration` | `jasypt.encryptor.password`가 있을 때 | 설정 값 복호화기 `jasyptStringEncryptor` |
 
 - 서비스가 같은 타입의 빈을 직접 등록하면 그 빈을 씁니다.

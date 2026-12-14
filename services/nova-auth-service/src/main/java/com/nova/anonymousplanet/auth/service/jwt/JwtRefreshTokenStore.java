@@ -18,7 +18,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.TimeUnit;
+import java.time.Duration;
 
 
 /**
@@ -72,7 +72,7 @@ public class JwtRefreshTokenStore {
         String rootKey = request.getRootKey();
         try {
             redisTemplate.opsForHash().put(rootKey, request.deviceId(), toSessionData(request));
-            redisTemplate.expire(rootKey, request.expirationSeconds(), TimeUnit.SECONDS);
+            redisTemplate.expire(rootKey, Duration.ofSeconds(request.expirationSeconds()));
             log.debug("리프레시 토큰 세션 저장 key={}, deviceId={}, 만료={}초", rootKey, request.deviceId(), request.expirationSeconds());
         } catch (RuntimeException e) {
             throw redisFailure("저장", rootKey, request.deviceId(), e);

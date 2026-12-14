@@ -21,7 +21,7 @@
 |---|---|---|
 | `NovaKafkaAutoConfiguration` | spring-kafka가 있을 때 (Boot 기본 Kafka 설정보다 먼저) | `producerFactory`, `kafkaTemplate`, `consumerFactory`, `messageConverter`, `kafkaListenerContainerFactory`, `NovaEventPublisher`, `EventProcessHandler` |
 
-- **발행**: 값을 JSON으로 직렬화합니다(공통 `ObjectMapper`).
+- **발행**: 값을 JSON으로 직렬화합니다(Boot 기본 `JsonMapper`, `JacksonJsonSerializer`).
 - **구독**: 값을 문자열로 읽고, `@KafkaListener` 파라미터 타입에 맞게 JSON을 변환합니다.
 - 서비스가 같은 타입(또는 이름)의 빈을 등록하면 그것을 씁니다.
 

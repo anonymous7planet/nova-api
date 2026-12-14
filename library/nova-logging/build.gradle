@@ -7,14 +7,14 @@ dependencies {
     annotationProcessor 'org.springframework.boot:spring-boot-autoconfigure-processor'
 
     // logback 설정의 <if> 조건식
-    implementation 'org.codehaus.janino:janino'
+    implementation libs.janino
 
     // 필터 구현용. 실행 환경(MVC/WebFlux)은 각 앱이 제공한다
     compileOnly 'jakarta.servlet:jakarta.servlet-api'
-    compileOnly 'org.springframework.boot:spring-boot-starter-web'
+    compileOnly 'org.springframework.boot:spring-boot-starter-webmvc'
     compileOnly 'org.springframework.boot:spring-boot-starter-webflux'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
-    testImplementation 'org.springframework.boot:spring-boot-starter-web'      // 서블릿 앱 조건 테스트
+    testImplementation 'org.springframework.boot:spring-boot-starter-webmvc'      // 서블릿 앱 조건 테스트
     testImplementation 'org.springframework.boot:spring-boot-starter-webflux'  // 리액티브 앱 조건 테스트
 }

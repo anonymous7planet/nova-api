@@ -58,7 +58,7 @@ class UserHeaderFilterTest {
         HttpHeaders forwarded = run(MockServerHttpRequest.get("/api/auth/v1/login").header("X-Client-IP", "9.9.9.9"),
                 reactor.util.context.Context.empty());
 
-        assertThat(forwarded.containsKey("X-User-Id")).isFalse();
+        assertThat(forwarded.containsHeader("X-User-Id")).isFalse();
         assertThat(forwarded.get("X-Client-IP")).hasSize(1);
         assertThat(forwarded.get("X-Request-Path")).containsExactly("/api/auth/v1/login");
         assertThat(calls.get()).as("다음 단계 실행 횟수").isEqualTo(1);

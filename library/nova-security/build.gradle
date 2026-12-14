@@ -2,6 +2,8 @@
 dependencies {
     api project(':library:nova-core')            // 공개 타입(UserInfo)이 nova-core의 UserRoleCode·UserStatusCode를 쓴다
     implementation project(':library:nova-logging')
+    implementation 'org.springframework.boot:spring-boot-jackson'   // Boot 4: JsonMapperBuilderCustomizer (XSS 매퍼에 Boot 설정 적용)
+    implementation 'org.springframework.boot:spring-boot-http-converter' // Boot 4: 서버 응답 컨버터 커스터마이저(XSS)
 
     // 서비스가 SecurityFilterChain·PasswordEncoder 등을 직접 사용한다
     api 'org.springframework.boot:spring-boot-starter-security'
@@ -9,7 +11,7 @@ dependencies {
     api 'org.springframework.cloud:spring-cloud-starter-openfeign'
 
     // 서블릿 API (실행 환경은 각 서비스가 제공)
-    compileOnly 'org.springframework.boot:spring-boot-starter-web'
+    compileOnly 'org.springframework.boot:spring-boot-starter-webmvc'
 
     // XSS 방어: HTML 이스케이프·정제
     implementation libs.commons.text
@@ -29,5 +31,5 @@ dependencies {
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.springframework.security:spring-security-test'
-    testImplementation 'org.springframework.boot:spring-boot-starter-web' // 본 코드는 compileOnly라 테스트에서 서블릿·MVC API가 필요
+    testImplementation 'org.springframework.boot:spring-boot-starter-webmvc' // 본 코드는 compileOnly라 테스트에서 서블릿·MVC API가 필요
 }

@@ -1,7 +1,7 @@
 package com.nova.anonymousplanet.web.handler;
 
-import com.fasterxml.jackson.databind.JsonMappingException;
-import com.fasterxml.jackson.databind.exc.ValueInstantiationException;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.exc.ValueInstantiationException;
 import com.nova.anonymousplanet.core.constant.error.CommonErrorCode;
 import com.nova.anonymousplanet.core.constant.error.ErrorCode;
 import com.nova.anonymousplanet.core.exception.NovaApplicationException;
@@ -261,12 +261,12 @@ public class RestBaseExceptionHandler implements MessageSourceAware {
     /**
      * Jackson의 Reference 경로에서 실제 필드명을 추출 (e.g., "data.gender" -> "gender")
      */
-    private String extractLastFieldName(List<JsonMappingException.Reference> path) {
+    private String extractLastFieldName(List<JacksonException.Reference> path) {
         if (path == null || path.isEmpty()) return "unknown";
 
-        JsonMappingException.Reference lastReference = path.get(path.size() - 1);
-        if (lastReference.getFieldName() != null) {
-            return lastReference.getFieldName();
+        JacksonException.Reference lastReference = path.get(path.size() - 1);
+        if (lastReference.getPropertyName() != null) {
+            return lastReference.getPropertyName();
         }
         if (lastReference.getIndex() >= 0) {
             return String.valueOf(lastReference.getIndex());

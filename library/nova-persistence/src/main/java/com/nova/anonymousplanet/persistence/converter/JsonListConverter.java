@@ -1,8 +1,8 @@
 package com.nova.anonymousplanet.persistence.converter;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import com.nova.anonymousplanet.core.util.JsonUtils;
 import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Converter;
@@ -45,7 +45,7 @@ public class JsonListConverter implements AttributeConverter<List<String>, Strin
         }
         try {
             return JsonUtils.getMapper().readValue(dbData, new TypeReference<List<String>>() {});
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.error("[nova-persistence]JSON reading error for List<String>", e);
             return new ArrayList<>();
         }

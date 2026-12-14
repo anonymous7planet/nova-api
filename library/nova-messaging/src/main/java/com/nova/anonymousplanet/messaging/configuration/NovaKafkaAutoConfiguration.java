@@ -1,6 +1,5 @@
 package com.nova.anonymousplanet.messaging.configuration;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nova.anonymousplanet.messaging.consumer.EventProcessHandler;
 import com.nova.anonymousplanet.messaging.producer.NovaEventPublisher;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
@@ -11,8 +10,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration;
-import org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration;
+import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
+import org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.kafka.annotation.EnableKafka;
 import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
@@ -22,8 +21,9 @@ import org.springframework.kafka.core.DefaultKafkaProducerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.core.ProducerFactory;
 import org.springframework.kafka.support.converter.RecordMessageConverter;
-import org.springframework.kafka.support.converter.StringJsonMessageConverter;
-import org.springframework.kafka.support.serializer.JsonSerializer;
+import org.springframework.kafka.support.converter.StringJacksonJsonMessageConverter;
+import org.springframework.kafka.support.serializer.JacksonJsonSerializer;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -36,7 +36,7 @@ import java.util.Map;
  * date : 2026-02-03
  * description :
  * Kafka 이벤트 발행·구독 공통 설정
- * - 발행: 값은 JSON으로 직렬화한다 (기본 ObjectMapper 사용)
+ * - 발행: 값은 JSON으로 직렬화한다 (스프링 JsonMapper 사용)
  * - 구독: 값은 문자열로 읽고, @KafkaListener 파라미터 타입에 맞게 JSON을 변환한다
  * - {@link NovaEventPublisher}(이벤트 발행), {@link EventProcessHandler}(구독 공통 로그·예외 처리)를 등록한다
  * Boot 기본 Kafka 설정보다 먼저 등록되어 Boot 기본 빈 대신 이 빈이 쓰인다.
@@ -46,6 +46,7 @@ import java.util.Map;
  * ----------------------------------------------
  * 2026-02-03      Jinhong Min      최초 생성 (KafkaConfiguration)
  * 2026-12-10      Jinhong Min      auto-configuration으로 전환, 발행기·구독 처리기를 빈으로 등록
+ * 2026-12-14      Jinhong Min      Spring Boot 4 / Jackson 3 전환: JacksonJsonSerializer, StringJacksonJsonMessageConverter
  * ==============================================
  */
 @AutoConfiguration(before = KafkaAutoConfiguration.class, after = JacksonAutoConfiguration.class)
@@ -58,13 +59,13 @@ public class NovaKafkaAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(ProducerFactory.class)
     public ProducerFactory<String, Object> producerFactory(@Value(BOOTSTRAP_SERVERS) String bootstrapServers,
-                                                           ObjectMapper objectMapper) {
+                                                           JsonMapper jsonMapper) {
         Map<String, Object> config = new HashMap<>();
         config.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
         config.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
-        config.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, JsonSerializer.class);
+        config.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, JacksonJsonSerializer.class);
 
-        return new DefaultKafkaProducerFactory<>(config, new StringSerializer(), new JsonSerializer<>(objectMapper));
+        return new DefaultKafkaProducerFactory<>(config, new StringSerializer(), new JacksonJsonSerializer<>(jsonMapper));
     }
 
     @Bean
@@ -90,8 +91,8 @@ public class NovaKafkaAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(RecordMessageConverter.class)
-    public RecordMessageConverter messageConverter(ObjectMapper objectMapper) {
-        return new StringJsonMessageConverter(objectMapper);
+    public RecordMessageConverter messageConverter(JsonMapper jsonMapper) {
+        return new StringJacksonJsonMessageConverter(jsonMapper);
     }
 
     /**

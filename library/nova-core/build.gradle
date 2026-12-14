@@ -16,8 +16,8 @@ dependencies {
     api 'jakarta.validation:jakarta.validation-api'
 
     // JSON (DTO 어노테이션, JsonUtils)
-    api 'com.fasterxml.jackson.core:jackson-databind'
-    implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310'
+    api 'tools.jackson.core:jackson-databind'
+    implementation 'org.springframework.boot:spring-boot-jackson'   // Boot 4 Jackson 3 자동 설정(JsonMapperBuilderCustomizer)
 
     // 설정 값 암호화 ENC(...) — 게이트웨이를 포함한 모든 앱에서 필요
     api libs.jasypt.spring.boot.starter

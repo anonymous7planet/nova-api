@@ -53,7 +53,7 @@ public class InternalHeaderStripFilter implements WebFilter, Ordered {
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
         HttpHeaders headers = exchange.getRequest().getHeaders();
-        List<String> found = INTERNAL_HEADERS.stream().filter(headers::containsKey).toList();
+        List<String> found = INTERNAL_HEADERS.stream().filter(headers::containsHeader).toList();
         if (found.isEmpty()) {
             return chain.filter(exchange);
         }

@@ -1,6 +1,6 @@
 package com.nova.anonymousplanet.client.configuration;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import com.nova.anonymousplanet.core.constant.DisplayTypeCode;
 import com.nova.anonymousplanet.core.constant.error.CommonErrorCode;
 import com.nova.anonymousplanet.core.constant.error.RemoteErrorCode;
@@ -47,9 +47,9 @@ public class NovaErrorDecoder implements ErrorDecoder {
             if (errorNode != null && errorNode.hasNonNull("code")) {
                 RemoteErrorCode remote = new RemoteErrorCode(
                         status != null ? status : HttpStatus.BAD_GATEWAY,
-                        errorNode.get("code").asText(),
-                        errorNode.path("message").asText(CommonErrorCode.BAD_GATEWAY.getMessage()),
-                        resolveDisplayType(errorNode.path("displayType").asText(null))
+                        errorNode.get("code").asString(),
+                        errorNode.path("message").asString(CommonErrorCode.BAD_GATEWAY.getMessage()),
+                        resolveDisplayType(errorNode.path("displayType").asString(null))
                 );
                 return new RemoteServiceException(remote, methodKey);
             }

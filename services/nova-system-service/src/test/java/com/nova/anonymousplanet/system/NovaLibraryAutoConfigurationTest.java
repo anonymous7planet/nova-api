@@ -3,7 +3,7 @@ package com.nova.anonymousplanet.system;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
-import org.springframework.boot.autoconfigure.domain.EntityScan;
+import org.springframework.boot.persistence.autoconfigure.EntityScan;
 import org.springframework.boot.context.annotation.ImportCandidates;
 import org.springframework.context.annotation.ComponentScan;
 

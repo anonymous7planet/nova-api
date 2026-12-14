@@ -36,7 +36,9 @@ Claude Code가 이 저장소에서 작업할 때 따르는 안내서입니다. �
 ## 2. 프로젝트 개요
 
 - **Anonymous Planet**(친구 찾기 / 맞선 매칭 서비스)의 백엔드입니다. 기획·화면 명세는 `docs/`에 있습니다.
-- Spring Cloud MSA: Java 21, Spring Boot 3.5.16, Spring Cloud 2025.0.3, Gradle(Groovy DSL) 멀티 프로젝트.
+- Spring Cloud MSA: Java 21, Spring Boot 4.2.0, Spring Cloud 2026.0.0, Gradle 8.14(Groovy DSL) 멀티 프로젝트.
+  - JSON은 **Jackson 3**(`tools.jackson.*`)입니다. 매퍼 타입은 `JsonMapper`, 공통 설정은 `JsonMapperBuilderCustomizer`로 넣습니다. 어노테이션(`com.fasterxml.jackson.annotation.*`)만 패키지가 그대로입니다.
+  - Boot 4는 자동 설정이 기술별 모듈로 나뉘었습니다(예: `spring-boot-jackson`, `spring-boot-kafka`). 라이브러리에서 그 자동 설정 클래스를 참조하면 해당 모듈을 의존성에 추가합니다.
 - 사람용 안내는 루트 `README.md`(전체 구성·실행·새 서비스 추가), `library/*/README.md`(라이브러리별 빈·설정), `docker/local/README.md`(로컬 환경)에 있습니다.
   - 모듈·빈·설정·포트를 바꾸면 해당 README도 함께 고칩니다.
 

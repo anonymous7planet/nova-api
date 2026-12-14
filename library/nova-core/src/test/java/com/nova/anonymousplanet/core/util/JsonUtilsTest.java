@@ -27,7 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class JsonUtilsTest {
 
     @Test
-    @DisplayName("예비 매퍼: LocalDateTime 을 ISO 문자열로 직렬화한다")
+    @DisplayName("예비 매퍼: 스프링 매퍼와 같은 Nova 날짜 형식(yyyy-MM-dd HH:mm:ss)으로 직렬화한다")
     void fallbackMapperSupportsJavaTime() throws Exception {
         // 같은 JVM 의 다른 테스트가 스프링 매퍼를 넣어 두었을 수 있으므로 잠시 비운다
         Field field = JsonUtils.class.getDeclaredField("staticMapper");
@@ -37,7 +37,7 @@ class JsonUtilsTest {
         try {
             String json = JsonUtils.getMapper().writeValueAsString(Map.of("at", LocalDateTime.of(2026, 12, 12, 9, 30)));
 
-            assertThat(json).isEqualTo("{\"at\":\"2026-12-12T09:30:00\"}");
+            assertThat(json).isEqualTo("{\"at\":\"2026-12-12 09:30:00\"}");
         } finally {
             field.set(null, saved);
         }

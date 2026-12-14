@@ -1,11 +1,11 @@
 package com.nova.anonymousplanet.core.configuration;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.nova.anonymousplanet.core.util.JsonUtils;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration;
+import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import java.time.LocalDateTime;
@@ -36,11 +36,11 @@ class NovaJacksonAutoConfigurationTest {
     }
 
     @Test
-    @DisplayName("Spring Boot 기본 ObjectMapper 대신 Nova 설정(날짜 형식 yyyy-MM-dd HH:mm:ss, 모르는 필드 허용)이 하나만 등록된다")
-    void novaObjectMapperReplacesDefault() {
+    @DisplayName("Spring Boot JsonMapper 하나에 Nova 설정(날짜 형식 yyyy-MM-dd HH:mm:ss, 모르는 필드 허용)이 적용된다")
+    void novaSettingsAppliedToBootMapper() {
         runner.run(context -> {
-            assertThat(context.getBeansOfType(ObjectMapper.class)).hasSize(1);
-            ObjectMapper mapper = context.getBean(ObjectMapper.class);
+            assertThat(context.getBeansOfType(JsonMapper.class)).hasSize(1);
+            JsonMapper mapper = context.getBean(JsonMapper.class);
 
             String json = mapper.writeValueAsString(new Sample("nova", LocalDateTime.of(2026, 12, 10, 9, 30, 0)));
             assertThat(json).contains("\"createdAt\":\"2026-12-10 09:30:00\"");
@@ -51,22 +51,22 @@ class NovaJacksonAutoConfigurationTest {
     }
 
     @Test
-    @DisplayName("JsonUtils가 등록되어 정적 메서드가 스프링의 ObjectMapper를 사용한다")
-    void jsonUtilsUsesSpringObjectMapper() {
+    @DisplayName("JsonUtils가 등록되어 정적 메서드가 스프링의 JsonMapper를 사용한다")
+    void jsonUtilsUsesSpringMapper() {
         runner.run(context -> {
             assertThat(context).hasSingleBean(JsonUtils.class);
-            assertThat(JsonUtils.getMapper()).isSameAs(context.getBean(ObjectMapper.class));
+            assertThat(JsonUtils.getMapper()).isSameAs(context.getBean(JsonMapper.class));
         });
     }
 
     @Test
-    @DisplayName("서비스가 ObjectMapper를 직접 등록하면 그것을 쓰고, JsonUtils도 그것을 사용한다")
-    void customObjectMapperWins() {
-        ObjectMapper custom = new ObjectMapper();
-        runner.withBean("customObjectMapper", ObjectMapper.class, () -> custom)
+    @DisplayName("서비스가 JsonMapper를 직접 등록하면 그것을 쓰고, JsonUtils도 그것을 사용한다")
+    void customMapperWins() {
+        JsonMapper custom = JsonMapper.builder().build();
+        runner.withBean("customJsonMapper", JsonMapper.class, () -> custom)
                 .run(context -> {
-                    assertThat(context.getBeansOfType(ObjectMapper.class)).hasSize(1);
-                    assertThat(context.getBean(ObjectMapper.class)).isSameAs(custom);
+                    assertThat(context.getBeansOfType(JsonMapper.class)).hasSize(1);
+                    assertThat(context.getBean(JsonMapper.class)).isSameAs(custom);
                     assertThat(JsonUtils.getMapper()).isSameAs(custom);
                 });
     }
