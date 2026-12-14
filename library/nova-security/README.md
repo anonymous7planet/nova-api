@@ -5,9 +5,12 @@
 
 ## 요청이 처리되는 순서
 
-1. `NovaSecurityFilter`가 `X-Gateway-Secret` 헤더를 검사합니다. 값이 맞지 않으면 거부합니다(인증 없이 열린 경로는 제외).
+1. `NovaSecurityFilter`가 `X-Gateway-Secret` 헤더를 검사합니다. 값이 맞지 않으면 403으로 거부합니다. 로그인·공개 API도 검사하고, 헬스체크·Swagger·정적 파일(`SecurityConstants.SERVICE_IGNORED_PATH_PATTERNS`)만 건너뜁니다.
 2. 사용자 헤더(id·uuid·role·status)를 읽어 `UserContext`(스레드 로컬)에 담습니다. 권한·상태는 nova-core의 `UserRoleCode`·`UserStatusCode`로 바꿉니다(권한 헤더가 없거나 모르는 값이면 가장 낮은 `USER`).
-3. 게이트웨이 IP이거나 Eureka에 등록된 서비스의 IP인 요청만 허용합니다(`GatewayIpProvider`, `DiscoveryIpProvider`).
+3. 믿을 수 있는 출처에서 온 요청만 허용합니다(`TrustedSourceVerifier`). 아니면 401입니다.
+   - Eureka에 등록된 게이트웨이 IP (`GatewayIpProvider`)
+   - Eureka에 등록된 서비스 IP + `X-Service-Name` 헤더 (`DiscoveryIpProvider`, 서비스 간 호출)
+   - 설정 `nova.security.allowed-ips`의 IP·CIDR (local·dev 직접 호출용)
 4. `/v1/admin/**`는 `NovaAdminAccessInterceptor`가 ADMIN·MANAGER인지 확인합니다. 사용자 정보가 없으면 401, 권한이 없으면 403입니다.
 5. 서비스가 다른 서비스를 Feign으로 부르면 `NovaFeignInterceptor`가 같은 헤더(시크릿, 사용자, trace id, IP, 언어)를 자동으로 붙입니다.
 
@@ -27,7 +30,7 @@
 
 | auto-configuration | 켜지는 조건 | 등록하는 빈 |
 |---|---|---|
-| `NovaSecurityAutoConfiguration` | 서블릿 앱 | `NovaSecurityFilter`, `NovaSecurityConfigurer`, `GatewayIpProvider`, `DiscoveryIpProvider`, 401·403 처리기, `NovaFeignInterceptor`, 사용자 파라미터 리졸버, 관리자 인터셉터 |
+| `NovaSecurityAutoConfiguration` | 서블릿 앱 | `NovaSecurityFilter`, `NovaSecurityConfigurer`, `GatewayIpProvider`, `DiscoveryIpProvider`, `TrustedSourceVerifier`, 401·403 처리기, `NovaFeignInterceptor`, 사용자 파라미터 리졸버, 관리자 인터셉터 |
 | `XssAutoConfiguration` | 항상 (Boot Jackson 설정 이후) | `xssObjectMapper`, `rawObjectMapper` |
 | `XssWebMvcAutoConfiguration` | 서블릿 앱 | MVC JSON 응답에 `xssObjectMapper` 적용 |
 
@@ -38,7 +41,7 @@
 | 키 | 설명 |
 |---|---|
 | `nova.security.x-gateway-secret` | 게이트웨이와 맞춰야 하는 시크릿. 설정 저장소의 공통 `application.yml`에서 관리합니다. |
-| `nova.security.free-paths` | 서비스 전용으로 인증 없이 열 경로 (공통 경로는 `SecurityConstants`에 있음) |
+| `nova.security.allowed-ips` | 게이트웨이를 거치지 않고 서비스 포트로 직접 호출해도 되는 IP·CIDR 목록(예: `127.0.0.1`, `::1`, `10.0.0.0/24`). **local·dev에서만** 적습니다. 비어 있으면(기본값) 게이트웨이와 Eureka 서비스만 허용합니다. 잘못된 표기는 시작 단계에서 실패합니다. |
 
 ## 사용 예
 
@@ -49,7 +52,7 @@ public class SecurityConfiguration {
 
     private final NovaSecurityConfigurer novaConfigurer;
 
-    // 인증 없이 열 경로 (게이트웨이에도 같은 경로 등록 필요)
+    // 로그인 없이 열 경로 (게이트웨이에도 같은 경로 등록 필요). 서비스에서는 시크릿·출처 검사는 그대로 받는다.
     private static final String[] SERVICE_FREE_PATHS = {"/v1/signup", "/v1/login"};
 
     @Bean

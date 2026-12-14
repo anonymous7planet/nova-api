@@ -87,6 +87,30 @@ class NovaSecurityFilterTest {
     }
 
     @Test
+    @DisplayName("로그인 같은 공개 경로도 시크릿이 없으면 403")
+    void rejectsPublicPathWithoutSecret() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/v1/login");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        AtomicReference<Boolean> passed = new AtomicReference<>(false);
+
+        filter.doFilter(request, response, (req, res) -> passed.set(true));
+
+        assertThat(response.getStatus()).isEqualTo(403);
+        assertThat(passed.get()).isFalse();
+    }
+
+    @Test
+    @DisplayName("헬스체크는 시크릿 없이 통과")
+    void healthSkipsSecret() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/nova/management/health");
+        AtomicReference<Boolean> passed = new AtomicReference<>(false);
+
+        filter.doFilter(request, new MockHttpServletResponse(), (req, res) -> passed.set(true));
+
+        assertThat(passed.get()).isTrue();
+    }
+
+    @Test
     @DisplayName("시크릿이 틀리면 403 으로 막고 다음 단계로 넘기지 않는다")
     void rejectsWrongSecret() throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/v1/users/me");

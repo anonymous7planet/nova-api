@@ -125,7 +125,8 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
    - 요청마다 Redis 세션 존재도 확인합니다(`JwtRefreshTokenStore`). 세션을 지우면 access token도 즉시 막힙니다.
 2. `UserHeaderFilter`가 사용자 정보(id/uuid/role/status), trace id, IP, locale을 헤더로 넘기고 게이트웨이 시크릿을 붙입니다. 헤더 키는 `LogContextCode`에 있습니다.
 3. **하위 서비스**에서는 `nova-security`의 `NovaSecurityFilter`가 동작합니다.
-   - 올바른 `X-Gateway-Secret`이 없는 요청을 거부합니다(free path 제외).
+   - 올바른 `X-Gateway-Secret`이 없는 요청을 거부합니다(헬스체크·Swagger·정적 파일만 제외, `SecurityConstants.SERVICE_IGNORED_PATH_PATTERNS`).
+   - 게이트웨이·Eureka 서비스·`nova.security.allowed-ips`(local·dev 전용)에서 온 요청만 허용합니다(`TrustedSourceVerifier`).
    - 스레드 로컬 `UserContext`를 채웁니다.
    - 서비스는 JWT를 직접 파싱하지 않습니다.
 4. `NovaFeignInterceptor`가 서비스 간 Feign 호출에도 같은 헤더를 전파합니다.

@@ -7,6 +7,8 @@ import com.nova.anonymousplanet.security.handler.NovaAccessDeniedHandler;
 import com.nova.anonymousplanet.security.handler.NovaAuthenticationEntryPoint;
 import com.nova.anonymousplanet.security.provider.DiscoveryIpProvider;
 import com.nova.anonymousplanet.security.provider.GatewayIpProvider;
+import com.nova.anonymousplanet.security.provider.TrustedSourceVerifier;
+import org.springframework.mock.web.MockHttpServletRequest;
 import feign.RequestInterceptor;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -64,6 +66,7 @@ class NovaSecurityAutoConfigurationTest {
             assertThat(context).hasSingleBean(NovaSecurityFilter.class);
             assertThat(context).hasSingleBean(GatewayIpProvider.class);
             assertThat(context).hasSingleBean(DiscoveryIpProvider.class);
+            assertThat(context).hasSingleBean(TrustedSourceVerifier.class);
             assertThat(context).hasSingleBean(NovaSecurityConfigurer.class);
             assertThat(context).hasSingleBean(NovaAuthenticationEntryPoint.class);
             assertThat(context).hasSingleBean(NovaAccessDeniedHandler.class);
@@ -80,6 +83,27 @@ class NovaSecurityAutoConfigurationTest {
                 .withPropertyValues("spring.application.name=nova-test-service")
                 .run(context -> assertThat(context).hasFailed()
                         .getFailure().rootCause().hasMessageContaining("nova.security.x-gateway-secret"));
+    }
+
+    @Test
+    @DisplayName("nova.security.allowed-ips 설정을 읽어 직접 호출 허용 IP로 쓴다")
+    void allowedIpsFromProperties() {
+        runner.withPropertyValues("nova.security.allowed-ips=127.0.0.1,192.168.0.0/16")
+                .run(context -> {
+                    TrustedSourceVerifier verifier = context.getBean(TrustedSourceVerifier.class);
+                    MockHttpServletRequest request = new MockHttpServletRequest();
+                    request.setRemoteAddr("192.168.3.4");
+                    assertThat(verifier.isTrusted(request)).isTrue();
+                    request.setRemoteAddr("8.8.8.8");
+                    assertThat(verifier.isTrusted(request)).isFalse();
+                });
+    }
+
+    @Test
+    @DisplayName("허용 IP 표기가 잘못되면 시작 단계에서 실패한다")
+    void failsWithInvalidAllowedIp() {
+        runner.withPropertyValues("nova.security.allowed-ips=10.0.0.0/99")
+                .run(context -> assertThat(context).hasFailed());
     }
 
     @Test

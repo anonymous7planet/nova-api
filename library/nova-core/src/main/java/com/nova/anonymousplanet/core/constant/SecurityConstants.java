@@ -18,6 +18,7 @@ import java.util.stream.Stream;
  * ----------------------------------------------
  * 2026-03-05      Jinhong Min      최초 생성
  * 2026-12-09      Jinhong Min      로그아웃 경로 분리: /token/refresh/** 제거, /v1/logout 추가
+ * 2026-12-14      Jinhong Min      서비스용 검사 제외 경로(SERVICE_IGNORED_PATH_PATTERNS) 추가
  * ==============================================
  */
 
@@ -85,6 +86,19 @@ public final class SecurityConstants {
             .flatMap(List::stream)
             .toList();
 
+
+    /**
+     * 서비스 포트에서 보안 검사(시크릿·출처 IP)를 완전히 건너뛰는 경로.
+     * 헬스체크·Swagger·정적 파일만 둔다. 로그인·공개 API·관리 엔드포인트는 여기 넣지 않는다
+     * (서비스에서는 로그인만 면제되고, 게이트웨이·허용 IP에서 온 요청인지는 항상 확인한다).
+     */
+    public static final List<String> SERVICE_IGNORED_PATH_PATTERNS = Stream.of(
+                    List.of("/health", "/nova/management/health", "/nova/management/health/**"),
+                    SWAGGER_PATHS,
+                    STATIC_RESOURCE_PATHS
+            )
+            .flatMap(List::stream)
+            .toList();
 
     // FilterRegistrationBean 등 서블릿 필터용 (별표 하나 패턴으로 변환용)
     public static final List<String> SWAGGER_SERVLET_FREE_PATH_PATTERNS = List.of(

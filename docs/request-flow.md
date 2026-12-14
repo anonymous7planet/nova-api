@@ -88,9 +88,9 @@ flowchart LR
 | 2 | `TraceAndSpanIdFilter` | `X-Trace-Id` 재사용, 서비스 구간용 `X-Span-Id` 생성. **응답 헤더**에 두 값을 넣음 | - |
 | 3 | `MdcFilter` | 요청 헤더(`X-User-Id`, `X-Client-IP`, `Accept-Language` 등)를 로그 문맥에 넣음 | - |
 | 4 | `SwaggerKeyFilter` | Swagger 문서 요청일 때만 키 확인 (local·dev에서만 켜짐) | 403 |
-| 5 | Spring Security: 공개 경로 | 공개 경로는 **보안 필터 전체를 건너뜀** (`web.ignoring()`) | - |
+| 5 | Spring Security: 검사 제외 경로 | 헬스체크·Swagger·정적 파일만 검사 없이 통과 (`SERVICE_IGNORED_PATH_PATTERNS`) | - |
 | 6 | `NovaSecurityFilter` | `X-Gateway-Secret`이 설정 값과 같은지 확인. 같으면 `X-User-*`로 `UserContext`(로그인 사용자 정보)를 만듦 | 403 |
-| 7 | Spring Security: IP 검사 | 요청 IP가 ① 게이트웨이 IP 목록에 있거나 ② `X-Service-Name`으로 밝힌 서비스가 Eureka에 등록한 IP와 같아야 함 | 403 |
+| 7 | Spring Security: 출처 검사 | 요청 IP가 ① 게이트웨이 IP 목록에 있거나 ② `X-Service-Name`으로 밝힌 서비스가 Eureka에 등록한 IP와 같거나 ③ `nova.security.allowed-ips`에 들어 있어야 함 (`TrustedSourceVerifier`). 로그인·공개 API도 검사 | 401 |
 | 8 | `NovaLocaleResolver` | `Accept-Language`로 응답 언어 결정 | - (기본 ko) |
 | 9 | `NovaAdminAccessInterceptor` | `/v1/admin/**`는 관리자만 | 401·403 |
 | 10 | 컨트롤러 | `@CurrentUserId` 등으로 `UserContext` 사용 | - |
@@ -225,24 +225,27 @@ sequenceDiagram
 
 ## 8. 서비스 직접 접근 현황
 
-게이트웨이를 거치지 않고 서비스 포트(9000–9003)로 바로 요청하면 어떻게 되는지 정리했습니다. **지금은 환경(local·dev·staging·prod)에 따른 차이가 없습니다.**
+게이트웨이를 거치지 않고 서비스 포트(9000–9003)로 바로 요청하면 어떻게 되는지 정리했습니다. 환경마다 `nova.security.allowed-ips` 설정으로 차이를 둡니다.
 
-| 요청 경로 | 검사 | 직접 호출 결과 (모든 환경) |
+| 요청 경로 | 검사 | 직접 호출 결과 |
 |---|---|---|
-| 공개 경로: 로그인·회원가입·토큰 재발급·로그아웃, `/v1/*/public/**` | 없음 | ⚠️ **누구나 호출 가능** |
-| 관리 엔드포인트 `/nova/management/**` (health, metrics, prometheus, refresh 등) | 없음 | ⚠️ **누구나 호출 가능** (shutdown은 꺼져 있음) |
-| Swagger | local·dev에서만 Swagger 키 | 키가 있으면 호출 가능 |
-| 그 밖의 모든 API | ① `X-Gateway-Secret` ② 요청 IP | 시크릿을 알고, 허용된 IP에서 보내면 통과 |
+| 헬스체크 `/nova/management/health` | 없음 | 누구나 호출 가능 (헬스체크용) |
+| Swagger | local·dev에서만 Swagger 키 | 키가 있으면 호출 가능 (개선 예정) |
+| 공개 경로(로그인·회원가입·토큰 재발급·로그아웃, `/v1/*/public/**`) | ① `X-Gateway-Secret` ② 요청 출처 | 시크릿을 알고, 허용된 출처에서 보내면 통과 |
+| 나머지 관리 엔드포인트 `/nova/management/**` (busrefresh, metrics, prometheus 등) | ① ② 같음 | 같음 |
+| 그 밖의 모든 API | ① ② 같음 | 같음 |
 
-**허용된 IP**는 아래 둘 중 하나입니다.
-1. **게이트웨이 IP:** Eureka에 등록된 게이트웨이 IP, 그리고 코드에 고정된 `172.30.1.96`·`127.0.0.1`. 고정 IP는 모든 환경에 적용되며, `TODO: 수정필요`로 남아 있습니다.
-2. **서비스 IP:** `X-Service-Name` 헤더로 밝힌 서비스가 Eureka에 등록한 IP
+**허용된 출처**는 아래 셋 중 하나입니다(`TrustedSourceVerifier`).
+1. **게이트웨이 IP:** Eureka에 등록된 게이트웨이 인스턴스 IP
+2. **서비스 IP:** `X-Service-Name` 헤더로 밝힌 서비스가 Eureka에 등록한 IP (서비스 간 호출)
+3. **설정 허용 IP:** `nova.security.allowed-ips`에 적은 IP·CIDR. 설정 저장소의 공통 파일 `application-{profile}.yml`에서 관리합니다.
 
-**그래서 지금은 이렇습니다.**
-- **local에서 Postman:** `127.0.0.1`로 호출하고 `X-Gateway-Secret`을 넣으면 됩니다. 로그인 사용자 흉내는 `X-User-*`를 직접 넣으면 됩니다.
-  - 주소를 `localhost`로 쓰면 IPv6 주소(`0:0:0:0:0:0:0:1`)로 잡혀서 403이 날 수 있습니다.
-- **staging·prod:** 서버 안(`127.0.0.1`)이나 `172.30.1.96`에서 시크릿을 가지고 호출하면 게이트웨이를 거치지 않아도 통과합니다.
-- **공개 경로와 관리 엔드포인트:** 서비스 포트에 닿기만 하면 어느 환경에서든 시크릿 없이 호출됩니다.
-- **네트워크 차단 없음:** 서비스 포트를 외부에서 막는 네트워크 설정(방화벽, 내부망 전용)은 아직 없습니다. 배포 구성(로드맵 ⑧)이 정해지지 않았기 때문입니다.
+| 환경 | `allowed-ips` | 직접 호출 |
+|---|---|---|
+| local | `127.0.0.1`, `::1` | 내 PC에서 Postman으로 호출 가능 |
+| dev | 개발팀 IP 대역(CIDR) | 개발팀 PC에서만 호출 가능 |
+| staging·prod | 적지 않음 | 게이트웨이와 서비스끼리만 허용 |
 
-개선 계획은 로드맵 ③ 보안 작업에 들어 있습니다.
+- **local에서 Postman:** `X-Gateway-Secret`을 넣고 호출합니다(로그인 API 포함). 로그인 사용자 흉내는 `X-User-*`를 직접 넣으면 됩니다.
+- **실패 응답:** 시크릿이 틀리면 403, 출처가 허용되지 않으면 401입니다.
+- **네트워크 차단:** 운영에서는 서비스 포트를 내부망에서만 열어야 합니다(방화벽·보안 그룹). 배포 구성(로드맵 ⑧)에서 정합니다.

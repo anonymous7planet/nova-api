@@ -1,22 +1,18 @@
 package com.nova.anonymousplanet.security.configuration;
 
-import com.nova.anonymousplanet.core.constant.LogContextCode;
 import com.nova.anonymousplanet.core.constant.SecurityConstants;
 import com.nova.anonymousplanet.security.filter.NovaSecurityFilter;
 import com.nova.anonymousplanet.security.handler.NovaAccessDeniedHandler;
 import com.nova.anonymousplanet.security.handler.NovaAuthenticationEntryPoint;
-import com.nova.anonymousplanet.security.provider.DiscoveryIpProvider;
-import com.nova.anonymousplanet.security.provider.GatewayIpProvider;
+import com.nova.anonymousplanet.security.provider.TrustedSourceVerifier;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.annotation.Bean;
 import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.config.annotation.web.configuration.WebSecurityCustomizer;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
-
-import java.util.List;
 
 /**
  * projectName : nova-api
@@ -25,35 +21,35 @@ import java.util.List;
  * author : Jinhong Min
  * date : 2026-02-02
  * description :
+ * 하위 서비스 공통 SecurityFilterChain 설정.
+ * - 헬스체크·Swagger·정적 파일(SecurityConstants.SERVICE_IGNORED_PATH_PATTERNS) : 누구나 허용
+ * - 그 외 모든 경로(로그인·공개 API·관리 엔드포인트 포함)                       : 믿을 수 있는 출처(TrustedSourceVerifier)만 허용
+ *   + NovaSecurityFilter 가 X-Gateway-Secret 을 확인한다.
+ *   로그인이 필요한지는 게이트웨이가 판단하므로, 서비스에서 "공개 경로"는 출처 검사까지 면제하지 않는다.
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-02-02      Jinhong Min      최초 생성
+ * 2026-12-14      Jinhong Min      공개 경로도 출처 검사, 동작하지 않던 web.ignoring 빈 제거, 허용 IP 설정 반영
  * ==============================================
  */
-
 @RequiredArgsConstructor
 public class NovaSecurityConfigurer {
     private final NovaSecurityFilter novaSecurityFilter;
-    private final GatewayIpProvider gatewayIpProvider;
-    private final DiscoveryIpProvider discoveryIpProvider;
+    private final TrustedSourceVerifier trustedSourceVerifier;
     private final NovaAuthenticationEntryPoint novaAuthenticationEntryPoint;
     private final NovaAccessDeniedHandler novaAccessDeniedHandler;
-    private final List<String> FREE_PATHS;
 
-
-    @Bean
-    public WebSecurityCustomizer webSecurityCustomizer() {
-        return (web) -> web.ignoring()
-                .requestMatchers(FREE_PATHS.toArray(String[]::new)); // Swagger 등 공통 화이트리스트 제외
-    }
-
+    /**
+     * @param serviceFreePaths 서비스의 로그인 면제 경로(문서 목적). 서비스에서는 다른 경로와 같이 출처 검사를 받는다.
+     */
     public HttpSecurity applyCommonConfig(HttpSecurity http, String[] serviceFreePaths) throws Exception {
+        AuthorizationManager<RequestAuthorizationContext> trustedSource = trustedSourceAuthorization();
         return http
                 .csrf(AbstractHttpConfigurer::disable)
                 .exceptionHandling(conf -> conf
-                        .authenticationEntryPoint(novaAuthenticationEntryPoint) // 깔끔한 연결
-                        .accessDeniedHandler(novaAccessDeniedHandler)           // 깔끔한 연결
+                        .authenticationEntryPoint(novaAuthenticationEntryPoint)
+                        .accessDeniedHandler(novaAccessDeniedHandler)
                 )
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
@@ -61,21 +57,19 @@ public class NovaSecurityConfigurer {
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .addFilterBefore(novaSecurityFilter, UsernamePasswordAuthenticationFilter.class)
                 .authorizeHttpRequests(auth -> {
-                    // 인증 필요 없는 경로
-                    auth.requestMatchers(FREE_PATHS.toArray(String[]::new)).permitAll();
-                    if(serviceFreePaths != null && serviceFreePaths.length > 0 ) {
-                        auth.requestMatchers(serviceFreePaths).permitAll();
+                    // 1. 헬스체크·Swagger·정적 파일: 검사 없이 허용 (Swagger 는 SwaggerKeyFilter 가 따로 확인)
+                    auth.requestMatchers(SecurityConstants.SERVICE_IGNORED_PATH_PATTERNS.toArray(String[]::new)).permitAll();
+                    // 2. 로그인 면제 경로: 로그인은 필요 없지만 출처는 확인한다
+                    if (serviceFreePaths != null && serviceFreePaths.length > 0) {
+                        auth.requestMatchers(serviceFreePaths).access(trustedSource);
                     }
-                    // IP 검증 로직 공통화
-                    auth.anyRequest().access((authentication, context) -> {
-                        String remoteAddr = context.getRequest().getRemoteAddr();
-                        String serviceId = context.getRequest().getHeader(LogContextCode.SERVICE_NAME.getHeaderKey());
-
-                        // Gateway IP이거나, 혹은 Eureka에 등록된 신뢰할 수 있는 서비스의 IP인가?
-                        boolean isAllowed = gatewayIpProvider.isGatewayIp(remoteAddr) ||
-                                discoveryIpProvider.isTrustedService(remoteAddr, serviceId);
-                        return new AuthorizationDecision(isAllowed);
-                    });
+                    // 3. 나머지 전부: 게이트웨이·등록된 서비스·허용 IP 에서 온 요청만
+                    auth.anyRequest().access(trustedSource);
                 });
+    }
+
+    AuthorizationManager<RequestAuthorizationContext> trustedSourceAuthorization() {
+        return (authentication, context) ->
+                new AuthorizationDecision(trustedSourceVerifier.isTrusted(context.getRequest()));
     }
 }

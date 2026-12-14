@@ -8,6 +8,7 @@ import com.nova.anonymousplanet.security.handler.NovaAccessDeniedHandler;
 import com.nova.anonymousplanet.security.handler.NovaAuthenticationEntryPoint;
 import com.nova.anonymousplanet.security.provider.DiscoveryIpProvider;
 import com.nova.anonymousplanet.security.provider.GatewayIpProvider;
+import com.nova.anonymousplanet.security.provider.TrustedSourceVerifier;
 import com.nova.anonymousplanet.security.resolver.NovaUserArgumentResolver;
 import feign.RequestInterceptor;
 import lombok.RequiredArgsConstructor;
@@ -41,6 +42,7 @@ import java.util.List;
  * 2026-12-09      Jinhong Min      관리자 API(/v1/admin/**) 권한 검사 인터셉터 등록
  * 2026-12-10      Jinhong Min      auto-configuration으로 전환(imports 등록, 서블릿 앱 전용), Gateway/DiscoveryIpProvider를 빈으로 등록
  * 2026-12-12      Jinhong Min      게이트웨이 시크릿이 비어 있으면 시작 실패
+ * 2026-12-14      Jinhong Min      TrustedSourceVerifier 빈 추가(허용 IP 설정 반영)
  * ==============================================
  */
 @AutoConfiguration
@@ -94,21 +96,29 @@ public class NovaSecurityAutoConfiguration implements WebMvcConfigurer {
         return new DiscoveryIpProvider(discoveryClient);
     }
 
+    /**
+     * 요청 출처 확인: 게이트웨이 IP · Eureka 등록 서비스 · 설정의 허용 IP(nova.security.allowed-ips)
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    public TrustedSourceVerifier trustedSourceVerifier(GatewayIpProvider gatewayIpProvider,
+                                                       DiscoveryIpProvider discoveryIpProvider) {
+        return new TrustedSourceVerifier(gatewayIpProvider, discoveryIpProvider,
+                novaServiceSecurityProperties.allowedIps());
+    }
+
     @Bean
     @ConditionalOnMissingBean
     public NovaSecurityConfigurer novaSecurityConfigurer(
             NovaSecurityFilter filter,
-            GatewayIpProvider gatewayIpProvider,
-            DiscoveryIpProvider discoveryIpProvider,
+            TrustedSourceVerifier trustedSourceVerifier,
             NovaAuthenticationEntryPoint authenticationEntryPoint,
-            NovaAccessDeniedHandler accessDeniedHandler) { // 추가 주입
+            NovaAccessDeniedHandler accessDeniedHandler) {
         return new NovaSecurityConfigurer(
                 filter,
-                gatewayIpProvider,
-                discoveryIpProvider,
+                trustedSourceVerifier,
                 authenticationEntryPoint,
-                accessDeniedHandler,
-                novaServiceSecurityProperties.getFinalFreePaths()
+                accessDeniedHandler
         );
     }
 
