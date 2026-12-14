@@ -7,7 +7,6 @@ import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import org.hibernate.annotations.Comment;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
@@ -24,6 +23,7 @@ import java.time.LocalDate;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2025-11-25      Jinhong Min      최초 생성
+ * 2026-12-14      Jinhong Min      Hibernate @Comment(폐기 예정) → JPA 표준 @Column(comment) 로 변경
  * ==============================================
  */
 
@@ -41,73 +41,69 @@ public class UserProfileEntity extends BaseEntity implements Serializable {
     @JoinColumn(name = "user_id", nullable = false)
     private UserEntity user;
 
-    @Comment("성별")
-    @Column(length = 1)
+    @Column(length = 1, comment = "성별")
     private GenderCode gender;
 
-    @Comment("MBTI")
-    @Column(length = 4)
+    @Column(length = 4, comment = "MBTI")
     private MbtiCode mbti;
 
-    @Comment("혈액형 (Rh+ / Rh- 포함)")
-    @Column(length = 3)
+    @Column(length = 3, comment = "혈액형 (Rh+ / Rh- 포함)")
     private BloodTypeCode bloodType;
 
-    @Comment("키(cm)")
-    @Column(nullable = false, precision = 5, scale = 2)
+    @Column(nullable = false, precision = 5, scale = 2, comment = "키(cm)")
     // precision 5, scale 2는 총 5자리 중 소수점 2자리까지 허용 (예: 182.34)
     private BigDecimal height;
 
-    @Comment("생년월일")
+    @Column(comment = "생년월일")
     private LocalDate birthDate;
 
     // --- 학력 상세 (개선) ---
-    @Comment("최종 학력 수준")
+    @Column(comment = "최종 학력 수준")
     private EducationLevelCode educationLevel; // 고졸, 대졸 등
 
-    @Comment("출신 초등학교")
+    @Column(comment = "출신 초등학교")
     private String elementarySchool;
 
-    @Comment("출신 중학교")
+    @Column(comment = "출신 중학교")
     private String middleSchool;
 
-    @Comment("출신 고등학교")
+    @Column(comment = "출신 고등학교")
     private String highSchool;
 
-    @Comment("출신 대학교")
+    @Column(comment = "출신 대학교")
     private String university;
 
-    @Comment("전공")
+    @Column(comment = "전공")
     private String major;
 
 
 
     // --- 직업 및 종교 ---
-    @Comment("직업군")
+    @Column(comment = "직업군")
     private JobCategoryCode jobCategory;
 
-    @Comment("상세 직업/직장")
+    @Column(comment = "상세 직업/직장")
     private String jobDetail;
 
-    @Comment("종교")
+    @Column(comment = "종교")
     private ReligionCode religion;
 
-    @Comment("흡연 여부")
+    @Column(comment = "흡연 여부")
     private YesNoCode isSmoker;
 
-    @Comment("일일 흡연량 (개비)")
+    @Column(comment = "일일 흡연량 (개비)")
     private Integer smokingAmount; // 안 피우면 0
 
-    @Comment("담배 종류")
+    @Column(comment = "담배 종류")
     private String smokeType;   // 연초, 전자담배 등
 
-    @Comment("음주 여부")
+    @Column(comment = "음주 여부")
     private YesNoCode isDrinker;
 
-    @Comment("주량 (병/회)")
+    @Column(comment = "주량 (병/회)")
     private Double drinkingAmount; // 0.5병, 1.5병 등 소수점 허용을 위해 Double
 
-    @Comment("선호 주종")
+    @Column(comment = "선호 주종")
     private String drinkingType; // 소주, 맥주, 와인 등
 
 

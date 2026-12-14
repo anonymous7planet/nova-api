@@ -11,6 +11,7 @@ package com.nova.anonymousplanet.auth.entity;
   DATE            AUTHOR          NOTE
   ----------------------------------------------
   2025-10-27      Jinhong Min      최초 생성
+  2026-12-14      Jinhong Min      Hibernate @Comment(폐기 예정) → JPA 표준 @Column(comment) 로 변경
   ==============================================
  */
 
@@ -23,7 +24,6 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import org.hibernate.annotations.Comment;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
@@ -49,76 +49,59 @@ public class UserEntity extends BaseEntity implements Serializable {
     @Column(name = "user_id")
     private Long id;
 
-    @Comment("외부 노출용 고유 식별값")
-    @Column(name = "user_uuid", nullable = false, unique = true, updatable = false, length = 40)
+    @Column(name = "user_uuid", nullable = false, unique = true, updatable = false, length = 40, comment = "외부 노출용 고유 식별값")
     private String uuid;
 
-    @Comment("이메일 해시 (검색/중복체크용)")
-    @Column(name = "email_hash", nullable = false, unique = true, length = 100)
+    @Column(name = "email_hash", nullable = false, unique = true, length = 100, comment = "이메일 해시 (검색/중복체크용)")
     private String emailHash;
 
-    @Comment("전화번호 해시 (중복가입 방지용)")
-    @Column(name = "phone_number_hash", nullable = false, unique = true, length = 100)
+    @Column(name = "phone_number_hash", nullable = false, unique = true, length = 100, comment = "전화번호 해시 (중복가입 방지용)")
     private String phoneNumberHash;
 
-    @Comment("전화번호 인증 번호 해시 (중복가입 방지용)")
-    @Column(name = "ci_hash", nullable = false, unique = true, length = 100)
+    @Column(name = "ci_hash", nullable = false, unique = true, length = 100, comment = "전화번호 인증 번호 해시 (중복가입 방지용)")
     private String ciHash;
 
-    @Comment("비밀번호 (BCrypt 암호화, 소셜로그인시 null 가능)")
-    @Column(name = "password", length = 300)
+    @Column(name = "password", length = 300, comment = "비밀번호 (BCrypt 암호화, 소셜로그인시 null 가능)")
     private String password;
 
-    @Comment("로그인 제공자 (LOCAL, KAKAO, APPLE 등)")
-    @Column(name = "login_provider", nullable = false, length = 10)
+    @Column(name = "login_provider", nullable = false, length = 10, comment = "로그인 제공자 (LOCAL, KAKAO, APPLE 등)")
     private LoginProviderCode loginProvider; // 소셜 로그인 확장을 위해 추가
 
-    @Comment("권한 (USER, ADMIN 등)")
-    @Column(name = "role_code", nullable = false, length = 20)
+    @Column(name = "role_code", nullable = false, length = 20, comment = "권한 (USER, ADMIN 등)")
     private UserRoleCode role;
 
     /* --- 회원 상태 및 서비스 모드 --- */
-    @Comment("계정 상태 (정상, 대기, 정지 등)")
     // @Convert(converter = UserStatusCode.UserStatusCodeConverter.class)
-    @Column(name = "status_code", nullable = false, length = 10)
+    @Column(name = "status_code", nullable = false, length = 10, comment = "계정 상태 (정상, 대기, 정지 등)")
     private UserStatusCode status;
 
-    @Comment("서비스 이용 단계 (친구모드, 맞선모드 등)")
-    @Column(name = "service_mode_code", nullable = false, length = 10)
+    @Column(name = "service_mode_code", nullable = false, length = 10, comment = "서비스 이용 단계 (친구모드, 맞선모드 등)")
     private ServiceModeCode serviceMode;
 
-    @Comment("계정 활성화 여부")
-    @Column(name = "active_yn", nullable = false, length = 1)
+    @Column(name = "active_yn", nullable = false, length = 1, comment = "계정 활성화 여부")
     private YesNoCode isActive;
 
     /* --- 운영 및 성능용 필드 --- */
-    @Comment("누적 신고 횟수")
-    @Column(name = "report_count", nullable = false)
+    @Column(name = "report_count", nullable = false, comment = "누적 신고 횟수")
     private Integer reportCount;   // 불량 이용자 필터링 용
 
-    @Comment("마지막 로그인 일시")
-    @Column(name = "last_login_at")
+    @Column(name = "last_login_at", comment = "마지막 로그인 일시")
     private LocalDateTime lastLoginAt;
 
-    @Comment("탈퇴 일시")
-    @Column(name = "withdrawn_at")
+    @Column(name = "withdrawn_at", comment = "탈퇴 일시")
     private LocalDateTime withdrawnAt; // 탈퇴 후 데이터 유지 기간 산정용
 
     /* --- 동의 관련 컬럼 추가 --- */
-    @Comment("서비스 이용약관 동의 여부")
-    @Column(name = "terms_agreed_yn", nullable = false, length = 1)
+    @Column(name = "terms_agreed_yn", nullable = false, length = 1, comment = "서비스 이용약관 동의 여부")
     private YesNoCode isTermsAgreed;
 
-    @Comment("개인정보 수집 및 이용 동의 여부")
-    @Column(name = "privacy_agreed_yn", nullable = false, length = 1)
+    @Column(name = "privacy_agreed_yn", nullable = false, length = 1, comment = "개인정보 수집 및 이용 동의 여부")
     private YesNoCode isPrivacyAgreed;
 
-    @Comment("위치기반 서비스 이용 동의 여부")
-    @Column(name = "location_agreed_yn", nullable = false, length = 1)
+    @Column(name = "location_agreed_yn", nullable = false, length = 1, comment = "위치기반 서비스 이용 동의 여부")
     private YesNoCode isLocationAgreed;
 
-    @Comment("마케팅 활용 동의 여부")
-    @Column(name = "marketing_agreed_yn", nullable = false, length = 1)
+    @Column(name = "marketing_agreed_yn", nullable = false, length = 1, comment = "마케팅 활용 동의 여부")
     private YesNoCode isMarketingAgreed;
 
     // --- 연관 관계 ---
@@ -134,9 +117,8 @@ public class UserEntity extends BaseEntity implements Serializable {
     private List<UserProfileImageEntity> profileImages = new ArrayList<>();
 
     /** 메인 프로필 이미지 (OneToOne - FK로 가장 무결성 높음) */
-    @Comment("대표 프로필 이미지 ID")
     @OneToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "main_profile_image_id", nullable = true) // null 허용으로 변경
+    @JoinColumn(name = "main_profile_image_id", nullable = true, comment = "대표 프로필 이미지 ID") // null 허용으로 변경
     private UserProfileImageEntity mainImage;
 
     /** 자기소개 다수(별도 Entity) */

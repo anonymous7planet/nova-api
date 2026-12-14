@@ -4,7 +4,6 @@ import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import org.hibernate.annotations.Comment;
 import org.springframework.data.annotation.CreatedBy;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedBy;
@@ -25,6 +24,7 @@ import java.util.List;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-01-09      Jinhong Min      최초 생성
+ * 2026-12-14      Jinhong Min      Hibernate @Comment(폐기 예정) → JPA 표준 @Column(comment) 로 변경
  * ==============================================
  */
 
@@ -35,48 +35,38 @@ import java.util.List;
 public class CommonCodeEntity {
 
     @Id
-    @Comment("코드 식별자 (예: H_SOCCER, REL_CHRISTIAN)")
-    @Column(name = "code_id", length = 20)
+    @Column(name = "code_id", length = 20, comment = "코드 식별자 (예: H_SOCCER, REL_CHRISTIAN)")
     private String codeId;
 
-    @Comment("그룹 코드 (예: HOBBY, RELIGION, EDUCATION)")
-    @Column(name = "group_code", nullable = false, length = 20)
+    @Column(name = "group_code", nullable = false, length = 20, comment = "그룹 코드 (예: HOBBY, RELIGION, EDUCATION)")
     private String groupCode;
 
-    @Comment("코드 명칭 (예: 축구, 기독교) - 한국어 명칭")
-    @Column(name = "code_name", nullable = false, length = 100)
+    @Column(name = "code_name", nullable = false, length = 100, comment = "코드 명칭 (예: 축구, 기독교) - 한국어 명칭")
     private String codeName;
 
-    @Comment("영어 명칭")
-    @Column(name = "code_name_en", nullable = false, length = 100)
+    @Column(name = "code_name_en", nullable = false, length = 100, comment = "영어 명칭")
     private String codeNameEn;
 
-    @Comment("일본어 명칭")
-    @Column(name = "code_name_ja", length = 100)
+    @Column(name = "code_name_ja", length = 100, comment = "일본어 명칭")
     private String codeNameJa;
 
-    @Comment("중국어 명칭")
-    @Column(name = "code_name_zh", length = 100)
+    @Column(name = "code_name_zh", length = 100, comment = "중국어 명칭")
     private String codeNameZh;
 
-    @Comment("정렬 순서")
-    @Column(name = "sort_order")
+    @Column(name = "sort_order", comment = "정렬 순서")
     private Integer sortOrder;
 
-    @Comment("사용 여부 (Y/N)")
-    @Column(name = "is_used", columnDefinition = "CHAR(1) DEFAULT 'Y'")
+    @Column(name = "is_used", columnDefinition = "CHAR(1) DEFAULT 'Y'", comment = "사용 여부 (Y/N)")
     private String isUsed;
 
-    @Comment("프론트 노출 여부 (Y/N)")
-    @Column(name = "is_display", columnDefinition = "CHAR(1) DEFAULT 'Y'")
+    @Column(name = "is_display", columnDefinition = "CHAR(1) DEFAULT 'Y'", comment = "프론트 노출 여부 (Y/N)")
     private String isDisplay;
 
-    @Comment("부모 코드 ID (계층형 구조)")
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "parent_code_id")
+    @JoinColumn(name = "parent_code_id", comment = "부모 코드 ID (계층형 구조)")
     private CommonCodeEntity parent;
 
-    @Comment("자식 코드 리스트")
+    // 자식 코드 리스트  (컬럼이 없는 연관 관계라 DB 주석 대상 아님)
     @OneToMany(mappedBy = "parent", cascade = CascadeType.ALL)
     @OrderBy("sortOrder ASC")
     private List<CommonCodeEntity> children = new ArrayList<>();
