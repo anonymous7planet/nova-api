@@ -88,7 +88,7 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
   - 서비스마다 `<name>.yml`, `<name>-{local,dev,staging,prod,docker}.yml`, `<name>-variable.yml`
   - 최상위 `application.yml`: 모든 서비스가 공유합니다(예: `nova.security.x-gateway-secret`).
 - 설정 갱신은 Kafka 위의 Spring Cloud Bus로 전파됩니다(`/monitor`, `/nova/management/busrefresh`).
-- 값은 Jasypt로 암호화되어 있을 수 있습니다.
+- 비밀 값: `dev`·`staging`·`prod` 프로필은 **환경변수만**(`${ENV}`, 기본값 금지), `local`·`docker`만 `${ENV:로컬기본값}`을 허용합니다. 환경변수 목록은 루트 `README.md` 6장에 있습니다. 새 비밀 설정을 추가하면 이 규칙을 따르고 그 표에도 넣습니다.
 - Actuator 경로는 `/nova/management`입니다(헬스체크 `/nova/management/health`).
 
 ## 6. 모듈 구조
