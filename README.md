@@ -156,15 +156,30 @@ Gradle Wrapper를 사용합니다. 프로젝트는 **폴더를 포함한 전체 
 - 각 앱의 `application.yml`에는 `spring.config.import: optional:configserver:...`만 있습니다. **실제 설정은 별도 비공개 저장소 `nova-api-config`** 에 있고 Config Server가 제공합니다.
 - 파일 구성: `<앱이름>.yml`, `<앱이름>-{local,dev,staging,prod,docker}.yml`, 모든 앱이 공유하는 `application.yml`
 - 설정 변경은 Kafka 위의 Spring Cloud Bus로 전파됩니다(`/nova/management/busrefresh`).
-- 비밀 값은 Jasypt로 암호화할 수 있습니다(`jasypt.encryptor.password`가 있을 때만 켜짐).
+- 비밀 값은 서버 환경변수로 넣습니다(아래 표). 설정 파일에 꼭 둬야 하면 Jasypt `ENC(...)`로 암호화합니다.
 - Actuator 기본 경로는 `/nova/management`입니다.
 
-**반드시 넣어야 하는 비밀 설정** (기본값이 없어서, 없으면 앱이 시작하지 않습니다)
+**비밀 값 원칙**
 
-| 키 | 쓰는 앱 | 내용 |
-|---|---|---|
-| `nova.security.x-gateway-secret` | 게이트웨이, 모든 서비스 | 게이트웨이를 거쳤다는 증표. 모든 앱이 같은 값이어야 합니다 (`application.yml`) |
-| `nova.security.client-header-value` | 게이트웨이 | 앱 식별 키 (`X-Nova-Secret` 헤더 값) |
+| 환경 | 비밀 값 |
+|---|---|
+| `local`, `docker` (개발자 PC) | 환경변수, 없으면 설정 저장소의 로컬 기본값 |
+| `dev`, `staging`, `prod` (서버) | **환경변수만.** 기본값이 없어서 등록하지 않으면 앱이 시작하지 않습니다 |
+
+**서버(dev·staging·prod)에 등록할 환경변수**
+
+| 환경변수 | 설정 키 | 쓰는 앱 | 내용 |
+|---|---|---|---|
+| `X_GATEWAY_SECRET` | `nova.security.x-gateway-secret` | 게이트웨이, 모든 서비스 | 게이트웨이를 거쳤다는 증표. 모든 앱이 같은 값 |
+| `NOVA_CLIENT_HEADER_VALUE` | `nova.security.client-header-value` | 게이트웨이 | 앱 식별 키(`X-Nova-Secret` 헤더 값) |
+| `JWT_ACCESS_SECRET` | `nova.auth.jwt.access-token.secret` | 게이트웨이, auth | access token 서명 키 (두 앱이 같은 값) |
+| `JWT_REFRESH_SECRET` | `nova.auth.jwt.refresh-token.secret` | auth | refresh token 서명 키 |
+| `DB_PASSWORD` | `nova.datasource.password` | DB를 쓰는 서비스 | 서비스별 DB 계정 비밀번호 |
+| `DISCOVERY_ADMIN_PASSWORD` | `nova.discovery.user.password` | 모든 앱 | Eureka 접속 비밀번호 |
+| `NOVA_ENCRYPTION_KEY`, `NOVA_ENCRYPTION_SALT` | `nova.secret.encryption.*` | 서비스 | 개인정보 암호화 키. ⚠️ 바꾸면 기존 암호화 데이터를 못 읽습니다 |
+| `MAIL_PASSWORD` | `nova.notification.email.password` | notification | 메일 계정 비밀번호 |
+| `JASYPT_ENCRYPTOR_PASSWORD` | `jasypt.encryptor.password` | 모든 앱 | 설정의 `ENC(...)` 값 복호화 비밀번호 |
+| `SWAGGER_HEADER_VALUE` | `nova.swagger.header-value` | dev의 게이트웨이·서비스 | Swagger 접근 키 |
 
 > 이 저장소는 공개 저장소입니다. 비밀번호·키·토큰은 절대 이 저장소에 넣지 않습니다.
 
