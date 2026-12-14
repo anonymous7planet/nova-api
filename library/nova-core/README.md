@@ -8,7 +8,7 @@
 
 | 분류 | 클래스 | 설명 |
 |---|---|---|
-| 요청·응답 | `NovaRequest<T>` | 요청 본문 형식 `{header, body}` (`header` 필수) |
+| 요청·응답 | `NovaRequest<T>` | 요청 본문 형식 `{header, body}` (`body`만 필수, `header`는 선택) |
 | | `NovaResponse<T>`, `NovaPagingResponse<T>`, `NovaErrorResponse` | 성공·페이지·오류 응답 형식 |
 | 예외 | `NovaApplicationException` | 모든 비즈니스 예외의 부모. `ErrorCode`, 사용자 메시지, 로그 문맥을 담음 |
 | | `category/*Exception` | `BadRequest`, `Unauthorized`, `Forbidden`, `NotFound`, `Conflict`, `Server` |
@@ -21,6 +21,7 @@
 | | `SecurityConstants` | 인증 없이 열리는 경로 목록 |
 | | `FilterOrder` | 서블릿 필터 실행 순서 |
 | 유틸 | `JsonUtils`, `EnumUtils`, `MaskingUtils`, `PathUtils`, `StringUtils`, `UUIDUtils` 등 | |
+| Swagger | `SwaggerGuardEnvironmentPostProcessor` | 앱 시작 때 Swagger를 켜도 되는 환경인지 판단(local·dev + `nova.swagger.enabled=true`, prod·staging 없음). 아니면 springdoc·`nova.swagger.enabled`를 강제로 끔. `META-INF/spring.factories`로 등록 (게이트웨이·서비스 공통) |
 | 언어 | `NovaLocales` | 지원 언어(ko 기본·en·ja·zh)와 `Accept-Language` → 지원 언어 결정 규칙 (게이트웨이·서비스 공통) |
 | | `resources/i18n/nova/errors_<언어>.properties` | 공통 오류 메시지 번역 (키: `error.<코드>`, `violation.<종류>`). 한국어 원본은 ErrorCode |
 | | `resources/i18n/nova/messages_<언어>.properties` | 공통 일반 메시지 (키: `msg.<영역>.<이름>`) |

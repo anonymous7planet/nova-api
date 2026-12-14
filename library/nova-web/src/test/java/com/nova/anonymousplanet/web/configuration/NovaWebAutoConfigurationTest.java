@@ -228,9 +228,13 @@ class NovaWebAutoConfigurationTest {
         @Test
         @DisplayName("local 프로필 + enabled=true: 키 검사 필터와 OpenAPI 문서를 등록한다")
         void enabledOnLocal() {
-            runner.withPropertyValues("spring.profiles.active=local", "nova.swagger.enabled=true")
+            runner.withPropertyValues("spring.profiles.active=local", "nova.swagger.enabled=true", "nova.swagger.header-value=test-key")
                     .run(context -> {
                         assertThat(context).hasSingleBean(SwaggerKeyFilter.class);
+                        // Authorize 창: X-Nova-Secret 은 있고, 게이트웨이 시크릿 입력 칸은 없다
+                        assertThat(context.getBean(OpenAPI.class).getComponents().getSecuritySchemes())
+                                .containsKey("X-Nova-Secret")
+                                .doesNotContainKey("X-Gateway-Secret");
                         assertThat(context.getBean("swaggerKeyFilterRegistration", FilterRegistrationBean.class).getFilter())
                                 .isSameAs(context.getBean(SwaggerKeyFilter.class));
                         assertThat(context.getBean(OpenAPI.class).getServers().get(0).getUrl()).isEqualTo("/api/test");
@@ -246,6 +250,14 @@ class NovaWebAutoConfigurationTest {
                         assertThat(context).doesNotHaveBean(SwaggerKeyFilter.class);
                         assertThat(context).doesNotHaveBean(OpenAPI.class);
                     });
+        }
+
+        @Test
+        @DisplayName("Swagger 를 켰는데 키(nova.swagger.header-value)가 없으면 시작 실패 (기본 키 없음)")
+        void failsWithoutKey() {
+            runner.withPropertyValues("spring.profiles.active=local", "nova.swagger.enabled=true")
+                    .run(context -> assertThat(context).hasFailed()
+                            .getFailure().rootCause().hasMessageContaining("nova.swagger.header-value"));
         }
 
         @Test

@@ -3,6 +3,7 @@ package com.nova.anonymousplanet.gateway.configuration;
 import lombok.RequiredArgsConstructor;
 import org.springdoc.core.properties.SpringDocConfigProperties;
 import org.springdoc.core.properties.SwaggerUiConfigProperties;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
@@ -19,11 +20,13 @@ import org.springframework.context.annotation.Profile;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-03-04      Jinhong Min      최초 생성
+ * 2026-12-14      Jinhong Min      nova.swagger.enabled=true 일 때만 로드 (운영은 SwaggerGuardEnvironmentPostProcessor 가 false 로 고정)
  * ==============================================
  */
 
 @Configuration
 @Profile({"local", "dev"}) // 운영(prod) 환경에서는 이 설정 클래스 자체가 로드되지 않음
+@ConditionalOnProperty(prefix = "nova.swagger", name = "enabled", havingValue = "true")
 @RequiredArgsConstructor
 public class SwaggerConfiguration {
 

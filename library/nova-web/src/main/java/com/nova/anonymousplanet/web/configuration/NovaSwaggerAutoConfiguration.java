@@ -1,7 +1,9 @@
 package com.nova.anonymousplanet.web.configuration;
 
+import com.nova.anonymousplanet.core.constant.LogContextCode;
 import com.nova.anonymousplanet.core.constant.SecurityConstants;
 import com.nova.anonymousplanet.core.filter.FilterOrder;
+import com.nova.anonymousplanet.core.util.SecretUtils;
 import com.nova.anonymousplanet.web.configuration.properties.SwaggerProperties;
 import com.nova.anonymousplanet.web.filter.SwaggerKeyFilter;
 import io.swagger.v3.oas.models.Components;
@@ -43,6 +45,7 @@ import java.util.List;
  * ----------------------------------------------
  * 2026-02-25      Jinhong Min      최초 생성 (SwaggerConfiguration)
  * 2026-12-10      Jinhong Min      auto-configuration으로 전환, SwaggerKeyFilter를 이 설정에서 등록
+ * 2026-12-14      Jinhong Min      Swagger 키 필수(기본값 제거), Authorize 창: X-Gateway-Secret 대신 X-Nova-Secret
  * ==============================================
  */
 @AutoConfiguration(beforeName = "org.springdoc.core.configuration.SpringDocConfiguration")
@@ -58,6 +61,8 @@ public class NovaSwaggerAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public SwaggerKeyFilter swaggerKeyFilter(SwaggerProperties properties) {
+        // Swagger 를 켰으면 키가 반드시 있어야 한다 (기본값 없음)
+        SecretUtils.require(properties.headerValue(), "nova.swagger.header-value");
         return new SwaggerKeyFilter(properties);
     }
 
@@ -104,7 +109,7 @@ public class NovaSwaggerAutoConfiguration {
                 .servers(List.of(new Server().url("/api/" + serviceName.split("-")[1])))
                 .addSecurityItem(new SecurityRequirement()
                         .addList(properties.headerName())
-                        .addList(properties.gatewayHeader())
+                        .addList(LogContextCode.NOVA_SECRET.getHeaderKey())
                         .addList(BEARER_TOKEN_NAME))
                 .components(new Components()
                         // 1. 특정 키 인증 (application.yml 기반)
@@ -114,12 +119,13 @@ public class NovaSwaggerAutoConfiguration {
                                 .in(SecurityScheme.In.HEADER)
                                 .description("Swagger 사용을 위한 인증 키를 입력하세요."))
 
-                        // 2. 게이트웨이 보안 헤더 (Nova 보안 전략)
-                        .addSecuritySchemes(properties.gatewayHeader(), new SecurityScheme()
-                                .name(properties.gatewayHeader())
+                        // 2. 앱 구분 값 (X-Nova-Secret). "Try it out" 요청은 게이트웨이를 거치므로 필요하다
+                        //    (X-Gateway-Secret 은 넣지 않는다: 게이트웨이가 어차피 지우고, 브라우저에 입력할 값이 아니다)
+                        .addSecuritySchemes(LogContextCode.NOVA_SECRET.getHeaderKey(), new SecurityScheme()
+                                .name(LogContextCode.NOVA_SECRET.getHeaderKey())
                                 .type(SecurityScheme.Type.APIKEY)
                                 .in(SecurityScheme.In.HEADER)
-                                .description("Gateway 통신 보안 키"))
+                                .description("앱 구분 값 (X-Nova-Secret)"))
 
                         // 3. JWT 인증 (Bearer)
                         .addSecuritySchemes(BEARER_TOKEN_NAME, new SecurityScheme()

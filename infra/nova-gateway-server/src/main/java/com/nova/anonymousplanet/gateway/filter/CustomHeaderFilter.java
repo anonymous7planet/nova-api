@@ -3,12 +3,15 @@ package com.nova.anonymousplanet.gateway.filter;
 import com.nova.anonymousplanet.core.constant.LogContextCode;
 import com.nova.anonymousplanet.core.constant.error.CommonErrorCode;
 import com.nova.anonymousplanet.core.util.SecretUtils;
+import com.nova.anonymousplanet.gateway.configuration.GatewayRouteConfiguration;
 import com.nova.anonymousplanet.gateway.filter.order.FilterOrder;
 import com.nova.anonymousplanet.gateway.util.NovaGatewayResponseUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
+import org.springframework.cloud.gateway.route.Route;
+import org.springframework.cloud.gateway.support.ServerWebExchangeUtils;
 import org.springframework.core.Ordered;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.http.HttpStatus;
@@ -38,6 +41,7 @@ import java.util.Locale;
  * 2026-03-15      Jinhong Min      최초 생성
  * 2026-12-12      Jinhong Min      기본값(aaa) 제거: 설정이 없으면 시작 실패, 고정 시간 비교
  * 2026-12-14      Jinhong Min      역할 설명 보강 (앱 구분용, 보안 장치 아님)
+ * 2026-12-14      Jinhong Min      Swagger 문서 라우트(*-api-docs)는 검사 제외 (브라우저가 이 헤더를 보내지 않음)
  * ==============================================
  */
 @Slf4j
@@ -53,6 +57,12 @@ public class CustomHeaderFilter implements GlobalFilter, Ordered {
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
+        // 0. Swagger 문서 라우트(local·dev 에만 있음): 브라우저 Swagger 화면은 이 헤더를 보내지 않는다. 대신 서비스가 Swagger 키를 확인한다
+        Route route = exchange.getAttribute(ServerWebExchangeUtils.GATEWAY_ROUTE_ATTR);
+        if (route != null && route.getId().endsWith(GatewayRouteConfiguration.SWAGGER_ROUTE_SUFFIX)) {
+            return chain.filter(exchange);
+        }
+
         String clientHeader = exchange.getRequest().getHeaders().getFirst(LogContextCode.NOVA_SECRET.getHeaderKey());
 
         // 1. 헤더 검증: 없거나 값이 틀리면 즉시 차단

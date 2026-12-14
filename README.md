@@ -103,7 +103,7 @@ docker compose up -d
 |---|---|
 | 헬스체크 | `http://localhost:{관리 포트}/nova/management/health` (config·discovery는 일반 포트) |
 | Eureka 대시보드 | http://localhost:8761 |
-| 통합 Swagger (local·dev) | http://localhost:8080/swagger-ui.html |
+| 통합 Swagger (local·dev만, 운영은 항상 꺼짐) | http://localhost:8080/swagger-ui.html |
 
 > 전체를 컨테이너로 띄우려면 루트 `docker-compose.yml`을 사용합니다. 먼저 `bootJar`로 jar를 만들고, `env/.env.docker.example`을 복사해 `env/.env.docker`를 준비합니다.
 
