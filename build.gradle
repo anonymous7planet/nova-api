@@ -28,22 +28,26 @@ def infraModules = subprojects.findAll { it.path.startsWith(':infra:') }
 def serviceModules = subprojects.findAll { it.path.startsWith(':services:') }
 def bootModules = infraModules + serviceModules
 
-// === [모든 모듈] Java 21, BOM, Lombok, 테스트 ===
+// 버전 카탈로그(libs)는 루트에서 미리 읽어 둔다. 하위 모듈 설정 안에서 libs를 찾으면 부모 프로젝트를 뒤지게 되는데, Gradle 10부터 오류다
+def springBootVersion = libs.versions.spring.boot.get()
+def springCloudVersion = libs.versions.spring.cloud.get()
+
+// === [모든 모듈] Java 25, BOM, Lombok, 테스트 ===
 configure(libraryModules + bootModules) {
     apply plugin: 'java'
     apply plugin: 'io.spring.dependency-management'
 
     java {
         toolchain {
-            languageVersion = JavaLanguageVersion.of(21)
+            languageVersion = JavaLanguageVersion.of(25)
         }
     }
 
     // 버전 없이 적은 Spring 계열 의존성의 버전을 결정하는 BOM
     dependencyManagement {
         imports {
-            mavenBom "org.springframework.boot:spring-boot-dependencies:${libs.versions.spring.boot.get()}"
-            mavenBom "org.springframework.cloud:spring-cloud-dependencies:${libs.versions.spring.cloud.get()}"
+            mavenBom "org.springframework.boot:spring-boot-dependencies:${springBootVersion}"
+            mavenBom "org.springframework.cloud:spring-cloud-dependencies:${springCloudVersion}"
         }
     }
 

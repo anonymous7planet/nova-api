@@ -1,3 +1,8 @@
+plugins {
+    // 빌드에 필요한 JDK(toolchain, build.gradle의 Java 25)가 PC에 없으면 자동으로 내려받는다
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
 rootProject.name = 'nova-api'
 
 // Infrastructure
