@@ -5,7 +5,7 @@
 
 ## 요청이 처리되는 순서
 
-1. `NovaSecurityFilter`가 `X-Gateway-Secret` 헤더를 검사합니다. 값이 맞지 않으면 403으로 거부합니다. 로그인·공개 API도 검사하고, 헬스체크·Swagger·정적 파일(`SecurityConstants.SERVICE_IGNORED_PATH_PATTERNS`)만 건너뜁니다.
+1. `NovaSecurityFilter`가 `X-Gateway-Secret` 헤더를 검사합니다. 값이 맞지 않으면 403으로 거부합니다. 로그인·공개 API도 검사하고, 헬스체크·Swagger·정적 파일(`SecurityConstants.SERVICE_IGNORED_PATH_PATTERNS`)과 관리 전용 포트(`management.server.port`)로 온 요청만 건너뜁니다(`ManagementPortRequestMatcher`). 관리 포트는 내부망에만 엽니다.
 2. 사용자 헤더(id·uuid·role·status)를 읽어 `UserContext`(스레드 로컬)에 담습니다. 권한·상태는 nova-core의 `UserRoleCode`·`UserStatusCode`로 바꿉니다(권한 헤더가 없거나 모르는 값이면 가장 낮은 `USER`).
 3. 믿을 수 있는 출처에서 온 요청만 허용합니다(`TrustedSourceVerifier`). 아니면 401입니다.
    - Eureka에 등록된 게이트웨이 IP (`GatewayIpProvider`)
@@ -31,7 +31,7 @@
 
 | auto-configuration | 켜지는 조건 | 등록하는 빈 |
 |---|---|---|
-| `NovaSecurityAutoConfiguration` | 서블릿 앱 | `NovaSecurityFilter`, `NovaSecurityConfigurer`, `GatewayIpProvider`, `DiscoveryIpProvider`, `TrustedSourceVerifier`, 401·403 처리기, `NovaFeignInterceptor`, 사용자 파라미터 리졸버, 관리자 인터셉터 |
+| `NovaSecurityAutoConfiguration` | 서블릿 앱 | `NovaSecurityFilter`, `NovaSecurityConfigurer`, `ManagementPortRequestMatcher`, `GatewayIpProvider`, `DiscoveryIpProvider`, `TrustedSourceVerifier`, 401·403 처리기, `NovaFeignInterceptor`, 사용자 파라미터 리졸버, 관리자 인터셉터 |
 | `XssAutoConfiguration` | 항상 (Boot Jackson 설정 이후) | `xssObjectMapper`, `rawObjectMapper` |
 | `XssWebMvcAutoConfiguration` | 서블릿 앱 | 서버 응답용 JSON 컨버터만 `xssObjectMapper`로 교체(`ServerHttpMessageConvertersCustomizer`) |
 
@@ -69,4 +69,4 @@ public NovaResponse<MeDto> me(@CurrentUserId Long userId) { ... }
 
 ## 테스트
 
-`src/test/java/.../security/` — `filter/NovaSecurityFilterTest`(헤더 → UserContext), `NovaFeignInterceptorTest`, `NovaAdminAccessInterceptorTest`, `configuration/*AutoConfigurationTest`
+`src/test/java/.../security/` — `filter/NovaSecurityFilterTest`(헤더 → UserContext), `NovaFeignInterceptorTest`, `NovaAdminAccessInterceptorTest`, `configuration/*AutoConfigurationTest`, `matcher/ManagementPortSecurityIntegrationTest`(실제 서버로 관리 포트 확인)

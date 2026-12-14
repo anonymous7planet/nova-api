@@ -13,6 +13,7 @@ import org.springframework.security.config.web.server.SecurityWebFiltersOrder;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
 import org.springframework.security.web.server.SecurityWebFilterChain;
 import org.springframework.security.web.server.authentication.AuthenticationWebFilter;
+import org.springframework.security.web.server.util.matcher.AndServerWebExchangeMatcher;
 import org.springframework.security.web.server.util.matcher.NegatedServerWebExchangeMatcher;
 import org.springframework.security.web.server.util.matcher.OrServerWebExchangeMatcher;
 import org.springframework.security.web.server.util.matcher.ServerWebExchangeMatcher;
@@ -30,6 +31,7 @@ import org.springframework.security.web.server.util.matcher.ServerWebExchangeMat
  * ----------------------------------------------
  * 2026-03-10      Jinhong Min      최초 생성
  * 2026-12-14      Jinhong Min      관리 경로(/nova/management/**)를 ADMIN 전용으로 제한, 권한 부족 시 403 응답
+ * 2026-12-14      Jinhong Min      관리 전용 포트로 온 요청은 허용 (Prometheus 수집, 외부에 열지 않는 내부 포트)
  * ==============================================
  */
 
@@ -43,6 +45,7 @@ public class SecurityConfiguration {
     private final GatewayAuthenticationEntryPoint gatewayAuthenticationEntryPoint;
 
     private final NovaGatewaySecurityProperties novaGatewaySecurityProperties;
+    private final ManagementPortExchangeMatcher managementPortExchangeMatcher;
 
     @Bean
     public SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http) {
@@ -63,6 +66,8 @@ public class SecurityConfiguration {
                 // 3. 경로별 권한 설정
                 // 순서가 중요하다: 먼저 맞는 규칙이 적용된다
                 .authorizeExchange(exchange -> exchange
+                        // 관리 전용 포트(내부망 전용)로 온 요청: Prometheus 수집·헬스체크. 외부에 열지 않는 것이 전제다
+                        .matchers(managementPortExchangeMatcher).permitAll()
                         .pathMatchers(SecurityConstants.MONITORING_PATHS.toArray(String[]::new)).permitAll() // 헬스체크
                         // 관리 경로(busrefresh·metrics 등)는 ADMIN 만. YAML 공개 경로(free-paths)에 넣어도 열리지 않도록 화이트리스트보다 먼저 둔다
                         .pathMatchers(SecurityConstants.MANAGEMENT_PATH_PATTERN).hasRole("ADMIN")
@@ -98,8 +103,10 @@ public class SecurityConfiguration {
         // 이 방식은 내부적인 matches() 호출과 결과 반전을 Spring이 알아서 처리합니다.
         // 3. 관리 경로는 공개 경로에 들어 있어도(YAML free-paths) 항상 토큰을 확인한다 → ADMIN 판단에 필요
         ServerWebExchangeMatcher managementMatcher = ServerWebExchangeMatchers.pathMatchers(SecurityConstants.MANAGEMENT_PATH_PATTERN);
-        filter.setRequiresAuthenticationMatcher(
-                new OrServerWebExchangeMatcher(managementMatcher, new NegatedServerWebExchangeMatcher(freePathsMatcher)));
+        // 4. 관리 전용 포트로 온 요청은 토큰을 보지 않는다
+        filter.setRequiresAuthenticationMatcher(new AndServerWebExchangeMatcher(
+                new NegatedServerWebExchangeMatcher(managementPortExchangeMatcher),
+                new OrServerWebExchangeMatcher(managementMatcher, new NegatedServerWebExchangeMatcher(freePathsMatcher))));
 
         return filter;
     }

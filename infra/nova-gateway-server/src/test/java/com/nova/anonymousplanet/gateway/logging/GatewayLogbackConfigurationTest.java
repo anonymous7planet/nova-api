@@ -133,6 +133,9 @@ class GatewayLogbackConfigurationTest {
             environment.setProperty("spring.profiles.active", String.join(",", profiles));
             environment.setActiveProfiles(profiles);
         }
+        // 같은 JVM 에서 먼저 돈 @SpringBootTest 가 logback 을 "초기화됨"으로 표시해 두면 initialize 가 건너뛰어진다 → 먼저 정리
+        loggingSystem.cleanUp();
+        loggerContext.reset();
         loggerContext.getStatusManager().clear();
         loggingSystem.beforeInitialize();
         loggingSystem.initialize(new LoggingInitializationContext(environment), "classpath:logback-spring.xml", null);

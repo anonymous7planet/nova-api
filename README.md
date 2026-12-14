@@ -70,15 +70,17 @@ nova-api/
 
 ### 포트와 게이트웨이 경로
 
-| 앱 | 포트 | 게이트웨이 경로 |
-|---|---|---|
-| nova-config-server | 8888 | - |
-| nova-discovery-server | 8761 | - |
-| nova-gateway-server | 8080 | - |
-| nova-system-service | 9000 | `/api/system/**` |
-| nova-notification-service | 9001 | `/api/notification/**` |
-| nova-auth-service | 9002 | `/api/auth/**` |
-| nova-user-service | 9003 | 아직 없음 |
+| 앱 | 포트 | 관리 포트 | 게이트웨이 경로 |
+|---|---|---|---|
+| nova-config-server | 8888 | (같은 포트) | - |
+| nova-discovery-server | 8761 | (같은 포트) | - |
+| nova-gateway-server | 8080 | 18080 | - |
+| nova-system-service | 9000 | 19000 | `/api/system/**` |
+| nova-notification-service | 9001 | 19001 | `/api/notification/**` |
+| nova-auth-service | 9002 | 19002 | `/api/auth/**` |
+| nova-user-service | 9003 | 19003 | 아직 없음 |
+
+**관리 포트**는 헬스체크·Prometheus 지표 같은 관리 엔드포인트 전용 "직원 출입문"입니다(아래 5장 "관리 포트와 Prometheus").
 
 ---
 
@@ -99,7 +101,7 @@ docker compose up -d
 
 | 확인할 곳 | 주소 |
 |---|---|
-| 헬스체크 | `http://localhost:{포트}/nova/management/health` |
+| 헬스체크 | `http://localhost:{관리 포트}/nova/management/health` (config·discovery는 일반 포트) |
 | Eureka 대시보드 | http://localhost:8761 |
 | 통합 Swagger (local·dev만, 운영은 항상 꺼짐) | http://localhost:8080/swagger-ui.html |
 
@@ -158,6 +160,39 @@ Gradle Wrapper를 사용합니다. 프로젝트는 **폴더를 포함한 전체 
 - 설정 변경은 Kafka 위의 Spring Cloud Bus로 전파됩니다(`/nova/management/busrefresh`).
 - 비밀 값은 서버 환경변수로 넣습니다(아래 표). 설정 파일에 꼭 둬야 하면 Jasypt `ENC(...)`로 암호화합니다.
 - Actuator 기본 경로는 `/nova/management`입니다.
+
+### 관리 포트와 Prometheus
+
+게이트웨이·서비스는 관리 엔드포인트(`/nova/management/**`)를 **관리 전용 포트**(`management.server.port`, 일반 포트 + 10000)에서만 엽니다. 일반 포트에는 관리 엔드포인트가 없습니다.
+
+| 포트 | 누가 오나 | 검사 |
+|---|---|---|
+| 일반 포트 (8080, 9000~) | 사용자 요청(게이트웨이 경유) | 지금처럼 토큰·게이트웨이 시크릿·출처 검사 |
+| 관리 포트 (18080, 19000~) | Prometheus, 헬스체크 | **검사 없음** → 내부망에서만 열고 로드밸런서·인터넷에는 열지 않음 |
+
+- 지표 주소: `http://<인스턴스>:<관리 포트>/nova/management/prometheus`
+- 포트는 환경변수 `MANAGEMENT_PORT`로 바꿀 수 있습니다.
+- Eureka에 등록할 때 관리 포트가 메타데이터 `management.port`로 함께 올라갑니다. Prometheus는 Eureka에서 대상을 찾습니다.
+
+```yaml
+# prometheus.yml 예시
+scrape_configs:
+  - job_name: nova
+    metrics_path: /nova/management/prometheus
+    eureka_sd_configs:
+      - server: http://<eureka 주소>:8761/eureka
+        basic_auth: { username: <eureka 계정>, password_file: /etc/prometheus/eureka-password }
+    relabel_configs:
+      # 관리 포트를 메타데이터에서 꺼내 접속 주소로 쓴다 (관리 포트가 없는 config·discovery는 제외)
+      - source_labels: [__meta_eureka_app_instance_metadata_management_port]
+        regex: .+
+        action: keep
+      - source_labels: [__meta_eureka_app_instance_ip_addr, __meta_eureka_app_instance_metadata_management_port]
+        separator: ':'
+        target_label: __address__
+      - source_labels: [__meta_eureka_app_name]
+        target_label: application
+```
 
 **비밀 값 원칙**
 

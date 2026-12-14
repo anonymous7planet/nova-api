@@ -90,6 +90,8 @@ configure(bootModules) {
     dependencies {
         // 헬스체크·메트릭 (/nova/management)
         implementation 'org.springframework.boot:spring-boot-starter-actuator'
+        // Prometheus 지표 (/nova/management/prometheus). 관리 전용 포트(management.server.port)에서 수집한다
+        implementation 'io.micrometer:micrometer-registry-prometheus'
 
         testImplementation 'org.springframework.boot:spring-boot-starter-test'
     }

@@ -32,4 +32,6 @@ dependencies {
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.springframework.security:spring-security-test'
     testImplementation 'org.springframework.boot:spring-boot-starter-webmvc' // 본 코드는 compileOnly라 테스트에서 서블릿·MVC API가 필요
+    testImplementation 'org.springframework.boot:spring-boot-starter-actuator' // 관리 포트 통합 테스트 (ManagementPortSecurityIntegrationTest)
+    testImplementation 'io.micrometer:micrometer-registry-prometheus'
 }
