@@ -1,0 +1,114 @@
+package com.nova.anonymousplanet.gateway.configuration.security;
+
+import com.nova.anonymousplanet.gateway.configuration.properties.NovaGatewaySecurityProperties;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.web.server.SecurityWebFilterChain;
+import org.springframework.security.web.server.WebFilterChainProxy;
+import org.springframework.test.web.reactive.server.WebTestClient;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import reactor.core.publisher.Mono;
+
+import java.util.List;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+/**
+ * 게이트웨이 경로별 권한 검증 (관리 경로는 ADMIN 만, 헬스체크는 누구나)
+ * - 실제 JWT 대신 토큰 문자열 "admin"/"user" 로 권한을 정하는 가짜 인증 매니저를 쓴다.
+ */
+class SecurityConfigurationTest {
+
+    private AnnotationConfigApplicationContext context;
+    private WebTestClient client;
+
+    @RestController
+    static class OkController {
+        @RequestMapping("/**")
+        String ok() {
+            return "ok";
+        }
+    }
+
+    @BeforeEach
+    void setUp() {
+        JwtAuthenticationManager manager = mock(JwtAuthenticationManager.class);
+        when(manager.authenticate(any())).thenAnswer(invocation -> {
+            Authentication auth = invocation.getArgument(0);
+            String role = "admin".equals(auth.getCredentials()) ? "ROLE_ADMIN" : "ROLE_USER";
+            return Mono.just(new UsernamePasswordAuthenticationToken(auth.getPrincipal(), null,
+                    List.of(new SimpleGrantedAuthority(role))));
+        });
+
+        context = new AnnotationConfigApplicationContext();
+        context.registerBean(JwtAuthenticationManager.class, () -> manager);
+        context.registerBean(JwtAuthenticationConverter.class, JwtAuthenticationConverter::new);
+        context.registerBean(GatewayAuthenticationEntryPoint.class, GatewayAuthenticationEntryPoint::new);
+        // 운영자가 YAML 공개 경로에 관리 경로를 넣어도 열리면 안 된다
+        context.registerBean(NovaGatewaySecurityProperties.class,
+                () -> new NovaGatewaySecurityProperties(List.of("/nova/management/**")));
+        context.register(SecurityConfiguration.class);
+        context.refresh();
+
+        SecurityWebFilterChain chain = context.getBean(SecurityWebFilterChain.class);
+        client = WebTestClient.bindToController(new OkController())
+                .webFilter(new WebFilterChainProxy(chain))
+                .build();
+    }
+
+    @AfterEach
+    void tearDown() {
+        context.close();
+    }
+
+    @Test
+    @DisplayName("헬스체크는 로그인 없이 열린다")
+    void healthIsPublic() {
+        client.get().uri("/nova/management/health").exchange().expectStatus().isOk();
+    }
+
+    @Test
+    @DisplayName("관리 경로는 로그인하지 않으면 401")
+    void managementRequiresLogin() {
+        client.post().uri("/nova/management/busrefresh").exchange().expectStatus().isUnauthorized();
+    }
+
+    @Test
+    @DisplayName("관리 경로는 일반 회원이면 403")
+    void managementForbiddenForUser() {
+        client.get().uri("/nova/management/metrics")
+                .header("Authorization", "Bearer user")
+                .exchange().expectStatus().isForbidden();
+    }
+
+    @Test
+    @DisplayName("관리 경로는 ADMIN 이면 허용")
+    void managementAllowedForAdmin() {
+        client.post().uri("/nova/management/busrefresh")
+                .header("Authorization", "Bearer admin")
+                .exchange().expectStatus().isOk();
+    }
+
+    @Test
+    @DisplayName("공개 API(로그인)는 계속 로그인 없이 열린다")
+    void loginStillPublic() {
+        client.post().uri("/api/auth/v1/login").exchange().expectStatus().isOk();
+    }
+
+    @Test
+    @DisplayName("그 밖의 API는 로그인한 일반 회원이면 허용")
+    void otherApiAllowedForUser() {
+        client.get().uri("/api/auth/v1/users/me")
+                .header("Authorization", "Bearer user")
+                .exchange().expectStatus().isOk();
+    }
+}

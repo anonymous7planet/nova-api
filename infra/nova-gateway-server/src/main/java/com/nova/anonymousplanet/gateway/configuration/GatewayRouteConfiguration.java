@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.cloud.gateway.filter.GatewayFilter;
 import org.springframework.cloud.gateway.route.Route;
+import com.nova.anonymousplanet.gateway.filter.ServiceManagementBlockFilter;
 import org.springframework.cloud.gateway.route.RouteLocator;
 import org.springframework.cloud.gateway.route.builder.Buildable;
 import org.springframework.cloud.gateway.route.builder.GatewayFilterSpec;
@@ -37,6 +38,9 @@ public class GatewayRouteConfiguration {
 
     @Value("${nova.swagger.header-value:}")
     private String headerValue;
+
+    /** 하위 서비스 관리 경로(/nova/management/**) 차단 필터. 모든 라우트에 경로를 바꾼 뒤 붙인다 */
+    private static final ServiceManagementBlockFilter SERVICE_MANAGEMENT_BLOCK = new ServiceManagementBlockFilter();
 
     @Bean
     public RouteLocator routeLocator(RouteLocatorBuilder builder,
@@ -102,6 +106,7 @@ public class GatewayRouteConfiguration {
      */
     private GatewayFilterSpec applyCommonFilters(GatewayFilterSpec f) {
         return f.stripPrefix(2)
+                .filter(SERVICE_MANAGEMENT_BLOCK) // 경로를 줄인 뒤 확인: 서비스 관리 경로는 외부에 열지 않는다
                 .addRequestHeader(LogContextCode.GATEWAY_SECRET.getHeaderKey(), gatewaySecret)
                 .addRequestHeader(LogContextCode.SERVICE_NAME.getHeaderKey(), serviceName);
     }
@@ -111,6 +116,7 @@ public class GatewayRouteConfiguration {
                 .path("/nova-system-service/**")
                 .filters(f -> f
                         .rewritePath("/nova-system-service/(?<segment>.*)", "/${segment}")
+                        .filter(SERVICE_MANAGEMENT_BLOCK)
                         .addRequestHeader(LogContextCode.GATEWAY_SECRET.getHeaderKey(), gatewaySecret)
                         .addRequestHeader(headerName, headerValue)
                 )
@@ -122,6 +128,7 @@ public class GatewayRouteConfiguration {
                 .path("/nova-notification-service/**")
                 .filters(f -> f
                         .rewritePath("/nova-notification-service/(?<segment>.*)", "/${segment}")
+                        .filter(SERVICE_MANAGEMENT_BLOCK)
                         .addRequestHeader(LogContextCode.GATEWAY_SECRET.getHeaderKey(), gatewaySecret)
                         .addRequestHeader(headerName, headerValue)
                 )
@@ -133,6 +140,7 @@ public class GatewayRouteConfiguration {
                 .path("/nova-auth-service/**")
                 .filters(f -> f
                         .rewritePath("/nova-auth-service/(?<segment>.*)", "/${segment}")
+                        .filter(SERVICE_MANAGEMENT_BLOCK)
                         .addRequestHeader(LogContextCode.GATEWAY_SECRET.getHeaderKey(), gatewaySecret)
                         .addRequestHeader(headerName, headerValue)
                 )

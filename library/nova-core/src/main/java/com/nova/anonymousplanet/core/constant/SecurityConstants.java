@@ -19,6 +19,7 @@ import java.util.stream.Stream;
  * 2026-03-05      Jinhong Min      최초 생성
  * 2026-12-09      Jinhong Min      로그아웃 경로 분리: /token/refresh/** 제거, /v1/logout 추가
  * 2026-12-14      Jinhong Min      서비스용 검사 제외 경로(SERVICE_IGNORED_PATH_PATTERNS) 추가
+ * 2026-12-14      Jinhong Min      관리 경로 공개 범위 축소: 헬스체크만 공개, 나머지 관리 경로는 MANAGEMENT_PATH_PATTERN 으로 분리
  * ==============================================
  */
 
@@ -26,12 +27,15 @@ import java.util.stream.Stream;
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class SecurityConstants {
 
-    // [1] 시스템 및 모니터링 관련 경로
+    // [1] 누구나 볼 수 있는 모니터링 경로: 헬스체크만 (로드밸런서·Eureka 가 확인)
     public static final List<String> MONITORING_PATHS = List.of(
             "/health",
-            "/info",
-            "/nova/management/**"
+            "/nova/management/health",
+            "/nova/management/health/**"
     );
+
+    // 관리 엔드포인트 전체(busrefresh·metrics 등). 공개 경로에 넣지 않는다 → 게이트웨이에서는 ADMIN 만 허용
+    public static final String MANAGEMENT_PATH_PATTERN = "/nova/management/**";
 
     // [2] Swagger 및 API 문서 관련 경로
     public static final List<String> SWAGGER_PATHS = List.of(

@@ -75,8 +75,11 @@ flowchart LR
 - **공개 경로(게이트웨이):**
   - 인증 API: `/api/auth/v1/signup`, `/login`, `/token/refresh`, `/logout`
   - 공개 API 규칙: `/api/*/v1/*/public/**`
-  - Swagger·헬스체크·관리 엔드포인트(`/nova/management/**`)
+  - Swagger·헬스체크(`/nova/management/health`)
   - `nova.security.free-paths` 설정 값
+- **관리 경로(게이트웨이):**
+  - 게이트웨이 자신의 `/nova/management/**`(busrefresh·metrics 등)는 **ADMIN 토큰**이 있어야 합니다. 일반 회원은 403(`GATEWAY-403-03`)입니다. `free-paths`에 넣어도 열리지 않습니다.
+  - 게이트웨이를 거쳐 **서비스의** 관리 경로로 가는 요청(예: `/api/auth/nova/management/env`)은 `ServiceManagementBlockFilter`가 404로 막습니다. 서비스 관리 경로는 내부망·Eureka에서만 씁니다.
 
 ## 3. 서비스 필터 순서
 
