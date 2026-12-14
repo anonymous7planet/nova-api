@@ -220,7 +220,7 @@ sequenceDiagram
 | `X-User-Role` | ❌ 보내도 지움 | 토큰의 권한 (`ROLE_USER` 등) | 게이트웨이 | 관리자 확인 |
 | `X-User-Status` | ❌ 보내도 지움 | Redis 세션의 회원 상태 | 게이트웨이 | `UserContext` |
 | `X-Request-Path` | ❌ 보내도 지움 | 원래 경로 (`/api/system/v1/...`) | 게이트웨이 | 로그 |
-| `X-Client-IP` | ❌ 보내도 지움 | 요청자 IP | 게이트웨이 | 로그 |
+| `X-Client-IP` | ❌ 보내도 지움 | 요청자 IP. 게이트웨이가 `nova.gateway.trusted-proxies`(로드밸런서 IP·CIDR) 기준으로 정함: 목록의 프록시에서 온 요청만 `X-Forwarded-For`를 오른쪽부터 읽고, 아니면 실제 접속 IP (`ClientIpResolveFilter`) | 게이트웨이 | 로그 (서비스는 `X-Forwarded-For`를 읽지 않음) |
 | `X-Device-Type` 등 | 선택 | 그대로 전달 | 프론트 | 로그 |
 
 - **비로그인 요청:** `X-User-*` 4개가 빠지고 나머지는 같습니다.

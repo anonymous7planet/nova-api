@@ -2,6 +2,7 @@ package com.nova.anonymousplanet.gateway.configuration;
 
 import com.nova.anonymousplanet.core.constant.LogContextCode;
 import com.nova.anonymousplanet.core.util.SecretUtils;
+import com.nova.anonymousplanet.gateway.configuration.properties.NovaGatewayNetworkProperties;
 import com.nova.anonymousplanet.gateway.configuration.properties.NovaGatewaySecurityProperties;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -23,7 +24,7 @@ import org.springframework.context.annotation.Configuration;
  * - Each route applies logging and authentication filters
  */
 @Configuration
-@EnableConfigurationProperties(NovaGatewaySecurityProperties.class)
+@EnableConfigurationProperties({NovaGatewaySecurityProperties.class, NovaGatewayNetworkProperties.class})
 @RequiredArgsConstructor
 public class GatewayRouteConfiguration {
 

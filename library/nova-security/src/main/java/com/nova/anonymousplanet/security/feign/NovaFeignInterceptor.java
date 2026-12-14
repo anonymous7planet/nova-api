@@ -44,7 +44,7 @@ public class NovaFeignInterceptor implements RequestInterceptor {
             LogContextCode.DEVICE_TYPE
     );
 
-    /** 받는 쪽 ClientUtils.getClientIp가 읽는 헤더 */
+    /** 서비스 밖(외부 시스템) 호환용. 받는 서비스는 X-Client-IP 를 읽는다 */
     private static final String FORWARDED_FOR_HEADER = "X-Forwarded-For";
 
     private final String gatewaySecret;

@@ -2,7 +2,6 @@ package com.nova.anonymousplanet.gateway.filter;
 
 import com.nova.anonymousplanet.core.constant.LogContextCode;
 import com.nova.anonymousplanet.gateway.configuration.security.model.UserPrincipal;
-import com.nova.anonymousplanet.gateway.util.ClientUtils;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.cloud.gateway.support.ServerWebExchangeUtils;
@@ -34,6 +33,7 @@ import java.util.Set;
  * ----------------------------------------------
  * 2026-03-10      Jinhong Min      최초 생성
  * 2026-12-12      Jinhong Min      헤더를 덮어쓰기(set)로 넣음, 로그인 요청이 두 번 처리되던 문제 수정
+ * 2026-12-14      Jinhong Min      클라이언트 IP를 ClientIpResolveFilter 가 정한 값으로 사용 (X-Forwarded-For 첫 값 신뢰 제거)
  * ==============================================
  */
 @Slf4j
@@ -43,7 +43,7 @@ public class UserHeaderFilter implements GlobalFilter, Ordered {
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         // 1. 공통 정보 추출 (인증 여부와 상관없음)
         String originalUrl = getOriginalPath(exchange);
-        String clientIp = ClientUtils.getClientIp(exchange.getRequest());  // X-Forwarded-For 우선, 없으면 remote address 사용
+        String clientIp = ClientIpResolveFilter.clientIp(exchange);  // 요청 초반에 ClientIpResolveFilter 가 정한 값 (믿을 수 있는 프록시 기준)
 
         // 인증 정보를 먼저 Optional 로 확정한 뒤 다음 단계를 "한 번만" 실행한다.
         // (예전에는 chain.filter 가 빈 Mono 를 돌려주면 switchIfEmpty 가 다시 실행되어, 로그인 요청이 두 번 처리됐다)
