@@ -4,7 +4,6 @@ import com.nova.anonymousplanet.auth.dto.v1.command.UserAuthCommand;
 import com.nova.anonymousplanet.persistence.common.BaseEntity;
 import jakarta.persistence.*;
 import lombok.*;
-import org.hibernate.annotations.Comment;
 
 import java.io.Serializable;
 
@@ -19,6 +18,7 @@ import java.io.Serializable;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2025-12-26      Jinhong Min      최초 생성
+ * 2026-12-14      Jinhong Min      Hibernate @Comment(폐기 예정) → JPA 표준 @Column(comment) 로 변경
  * ==============================================
  */
 @Entity
@@ -38,28 +38,22 @@ public class UserPrivacyEntity extends BaseEntity {
     private UserEntity user;
 
     // AES-256 암호화되어 저장되는 실제 데이터
-    @Comment("이메일")
-    @Column(nullable = false, unique = true, length = 100)
+    @Column(nullable = false, unique = true, length = 100, comment = "이메일")
     private String email;
 
-    @Comment("전화번호")
-    @Column(nullable = false, unique = true, length = 100)
+    @Column(nullable = false, unique = true, length = 100, comment = "전화번호")
     private String phoneNumber;
 
-    @Comment("전화번호 인증 CI")
-    @Column(nullable = false, unique = true, length = 100)
+    @Column(nullable = false, unique = true, length = 100, comment = "전화번호 인증 CI")
     private String ci;  // 본인 인증시 넘어오는 데이터, 전화번호가 변경되어도 값이 같다
 
-    @Comment("실명")
-    @Column(nullable = false, length = 100)
+    @Column(nullable = false, length = 100, comment = "실명")
     private String name; // 실명
 
-    @Comment("거주 시/도(암호화)")
-    @Column(nullable = false)
+    @Column(nullable = false, comment = "거주 시/도(암호화)")
     private String city;
 
-    @Comment("거주 구/군(암호화)")
-    @Column(nullable = false)
+    @Column(nullable = false, comment = "거주 구/군(암호화)")
     private String district;
 
     /**

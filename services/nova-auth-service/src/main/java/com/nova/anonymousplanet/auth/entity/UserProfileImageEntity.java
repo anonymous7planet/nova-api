@@ -4,7 +4,6 @@ import com.nova.anonymousplanet.core.constant.YesNoCode;
 import com.nova.anonymousplanet.persistence.common.BaseEntity;
 import jakarta.persistence.*;
 import lombok.*;
-import org.hibernate.annotations.Comment;
 
 import java.io.Serializable;
 
@@ -19,6 +18,7 @@ import java.io.Serializable;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2025-11-25      Jinhong Min      최초 생성
+ * 2026-12-14      Jinhong Min      Hibernate @Comment(폐기 예정) → JPA 표준 @Column(comment) 로 변경
  * ==============================================
  */
 @Entity
@@ -33,16 +33,13 @@ public class UserProfileImageEntity extends BaseEntity implements Serializable {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Comment("이미지 URL")
-    @Column(nullable = false)
+    @Column(nullable = false, comment = "이미지 URL")
     private String imageUrl;
 
-    @Comment("대표 이미지 여부")
-    @Column(nullable = false, length = 1)
+    @Column(nullable = false, length = 1, comment = "대표 이미지 여부")
     private YesNoCode isMain;
 
-    @Comment("노출 순서")
-    @Column(nullable = false)
+    @Column(nullable = false, comment = "노출 순서")
     private Integer sortOrder;
 
     @ManyToOne(fetch = FetchType.LAZY)
