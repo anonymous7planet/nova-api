@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.time.Duration;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -39,6 +40,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-12-10      Jinhong Min      최초 생성
+ * 2026-12-14      Jinhong Min      서버가 요청을 늦게 세는 경우(빌드 부하)에도 흔들리지 않도록 호출 수를 기다렸다 확인
  * ==============================================
  */
 class NovaFeignAutoConfigurationIntegrationTest {
@@ -85,6 +87,19 @@ class NovaFeignAutoConfigurationIntegrationTest {
                         "nova.client.retry.max-period=10ms");
     }
 
+    /**
+     * 클라이언트는 응답 타임아웃만 보고 다음 시도로 넘어가므로, 부하가 크면 서버가 요청을 늦게 셀 수 있다.
+     * 기대한 수에 닿을 때까지(최대 3초) 기다린 뒤, 더 들어오는 요청이 없는지 잠시 더 보고 최종 호출 수를 돌려준다.
+     */
+    private int awaitHits(int expected) throws InterruptedException {
+        long deadline = System.nanoTime() + Duration.ofSeconds(3).toNanos();
+        while (hits.get() < expected && System.nanoTime() < deadline) {
+            Thread.sleep(20);
+        }
+        Thread.sleep(300);
+        return hits.get();
+    }
+
     @Test
     @DisplayName("조회(GET) 요청은 응답 타임아웃 후 총 3번까지 시도한다")
     void getIsRetried() {
@@ -92,7 +107,7 @@ class NovaFeignAutoConfigurationIntegrationTest {
             SlowClient client = context.getBean(SlowClient.class);
 
             assertThatThrownBy(client::get).isInstanceOf(RetryableException.class);
-            assertThat(hits.get()).isEqualTo(3);
+            assertThat(awaitHits(3)).isEqualTo(3);
         });
     }
 
@@ -103,7 +118,7 @@ class NovaFeignAutoConfigurationIntegrationTest {
             SlowClient client = context.getBean(SlowClient.class);
 
             assertThatThrownBy(client::post).isInstanceOf(RetryableException.class);
-            assertThat(hits.get()).isEqualTo(1);
+            assertThat(awaitHits(1)).isEqualTo(1);
         });
     }
 
