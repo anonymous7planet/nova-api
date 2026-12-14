@@ -5,6 +5,7 @@ import com.nova.anonymousplanet.security.configuration.properties.NovaServiceSec
 import com.nova.anonymousplanet.security.filter.NovaSecurityFilter;
 import com.nova.anonymousplanet.security.handler.NovaAccessDeniedHandler;
 import com.nova.anonymousplanet.security.handler.NovaAuthenticationEntryPoint;
+import com.nova.anonymousplanet.security.matcher.ManagementPortRequestMatcher;
 import com.nova.anonymousplanet.security.provider.DiscoveryIpProvider;
 import com.nova.anonymousplanet.security.provider.GatewayIpProvider;
 import com.nova.anonymousplanet.security.provider.TrustedSourceVerifier;
@@ -118,10 +119,10 @@ class NovaSecurityConfigurerTest {
         NovaSecurityConfigurer novaSecurityConfigurer() {
             NovaAccessDeniedHandler deniedHandler = new NovaAccessDeniedHandler();
             NovaSecurityFilter filter = new NovaSecurityFilter(
-                    SECRET, deniedHandler, new NovaServiceSecurityProperties(SECRET, List.of()));
+                    SECRET, deniedHandler, new NovaServiceSecurityProperties(SECRET, List.of()), new ManagementPortRequestMatcher());
             TrustedSourceVerifier verifier = new TrustedSourceVerifier(
                     mock(GatewayIpProvider.class), mock(DiscoveryIpProvider.class), List.of("10.0.0.0/24"));
-            return new NovaSecurityConfigurer(filter, verifier, new NovaAuthenticationEntryPoint(), deniedHandler);
+            return new NovaSecurityConfigurer(filter, verifier, new NovaAuthenticationEntryPoint(), deniedHandler, new ManagementPortRequestMatcher());
         }
 
         @Bean

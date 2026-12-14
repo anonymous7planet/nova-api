@@ -56,6 +56,7 @@ class SecurityConfigurationTest {
         // 운영자가 YAML 공개 경로에 관리 경로를 넣어도 열리면 안 된다
         context.registerBean(NovaGatewaySecurityProperties.class,
                 () -> new NovaGatewaySecurityProperties(List.of("/nova/management/**")));
+        context.registerBean(ManagementPortExchangeMatcher.class, ManagementPortExchangeMatcher::new);
         context.register(SecurityConfiguration.class);
         context.refresh();
 

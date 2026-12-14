@@ -6,6 +6,7 @@ import com.nova.anonymousplanet.security.feign.NovaFeignInterceptor;
 import com.nova.anonymousplanet.security.filter.NovaSecurityFilter;
 import com.nova.anonymousplanet.security.handler.NovaAccessDeniedHandler;
 import com.nova.anonymousplanet.security.handler.NovaAuthenticationEntryPoint;
+import com.nova.anonymousplanet.security.matcher.ManagementPortRequestMatcher;
 import com.nova.anonymousplanet.security.provider.DiscoveryIpProvider;
 import com.nova.anonymousplanet.security.provider.GatewayIpProvider;
 import com.nova.anonymousplanet.security.provider.TrustedSourceVerifier;
@@ -43,6 +44,7 @@ import java.util.List;
  * 2026-12-10      Jinhong Min      auto-configuration으로 전환(imports 등록, 서블릿 앱 전용), Gateway/DiscoveryIpProvider를 빈으로 등록
  * 2026-12-12      Jinhong Min      게이트웨이 시크릿이 비어 있으면 시작 실패
  * 2026-12-14      Jinhong Min      TrustedSourceVerifier 빈 추가(허용 IP 설정 반영)
+ * 2026-12-14      Jinhong Min      관리 전용 포트 매처(ManagementPortRequestMatcher) 빈 추가
  * ==============================================
  */
 @AutoConfiguration
@@ -107,18 +109,29 @@ public class NovaSecurityAutoConfiguration implements WebMvcConfigurer {
                 novaServiceSecurityProperties.allowedIps());
     }
 
+    /**
+     * 관리 전용 포트(management.server.port)로 온 요청인지 확인 (Prometheus 수집·헬스체크용 내부 포트)
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    public ManagementPortRequestMatcher managementPortRequestMatcher() {
+        return new ManagementPortRequestMatcher();
+    }
+
     @Bean
     @ConditionalOnMissingBean
     public NovaSecurityConfigurer novaSecurityConfigurer(
             NovaSecurityFilter filter,
             TrustedSourceVerifier trustedSourceVerifier,
             NovaAuthenticationEntryPoint authenticationEntryPoint,
-            NovaAccessDeniedHandler accessDeniedHandler) {
+            NovaAccessDeniedHandler accessDeniedHandler,
+            ManagementPortRequestMatcher managementPortRequestMatcher) {
         return new NovaSecurityConfigurer(
                 filter,
                 trustedSourceVerifier,
                 authenticationEntryPoint,
-                accessDeniedHandler
+                accessDeniedHandler,
+                managementPortRequestMatcher
         );
     }
 
@@ -147,10 +160,11 @@ public class NovaSecurityAutoConfiguration implements WebMvcConfigurer {
      */
     @Bean
     @ConditionalOnMissingBean
-    public NovaSecurityFilter novaSecurityFilter(NovaAccessDeniedHandler novaAccessDeniedHandler) {
+    public NovaSecurityFilter novaSecurityFilter(NovaAccessDeniedHandler novaAccessDeniedHandler,
+                                                 ManagementPortRequestMatcher managementPortRequestMatcher) {
         // 게이트웨이 시크릿이 없으면 모든 요청이 막히거나(불일치) 빈 값끼리 통과할 수 있으므로 시작 단계에서 막는다
         String secret = SecretUtils.require(gatewaySecret, "nova.security.x-gateway-secret");
-        return new NovaSecurityFilter(secret, novaAccessDeniedHandler, novaServiceSecurityProperties);
+        return new NovaSecurityFilter(secret, novaAccessDeniedHandler, novaServiceSecurityProperties, managementPortRequestMatcher);
     }
 
     /**
