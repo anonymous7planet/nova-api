@@ -1,7 +1,7 @@
 package com.nova.anonymousplanet.gateway.handler;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.nova.anonymousplanet.core.constant.LogContextCode;
 import com.nova.anonymousplanet.core.constant.error.CommonErrorCode;
 import com.nova.anonymousplanet.core.constant.error.ErrorCode;
@@ -12,7 +12,7 @@ import com.nova.anonymousplanet.gateway.filter.order.FilterOrder;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.web.reactive.error.ErrorWebExceptionHandler;
+import org.springframework.boot.webflux.error.ErrorWebExceptionHandler;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.io.buffer.DataBufferFactory;
 import org.springframework.http.HttpStatusCode;
@@ -79,7 +79,7 @@ public class GatewayExceptionHandler implements ErrorWebExceptionHandler {
             DataBufferFactory bufferFactory = response.bufferFactory();
             try {
                 return bufferFactory.wrap(objectMapper.writeValueAsBytes(errorBody));
-            } catch (JsonProcessingException e) {
+            } catch (JacksonException e) {
                 log.error("JSON Serialization Error: {}", e.getMessage());
                 return bufferFactory.wrap(new byte[0]);
             }

@@ -5,18 +5,19 @@
 # 사용: build.gradle에서 libs.<이름> (예: implementation libs.jjwt.api)
 # =====================================================================
 [versions]
-spring-boot = "3.5.16"
+spring-boot = "4.2.0"
 spring-dependency-management = "1.1.7"
-spring-cloud = "2025.0.3"
+spring-cloud = "2026.0.0"
 
-jjwt = "0.12.6"
-querydsl = "7.0"                 # io.github.openfeign.querydsl (QueryDSL 포크, Jakarta 지원)
-jasypt-spring-boot = "3.0.5"
-springdoc = "2.8.17"
-logstash-logback = "7.4"
+jjwt = "0.13.0"
+querydsl = "7.8"                 # io.github.openfeign.querydsl (QueryDSL 포크, Jakarta 지원)
+jasypt-spring-boot = "6.0.0"
+springdoc = "3.3.0"
+logstash-logback = "9.0"
 commons-text = "1.11.0"
 commons-lang3 = "3.17.0"         # 취약점(GHSA-j288-q9x7-2f5v) 대응 버전. nova-security에서 strictly로 고정
 jsoup = "1.18.1"
+janino = "3.1.12"               # logback <if> 조건식. Boot 4 BOM이 더 이상 버전을 관리하지 않는다
 
 [libraries]
 # JWT
@@ -36,7 +37,8 @@ jasypt-spring-boot-starter = { module = "com.github.ulisesbocchio:jasypt-spring-
 springdoc-webmvc-ui = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version.ref = "springdoc" }
 springdoc-webflux-ui = { module = "org.springdoc:springdoc-openapi-starter-webflux-ui", version.ref = "springdoc" }
 
-# 로그 (JSON 형식)
+# 로그 (JSON 형식, logback 조건식)
+janino = { module = "org.codehaus.janino:janino", version.ref = "janino" }
 logstash-logback-encoder = { module = "net.logstash.logback:logstash-logback-encoder", version.ref = "logstash-logback" }
 
 # 보안 유틸 (XSS)

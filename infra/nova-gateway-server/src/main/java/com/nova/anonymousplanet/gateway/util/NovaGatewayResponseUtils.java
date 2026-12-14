@@ -1,9 +1,7 @@
 package com.nova.anonymousplanet.gateway.util;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.nova.anonymousplanet.core.constant.LogContextCode;
 import com.nova.anonymousplanet.core.constant.error.ErrorCode;
 import com.nova.anonymousplanet.core.model.response.NovaErrorResponse;
@@ -86,7 +84,7 @@ public class NovaGatewayResponseUtils {
                 log.error(">>>> [Gateway Error] Path: {}, Error: {}", exchange.getRequest().getPath(), finalMessage);
 
                 return exchange.getResponse().writeWith(Mono.just(buffer));
-            } catch (JsonProcessingException e) {
+            } catch (JacksonException e) {
                 log.error("JSON Serialization Error: {}", e.getMessage());
                 return Mono.error(e);
             }

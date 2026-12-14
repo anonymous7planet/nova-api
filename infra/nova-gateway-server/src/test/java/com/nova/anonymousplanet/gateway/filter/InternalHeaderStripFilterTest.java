@@ -44,7 +44,7 @@ class InternalHeaderStripFilterTest {
                 .header("X-Service-Name", "fake"));
 
         assertThat(InternalHeaderStripFilter.INTERNAL_HEADERS).allSatisfy(name ->
-                assertThat(forwarded.containsKey(name)).as(name).isFalse());
+                assertThat(forwarded.containsHeader(name)).as(name).isFalse());
     }
 
     @Test
@@ -63,7 +63,7 @@ class InternalHeaderStripFilterTest {
         assertThat(forwarded.getFirst("X-Nova-Secret")).isEqualTo("app-key");
         assertThat(forwarded.getFirst("X-Trace-Id")).isEqualTo("trace-1");
         assertThat(forwarded.getFirst("X-Device-Type")).isEqualTo("IOS");
-        assertThat(forwarded.containsKey("X-User-Id")).isFalse();
+        assertThat(forwarded.containsHeader("X-User-Id")).isFalse();
     }
 
     @Test

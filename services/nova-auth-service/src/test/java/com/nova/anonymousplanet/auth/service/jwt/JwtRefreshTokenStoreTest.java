@@ -23,14 +23,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.TimeUnit;
+import java.time.Duration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
@@ -102,7 +101,7 @@ class JwtRefreshTokenStoreTest {
             long issuedAt = Long.parseLong(saved.remove("issuedAt"));
             assertTrue(before <= issuedAt && issuedAt <= after);
             assertEquals(sessionData(), saved);
-            verify(redisTemplate).expire(ROOT_KEY, 3_600L, TimeUnit.SECONDS);
+            verify(redisTemplate).expire(ROOT_KEY, Duration.ofSeconds(3_600L));
         }
 
         @Test
@@ -118,7 +117,7 @@ class JwtRefreshTokenStoreTest {
             assertEquals(cause, e.getCause());
             assertEquals(ROOT_KEY, e.getLogContext().get("key"));
             assertFalse(e.getLogContext().toString().contains(REFRESH_TOKEN));
-            verify(redisTemplate, never()).expire(any(), anyLong(), any());
+            verify(redisTemplate, never()).expire(any(), any(Duration.class));
         }
     }
 

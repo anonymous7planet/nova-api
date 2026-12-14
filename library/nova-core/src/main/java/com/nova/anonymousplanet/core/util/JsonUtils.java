@@ -1,10 +1,9 @@
 package com.nova.anonymousplanet.core.util;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.databind.json.JsonMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.nova.anonymousplanet.core.configuration.NovaJacksonAutoConfiguration;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -33,11 +32,9 @@ public class JsonUtils {
     private final ObjectMapper objectMapper;
     private static ObjectMapper staticMapper;
 
-    /** 스프링 ObjectMapper 가 아직 없을 때 쓰는 예비 매퍼 (LocalDateTime 등 날짜 타입 지원, ISO 문자열) */
-    private static final ObjectMapper FALLBACK = JsonMapper.builder()
-            .addModule(new JavaTimeModule())
-            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
-            .build();
+    /** 스프링 JsonMapper 가 아직 없을 때 쓰는 예비 매퍼 (스프링 매퍼와 같은 Nova 규칙) */
+    private static final ObjectMapper FALLBACK =
+            NovaJacksonAutoConfiguration.applyNovaDefaults(JsonMapper.builder()).build();
 
     @PostConstruct
     private void init() {
@@ -50,7 +47,7 @@ public class JsonUtils {
     public static String toJson(Object obj) {
         try {
             return getMapper().writeValueAsString(obj);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.error("JSON Serialization Error: {}", e.getMessage());
             return null;
         }
@@ -62,7 +59,7 @@ public class JsonUtils {
     public static <T> Optional<T> fromJson(String json, Class<T> clazz) {
         try {
             return Optional.ofNullable(getMapper().readValue(json, clazz));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.error("JSON Deserialization Error: {}", e.getMessage());
             return Optional.empty();
         }

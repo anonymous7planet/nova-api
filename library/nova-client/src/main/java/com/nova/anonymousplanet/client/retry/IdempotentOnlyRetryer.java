@@ -1,6 +1,7 @@
 package com.nova.anonymousplanet.client.retry;
 
 import feign.Request.HttpMethod;
+import feign.DefaultRetryer;
 import feign.RetryableException;
 import feign.Retryer;
 
@@ -17,7 +18,7 @@ import java.util.Set;
  * 여러 번 실행해도 결과가 같은 조회 요청(GET·HEAD·OPTIONS)만 재시도하는 Feign Retryer
  * - POST·PUT·PATCH·DELETE는 재시도하지 않고 바로 실패시킨다.
  *   (상대 서비스가 이미 처리했는데 응답만 늦은 경우, 재시도하면 저장·변경이 중복 실행될 수 있음)
- * - 재시도 간격은 period에서 시작해 1.5배씩 늘어나며 maxPeriod를 넘지 않는다. (feign.Retryer.Default)
+ * - 재시도 간격은 period에서 시작해 1.5배씩 늘어나며 maxPeriod를 넘지 않는다. (feign.DefaultRetryer)
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
@@ -42,7 +43,7 @@ public class IdempotentOnlyRetryer implements Retryer {
         this.period = period;
         this.maxPeriod = maxPeriod;
         this.maxAttempts = maxAttempts;
-        this.delegate = new Retryer.Default(period, maxPeriod, maxAttempts);
+        this.delegate = new DefaultRetryer(period, maxPeriod, maxAttempts);
     }
 
     @Override

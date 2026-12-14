@@ -22,9 +22,10 @@
 | 사용자 정보 | `UserContext`, `UserInfo` | 현재 요청의 사용자 (`UserContext.getUserId()`). 권한·상태 타입은 nova-core의 `UserRoleCode`·`UserStatusCode` |
 | | `@CurrentUserId`, `@CurrentUserUserInfo` | 컨트롤러 파라미터로 사용자 id·정보 받기 |
 | 예외 처리 | `NovaAuthenticationEntryPoint`, `NovaAccessDeniedHandler` | 401·403을 Nova 표준 오류 응답으로 |
-| XSS | `xssObjectMapper` | 모든 JSON 응답의 HTML 특수문자를 이스케이프 |
-| | `rawObjectMapper` (`@XssRaw`) | 서비스 간 통신용 원본 ObjectMapper |
-| | `InternalFeignConfiguration` | 원본 그대로 주고받아야 하는 Feign 클라이언트에 지정 (`@FeignClient(configuration = ...)`) |
+| XSS | `xssObjectMapper` (`JsonMapper`) | MVC JSON 응답의 HTML 특수문자를 이스케이프. 타입으로는 주입되지 않습니다(이름으로만) |
+| | `rawObjectMapper` (`@XssRaw`, `JsonMapper`) | 이스케이프하지 않는 원본 매퍼 |
+
+- Feign 등 **클라이언트 쪽 변환**은 Boot 기본 `JsonMapper`를 써서 원본 그대로 주고받습니다. 예전의 `InternalFeignConfiguration`은 필요 없어져 삭제했습니다.
 
 ## 자동 등록되는 빈
 
@@ -32,7 +33,7 @@
 |---|---|---|
 | `NovaSecurityAutoConfiguration` | 서블릿 앱 | `NovaSecurityFilter`, `NovaSecurityConfigurer`, `GatewayIpProvider`, `DiscoveryIpProvider`, `TrustedSourceVerifier`, 401·403 처리기, `NovaFeignInterceptor`, 사용자 파라미터 리졸버, 관리자 인터셉터 |
 | `XssAutoConfiguration` | 항상 (Boot Jackson 설정 이후) | `xssObjectMapper`, `rawObjectMapper` |
-| `XssWebMvcAutoConfiguration` | 서블릿 앱 | MVC JSON 응답에 `xssObjectMapper` 적용 |
+| `XssWebMvcAutoConfiguration` | 서블릿 앱 | 서버 응답용 JSON 컨버터만 `xssObjectMapper`로 교체(`ServerHttpMessageConvertersCustomizer`) |
 
 - 서비스가 같은 타입의 빈을 등록하면 그것을 씁니다.
 

@@ -3,12 +3,12 @@ dependencies {
     implementation project(':library:nova-core')
 
     // 서비스는 MVC·요청 검증·Swagger를 이 모듈을 통해 사용한다
-    api 'org.springframework.boot:spring-boot-starter-web'
+    api 'org.springframework.boot:spring-boot-starter-webmvc'
     api 'org.springframework.boot:spring-boot-starter-validation'
     api libs.springdoc.webmvc.ui
 
     // 비동기 예외 처리(AsyncUncaughtExceptionHandler)·AOP
-    implementation 'org.springframework.boot:spring-boot-starter-aop'
+    implementation 'org.springframework.boot:spring-boot-starter-aspectj' // Boot 4: starter-aop → starter-aspectj
 
     annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
 

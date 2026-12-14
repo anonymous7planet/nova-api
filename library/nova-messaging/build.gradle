@@ -7,8 +7,8 @@ dependencies {
     // 공통 Kafka 설정을 auto-configuration으로 등록 (@AutoConfiguration, @ConditionalOn*)
     implementation 'org.springframework.boot:spring-boot-autoconfigure'
 
-    implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310'
-    implementation 'com.fasterxml.jackson.module:jackson-module-parameter-names'
+    implementation 'org.springframework.boot:spring-boot-kafka'     // Boot 4: Kafka 자동 설정 모듈(순서 지정용)
+    implementation 'org.springframework.boot:spring-boot-jackson'   // Boot 4: Jackson 3 자동 설정 모듈(순서 지정용)
     implementation 'org.slf4j:slf4j-api'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'

@@ -1,6 +1,6 @@
 package com.nova.anonymousplanet.security.configuration;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.nova.anonymousplanet.core.configuration.NovaJacksonAutoConfiguration;
 import com.nova.anonymousplanet.security.filter.NovaSecurityFilter;
 import com.nova.anonymousplanet.security.handler.NovaAccessDeniedHandler;
@@ -14,14 +14,14 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration;
+import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
 import org.springframework.boot.context.annotation.ImportCandidates;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.cloud.client.discovery.DiscoveryClient;
 import org.springframework.http.converter.HttpMessageConverter;
 import org.springframework.http.converter.StringHttpMessageConverter;
-import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -142,13 +142,15 @@ class NovaSecurityAutoConfigurationTest {
                         NovaJacksonAutoConfiguration.class,
                         JacksonAutoConfiguration.class))
                 .run(context -> {
-                    XssWebMvcAutoConfiguration configuration = context.getBean(XssWebMvcAutoConfiguration.class);
-                    MappingJackson2HttpMessageConverter jackson = new MappingJackson2HttpMessageConverter();
-                    List<HttpMessageConverter<?>> converters = new ArrayList<>(List.of(new StringHttpMessageConverter(), jackson));
+                    assertThat(context).hasBean("xssServerHttpMessageConvertersCustomizer");
+                    JsonMapper xss = context.getBean("xssObjectMapper", JsonMapper.class);
+                    List<HttpMessageConverter<?>> converters = new ArrayList<>(List.of(
+                            new StringHttpMessageConverter(), new JacksonJsonHttpMessageConverter(JsonMapper.builder().build())));
 
-                    configuration.extendMessageConverters(converters);
+                    XssWebMvcAutoConfiguration.replaceJsonConverter(converters, xss);
 
-                    assertThat(jackson.getObjectMapper()).isSameAs(context.getBean("xssObjectMapper", ObjectMapper.class));
+                    assertThat(converters.get(0)).isInstanceOf(StringHttpMessageConverter.class);
+                    assertThat(((JacksonJsonHttpMessageConverter) converters.get(1)).getMapper()).isSameAs(xss);
                 });
     }
 

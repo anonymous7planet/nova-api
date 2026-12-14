@@ -1,13 +1,13 @@
 package com.nova.anonymousplanet.security.configuration;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.nova.anonymousplanet.core.configuration.NovaJacksonAutoConfiguration;
 import com.nova.anonymousplanet.security.xss.HtmlCharacterEscapes;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration;
+import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
 import org.springframework.boot.context.annotation.ImportCandidates;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
@@ -37,13 +37,25 @@ class XssAutoConfigurationTest {
                     JacksonAutoConfiguration.class));
 
     @Test
-    @DisplayName("기본 ObjectMapper(Nova 설정)와 XSS용·원본 ObjectMapper가 모두 등록되고, 기본으로 주입되는 것은 Nova 설정이다")
-    void defaultObjectMapperIsKept() {
+    @DisplayName("Boot 기본 JsonMapper와 XSS용·원본 매퍼가 모두 등록되고, 타입으로 주입되는 것은 Boot 기본 매퍼다")
+    void defaultMapperIsKept() {
         runner.run(context -> {
-            assertThat(context).hasBean("objectMapper");
             assertThat(context).hasBean("xssObjectMapper");
             assertThat(context).hasBean("rawObjectMapper");
-            assertThat(context.getBean(ObjectMapper.class)).isSameAs(context.getBean("objectMapper"));
+            JsonMapper injected = context.getBean(JsonMapper.class); // XSS·원본 매퍼는 타입 주입 후보가 아니다
+            assertThat(injected).isNotSameAs(context.getBean("xssObjectMapper"))
+                    .isNotSameAs(context.getBean("rawObjectMapper"));
+        });
+    }
+
+    @Test
+    @DisplayName("XSS·원본 매퍼도 Nova 공통 설정(날짜 형식)을 따른다")
+    void mappersFollowNovaSettings() {
+        runner.run(context -> {
+            JsonMapper raw = context.getBean("rawObjectMapper", JsonMapper.class);
+            assertThat(raw.writeValueAsString(java.time.LocalDateTime.of(2026, 12, 14, 9, 0)))
+                    .isEqualTo("\"2026-12-14 09:00:00\"");
+            assertThat(raw.writeValueAsString("<b>")).isEqualTo("\"<b>\"");
         });
     }
 
@@ -51,8 +63,8 @@ class XssAutoConfigurationTest {
     @DisplayName("xssObjectMapper는 응답 문자열의 HTML 특수문자를 이스케이프한다")
     void xssObjectMapperEscapesHtml() {
         runner.run(context -> {
-            ObjectMapper xss = context.getBean("xssObjectMapper", ObjectMapper.class);
-            assertThat(xss.getFactory().getCharacterEscapes()).isInstanceOf(HtmlCharacterEscapes.class);
+            JsonMapper xss = context.getBean("xssObjectMapper", JsonMapper.class);
+            assertThat(((tools.jackson.core.json.JsonFactory) xss.tokenStreamFactory()).getCharacterEscapes()).isInstanceOf(HtmlCharacterEscapes.class);
             assertThat(xss.writeValueAsString("<script>")).doesNotContain("<script>");
         });
     }

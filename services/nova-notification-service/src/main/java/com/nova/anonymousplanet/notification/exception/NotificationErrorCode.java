@@ -54,7 +54,7 @@ public enum NotificationErrorCode implements ErrorCode {
             DisplayTypeCode.LOG),
 
     // --- [413] 크기 초과 ---
-    ATTACHMENT_TOO_LARGE(HttpStatus.PAYLOAD_TOO_LARGE, "NOTIFICATION-413-01",
+    ATTACHMENT_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "NOTIFICATION-413-01",
             "첨부 파일 크기가 허용 범위를 초과했습니다.",
             "첨부 파일 크기 제한 초과 fileName={}",
             DisplayTypeCode.LOG),

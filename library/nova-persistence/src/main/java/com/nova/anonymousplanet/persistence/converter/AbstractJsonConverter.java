@@ -1,9 +1,7 @@
 package com.nova.anonymousplanet.persistence.converter;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.nova.anonymousplanet.core.util.JsonUtils;
 import jakarta.persistence.AttributeConverter;
 import lombok.extern.slf4j.Slf4j;
@@ -37,7 +35,7 @@ public abstract class AbstractJsonConverter<T> implements AttributeConverter<T, 
         }
         try {
             return getObjectMapper().writeValueAsString(attribute);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.error("JSON Serialization Error: Object to String failed. Target: {}", attribute.getClass().getSimpleName(), e);
             throw new IllegalArgumentException("객체를 JSON 문자열로 변환하는데 실패했습니다.");
         }

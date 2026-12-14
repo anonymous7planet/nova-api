@@ -4,7 +4,7 @@
 dependencies {
     implementation project(':library:nova-core')
 
-    implementation 'org.springframework.cloud:spring-cloud-starter-gateway'
+    implementation 'org.springframework.cloud:spring-cloud-starter-gateway-server-webflux' // Cloud 2025.1+: starter 이름 변경
     implementation 'org.springframework.boot:spring-boot-starter-security'
     implementation 'org.springframework.boot:spring-boot-starter-data-redis-reactive'
 
@@ -19,7 +19,7 @@ dependencies {
 
     // 로그: JSON 형식(logstash), logback <if> 조건식(janino)
     implementation libs.logstash.logback.encoder
-    implementation 'org.codehaus.janino:janino'
+    implementation libs.janino
 
     // 각 서비스 Swagger 통합 제공
     implementation libs.springdoc.webflux.ui

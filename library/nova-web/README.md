@@ -1,7 +1,7 @@
 # nova-web
 
 서블릿(MVC) 서비스의 **공통 웹 설정** 라이브러리입니다. 예외 응답 형식, 언어(i18n), 비동기 실행, 서비스 Swagger를 맞춰 줍니다.
-`spring-boot-starter-web`, `validation`, `springdoc`을 함께 가져옵니다(`api`).
+`spring-boot-starter-webmvc`, `validation`, `springdoc`을 함께 가져옵니다(`api`).
 
 ## 제공하는 것
 

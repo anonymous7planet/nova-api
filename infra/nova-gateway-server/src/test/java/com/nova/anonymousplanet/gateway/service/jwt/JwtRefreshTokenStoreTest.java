@@ -8,8 +8,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.HashOperations;
 import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
+import org.springframework.data.redis.serializer.GenericJacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.RedisSerializer;
+import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
+
+import java.nio.charset.StandardCharsets;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -116,8 +119,15 @@ class JwtRefreshTokenStoreTest {
     @DisplayName("auth 직렬화(JSON)로 저장한 값을 gateway Redis 설정으로 읽으면 같은 Map이 된다")
     @SuppressWarnings("unchecked")
     void gatewaySerializerReadsAuthSerializedValue() {
-        // auth RedisConfiguration의 Hash Value 직렬화 방식
-        byte[] storedByAuth = new GenericJackson2JsonRedisSerializer().serialize(authSessionData());
+        // auth RedisConfiguration의 Hash Value 직렬화 방식 (auth 설정과 같게 유지)
+        byte[] storedByAuth = GenericJacksonJsonRedisSerializer.builder()
+                .enableDefaultTyping(BasicPolymorphicTypeValidator.builder()
+                        .allowIfSubType("java.util.")
+                        .allowIfSubType("java.lang.")
+                        .allowIfSubType("com.nova.anonymousplanet.")
+                        .build())
+                .build()
+                .serialize(authSessionData());
 
         RedisTemplate<String, Object> gatewayTemplate =
                 new RedisConfiguration().redisTemplate(mock(LettuceConnectionFactory.class));
@@ -129,5 +139,19 @@ class JwtRefreshTokenStoreTest {
         assertEquals(authSessionData(), readByGateway);
         // Hash Key(deviceId)도 auth처럼 순수 문자열로 직렬화되어야 같은 Field를 찾는다
         assertEquals(DEVICE_ID, new String(hashKeySerializer.serialize(DEVICE_ID)));
+    }
+
+    @Test
+    @DisplayName("업그레이드 전(Jackson 2) 형식으로 저장된 세션도 그대로 읽는다 → 배포 후 재로그인 불필요")
+    @SuppressWarnings("unchecked")
+    void readsSessionStoredBeforeUpgrade() {
+        // Spring Boot 3 시절 GenericJackson2JsonRedisSerializer 가 저장하던 형식
+        byte[] legacy = ("{\"@class\":\"java.util.HashMap\",\"userId\":\"42\",\"refreshToken\":\"refresh-token\","
+                + "\"deviceId\":\"" + DEVICE_ID + "\",\"role\":\"USER\",\"userStatus\":\"ACTIVE\"}").getBytes(StandardCharsets.UTF_8);
+
+        RedisSerializer<Object> hashValueSerializer = (RedisSerializer<Object>) new RedisConfiguration()
+                .redisTemplate(mock(LettuceConnectionFactory.class)).getHashValueSerializer();
+
+        assertEquals(authSessionData(), hashValueSerializer.deserialize(legacy));
     }
 }

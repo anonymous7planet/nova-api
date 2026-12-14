@@ -7,4 +7,6 @@ dependencies {
     annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.springframework.boot:spring-boot-jackson'          // Boot 4: Jackson·메시지 컨버터 자동 설정은 별도 모듈
+    testImplementation 'org.springframework.boot:spring-boot-http-converter'
 }

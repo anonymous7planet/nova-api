@@ -82,7 +82,7 @@ class NovaFeignAutoConfigurationTest {
     void errorDecoder() {
         runner.run(context -> assertThat(context.getBean(ErrorDecoder.class)).isInstanceOf(NovaErrorDecoder.class));
 
-        ErrorDecoder custom = new ErrorDecoder.Default();
+        ErrorDecoder custom = new feign.codec.DefaultErrorDecoder();
         runner.withBean("customErrorDecoder", ErrorDecoder.class, () -> custom)
                 .run(context -> {
                     assertThat(context.getBeansOfType(ErrorDecoder.class)).hasSize(1);
