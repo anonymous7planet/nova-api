@@ -1,6 +1,9 @@
 package com.nova.anonymousplanet.gateway.configuration.security;
 
+import com.nova.anonymousplanet.core.constant.SecurityConstants;
 import com.nova.anonymousplanet.gateway.configuration.properties.NovaGatewaySecurityProperties;
+import com.nova.anonymousplanet.gateway.constant.GatewayErrorCode;
+import com.nova.anonymousplanet.gateway.util.NovaGatewayResponseUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
@@ -11,6 +14,7 @@ import org.springframework.security.config.web.server.ServerHttpSecurity;
 import org.springframework.security.web.server.SecurityWebFilterChain;
 import org.springframework.security.web.server.authentication.AuthenticationWebFilter;
 import org.springframework.security.web.server.util.matcher.NegatedServerWebExchangeMatcher;
+import org.springframework.security.web.server.util.matcher.OrServerWebExchangeMatcher;
 import org.springframework.security.web.server.util.matcher.ServerWebExchangeMatcher;
 import org.springframework.security.web.server.util.matcher.ServerWebExchangeMatchers;
 
@@ -25,6 +29,7 @@ import org.springframework.security.web.server.util.matcher.ServerWebExchangeMat
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-03-10      Jinhong Min      최초 생성
+ * 2026-12-14      Jinhong Min      관리 경로(/nova/management/**)를 ADMIN 전용으로 제한, 권한 부족 시 403 응답
  * ==============================================
  */
 
@@ -50,10 +55,17 @@ public class SecurityConfiguration {
                 // 2. 예외 처리 종착역 설정
                 .exceptionHandling(exception -> exception
                         .authenticationEntryPoint(gatewayAuthenticationEntryPoint)
+                        // 로그인은 했지만 권한이 부족할 때(예: 일반 회원이 관리 경로 호출) → 403
+                        .accessDeniedHandler((exchange, denied) ->
+                                NovaGatewayResponseUtils.sendError(exchange, GatewayErrorCode.INSUFFICIENT_ROLE, null))
                 )
 
                 // 3. 경로별 권한 설정
+                // 순서가 중요하다: 먼저 맞는 규칙이 적용된다
                 .authorizeExchange(exchange -> exchange
+                        .pathMatchers(SecurityConstants.MONITORING_PATHS.toArray(String[]::new)).permitAll() // 헬스체크
+                        // 관리 경로(busrefresh·metrics 등)는 ADMIN 만. YAML 공개 경로(free-paths)에 넣어도 열리지 않도록 화이트리스트보다 먼저 둔다
+                        .pathMatchers(SecurityConstants.MANAGEMENT_PATH_PATTERN).hasRole("ADMIN")
                         .pathMatchers(novaGatewaySecurityProperties.getFinalFreePaths().toArray(String[]::new)).permitAll() // 화이트리스트 허용
                         .anyExchange().authenticated()        // 그 외 모든 요청은 인증 필요
                 )
@@ -84,7 +96,10 @@ public class SecurityConfiguration {
 
         // 2. [강력 추천] 화이트리스트가 '아닌(Negated)' 경우만 인증 필터 작동
         // 이 방식은 내부적인 matches() 호출과 결과 반전을 Spring이 알아서 처리합니다.
-        filter.setRequiresAuthenticationMatcher(new NegatedServerWebExchangeMatcher(freePathsMatcher));
+        // 3. 관리 경로는 공개 경로에 들어 있어도(YAML free-paths) 항상 토큰을 확인한다 → ADMIN 판단에 필요
+        ServerWebExchangeMatcher managementMatcher = ServerWebExchangeMatchers.pathMatchers(SecurityConstants.MANAGEMENT_PATH_PATTERN);
+        filter.setRequiresAuthenticationMatcher(
+                new OrServerWebExchangeMatcher(managementMatcher, new NegatedServerWebExchangeMatcher(freePathsMatcher)));
 
         return filter;
     }

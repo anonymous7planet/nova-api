@@ -138,6 +138,7 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
    - ADMIN·MANAGER가 아니면 403입니다.
 
 - 인증 없이 열리는 경로는 `SecurityConstants`(`AUTH_API_PATS`, `MONITORING_PATHS` 등)에 있습니다.
+- 관리 경로(`/nova/management/**`): 헬스체크만 공개입니다. 게이트웨이 자신의 관리 경로는 ADMIN만 호출할 수 있고, 게이트웨이를 거쳐 서비스의 관리 경로로 가는 요청은 `ServiceManagementBlockFilter`가 막습니다. 새 라우트를 추가하면 경로를 바꾼 뒤 이 필터를 붙입니다.
 - 게이트웨이 시크릿은 게이트웨이와 설정 저장소 `application.yml`에서 반드시 일치해야 합니다.
 - 시크릿 설정(`nova.security.x-gateway-secret`, `nova.security.client-header-value`)에는 **기본값을 두지 않습니다.** 없으면 `SecretUtils.require`로 시작 단계에서 실패시키고, 비교는 `SecretUtils.matches`(고정 시간 비교)로 합니다.
 
