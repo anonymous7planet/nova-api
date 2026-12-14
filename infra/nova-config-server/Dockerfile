@@ -1,5 +1,5 @@
 # 1단계: 빌드된 jar 파일을 실행할 Runtime 이미지 준비
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:25-jre-alpine
 
 # 작업 디렉토리 설정
 WORKDIR /app

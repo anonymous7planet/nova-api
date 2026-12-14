@@ -36,7 +36,8 @@ Claude Code가 이 저장소에서 작업할 때 따르는 안내서입니다. �
 ## 2. 프로젝트 개요
 
 - **Anonymous Planet**(친구 찾기 / 맞선 매칭 서비스)의 백엔드입니다. 기획·화면 명세는 `docs/`에 있습니다.
-- Spring Cloud MSA: Java 21, Spring Boot 4.2.0, Spring Cloud 2026.0.0, Gradle 8.14(Groovy DSL) 멀티 프로젝트.
+- Spring Cloud MSA: Java 25, Spring Boot 4.2.0, Spring Cloud 2026.0.0, Gradle 9.9(Groovy DSL) 멀티 프로젝트.
+  - JDK 25가 PC에 없어도 Gradle이 자동으로 내려받습니다(`settings.gradle`의 foojay toolchain 플러그인). IntelliJ에서는 Project SDK를 25로 맞춥니다.
   - JSON은 **Jackson 3**(`tools.jackson.*`)입니다. 매퍼 타입은 `JsonMapper`, 공통 설정은 `JsonMapperBuilderCustomizer`로 넣습니다. 어노테이션(`com.fasterxml.jackson.annotation.*`)만 패키지가 그대로입니다.
   - Boot 4는 자동 설정이 기술별 모듈로 나뉘었습니다(예: `spring-boot-jackson`, `spring-boot-kafka`). 라이브러리에서 그 자동 설정 클래스를 참조하면 해당 모듈을 의존성에 추가합니다.
 - 사람용 안내는 루트 `README.md`(전체 구성·실행·새 서비스 추가), `library/*/README.md`(라이브러리별 빈·설정), `docker/local/README.md`(로컬 환경)에 있습니다.
@@ -99,7 +100,7 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
 | `library/` | 공유 jar(Boot 플러그인 없음): `nova-core`(상수·예외·`NovaRequest`·`LogContextCode`·i18n), `nova-web`, `nova-security`, `nova-persistence`(JPA + QueryDSL, MySQL), `nova-messaging`(Kafka), `nova-logging`(MDC·logback), `nova-client`(Feign 기본 설정·오류 디코더) |
 
 - 루트 `build.gradle`이 모듈 종류별 공통 설정을 한 번만 적용합니다.
-  - 모든 모듈: Java 21, BOM, Lombok, JUnit
+  - 모든 모듈: Java 25(toolchain), BOM, Lombok, JUnit
   - `library/*`: `java-library`. 공개 타입에 쓰이는 의존성만 `api`, 나머지는 `implementation`으로 둡니다.
   - `infra/*`, `services/*`: Boot 플러그인, actuator
   - `services/*`: 7개 공통 라이브러리, Config·Eureka·Bus 클라이언트, Redis. 각 서비스 `build.gradle`에는 그 서비스에만 필요한 의존성만 둡니다.

@@ -1,4 +1,4 @@
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:25-jre-alpine
 WORKDIR /app
 # 빌드 시점에 생성된 jar 위치 지정
 ARG JAR_FILE=services/nova-auth-service/build/libs/*.jar

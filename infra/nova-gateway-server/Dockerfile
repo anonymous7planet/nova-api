@@ -1,4 +1,4 @@
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:25-jre-alpine
 WORKDIR /app
 ARG JAR_FILE=infra/nova-gateway-server/build/libs/*.jar
 COPY ${JAR_FILE} app.jar

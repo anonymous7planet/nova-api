@@ -5,7 +5,7 @@
 
 | 항목 | 버전 / 도구 |
 |---|---|
-| 언어 | Java 21 |
+| 언어 | Java 25 (Gradle 9.9, JDK는 toolchain으로 자동 설치) |
 | 프레임워크 | Spring Boot 4.2.0, Spring Cloud 2026.0.0 (JSON: Jackson 3) |
 | 빌드 | Gradle (Groovy DSL) 멀티 프로젝트, 버전 카탈로그(`gradle/libs.versions.toml`) |
 | 인프라 | Config Server, Eureka, Spring Cloud Gateway(WebFlux), Spring Cloud Bus |
