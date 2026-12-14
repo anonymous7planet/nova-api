@@ -71,9 +71,9 @@ error.AUTH-404-01=The member does not exist.
 
 | 키 | 기본값 | 설명 |
 |---|---|---|
-| `nova.swagger.enabled` | `false` | 서비스 Swagger 사용 여부 (local·dev에서만 동작) |
+| `nova.swagger.enabled` | `false` | 서비스 Swagger 사용 여부 (local·dev에서만 동작. prod·staging은 `SwaggerGuardEnvironmentPostProcessor`가 항상 끔) |
 | `nova.swagger.header-name` | `X-Nova-Swagger-Key` | Swagger 문서 요청에 필요한 키 헤더 이름 |
-| `nova.swagger.header-value` | - | 키 값 (설정 저장소에서 관리) |
+| `nova.swagger.header-value` | 없음 (필수) | 키 값 (설정 저장소에서 관리). Swagger를 켜고 값이 없으면 시작 실패 |
 
 ## 사용 예
 

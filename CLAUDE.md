@@ -160,6 +160,9 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
 - 기기 정보는 HTTP 헤더로만 받습니다(`X-Device-Id`, `X-Device-Type`, `X-App-Version`). 로그인은 `X-Device-Id`가 필수입니다.
 - `X-Nova-Secret`(`CustomHeaderFilter`)은 앱 구분용 이름표입니다. 앱에 들어가는 값이라 보안 장치로 쓰지 않습니다.
 - Swagger는 게이트웨이에서 통합 제공합니다(`SwaggerServiceResolver`, `SwaggerConfigController`).
+  - local·dev에서 `nova.swagger.enabled=true`일 때만 켜집니다. prod·staging은 `SwaggerGuardEnvironmentPostProcessor`(nova-core)가 설정과 관계없이 springdoc·Swagger 라우트를 끕니다.
+  - Swagger 키(`nova.swagger.header-value`)는 기본값이 없습니다. 켜 놓고 없으면 시작 실패입니다.
+  - 게이트웨이의 Swagger 문서 라우트(`*-api-docs`)는 `/nova-xxx-service/v3/api-docs`만 받고, `X-Nova-Secret` 검사를 건너뜁니다.
 
 ## 8. 코드 컨벤션 (`nova-naming-convention.md`)
 

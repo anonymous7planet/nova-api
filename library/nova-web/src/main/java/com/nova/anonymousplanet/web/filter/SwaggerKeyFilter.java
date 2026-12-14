@@ -4,6 +4,7 @@ import com.nova.anonymousplanet.core.constant.SecurityConstants;
 import com.nova.anonymousplanet.core.constant.error.CommonErrorCode;
 import com.nova.anonymousplanet.core.util.NovaResponseUtils;
 import com.nova.anonymousplanet.core.util.PathUtils;
+import com.nova.anonymousplanet.core.util.SecretUtils;
 import com.nova.anonymousplanet.web.configuration.properties.SwaggerProperties;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -27,6 +28,7 @@ import java.util.Arrays;
  * ----------------------------------------------
  * 2026-03-04      Jinhong Min      최초 생성
  * 2026-12-10      Jinhong Min      @Component 제거 (NovaSwaggerAutoConfiguration에서 등록)
+ * 2026-12-14      Jinhong Min      키를 고정 시간 비교
  * ==============================================
  */
 @RequiredArgsConstructor
@@ -49,7 +51,7 @@ public class SwaggerKeyFilter extends OncePerRequestFilter {
         // 2. 보안 검증이 필요한 대상인지 확인 (API 명세 요청 등)
         if (isValidationTarget(request, path)) {
             String requestKey = request.getHeader(properties.headerName());
-            if (requestKey == null || !requestKey.equals(properties.headerValue())) {
+            if (!SecretUtils.matches(properties.headerValue(), requestKey)) {
                 NovaResponseUtils.sendError(response, CommonErrorCode.AUTH_FORBIDDEN, "swagger에 접근 권한이 없습니다.");
                 return;
             }

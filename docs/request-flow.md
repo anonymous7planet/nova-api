@@ -234,7 +234,7 @@ sequenceDiagram
 | 요청 경로 | 검사 | 직접 호출 결과 |
 |---|---|---|
 | 헬스체크 `/nova/management/health` | 없음 | 누구나 호출 가능 (헬스체크용) |
-| Swagger | local·dev에서만 Swagger 키 | 키가 있으면 호출 가능 (개선 예정) |
+| Swagger | local·dev에서만 Swagger 키 (운영은 항상 꺼짐) | 키가 있으면 문서만 볼 수 있음 |
 | 공개 경로(로그인·회원가입·토큰 재발급·로그아웃, `/v1/*/public/**`) | ① `X-Gateway-Secret` ② 요청 출처 | 시크릿을 알고, 허용된 출처에서 보내면 통과 |
 | 나머지 관리 엔드포인트 `/nova/management/**` (busrefresh, metrics, prometheus 등) | ① ② 같음 | 같음 |
 | 그 밖의 모든 API | ① ② 같음 | 같음 |

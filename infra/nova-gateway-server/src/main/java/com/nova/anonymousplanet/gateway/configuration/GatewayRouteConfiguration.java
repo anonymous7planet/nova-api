@@ -22,6 +22,9 @@ import org.springframework.context.annotation.Configuration;
  * GatewayRouteConfig
  * - Java-based routing configuration
  * - Each route applies logging and authentication filters
+ * - Swagger 문서 라우트(/nova-xxx-service/v3/api-docs)는 Swagger 를 켜도 되는 환경(local·dev + nova.swagger.enabled)에서만 만든다.
+ *   운영(prod·staging)에서는 SwaggerGuardEnvironmentPostProcessor 가 nova.swagger.enabled 를 false 로 고정한다.
+ * - 2026-12-14 Swagger 라우트를 Swagger 허용 환경에서만 등록, 경로를 API 문서(/v3/api-docs)로 좁힘
  */
 @Configuration
 @EnableConfigurationProperties({NovaGatewaySecurityProperties.class, NovaGatewayNetworkProperties.class})
@@ -33,6 +36,13 @@ public class GatewayRouteConfiguration {
 
     @Value("${nova.security.x-gateway-secret:}")
     private String gatewaySecret;
+
+    /** Swagger 문서 라우트 id 끝말 (CustomHeaderFilter 가 이 라우트는 X-Nova-Secret 검사를 건너뛴다) */
+    public static final String SWAGGER_ROUTE_SUFFIX = "-api-docs";
+
+    /** Swagger 허용 여부 (운영에서는 SwaggerGuardEnvironmentPostProcessor 가 항상 false 로 만든다) */
+    @Value("${nova.swagger.enabled:false}")
+    private boolean swaggerEnabled;
 
     @Value("${nova.swagger.header-name:X-Nova-Swagger-Key}")
     private String headerName;
@@ -50,14 +60,18 @@ public class GatewayRouteConfiguration {
         // 게이트웨이 시크릿이 비어 있으면 하위 서비스에 빈 값이 전달되므로 시작 단계에서 막는다
         SecretUtils.require(gatewaySecret, "nova.security.x-gateway-secret");
 
-        return builder.routes()
+        RouteLocatorBuilder.Builder routes = builder.routes()
                 .route("system-service", this::createSystemServiceRoute)
                 .route("notification-service", this::createNotificationServiceRoute)
-                .route("auth-service", this::createAuthServiceRoute)
-                .route("system-api-docs", this::createSystemServiceSwaggerRoute)
-                .route("notification-api-docs", this::createNotificationServiceSwaggerRoute)
-                .route("auth-api-docs", this::createAuthServiceSwaggerRoute)
-                .build();
+                .route("auth-service", this::createAuthServiceRoute);
+        if (swaggerEnabled) {
+            // Swagger 를 켰으면 서비스로 넘길 Swagger 키가 반드시 있어야 한다
+            SecretUtils.require(headerValue, "nova.swagger.header-value");
+            routes.route("system-api-docs", this::createSystemServiceSwaggerRoute)
+                    .route("notification-api-docs", this::createNotificationServiceSwaggerRoute)
+                    .route("auth-api-docs", this::createAuthServiceSwaggerRoute);
+        }
+        return routes.build();
     }
 
 
@@ -112,9 +126,17 @@ public class GatewayRouteConfiguration {
                 .addRequestHeader(LogContextCode.SERVICE_NAME.getHeaderKey(), serviceName);
     }
 
+    /**
+     * Swagger 문서 라우트가 받는 경로: 해당 서비스의 API 문서(JSON)만. 예전처럼 /nova-xxx-service/** 로 열면
+     * 일반 API 까지 Swagger 키를 붙여 그대로 넘기는 우회 통로가 된다.
+     */
+    static String[] apiDocsPaths(String serviceId) {
+        return new String[]{"/" + serviceId + "/v3/api-docs", "/" + serviceId + "/v3/api-docs/**"};
+    }
+
     private Buildable<Route> createSystemServiceSwaggerRoute(PredicateSpec r) {
         return r
-                .path("/nova-system-service/**")
+                .path(apiDocsPaths("nova-system-service"))
                 .filters(f -> f
                         .rewritePath("/nova-system-service/(?<segment>.*)", "/${segment}")
                         .filter(SERVICE_MANAGEMENT_BLOCK)
@@ -126,7 +148,7 @@ public class GatewayRouteConfiguration {
 
     private Buildable<Route> createNotificationServiceSwaggerRoute(PredicateSpec r) {
         return r
-                .path("/nova-notification-service/**")
+                .path(apiDocsPaths("nova-notification-service"))
                 .filters(f -> f
                         .rewritePath("/nova-notification-service/(?<segment>.*)", "/${segment}")
                         .filter(SERVICE_MANAGEMENT_BLOCK)
@@ -138,7 +160,7 @@ public class GatewayRouteConfiguration {
 
     private Buildable<Route> createAuthServiceSwaggerRoute(PredicateSpec r) {
         return r
-                .path("/nova-auth-service/**")
+                .path(apiDocsPaths("nova-auth-service"))
                 .filters(f -> f
                         .rewritePath("/nova-auth-service/(?<segment>.*)", "/${segment}")
                         .filter(SERVICE_MANAGEMENT_BLOCK)
