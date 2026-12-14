@@ -12,6 +12,7 @@ package com.nova.anonymousplanet.auth.controller.v1;
   ----------------------------------------------
   2025-10-28      Jinhong Min      최초 생성
   2026-12-09      Jinhong Min      로그아웃 API 추가 (현재 기기 / 전체 기기)
+  2026-12-14      Jinhong Min      로그인 기기 ID를 X-Device-Id 헤더로 받음
   ==============================================
  */
 
@@ -24,10 +25,13 @@ import com.nova.anonymousplanet.core.model.response.NovaResponse;
 import com.nova.anonymousplanet.security.context.UserContext;
 import com.nova.anonymousplanet.security.context.UserInfo;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -50,12 +54,13 @@ public class UserAuthController {
 
     /**
      * 로그인
-     * @param request
-     * @return
+     * - 기기 ID는 X-Device-Id 헤더로 받는다 (없으면 400). 로그인 세션을 기기별로 구분하는 값이다.
      */
     @PostMapping("/login")
-    public ResponseEntity<NovaResponse<UserAuthDto.LoginResponse>> login(@RequestBody @Valid NovaRequest<UserAuthDto.LoginRequest> request) {
-        UserAuthDto.LoginResponse response = userAuthService.login(request.body());
+    public ResponseEntity<NovaResponse<UserAuthDto.LoginResponse>> login(
+            @RequestHeader("X-Device-Id") @NotBlank @Size(max = 128) String deviceId,
+            @RequestBody @Valid NovaRequest<UserAuthDto.LoginRequest> request) {
+        UserAuthDto.LoginResponse response = userAuthService.login(request.body(), deviceId.trim());
         return ResponseEntity.ok(NovaResponse.success(response));
     }
 

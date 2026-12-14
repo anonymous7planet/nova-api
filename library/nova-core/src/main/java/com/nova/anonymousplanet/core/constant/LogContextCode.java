@@ -14,6 +14,7 @@ import lombok.RequiredArgsConstructor;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-01-22      Jinhong Min      최초 생성
+ * 2026-12-14      Jinhong Min      X-Device-Id 추가 (기기 정보는 헤더로 통일)
  * ==============================================
  */
 
@@ -31,6 +32,7 @@ public enum LogContextCode {
     CLIENT_IP("X-Client-IP", "clientIp", true),
     USER_AGENT("User-Agent", "userAgent", false),
 
+    DEVICE_ID("X-Device-Id", "deviceId", true),     // 기기 고유 ID. 로그인 세션을 기기별로 구분한다
     DEVICE_TYPE("X-Device-Type", "deviceType", true),
     OS_TYPE("X-Os-Type", "osType", false),
     OS_VERSION("X-Os-Version", "osVersion", false),
@@ -43,7 +45,7 @@ public enum LogContextCode {
 
     REQUEST_PATH("X-Request-Path", "path", true),
 
-    NOVA_SECRET("X-Nova-Secret", null, false),
+    NOVA_SECRET("X-Nova-Secret", null, false),     // 앱 구분용 이름표 (앱 안에 들어가는 값이라 비밀이 아님, 보안 장치로 쓰지 않는다)
     ;
 
     private final String headerKey;

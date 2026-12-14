@@ -112,7 +112,7 @@ sequenceDiagram
     participant DB as MySQL
     participant R as Redis
 
-    FE->>GW: POST /api/auth/v1/login<br/>X-Nova-Secret, Accept-Language: en-US<br/>body: email, password, deviceId
+    FE->>GW: POST /api/auth/v1/login<br/>X-Nova-Secret, X-Device-Id, Accept-Language: en-US<br/>body: email, password
     Note over GW: 1 헤더 제거 (X-User-* 등)<br/>2 X-Trace-Id 생성
     Note over GW: 3 공개 경로라 토큰 검사 건너뜀
     Note over GW: 5 경로 자르기 /v1/login<br/>X-Gateway-Secret, X-Service-Name 추가
@@ -147,7 +147,7 @@ sequenceDiagram
     alt X-Nova-Secret 없음 또는 틀림
         Note over GW: 6 CustomHeaderFilter
         GW-->>FE: 403 COMMON-403 (게이트웨이가 바로 응답)
-    else 요청 형식 오류 (이메일 형식, deviceId 없음 등)
+    else 요청 형식 오류 (이메일 형식, X-Device-Id 없음 등)
         GW->>AUTH: POST /v1/login
         Note over AUTH: @Valid 검사 실패
         AUTH-->>GW: 400 입력값 오류 + 필드별 사유 (요청 언어)
@@ -208,7 +208,8 @@ sequenceDiagram
 
 | 헤더 | ① 프론트가 보냄 | ② 게이트웨이 → 서비스 | 누가 넣나 | 서비스에서 쓰는 곳 |
 |---|---|---|---|---|
-| `X-Nova-Secret` | ✅ 필수 | 그대로 전달 | 프론트 | 쓰지 않음 |
+| `X-Nova-Secret` | ✅ 필수 | 그대로 전달 | 프론트 | 쓰지 않음 (앱 구분용, 보안 장치 아님) |
+| `X-Device-Id` | 로그인 필수 | 그대로 전달 | 프론트 | auth: 로그인 세션 기기 구분, 로그 |
 | `Authorization` | ✅ 로그인 후 | 그대로 전달 | 프론트 | 쓰지 않음 (게이트웨이가 이미 검증) |
 | `Accept-Language` | 선택 | ko·en·ja·zh 중 하나로 **덮어씀** | 게이트웨이 | 응답 언어 |
 | `X-Trace-Id` | 선택 | 없으면 **새로 생성** | 게이트웨이 | 로그 추적, 응답에 포함 |

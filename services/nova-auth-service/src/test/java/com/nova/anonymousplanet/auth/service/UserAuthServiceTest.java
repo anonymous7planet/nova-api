@@ -71,7 +71,7 @@ class UserAuthServiceTest {
     }
 
     private static UserAuthDto.LoginRequest request() {
-        return new UserAuthDto.LoginRequest(EMAIL, PASSWORD, DEVICE_ID);
+        return new UserAuthDto.LoginRequest(EMAIL, PASSWORD, null);
     }
 
     private static TokenDto.IssueResponse token() {
@@ -94,7 +94,7 @@ class UserAuthServiceTest {
         when(tokenService.Issue(new TokenDto.IssueRequest(10L, "user-uuid", DEVICE_ID, UserRoleCode.USER, UserStatusCode.NORMAL)))
                 .thenReturn(token);
 
-        UserAuthDto.LoginResponse response = userAuthService.login(request());
+        UserAuthDto.LoginResponse response = userAuthService.login(request(), DEVICE_ID);
 
         assertEquals(EMAIL, response.email());
         assertEquals("홍길동", response.name());
@@ -110,7 +110,7 @@ class UserAuthServiceTest {
         when(passwordEncoder.matches(PASSWORD, "encoded")).thenReturn(true);
         when(tokenService.Issue(any())).thenReturn(token());
 
-        UserAuthDto.LoginResponse response = userAuthService.login(request());
+        UserAuthDto.LoginResponse response = userAuthService.login(request(), DEVICE_ID);
 
         assertNull(response.name());
         assertNull(response.gender());
@@ -122,7 +122,7 @@ class UserAuthServiceTest {
     void userNotFound() {
         when(userRepository.findByEmailHash(EMAIL_HASH)).thenReturn(Optional.empty());
 
-        LoginFailedException e = assertThrows(LoginFailedException.class, () -> userAuthService.login(request()));
+        LoginFailedException e = assertThrows(LoginFailedException.class, () -> userAuthService.login(request(), DEVICE_ID));
 
         assertEquals(AuthErrorCode.LOGIN_FAILED, e.getErrorCode());
         verify(tokenService, never()).Issue(any());
@@ -135,7 +135,7 @@ class UserAuthServiceTest {
         when(passwordEncoder.matches(PASSWORD, "encoded")).thenReturn(true);
         when(tokenService.Issue(any())).thenThrow(new IllegalStateException("redis down"));
 
-        assertThrows(IllegalStateException.class, () -> userAuthService.login(request()));
+        assertThrows(IllegalStateException.class, () -> userAuthService.login(request(), DEVICE_ID));
         verify(user, never()).updateLastLogin();
     }
 
@@ -145,7 +145,7 @@ class UserAuthServiceTest {
         when(userRepository.findByEmailHash(EMAIL_HASH)).thenReturn(Optional.of(user));
         when(passwordEncoder.matches(PASSWORD, "encoded")).thenReturn(false);
 
-        assertThrows(LoginFailedException.class, () -> userAuthService.login(request()));
+        assertThrows(LoginFailedException.class, () -> userAuthService.login(request(), DEVICE_ID));
         verify(tokenService, never()).Issue(any());
         verify(user, never()).updateLastLogin();
     }
@@ -157,7 +157,7 @@ class UserAuthServiceTest {
         when(userRepository.findByEmailHash(EMAIL_HASH)).thenReturn(Optional.of(user));
         when(passwordEncoder.matches(PASSWORD, "encoded")).thenReturn(true);
 
-        assertThrows(LoginFailedException.class, () -> userAuthService.login(request()));
+        assertThrows(LoginFailedException.class, () -> userAuthService.login(request(), DEVICE_ID));
         verify(tokenService, never()).Issue(any());
         verify(user, never()).updateLastLogin();
     }

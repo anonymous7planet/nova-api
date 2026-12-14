@@ -204,7 +204,7 @@ public record UserAuthDto() {
      * Login
      * @param email 아이디
      * @param password 비밀번호
-     * @param deviceId 기계아이디(프론트에서 생성)
+     * @param deviceId 기계아이디 (선택, 예전 형식 호환용. 서버는 읽지 않고 X-Device-Id 헤더 값을 쓴다)
      */
     public record LoginRequest(
         @Email(message = "이메일 형식이 올바르지 않습니다.")
@@ -214,8 +214,7 @@ public record UserAuthDto() {
         @NotBlank(message = "비밀번호는 필수입니다.")
         String password,
 
-        @NotBlank(message = "deviceId는 필수입니다.")
-        String deviceId
+        String deviceId   // 지금은 쓰지 않음: 기기 ID는 X-Device-Id 헤더로 받는다 (UserAuthController)
     ) {
     }
 

@@ -74,11 +74,12 @@ class NovaFeignInterceptorTest {
     }
 
     @Test
-    @DisplayName("MDC의 trace id·클라이언트 IP·기기 종류를 넘겨 받는 쪽 로그가 같은 요청으로 이어진다")
+    @DisplayName("MDC의 trace id·클라이언트 IP·기기 ID·기기 종류를 넘겨 받는 쪽 로그가 같은 요청으로 이어진다")
     void propagatesTraceContext() {
         MDC.put(LogContextCode.TRACE_ID.getMdcKey(), "trace-abc");
         MDC.put(LogContextCode.SPAN_ID.getMdcKey(), "span-1");
         MDC.put(LogContextCode.CLIENT_IP.getMdcKey(), "203.0.113.5");
+        MDC.put(LogContextCode.DEVICE_ID.getMdcKey(), "device-1");
         MDC.put(LogContextCode.DEVICE_TYPE.getMdcKey(), "IOS");
 
         RequestTemplate template = apply();
@@ -86,6 +87,7 @@ class NovaFeignInterceptorTest {
         assertHeader(template, LogContextCode.TRACE_ID, "trace-abc");
         assertHeader(template, LogContextCode.CLIENT_IP, "203.0.113.5");
         assertThat(template.headers().get("X-Forwarded-For")).containsExactly("203.0.113.5");
+        assertHeader(template, LogContextCode.DEVICE_ID, "device-1");
         assertHeader(template, LogContextCode.DEVICE_TYPE, "IOS");
         // span id는 서비스마다 새로 만들기 때문에 넘기지 않는다
         assertThat(template.headers()).doesNotContainKey(LogContextCode.SPAN_ID.getHeaderKey());
