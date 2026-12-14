@@ -7,6 +7,7 @@ import com.nova.anonymousplanet.security.configuration.properties.NovaServiceSec
 import com.nova.anonymousplanet.security.context.UserContext;
 import com.nova.anonymousplanet.security.context.UserInfo;
 import com.nova.anonymousplanet.security.handler.NovaAccessDeniedHandler;
+import com.nova.anonymousplanet.security.matcher.ManagementPortRequestMatcher;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -40,7 +41,7 @@ class NovaSecurityFilterTest {
     private static final String SECRET = "test-secret";
 
     private final NovaSecurityFilter filter = new NovaSecurityFilter(
-            SECRET, new NovaAccessDeniedHandler(), new NovaServiceSecurityProperties(SECRET, List.of()));
+            SECRET, new NovaAccessDeniedHandler(), new NovaServiceSecurityProperties(SECRET, List.of()), new ManagementPortRequestMatcher());
 
     @ParameterizedTest(name = "\"{0}\" → {1}")
     @CsvSource({"ROLE_ADMIN, ADMIN", "role_manager, MANAGER", "SYSTEM, SYSTEM", "user, USER"})

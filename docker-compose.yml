@@ -179,7 +179,7 @@ services:
     depends_on:
       <<: *service-depends
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:9000/nova/management/health > /dev/null || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://localhost:19000/nova/management/health > /dev/null || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -197,7 +197,7 @@ services:
       system-service:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:9001/nova/management/health > /dev/null || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://localhost:19001/nova/management/health > /dev/null || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -215,7 +215,7 @@ services:
       notification-service:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:9002/nova/management/health > /dev/null || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://localhost:19002/nova/management/health > /dev/null || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -247,7 +247,7 @@ services:
       nova-redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/nova/management/health > /dev/null || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://localhost:18080/nova/management/health > /dev/null || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 5
