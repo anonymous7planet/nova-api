@@ -55,7 +55,7 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
 ./gradlew :services:nova-auth-service:bootJar              # 실행 jar
 ```
 
-- 테스트는 JUnit 5입니다.
+- 테스트는 JUnit 5입니다. MySQL·Redis가 실제로 필요한 테스트는 Testcontainers로 작성하고 `@Testcontainers(disabledWithoutDocker = true)`를 붙입니다(README 3장).
 - 각 모듈의 ErrorCode enum은 `ErrorCodeVerifier`로 규칙을 검사하는 `*ErrorCodeTest`를 둡니다.
 
 ## 4. 로컬 실행

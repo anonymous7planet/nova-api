@@ -1,0 +1,223 @@
+package com.nova.anonymousplanet.auth.integration;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.data.redis.core.RedisCallback;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.mysql.MySQLContainer;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.security.KeyPairGenerator;
+import java.security.NoSuchAlgorithmException;
+import java.util.Base64;
+import java.util.HashMap;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * 인증 서비스 통합 테스트: 실제 서비스를 진짜 MySQL·Redis 와 함께 띄우고 HTTP 로 호출한다.
+ * - Docker 가 꺼져 있으면 건너뛴다. CI 에서는 DockerInCiTest 가 Docker 유무를 확인한다.
+ * - 이미지 버전은 docker/local/docker-compose.yml 과 맞춘다.
+ * - 키·비밀번호는 모두 테스트 전용 값이다. Kafka 는 쓰지 않는다 (가입·로그인은 이벤트를 보내지 않는다).
+ */
+@Testcontainers(disabledWithoutDocker = true)
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {
+                "spring.cloud.config.enabled=false",
+                "spring.cloud.bus.enabled=false",
+                "eureka.client.enabled=false",
+                "spring.cloud.discovery.enabled=false",
+                "spring.jpa.hibernate.ddl-auto=create",  // 엔티티로 MySQL 테이블을 만든다 (가짜 DB 로는 만들 수 없던 부분)
+                "spring.jpa.open-in-view=false",
+                "spring.jpa.hibernate.naming.physical-strategy=org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl",
+                "nova.security.x-gateway-secret=" + AuthFlowIntegrationTest.GATEWAY_SECRET,
+                "nova.security.allowed-ips=127.0.0.1,::1",
+                "nova.auth.jwt.issuer=nova-auth-service",
+                "nova.auth.jwt.audience=nova-api",
+                "nova.auth.jwt.access-token.expiration=15m",
+                "nova.auth.jwt.refresh-token.secret=test-refresh-secret-key-0123456789-abcdef",
+                "nova.auth.jwt.refresh-token.expiration=14d"
+        })
+class AuthFlowIntegrationTest {
+
+    static final String GATEWAY_SECRET = "test-gateway-secret";
+    private static final String PASSWORD = "Test1234!@";
+
+    @Container
+    @ServiceConnection
+    static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.0")
+            .withCommand("--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci")
+            .withTmpFs(Map.of("/var/lib/mysql", "rw"))  // 데이터를 디스크 대신 메모리에 두어 빨리 켠다 (테스트가 끝나면 버리는 데이터)
+            .withStartupTimeoutSeconds(300);            // 느린 PC 에서도 기다려 준다
+
+    @Container
+    @ServiceConnection(name = "redis")
+    static final GenericContainer<?> REDIS = new GenericContainer<>("redis:7-alpine").withExposedPorts(6379);
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    @LocalServerPort
+    int port;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    StringRedisTemplate redis;
+
+    @DynamicPropertySource
+    static void testKeys(DynamicPropertyRegistry properties) throws NoSuchAlgorithmException {
+        KeyPairGenerator rsa = KeyPairGenerator.getInstance("RSA");
+        rsa.initialize(2048);
+        String privateKey = Base64.getEncoder().encodeToString(rsa.generateKeyPair().getPrivate().getEncoded());
+        properties.add("nova.auth.jwt.access-token.private-key", () -> privateKey);
+        properties.add("nova.secret.encryption.key", () -> "test-encryption-key-0123456789ab"); // 정확히 32바이트
+        properties.add("nova.secret.encryption.salt", () -> "test-salt-0123456789");
+    }
+
+    @BeforeEach
+    void cleanSessions() {
+        redis.execute((RedisCallback<Void>) connection -> {
+            connection.serverCommands().flushDb();
+            return null;
+        });
+    }
+
+    private record Result(int status, JsonNode body) {
+        String code() {
+            return body.path("error").path("code").asString("");
+        }
+
+        JsonNode token() {
+            return body.path("data").path("tokenInfo");
+        }
+    }
+
+    private Result post(String path, Object body, Map<String, String> headers) throws Exception {
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
+                .header("Content-Type", "application/json")
+                .header("X-Gateway-Secret", GATEWAY_SECRET)
+                .header("Accept-Language", "ko")
+                .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(Map.of("body", body))));
+        headers.forEach(request::header);
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            HttpResponse<String> response = client.send(request.build(), HttpResponse.BodyHandlers.ofString());
+            return new Result(response.statusCode(), JSON.readTree(response.body()));
+        }
+    }
+
+    private Result signup(String email, String phone, String ci) throws Exception {
+        Map<String, Object> body = new HashMap<>(Map.of(
+                "email", email, "password", PASSWORD, "passwordConfirm", PASSWORD,
+                "name", "홍길동", "phoneNumber", phone, "ci", ci, "city", "서울", "district", "강남구"));
+        body.putAll(Map.of("birthDate", "1990-01-01", "gender", "M", "mbti", "ISTJ", "bloodType", "A+", "height", 175.5,
+                "educationLevel", "UNIVERSITY", "elementarySchool", "가", "middleSchool", "나", "highSchool", "다"));
+        body.putAll(Map.of("jobCategory", "OFFICE", "jobDetail", "개발", "religion", "NONE", "isSmoker", "N", "isDrinker", "N",
+                "isTermsAgreed", "Y", "isPrivacyAgreed", "Y", "isLocationAgreed", "Y", "isMarketingAgreed", "N", "loginProvider", "DANBY"));
+        return post("/v1/signup", body, Map.of());
+    }
+
+    /** 가입 직후 상태는 PENDING 이라 로그인할 수 없다. 승인된 회원으로 바꾼다 */
+    private void signupAndActivate(String email, String phone, String ci) throws Exception {
+        Result result = signup(email, phone, ci);
+        assertThat(result.status()).as("가입 응답: %s", result.body()).isEqualTo(200);
+        assertThat(jdbc.update("update tb_user set status_code = 'NORMAL' where status_code = 'PENDING'")).isEqualTo(1);
+    }
+
+    private Result login(String email, String device) throws Exception {
+        return post("/v1/login", Map.of("email", email, "password", PASSWORD), Map.of("X-Device-Id", device));
+    }
+
+    private Result refresh(String refreshToken) throws Exception {
+        return post("/v1/token/refresh", Map.of("refreshToken", refreshToken), Map.of());
+    }
+
+    @Test
+    @DisplayName("가입 → 로그인 → 토큰 재발급 → 로그아웃이 이어지고, 로그아웃한 토큰은 다시 쓸 수 없다")
+    void fullFlow() throws Exception {
+        signupAndActivate("flow@example.com", "01011110001", "ci-flow");
+
+        Result login = login("flow@example.com", "phone");
+        assertThat(login.status()).as("로그인 응답: %s", login.body().path("error")).isEqualTo(200);
+        assertThat(login.body().path("data").path("name").asString()).isEqualTo("홍길동"); // 암호화해 저장한 이름을 복호화
+
+        Result refreshed = refresh(login.token().path("refreshToken").asString());
+        assertThat(refreshed.status()).isEqualTo(200);
+        String newRefreshToken = refreshed.token().path("refreshToken").asString();
+        assertThat(refreshed.token().path("accessToken").asString()).isNotEmpty();
+
+        assertThat(post("/v1/logout", Map.of("refreshToken", newRefreshToken), Map.of()).status()).isEqualTo(200);
+        Result afterLogout = refresh(newRefreshToken);
+        assertThat(afterLogout.status()).isEqualTo(401);
+        assertThat(afterLogout.code()).startsWith("AUTH-401");
+    }
+
+    @Test
+    @DisplayName("이메일은 DB에 원문이 아니라 암호화해 저장하고, 마지막 로그인 시각을 기록한다")
+    void storesEncrypted() throws Exception {
+        signupAndActivate("secret@example.com", "01011110002", "ci-secret");
+        assertThat(login("secret@example.com", "phone").status()).isEqualTo(200);
+
+        Map<String, Object> privacy = jdbc.queryForMap("select * from tb_user_privacy order by user_id desc limit 1");
+        assertThat(privacy.values()).map(String::valueOf)
+                .noneMatch(value -> value.contains("secret@example.com") || value.contains("01011110002") || value.contains("홍길동"));
+        assertThat(jdbc.queryForObject("select count(*) from tb_user where last_login_at is not null", Integer.class)).isPositive();
+    }
+
+    @Test
+    @DisplayName("같은 이메일로 두 번 가입할 수 없다")
+    void rejectsDuplicateEmail() throws Exception {
+        signupAndActivate("dup@example.com", "01011110003", "ci-dup-1");
+
+        Result duplicate = signup("dup@example.com", "01011110004", "ci-dup-2");
+
+        assertThat(duplicate.status()).isEqualTo(409);
+        assertThat(duplicate.code()).startsWith("AUTH-409");
+    }
+
+    @Test
+    @DisplayName("비밀번호가 틀리면 로그인할 수 없다")
+    void rejectsWrongPassword() throws Exception {
+        signupAndActivate("wrong@example.com", "01011110005", "ci-wrong");
+
+        Result result = post("/v1/login", Map.of("email", "wrong@example.com", "password", "Other1234!@"), Map.of("X-Device-Id", "phone"));
+
+        assertThat(result.status()).isEqualTo(400);
+        assertThat(result.code()).isEqualTo("AUTH-400-03");
+    }
+
+    @Test
+    @DisplayName("전체 로그아웃하면 모든 기기의 토큰을 다시 쓸 수 없다")
+    void logoutAllDevices() throws Exception {
+        signupAndActivate("devices@example.com", "01011110006", "ci-devices");
+        String phone = login("devices@example.com", "phone").token().path("refreshToken").asString();
+        String tablet = login("devices@example.com", "tablet").token().path("refreshToken").asString();
+        Map<String, Object> user = jdbc.queryForMap("select user_id, user_uuid from tb_user order by user_id desc limit 1");
+        Map<String, String> gatewayHeaders = Map.of(
+                "X-User-Id", user.get("user_id").toString(), "X-User-Uuid", user.get("user_uuid").toString(),
+                "X-User-Role", "ROLE_USER", "X-User-Status", "NORMAL");
+
+        assertThat(post("/v1/logout/all", Map.of(), gatewayHeaders).status()).isEqualTo(200);
+
+        assertThat(refresh(phone).status()).isEqualTo(401);
+        assertThat(refresh(tablet).status()).isEqualTo(401);
+    }
+}

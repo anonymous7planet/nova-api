@@ -10,7 +10,7 @@
 | 빌드 | Gradle (Groovy DSL) 멀티 프로젝트, 버전 카탈로그(`gradle/libs.versions.toml`) |
 | 인프라 | Config Server, Eureka, Spring Cloud Gateway(WebFlux), Spring Cloud Bus |
 | 저장소 | MySQL(JPA + QueryDSL), Redis(세션), Kafka(이벤트·설정 갱신) |
-| 테스트·CI | JUnit 5, GitHub Actions(`.github/workflows/ci.yml`) |
+| 테스트·CI | JUnit 5, Testcontainers, GitHub Actions(`.github/workflows/ci.yml`) |
 
 ---
 
@@ -121,6 +121,23 @@ Gradle Wrapper를 사용합니다. 프로젝트는 **폴더를 포함한 전체 
 
 - PR과 `main` push마다 GitHub Actions가 전체 빌드·테스트를 실행합니다.
 - 코드를 바꿀 때는 JUnit 테스트를 함께 작성합니다. 라이브러리 설정은 `ApplicationContextRunner` 기반 `*AutoConfigurationTest`로 검증합니다.
+
+### 통합 테스트 (진짜 MySQL·Redis)
+
+이름이 `*IntegrationTest`이고 `@Testcontainers`가 붙은 테스트는 테스트하는 동안만 Docker로 진짜 MySQL·Redis를 띄웠다가 지웁니다([Testcontainers](https://testcontainers.com)). `docker/local`의 개발용 DB는 건드리지 않습니다.
+
+| 테스트 | 확인하는 것 |
+|---|---|
+| `AuthFlowIntegrationTest` (auth) | 가입 → 로그인 → 토큰 재발급 → 로그아웃, 개인정보 암호화 저장, 중복 가입 거절 |
+| `RateLimitIntegrationTest` (게이트웨이) | 요청 수 제한 429, 기다리면 다시 통과, Redis가 멈추면 통과 |
+
+- **준비:** Docker Desktop만 켜 두면 됩니다. 처음에는 이미지를 받느라 더 걸립니다.
+- **Docker가 꺼져 있으면:** 이 테스트들만 건너뜁니다. GitHub Actions에서는 건너뛰지 않도록 `DockerInCiTest`가 Docker가 없으면 실패시킵니다.
+- **Docker를 켠 뒤에도 건너뛴 것으로 나오면:** Gradle이 이전 결과를 다시 쓴 것입니다. `--rerun`을 붙여 실행합니다.
+
+```powershell
+.\gradlew.bat :services:nova-auth-service:test --rerun
+```
 
 ---
 
