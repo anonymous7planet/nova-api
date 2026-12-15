@@ -61,7 +61,7 @@ flowchart LR
 |---|---|---|---|---|
 | 1 | `InternalHeaderStripFilter` | WebFilter | 클라이언트가 보낸 게이트웨이 전용 헤더 9개(`X-User-*`, `X-Gateway-Secret`, `X-Client-IP`, `X-Request-Path`, `X-Span-Id`, `X-Service-Name`)와 추적용 `b3`·`baggage` 헤더를 지움 | - (지우고 경고 로그만) |
 | 2 | `TraceIdFilter` | WebFilter | 표준 추적 기능(Micrometer Tracing)이 만든 추적 번호를 로그·오류 응답에 쓰도록 저장. 클라이언트가 보낸 `X-Trace-Id`는 덮어씀 | - |
-| 3 | Spring Security: `oauth2ResourceServer` | WebFilter | 공개 경로가 아니면 `Authorization: Bearer` 토큰 검증: ① JWT 서명·만료(`ReactiveJwtDecoder`) ② Redis에 로그인 세션(uuid + deviceId)이 있는지(`JwtSessionAuthenticationConverter`) | 401. 만료는 `GATEWAY-401-04`, 서명 오류·세션 없음은 `GATEWAY-401-02` |
+| 3 | Spring Security: `oauth2ResourceServer` | WebFilter | 공개 경로가 아니면 `Authorization: Bearer` 토큰 검증: ① JWT 서명(auth의 공개키)·만료·발급자(`iss`)·대상(`aud`)(`ReactiveJwtDecoder`) ② Redis에 로그인 세션(uuid + deviceId)이 있는지(`JwtSessionAuthenticationConverter`) | 401. 만료는 `GATEWAY-401-04`, 서명 오류·세션 없음은 `GATEWAY-401-02` |
 | 4 | Spring Security: 인가 | WebFilter | 공개 경로는 통과, 나머지는 인증된 요청만 통과 | 401 `GATEWAY-401-01` |
 | 5 | 라우트 필터 | GatewayFilter | `/api/{서비스}` 자르기, `X-Gateway-Secret`·`X-Service-Name` 추가 | - |
 | 6 | `CustomHeaderFilter` (10) | GlobalFilter | `X-Nova-Secret`이 설정 값과 같은지 확인 (고정 시간 비교) | 403 `COMMON-403` |
@@ -122,7 +122,7 @@ sequenceDiagram
     AUTH->>DB: 이메일 해시로 회원 조회
     DB-->>AUTH: 회원 정보
     Note over AUTH: 비밀번호 확인, 로그인 가능한 상태인지 확인
-    AUTH->>AUTH: Access 토큰 생성 (uuid, role, deviceId)<br/>Refresh 토큰 생성
+    AUTH->>AUTH: Access 토큰 생성 (uuid, role, deviceId)<br/>개인키로 서명<br/>Refresh 토큰 생성
     AUTH->>R: 세션 저장 (회원 uuid 키 안에 deviceId별로<br/>userId, 상태, refresh 토큰, 만료 시간)
     AUTH->>DB: 마지막 로그인 시각 갱신
     AUTH-->>GW: 200 NovaResponse<br/>data: email, name, gender, tokenInfo<br/>응답 헤더 X-Trace-Id, X-Span-Id
