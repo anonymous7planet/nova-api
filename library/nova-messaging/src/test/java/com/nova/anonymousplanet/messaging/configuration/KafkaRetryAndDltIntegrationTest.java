@@ -5,6 +5,9 @@ import com.nova.anonymousplanet.messaging.event.NovaEvent;
 import com.nova.anonymousplanet.messaging.producer.NovaEventPublisher;
 import com.nova.anonymousplanet.messaging.schema.user.UserEvent;
 import com.nova.anonymousplanet.messaging.topic.UserTopic;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationRegistry;
+import io.micrometer.tracing.Tracer;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.common.serialization.StringDeserializer;
@@ -12,10 +15,15 @@ import org.apache.kafka.common.serialization.StringSerializer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
 import org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration;
+import org.springframework.boot.micrometer.observation.autoconfigure.ObservationAutoConfiguration;
+import org.springframework.boot.micrometer.tracing.autoconfigure.MicrometerTracingAutoConfiguration;
+import org.springframework.boot.micrometer.tracing.opentelemetry.autoconfigure.OpenTelemetryTracingAutoConfiguration;
+import org.springframework.boot.opentelemetry.autoconfigure.OpenTelemetrySdkAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -31,11 +39,14 @@ import org.springframework.kafka.test.utils.KafkaTestUtils;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Map;
+import java.util.Queue;
 import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -57,12 +68,15 @@ class KafkaRetryAndDltIntegrationTest {
     @Autowired private NovaEventPublisher publisher;
     @Autowired private TestListener listener;
     @Autowired private EmbeddedKafkaBroker broker;
+    @Autowired private ObservationRegistry observationRegistry;
+    @Autowired private Tracer tracer;
 
     @BeforeEach
     void reset() {
         listener.attempts.set(0);
         listener.failCount = 0;
         listener.processed.clear();
+        listener.traceIds.clear();
     }
 
     @Test
@@ -110,6 +124,23 @@ class KafkaRetryAndDltIntegrationTest {
     }
 
     @Test
+    @DisplayName("추적: 발행한 요청의 trace id가 구독 처리와 재시도까지 이어진다")
+    void traceContinuesToListener() throws Exception {
+        listener.failCount = 1;
+        NovaEvent<UserEvent.Registered> event = event();
+        AtomicReference<String> publishedTrace = new AtomicReference<>();
+
+        Observation.createNotStarted("test.request", observationRegistry).observe(() -> {
+            publishedTrace.set(tracer.currentSpan().context().traceId());
+            publisher.publish(event.topic(), event);
+        });
+
+        assertThat(listener.processed.poll(20, TimeUnit.SECONDS)).isEqualTo(event);
+        assertThat(publishedTrace.get()).matches("[0-9a-f]{32}");
+        assertThat(listener.traceIds).containsExactly(publishedTrace.get(), publishedTrace.get());
+    }
+
+    @Test
     @DisplayName("깨진 JSON: 재시도 없이 원본 그대로 DLT에 보관한다")
     void brokenJsonGoesToDltImmediately() {
         DefaultKafkaProducerFactory<String, String> factory = new DefaultKafkaProducerFactory<>(
@@ -139,7 +170,9 @@ class KafkaRetryAndDltIntegrationTest {
     }
 
     @Configuration(proxyBeanMethods = false)
-    @ImportAutoConfiguration({NovaKafkaAutoConfiguration.class, KafkaAutoConfiguration.class, JacksonAutoConfiguration.class})
+    @ImportAutoConfiguration({NovaKafkaAutoConfiguration.class, KafkaAutoConfiguration.class, JacksonAutoConfiguration.class,
+            ObservationAutoConfiguration.class, MicrometerTracingAutoConfiguration.class,
+            OpenTelemetrySdkAutoConfiguration.class, OpenTelemetryTracingAutoConfiguration.class})
     static class TestApp {
         @Bean
         TestListener testListener(EventProcessHandler handler) {
@@ -150,6 +183,7 @@ class KafkaRetryAndDltIntegrationTest {
     static class TestListener {
         final AtomicInteger attempts = new AtomicInteger();
         final BlockingQueue<NovaEvent<UserEvent.Registered>> processed = new LinkedBlockingQueue<>();
+        final Queue<String> traceIds = new ConcurrentLinkedQueue<>();
         volatile int failCount;
         private final EventProcessHandler handler;
 
@@ -160,6 +194,7 @@ class KafkaRetryAndDltIntegrationTest {
         @KafkaListener(topics = TOPIC)
         public void onMessage(NovaEvent<UserEvent.Registered> event) {
             handler.handle(event, () -> {
+                traceIds.add(String.valueOf(MDC.get("traceId"))); // 로그에 찍히는 값
                 if (attempts.incrementAndGet() <= failCount) {
                     throw new IllegalStateException("일부러 실패");
                 }

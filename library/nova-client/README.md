@@ -12,6 +12,7 @@
 | `NovaClientProperties` | `nova.client.*` 설정 |
 
 > 사용자 헤더(id·role·trace id 등)를 Feign 호출에 붙이는 인터셉터는 `nova-security`의 `NovaFeignInterceptor`가 담당합니다.
+> 분산 추적용 표준 헤더 `traceparent`는 `feign-micrometer`가 붙입니다.
 
 ## 자동 등록되는 빈
 

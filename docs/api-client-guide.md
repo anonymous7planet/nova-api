@@ -61,7 +61,7 @@
 | `X-Client-IP`, `X-Request-Path` | 게이트웨이 | 접속 IP, 원래 요청 경로 |
 | `X-Span-Id` | 게이트웨이·서비스 | 구간별 추적 ID |
 
-`X-Trace-Id`는 보내지 않아도 됩니다. 보내면 그 값을 추적 ID로 그대로 씁니다(앱 로그와 서버 로그를 이어 보고 싶을 때만 사용).
+`X-Trace-Id`는 보내지 않습니다. 보내도 추적 ID로 쓰지 않습니다. 서버가 만든 추적 ID를 응답(`traceId`, 응답 헤더 `X-Trace-Id`)에서 확인하세요.
 
 ---
 
@@ -98,8 +98,8 @@
   "success": false,
   "message": null,
   "data": null,
-  "traceId": "3f2a9c1e-...",
-  "spanId": "nova-auth-service-...",
+  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+  "spanId": "00f067aa0ba902b7",
   "path": "/api/auth/v1/login",
   "error": {
     "code": "AUTH-400-03",

@@ -6,6 +6,15 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-autoconfigure'
     annotationProcessor 'org.springframework.boot:spring-boot-autoconfigure-processor'
 
+    // 분산 추적: 표준 헤더 traceparent 를 읽고 쓴다 (Micrometer Tracing + OpenTelemetry)
+    implementation 'org.springframework.boot:spring-boot-micrometer-tracing-opentelemetry'
+    runtimeOnly 'io.micrometer:micrometer-tracing-bridge-otel'
+    // 추적 기록 전송기. management.opentelemetry.tracing.export.otlp.endpoint 를 설정해야 보낸다 (기본: 안 보냄)
+    runtimeOnly 'io.opentelemetry:opentelemetry-exporter-otlp'
+
+    // 스레드 풀 작업으로 현재 추적 정보를 넘긴다 (MdcTaskDecorator)
+    implementation 'io.micrometer:context-propagation'
+
     // logback 설정의 <if> 조건식
     implementation libs.janino
 

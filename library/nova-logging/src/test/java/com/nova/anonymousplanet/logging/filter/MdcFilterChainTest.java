@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.logging.filter;
 
+import io.micrometer.tracing.Tracer;
 import com.nova.anonymousplanet.core.constant.LogContextCode;
 import com.nova.anonymousplanet.core.filter.FilterOrder;
 import jakarta.servlet.Filter;
@@ -15,6 +16,9 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * projectName : nova-api
@@ -58,11 +62,10 @@ class MdcFilterChainTest {
         };
 
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/v1/test");
-        request.addHeader(LogContextCode.TRACE_ID.getHeaderKey(), "trace-abc");
 
         // FilterOrder 순서: MDC 정리 → trace → MDC 설정 → (보안 등 다른 필터)
         new MockFilterChain(new jakarta.servlet.http.HttpServlet() { },
-                new MdcClearFilter(), new TraceAndSpanIdFilter("nova-test-service"), new MdcFilter(), securityLikeFilter)
+                new MdcClearFilter(), new TraceAndSpanIdFilter(tracer("trace-abc")), new MdcFilter(), securityLikeFilter)
                 .doFilter(request, new MockHttpServletResponse());
 
         assertThat(afterChainTrace.get()).isEqualTo("trace-abc");
@@ -77,13 +80,20 @@ class MdcFilterChainTest {
         AtomicReference<String> seen = new AtomicReference<>();
 
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/v1/test");
-        request.addHeader(LogContextCode.TRACE_ID.getHeaderKey(), "fresh-trace");
 
         new MockFilterChain(new jakarta.servlet.http.HttpServlet() { },
-                new MdcClearFilter(), new TraceAndSpanIdFilter("nova-test-service"), new MdcFilter(),
+                new MdcClearFilter(), new TraceAndSpanIdFilter(tracer("fresh-trace")), new MdcFilter(),
                 (req, res, chain) -> seen.set(MDC.get(TRACE_KEY)))
                 .doFilter(request, new MockHttpServletResponse());
 
         assertThat(seen.get()).isEqualTo("fresh-trace");
+    }
+
+    /** 현재 추적 번호가 정해져 있는 Tracer */
+    private static Tracer tracer(String traceId) {
+        Tracer tracer = mock(Tracer.class, RETURNS_DEEP_STUBS);
+        when(tracer.currentSpan().context().traceId()).thenReturn(traceId);
+        when(tracer.currentSpan().context().spanId()).thenReturn("span-1");
+        return tracer;
     }
 }

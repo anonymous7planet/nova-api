@@ -31,9 +31,8 @@ public interface FilterOrder {
     int STRIP_INTERNAL_HEADERS = Ordered.HIGHEST_PRECEDENCE;
 
     /**
-     * TraceId 생성 필터 (헤더 제거 바로 다음)
-     * → 모든 로그와 요청 흐름을 추적 가능한 ID 저장
-     * → 모든 요청에 대해 Trace-Id 생성 및 MDC 로그 설정.
+     * 추적 번호 전달 필터 (헤더 제거 바로 다음)
+     * → Micrometer Tracing이 만든 traceId·spanId를 로그와 오류 응답에서 쓰도록 저장
      */
     int TRACE_ID = STRIP_INTERNAL_HEADERS + 1;
 

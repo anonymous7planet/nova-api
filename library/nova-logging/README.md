@@ -7,10 +7,10 @@ MDC(로그 문맥) 필터와 환경별 logback 설정을 제공합니다.
 
 | 클래스 / 파일 | 설명 |
 |---|---|
-| `TraceAndSpanIdFilter` | 게이트웨이가 넘긴 `X-Trace-Id`를 이어받고, 서비스 구간 id(`X-Span-Id`)를 만듭니다. |
+| `TraceAndSpanIdFilter` | 현재 trace id·span id를 응답 헤더(`X-Trace-Id`, `X-Span-Id`)에 넣습니다. 번호는 Micrometer Tracing이 표준 헤더 `traceparent`에서 이어받거나 새로 만듭니다. |
 | `MdcFilter` | 요청 헤더(사용자 id, IP, 기기, 경로 등)를 MDC에 넣어 모든 로그에 자동으로 찍히게 합니다. |
 | `MdcClearFilter` | 가장 바깥에서 요청 전체를 감싸고, 시작과 끝에 MDC를 비웁니다. 다른 필터가 요청 처리 뒤에 남기는 로그에도 MDC가 붙고, 스레드를 재사용해도 값이 섞이지 않습니다. |
-| `MdcTaskDecorator` | 작업을 맡긴 스레드의 MDC를 스레드 풀 작업(`@Async` 등)으로 넘깁니다. |
+| `MdcTaskDecorator` | 작업을 맡긴 스레드의 MDC와 현재 추적 정보를 스레드 풀 작업(`@Async` 등)으로 넘깁니다. |
 | `ReactiveMdcWebFilter` | WebFlux 앱용 MDC 필터 |
 | `logback-spring.xml`, `logback/*.xml` | 환경별(local·docker·dev·staging·prod) 로그 출력 설정 |
 
@@ -25,8 +25,12 @@ MDC(로그 문맥) 필터와 환경별 logback 설정을 제공합니다.
 | `NovaLoggingTaskAutoConfiguration` | 항상 (`TaskDecorator` 빈이 없을 때) | `mdcTaskDecorator` |
 
 - 서비스가 같은 이름의 빈을 등록하면 그것을 씁니다.
-- 필터 순서(`FilterOrder`): MDC 정리 → trace id → MDC 설정 → 보안 등 나머지 필터
+- 필터 순서(`FilterOrder`): MDC 정리 → 추적 시작(Spring `ServerHttpObservationFilter`) → trace id 응답 헤더 → MDC 설정 → 보안 등 나머지 필터
 - `TaskDecorator`를 직접 등록하면 MDC 전달은 꺼집니다. 여러 개를 함께 쓰려면 Spring의 `CompositeTaskDecorator`로 묶어 하나만 등록합니다.
+
+## 추적 기록 내보내기
+
+로그의 `traceId`는 설정 없이 항상 찍힙니다. 추적 기록을 외부 도구로 보내는 기능은 기본으로 꺼져 있고, `management.opentelemetry.tracing.export.otlp.endpoint`를 설정하면 켜집니다(루트 README의 "분산 추적" 참고).
 
 ## 로그 출력 위치
 
@@ -48,4 +52,5 @@ MDC(로그 문맥) 필터와 환경별 logback 설정을 제공합니다.
 ## 테스트
 
 - `src/test/java/.../logging/configuration/NovaLoggingAutoConfigurationTest`: 앱 종류별 필터 등록
+- `src/test/java/.../logging/filter/ServletTracingIntegrationTest`: 실제 서버로 추적 번호 이어받기 확인
 - `src/test/java/.../logging/configuration/LogbackProfileConfigurationTest`: 프로필별 로그 출력 연결

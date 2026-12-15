@@ -26,6 +26,8 @@
 - `spring.kafka.*` 설정을 모두 따릅니다. 단, 직렬화 방식(serializer·deserializer)은 이 라이브러리가 정합니다.
 - 서비스가 같은 타입(또는 이름)의 빈을 등록하면 그것을 씁니다. `CommonErrorHandler` 빈을 등록하면 재시도·DLT 방식도 바꿀 수 있습니다.
 
+- 메시지 헤더 `traceparent`로 발행한 요청과 구독 처리(재시도 포함)의 로그가 같은 `traceId`로 이어집니다.
+
 ## 구독 실패 처리 (재시도 → DLT)
 
 DLT(Dead Letter Topic)는 끝내 처리하지 못한 메시지를 모아 두는 "반송함"입니다.
