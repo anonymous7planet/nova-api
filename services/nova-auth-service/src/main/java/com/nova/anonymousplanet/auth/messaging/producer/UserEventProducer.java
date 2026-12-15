@@ -35,7 +35,7 @@ public class UserEventProducer {
     public void publishRegistration(UserEvent.Registered payload) {
         NovaEvent<UserEvent.Registered> event = NovaEvent.of(UserTopic.REGISTERED, payload);
         // userUuid를 Key로 사용하여 순서 보장
-        novaEventPublisher.publish(event.topic().getTopic(), event);
+        novaEventPublisher.publish(event.topic(), event);
         log.info("[Producer] 가입 이벤트 전송 완료: {}", payload.userUuid());
     }
 }

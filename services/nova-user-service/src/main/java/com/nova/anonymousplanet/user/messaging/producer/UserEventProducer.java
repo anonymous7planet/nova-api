@@ -33,6 +33,6 @@ public class UserEventProducer {
      */
     public void publishUpdate(UserEvent.Updated payload) {
         NovaEvent<UserEvent.Updated> event = NovaEvent.of(UserTopic.PROFILE_UPDATED, payload);
-        novaEventPublisher.publish(event.topic().getTopic(), event);
+        novaEventPublisher.publish(event.topic(), event);
     }
 }

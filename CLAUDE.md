@@ -156,6 +156,11 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
   - 다른 서비스는 Kafka 이벤트로 auth에 알립니다.
 - 관리자 세션 조회·강제 로그아웃은 `AdminSessionController`가 담당합니다.
 
+**Kafka 이벤트 (`nova-messaging`)**
+- 구독에 실패하면 1초 → 2초 → 4초 간격으로 재시도하고(`nova.kafka.retry.*`), 끝내 실패하면 `원래토픽-dlt`에 보관합니다(`novaKafkaErrorHandler`).
+- 리스너에서 예외를 삼키지 않습니다. 예외가 밖으로 나와야 재시도·DLT가 동작합니다. 재시도로 두 번 실행돼도 괜찮게 만듭니다.
+- 이벤트 record의 필드에는 인터페이스 타입을 쓰지 않습니다(받는 쪽에서 JSON을 되돌릴 수 없음).
+
 **요청·문서**
 - 요청 DTO는 `NovaRequest<T>(header, body)` 형태입니다. `body`만 필수이고 `header`는 선택이며 서버가 읽지 않습니다.
 - 기기 정보는 HTTP 헤더로만 받습니다(`X-Device-Id`, `X-Device-Type`, `X-App-Version`). 로그인은 `X-Device-Id`가 필수입니다.
