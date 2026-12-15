@@ -2,6 +2,7 @@ package com.nova.anonymousplanet.auth.dto.v1;
 
 import com.nova.anonymousplanet.auth.dto.v1.command.UserAuthCommand;
 import com.nova.anonymousplanet.core.constant.*;
+import com.nova.anonymousplanet.core.util.RegexUtils;
 import jakarta.validation.constraints.*;
 
 import java.math.BigDecimal;
@@ -36,7 +37,7 @@ public record UserAuthDto() {
             String email,
 
             @NotBlank(message = "비밀번호는 필수입니다.")
-            @Pattern(regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[!@#\\$%\\^&\\*])[A-Za-z\\d!@#\\$%\\^&\\*]{8,25}$",
+            @Pattern(regexp = RegexUtils.PASSWORD_REGEX,
                     message = "비밀번호는 8~25자 내외이며, 영문 대소문자, 숫자, 특수문자를 각각 포함해야 합니다.")
             String password,
 
@@ -47,7 +48,7 @@ public record UserAuthDto() {
             String name,
 
             @NotBlank(message = "전화번호는 필수 입력값입니다.")
-            @Pattern(regexp = "^01(?:0|1|[6-9])(?:\\d{3}|\\d{4})\\d{4}$", message = "올바른 휴대폰 번호 형식이 아닙니다.")
+            @Pattern(regexp = RegexUtils.PHONE_REGEX, message = "올바른 휴대폰 번호 형식이 아닙니다.")
             String phoneNumber,
 
             @NotBlank(message = "본인인증 CI값은 필수입니다.")

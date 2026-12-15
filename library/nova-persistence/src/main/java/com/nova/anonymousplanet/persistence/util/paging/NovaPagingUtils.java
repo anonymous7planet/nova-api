@@ -21,6 +21,7 @@ import java.util.function.LongSupplier;
  * description :
  * Spring Data Page / QueryDSL 조회 결과를 NovaPagingResponse로 변환하는 유틸리티
  * - nova-core는 spring-data에 의존하지 않으므로 변환 로직은 이 모듈에 둔다
+ * - 현재 사용하는 곳은 없다. 나중에 필요할 때 쓰도록 남겨 둔다.
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------

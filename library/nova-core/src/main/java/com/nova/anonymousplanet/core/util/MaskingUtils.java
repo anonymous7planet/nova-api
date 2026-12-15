@@ -18,14 +18,17 @@ import org.springframework.util.StringUtils;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-02-25      Jinhong Min      최초 생성
+ * 2026-12-15      Jinhong Min      형식이 다른 값이 가려지지 않던 문제 수정, 짧은 이메일 ID·한 글자 이름도 가림
  * ==============================================
  */
 
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class MaskingUtils {
 
+    private static final String MASK = "****";
+
     // 휴대폰 번호 패턴 (가운데 국번 3~4자리 추출용)
-    private static final Pattern PHONE_PATTERN = Pattern.compile("^(\\d{2,3})-?(\\d{3,4})-?(\\d{4})$");
+    private static final Pattern PHONE_PATTERN = Pattern.compile("^(\\d{2,3})[-. ]?(\\d{3,4})[-. ]?(\\d{4})$");
 
     // 이메일 패턴 (ID와 도메인 분리용)
     private static final Pattern EMAIL_PATTERN = Pattern.compile("^([^@]+)@([^@]+)$");
@@ -44,8 +47,9 @@ public class MaskingUtils {
             return String.format("%s-****-%s", group1, group3);
         }
 
-        // 패턴이 맞지 않는 경우 안전을 위해 전체 마스킹 처리 시도
-        return phone.replaceAll("(\\d{3})(\\d{3,4})(\\d{4})", "$1-****-$3");
+        // 패턴이 맞지 않으면(국가번호 등) 뒤 4자리만 남기고, 너무 짧으면 모두 가린다
+        String digits = phone.replaceAll("\\D", "");
+        return digits.length() >= 8 ? MASK + digits.substring(digits.length() - 4) : MASK;
     }
 
     /**
@@ -56,7 +60,7 @@ public class MaskingUtils {
         if (!StringUtils.hasText(name)) return "";
 
         int length = name.length();
-        if (length <= 1) return name;
+        if (length == 1) return "*";
         if (length == 2) return name.charAt(0) + "*";
 
         // 중간 글자 전체 마스킹
@@ -68,7 +72,8 @@ public class MaskingUtils {
     }
 
     /**
-     * 이메일 마스킹 (ID 앞 2글자 제외 마스킹)
+     * 이메일 마스킹 (ID 앞 2글자 제외 마스킹, ID가 2글자 이하면 첫 글자만 남김)
+     * 이메일 형식이 아니면 모두 가린다.
      * 예: gemini@google.com -> ge****@google.com
      */
     public static String email(String email) {
@@ -80,10 +85,10 @@ public class MaskingUtils {
             String domain = matcher.group(2);
 
             if (id.length() <= 2) {
-                return id + "****@" + domain;
+                return (id.length() == 2 ? id.substring(0, 1) : "") + MASK + "@" + domain;
             }
-            return id.substring(0, 2) + "****@" + domain;
+            return id.substring(0, 2) + MASK + "@" + domain;
         }
-        return email; // 패턴 불일치 시 원본 반환 (혹은 예외 처리)
+        return MASK;
     }
 }

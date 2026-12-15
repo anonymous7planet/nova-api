@@ -1,29 +1,31 @@
-package com.nova.anonymousplanet.persistence.util.crypto;
+package com.nova.anonymousplanet.persistence.util.querydsl;
 
 import com.querydsl.core.types.Order;
 import com.querydsl.core.types.OrderSpecifier;
-import com.querydsl.core.types.Path;
 import com.querydsl.core.types.dsl.ComparableExpressionBase;
-import com.querydsl.core.types.dsl.Expressions;
 import com.querydsl.core.types.dsl.PathBuilder;
 
 import java.util.Set;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.persistence.util.crypto
+ * packageName : com.nova.anonymousplanet.persistence.util.querydsl
  * fileName : QueryDslUtils
  * author : Jinhong Min
  * date : 2026-02-23
  * description :
  * QueryDSL 동적 정렬 및 보안 유틸리티
+ * 현재 사용하는 곳은 없다. 나중에 필요할 때 쓰도록 남겨 둔다.
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-02-23      Jinhong Min      최초 생성
+ * 2026-12-15      Jinhong Min      패키지 이동 (util.crypto → util.querydsl)
  * ==============================================
  */
 public class QueryDslUtils {
+    private QueryDslUtils() {}
+
     /**
      * @param entityClass 엔티티 클래스
      * @param variable    Q클래스 변수명

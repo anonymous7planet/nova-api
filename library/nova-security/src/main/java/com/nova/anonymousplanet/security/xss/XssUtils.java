@@ -23,7 +23,7 @@ public class XssUtils {
         return value == null ? null : StringEscapeUtils.escapeHtml4(value);
     }
 
-    // 웹 에디터용 (위험 태그만 제거, HTML 유지)
+    // 웹 에디터용 (위험 태그만 제거, HTML 유지). 현재 사용하는 곳은 없다. 나중에 필요할 때 쓰도록 남겨 둔다.
     public static String sanitize(String html) {
         return html == null ? null : Jsoup.clean(html, Safelist.relaxed());
     }

@@ -14,8 +14,12 @@ import java.util.Base64;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-02-03      Jinhong Min      최초 생성
+ * 2026-12-15      Jinhong Min      Deprecated 표시 (키가 콘솔에 남음)
  * ==============================================
+ *
+ * @deprecated 실행하면 키가 콘솔에 남는다. 새 키는 {@code openssl rand -base64 32} 로 만든다.
  */
+@Deprecated(since = "2026-12-15")
 public class KeyGeneratorUtil {
     private KeyGeneratorUtil(){}
 

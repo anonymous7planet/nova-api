@@ -18,6 +18,7 @@ import org.springframework.util.StringUtils;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-03-08      Jinhong Min      최초 생성
+ * 2026-12-15      Jinhong Min      extractServiceName: 서비스명이 비어 있으면 unknown 반환
  * ==============================================
  */
 @Slf4j
@@ -64,12 +65,13 @@ public class PathUtils {
 
     /**
      * [추가 유틸] 경로에서 서비스 명 추출 (예: /api/auth/v1 -> auth)
+     * 현재 사용하는 곳은 없다. 나중에 필요할 때 쓰도록 남겨 둔다.
      */
     public static String extractServiceName(String path) {
         if (!StringUtils.hasText(path) || !path.startsWith("/api/")) {
             return "unknown";
         }
         String[] parts = path.split("/");
-        return parts.length > 2 ? parts[2] : "unknown";
+        return parts.length > 2 && !parts[2].isBlank() ? parts[2] : "unknown";
     }
 }

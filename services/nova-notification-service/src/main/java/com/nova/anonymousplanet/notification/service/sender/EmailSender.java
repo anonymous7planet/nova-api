@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.notification.service.sender;
 
+import com.nova.anonymousplanet.core.util.MaskingUtils;
 import com.nova.anonymousplanet.messaging.schema.email.EmailAttachment;
 import com.nova.anonymousplanet.messaging.schema.email.InlineImage;
 import com.nova.anonymousplanet.notification.configuration.EmailProperties;
@@ -31,6 +32,7 @@ import java.nio.file.Paths;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-02-06      Jinhong Min      최초 생성
+ * 2026-12-15      Jinhong Min      로그에 수신 이메일 주소를 가려서 남김
  * ==============================================
  */
 
@@ -65,10 +67,10 @@ public class EmailSender {
             attachImages(helper, payload);
 
             mailSender.send(msg);
-            log.info("[EmailSenderService] Sent successfully to: {}", payload.to());
+            log.info("[EmailSenderService] Sent successfully to: {}", MaskingUtils.email(payload.to()));
 
         } catch (Exception e) {
-            log.error("[EmailSenderService] Failed to send to: {}. Error: {}", payload.to(), e.getMessage());
+            log.error("[EmailSenderService] Failed to send to: {}. Error: {}", MaskingUtils.email(payload.to()), e.getClass().getSimpleName());
             throw new RuntimeException("Email sending failed", e);
         }
     }
