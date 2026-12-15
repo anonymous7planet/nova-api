@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.notification.service.sender;
 
+import com.nova.anonymousplanet.messaging.schema.email.EmailAttachment;
 import com.nova.anonymousplanet.notification.configuration.EmailProperties;
 import com.nova.anonymousplanet.notification.model.EmailPayload;
 import jakarta.mail.Session;
@@ -11,6 +12,8 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSender;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -53,7 +56,20 @@ class EmailSenderTest {
         EmailSender sender = sender();
         doThrow(new MailSendException("rejected " + EMAIL)).when(mailSender).send(any(MimeMessage.class));
 
-        assertThatThrownBy(() -> sender.send(payload)).isInstanceOf(RuntimeException.class);
+        assertThatThrownBy(() -> sender.send(payload))
+                .isInstanceOf(RuntimeException.class)
+                .hasNoCause()
+                .hasMessageContaining("MailSendException: rejected gi****@example.com")
+                .hasMessageNotContaining(EMAIL);
         assertThat(output).contains("gi****@example.com").doesNotContain(EMAIL);
+    }
+
+    @Test
+    @DisplayName("첨부파일이 너무 크면 영구 실패로 구분할 수 있도록 IllegalArgumentException 을 그대로 던진다")
+    void tooLargeAttachment() {
+        EmailSender sender = sender();
+        when(payload.attachments()).thenReturn(List.of(new EmailAttachment("a.txt", new byte[10], "text/plain")));
+
+        assertThatThrownBy(() -> sender.send(payload)).isExactlyInstanceOf(IllegalArgumentException.class);
     }
 }
