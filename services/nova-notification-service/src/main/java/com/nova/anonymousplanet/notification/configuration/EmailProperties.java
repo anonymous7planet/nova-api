@@ -41,8 +41,9 @@ public class EmailProperties {
     private boolean templateCache = true;
 
     // SMTP 설정
+    // 계정·비밀번호는 코드에 기본값을 두지 않는다(공개 저장소). 설정 저장소나 환경 변수(MAIL_PASSWORD)로만 넣는다
     private String host = "smtp.gmail.com";
     private int port = 587;
-    private String username = "anonymous7planet@gmail.com";
-    private String password = "bhuw fbxc elis hpte";
+    private String username = "";
+    private String password = "";
 }
