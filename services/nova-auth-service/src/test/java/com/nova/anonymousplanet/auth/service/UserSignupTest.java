@@ -2,7 +2,6 @@ package com.nova.anonymousplanet.auth.service;
 
 import com.nova.anonymousplanet.auth.dto.v1.UserAuthDto;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
-import com.nova.anonymousplanet.auth.messaging.producer.UserEventProducer;
 import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.sample.constant.BloodTypeCode;
 import com.nova.anonymousplanet.sample.constant.EducationLevelCode;
@@ -14,6 +13,8 @@ import com.nova.anonymousplanet.sample.constant.ReligionCode;
 import com.nova.anonymousplanet.core.constant.YesNoCode;
 import com.nova.anonymousplanet.messaging.schema.email.EmailSendEvent;
 import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
+import com.nova.anonymousplanet.auth.exception.user.DuplicateEmailException;
+import com.nova.anonymousplanet.sample.event.UserEvent;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,13 +22,16 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -39,7 +43,7 @@ class UserSignupTest {
     @Mock private TokenService tokenService;
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private EncryptionProvider encryptionProvider;
-    @Mock private UserEventProducer userEventProducer;
+    @Mock private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private UserAuthService userAuthService;
@@ -71,6 +75,33 @@ class UserSignupTest {
     }
 
     @Test
+    @DisplayName("가입하면 저장한 회원의 uuid와 이메일로 가입 이벤트를 한 번 알린다")
+    void publishesRegistered() {
+        userAuthService.signup(request());
+
+        ArgumentCaptor<UserEntity> saved = ArgumentCaptor.forClass(UserEntity.class);
+        ArgumentCaptor<Object> event = ArgumentCaptor.forClass(Object.class);
+        verify(userRepository).save(saved.capture());
+        verify(eventPublisher).publishEvent(event.capture());
+        assertThat(event.getValue()).isInstanceOfSatisfying(UserEvent.Registered.class, registered -> {
+            assertThat(registered.userUuid()).isNotBlank().isEqualTo(saved.getValue().getUuid());
+            assertThat(registered.email()).isEqualTo("user@example.com");
+            assertThat(registered.registeredAt()).isNotNull();
+        });
+    }
+
+    @Test
+    @DisplayName("이미 가입한 사람이면 가입 이벤트를 알리지 않는다")
+    void doesNotPublishWhenDuplicated() {
+        when(userRepository.existsByCiHash(any())).thenReturn(true);
+
+        assertThatThrownBy(() -> userAuthService.signup(request())).isInstanceOf(DuplicateEmailException.class);
+
+        verify(eventPublisher, never()).publishEvent(any(Object.class));
+    }
+
+    @Test
+    @SuppressWarnings("deprecation")
     @DisplayName("가입 축하 메일 이벤트에는 템플릿이 쓰는 email만 담는다")
     void welcomeEmailHasOnlyEmail() {
         EmailSendEvent event = UserAuthService.welcomeEmail("user@example.com");

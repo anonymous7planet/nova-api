@@ -6,13 +6,14 @@ import com.nova.anonymousplanet.auth.dto.v1.command.UserAuthCommand;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.auth.LoginFailedException;
 import com.nova.anonymousplanet.auth.exception.user.DuplicateEmailException;
-import com.nova.anonymousplanet.auth.messaging.producer.UserEventProducer;
 import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
 import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.messaging.schema.email.EmailSendEvent;
 import com.nova.anonymousplanet.messaging.schema.email.InlineImage;
 import com.nova.anonymousplanet.sample.email.MemberEmail;
+import com.nova.anonymousplanet.sample.event.UserEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Transactional;
 import com.nova.anonymousplanet.core.constant.GenderCode;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +22,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.util.*;
 
 /*
@@ -48,7 +50,7 @@ public class UserAuthService {
     private final PasswordEncoder passwordEncoder;
     private final EncryptionProvider encryptionProvider;
 
-    private final UserEventProducer userEventProducer;
+    private final ApplicationEventPublisher eventPublisher;
 
     // 이메일 중복 검사 (저장된 email_hash와 같은 방식으로 해시해서 비교)
     @Transactional(readOnly = true)
@@ -64,18 +66,21 @@ public class UserAuthService {
         validateDuplicateUser(request);
 
         // 2. 회원가입 프로세스
-        persistUserWithRetry(request);
+        UserEntity user = persistUserWithRetry(request);
 
-        // 3. 회원 가입 축하 이메일발송 - 이메일 발송은 내 소관이 아님. 이벤트만 던짐!
-        EmailSendEvent payload = welcomeEmail(request.email());
-        // NovaEvent라는 전사 표준 규격으로 감싸서
-
+        // 3. 가입 완료 알림. 축하 메일은 이 이벤트를 받은 알림 서비스가 보낸다.
+        //    Kafka 발행은 DB 저장이 확정된 뒤 UserEventProducer가 한다.
+        eventPublisher.publishEvent(new UserEvent.Registered(user.getUuid(), request.email(), LocalDateTime.now()));
     }
 
     /**
      * 가입 축하 메일 이벤트.
      * 템플릿이 쓰는 값(email)만 담는다. 가입 요청을 통째로 담으면 비밀번호·CI가 Kafka와 이메일 이력에 남는다.
+     *
+     * @deprecated 지금은 쓰지 않는다. 축하 메일은 알림 서비스가 회원가입 이벤트를 받아 보내므로, 이것까지 보내면 메일이 두 번 간다.
+     *             본문 이미지(로고)를 넣는 예시로 남겨 둔다.
      */
+    @Deprecated
     static EmailSendEvent welcomeEmail(String email) {
         return new EmailSendEvent(null, email, MemberEmail.WELCOME.getPath(), Map.of("email", email), null,
                 List.of(new InlineImage("logo.png", "logo")));
