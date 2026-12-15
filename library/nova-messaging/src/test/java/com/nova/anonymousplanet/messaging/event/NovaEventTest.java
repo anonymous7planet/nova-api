@@ -30,4 +30,17 @@ class NovaEventTest {
         assertThat(restored).isEqualTo(event);
         assertThat(restored.topic()).isEqualTo("nova.user.registration.v1");
     }
+
+    @Test
+    @DisplayName("이벤트마다 고유 번호가 다르고, 번호가 없는 이전 버전 메시지도 읽을 수 있다")
+    void eventId() {
+        assertThat(NovaEvent.of(UserTopic.REGISTERED, "a").eventId())
+                .isNotBlank().isNotEqualTo(NovaEvent.of(UserTopic.REGISTERED, "a").eventId());
+
+        NovaEvent<String> old = JsonMapper.builder().build().readValue(
+                "{\"topic\":\"t\",\"payload\":\"p\",\"publishedAt\":\"2026-12-15T10:00:00\"}", new TypeReference<>() {
+                });
+        assertThat(old.eventId()).isNull();
+        assertThat(old.payload()).isEqualTo("p");
+    }
 }

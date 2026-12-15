@@ -11,8 +11,13 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-jackson'   // Boot 4: Jackson 3 자동 설정 모듈(순서 지정용)
     implementation 'org.slf4j:slf4j-api'
 
+    // 중복 처리 방지(tb_processed_event). DB를 쓰는 서비스에서만 켜지므로 강제로 넣지 않는다
+    compileOnly 'org.springframework:spring-jdbc'
+
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.springframework.kafka:spring-kafka-test'
     testImplementation 'org.springframework.boot:spring-boot-micrometer-tracing-opentelemetry' // trace id 전달 테스트
     testImplementation 'io.micrometer:micrometer-tracing-bridge-otel'
+    testImplementation 'org.springframework.boot:spring-boot-starter-jdbc' // 중복 처리 방지 테스트
+    testRuntimeOnly 'com.h2database:h2'
 }

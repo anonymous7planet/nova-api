@@ -1,6 +1,7 @@
 package com.nova.anonymousplanet.messaging.configuration;
 
 import com.nova.anonymousplanet.messaging.consumer.EventProcessHandler;
+import com.nova.anonymousplanet.messaging.consumer.idempotency.IdempotentEventExecutor;
 import com.nova.anonymousplanet.messaging.producer.EmailEventProducer;
 import com.nova.anonymousplanet.messaging.producer.NovaEventPublisher;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
@@ -8,6 +9,7 @@ import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.apache.kafka.common.TopicPartition;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -184,7 +186,7 @@ public class NovaKafkaAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public EventProcessHandler eventProcessHandler() {
-        return new EventProcessHandler();
+    public EventProcessHandler eventProcessHandler(ObjectProvider<IdempotentEventExecutor> idempotentEventExecutor) {
+        return new EventProcessHandler(idempotentEventExecutor.getIfAvailable()); // DB가 없는 서비스는 중복 확인 없이 처리
     }
 }
