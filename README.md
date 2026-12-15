@@ -218,7 +218,8 @@ scrape_configs:
 |---|---|---|---|
 | `X_GATEWAY_SECRET` | `nova.security.x-gateway-secret` | 게이트웨이, 모든 서비스 | 게이트웨이를 거쳤다는 증표. 모든 앱이 같은 값 |
 | `NOVA_CLIENT_HEADER_VALUE` | `nova.security.client-header-value` | 게이트웨이 | 앱 구분 값(`X-Nova-Secret` 헤더 값, 보안 장치 아님) |
-| `JWT_ACCESS_SECRET` | `nova.auth.jwt.access-token.secret` | 게이트웨이, auth | access token 서명 키 (두 앱이 같은 값) |
+| `JWT_ACCESS_PRIVATE_KEY` | `nova.auth.jwt.access-token.private-key` | **auth만** | access token 서명용 RSA 개인키. 다른 앱에는 등록하지 않습니다 |
+| `JWT_ACCESS_PUBLIC_KEY` | `nova.auth.jwt.access-token.public-key` | 게이트웨이 | access token 검증용 RSA 공개키. 위 개인키와 짝 |
 | `JWT_REFRESH_SECRET` | `nova.auth.jwt.refresh-token.secret` | auth | refresh token 서명 키 |
 | `DB_PASSWORD` | `nova.datasource.password` | DB를 쓰는 서비스 | 서비스별 DB 계정 비밀번호 |
 | `DISCOVERY_ADMIN_PASSWORD` | `nova.discovery.user.password` | 모든 앱 | Eureka 접속 비밀번호 |
@@ -228,6 +229,21 @@ scrape_configs:
 | `SWAGGER_HEADER_VALUE` | `nova.swagger.header-value` | dev의 게이트웨이·서비스 | Swagger 접근 키 |
 
 > 이 저장소는 공개 저장소입니다. 비밀번호·키·토큰은 절대 이 저장소에 넣지 않습니다.
+
+**access token 키 한 쌍 만들기** (환경마다 따로, Git Bash에서 실행)
+
+```bash
+# 1. 개인키 파일 만들기
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out jwt-private.pem
+# 2. JWT_ACCESS_PRIVATE_KEY 값 (auth에만 등록)
+openssl pkcs8 -topk8 -nocrypt -in jwt-private.pem -outform DER | base64 -w0 > private-key.txt
+# 3. JWT_ACCESS_PUBLIC_KEY 값 (게이트웨이에 등록)
+openssl pkey -in jwt-private.pem -pubout -outform DER | base64 -w0 > public-key.txt
+```
+
+- 저장소 **바깥 폴더**에서 실행하고, 환경변수에 등록한 뒤 세 파일을 지웁니다.
+- 두 값은 항상 **함께** 바꿉니다. 짝이 맞지 않으면 로그인은 되지만 그다음 요청이 모두 401이 됩니다.
+- 키를 바꾸면 이미 발급된 access token은 쓸 수 없습니다.
 
 ---
 

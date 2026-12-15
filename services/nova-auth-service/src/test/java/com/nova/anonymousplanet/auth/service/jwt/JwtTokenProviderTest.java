@@ -8,13 +8,19 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.convert.ApplicationConversionService;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtException;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.interfaces.RSAPublicKey;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -28,12 +34,33 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class JwtTokenProviderTest {
 
     // HS256은 32바이트 이상의 키가 필요하다. (테스트 전용 값)
-    private static final String ACCESS_SECRET = "test-access-secret-key-0123456789-abcdef";
+    private static final KeyPair ACCESS_KEY = rsaKeyPair(2048);
+    private static final String ACCESS_PRIVATE_KEY = base64(ACCESS_KEY);
+    private static final String ISSUER = "nova-auth-service";
+    private static final String AUDIENCE = "nova-api";
     private static final String REFRESH_SECRET = "test-refresh-secret-key-0123456789-abcdef";
     private static final Duration ACCESS_EXPIRATION = Duration.ofMinutes(15);
     private static final Duration REFRESH_EXPIRATION = Duration.ofDays(14);
 
-    private final JwtTokenProvider provider = new JwtTokenProvider(ACCESS_SECRET, REFRESH_SECRET, ACCESS_EXPIRATION, REFRESH_EXPIRATION);
+    private final JwtTokenProvider provider = provider(ACCESS_PRIVATE_KEY, REFRESH_SECRET, ISSUER, AUDIENCE);
+
+    private static JwtTokenProvider provider(String privateKey, String refreshSecret, String issuer, String audience) {
+        return new JwtTokenProvider(privateKey, refreshSecret, ACCESS_EXPIRATION, REFRESH_EXPIRATION, issuer, audience);
+    }
+
+    private static KeyPair rsaKeyPair(int bits) {
+        try {
+            KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
+            generator.initialize(bits);
+            return generator.generateKeyPair();
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static String base64(KeyPair keyPair) {
+        return Base64.getEncoder().encodeToString(keyPair.getPrivate().getEncoded());
+    }
 
     private static TokenDto.IssueRequest issueRequest() {
         return new TokenDto.IssueRequest(10L, "user-uuid-1", "device-1", UserRoleCode.USER, UserStatusCode.NORMAL);
@@ -152,7 +179,51 @@ class JwtTokenProviderTest {
     @DisplayName("서명 키가 32바이트보다 짧으면 시작할 때 실패한다")
     void shortSecretFailsFast() {
         assertThrows(IllegalStateException.class,
-                () -> new JwtTokenProvider("short", REFRESH_SECRET, ACCESS_EXPIRATION, REFRESH_EXPIRATION));
+                () -> provider(ACCESS_PRIVATE_KEY, "short", ISSUER, AUDIENCE));
+    }
+
+    @Test
+    @DisplayName("access 토큰은 RS256으로 서명되고, 짝이 되는 공개키만으로 확인할 수 있다")
+    void accessTokenVerifiedByPublicKeyOnly() {
+        Jwt jwt = NimbusJwtDecoder.withPublicKey((RSAPublicKey) ACCESS_KEY.getPublic()).build()
+                .decode(provider.createAccessToken(issueRequest()));
+
+        assertEquals("RS256", jwt.getHeaders().get("alg"));
+        assertEquals(ISSUER, jwt.getClaimAsString("iss"));
+        assertEquals(List.of(AUDIENCE), jwt.getAudience());
+    }
+
+    @Test
+    @DisplayName("키·발급자·대상 중 하나라도 다른 access 토큰은 검증에 실패한다")
+    void rejectsOtherKeyIssuerAudience() {
+        assertFalse(provider.validateAccessToken(
+                provider(base64(rsaKeyPair(2048)), REFRESH_SECRET, ISSUER, AUDIENCE).createAccessToken(issueRequest())));
+        assertFalse(provider.validateAccessToken(
+                provider(ACCESS_PRIVATE_KEY, REFRESH_SECRET, "other", AUDIENCE).createAccessToken(issueRequest())));
+        assertFalse(provider.validateAccessToken(
+                provider(ACCESS_PRIVATE_KEY, REFRESH_SECRET, ISSUER, "other").createAccessToken(issueRequest())));
+    }
+
+    @Test
+    @DisplayName("개인키는 PEM 형식(머리말·줄바꿈 포함)으로도 넣을 수 있다")
+    void acceptsPemPrivateKey() {
+        String pem = "-----BEGIN PRIVATE KEY-----\n"
+                + Base64.getMimeEncoder().encodeToString(ACCESS_KEY.getPrivate().getEncoded())
+                + "\n-----END PRIVATE KEY-----\n";
+
+        assertTrue(provider.validateAccessToken(
+                provider(pem, REFRESH_SECRET, ISSUER, AUDIENCE).createAccessToken(issueRequest())));
+    }
+
+    @Test
+    @DisplayName("개인키가 잘못됐거나 2048비트보다 짧으면 시작할 때 실패하고, 오류에 키 값이 나오지 않는다")
+    void invalidPrivateKeyFailsFast() {
+        for (String invalid : List.of("", "not-a-key", base64(rsaKeyPair(1024)))) {
+            IllegalStateException e = assertThrows(IllegalStateException.class,
+                    () -> provider(invalid, REFRESH_SECRET, ISSUER, AUDIENCE));
+            assertTrue(e.getMessage().startsWith("nova.auth.jwt.access-token.private-key"));
+            assertTrue(invalid.isEmpty() || !e.getMessage().contains(invalid));
+        }
     }
 
     /** jjwt 가 만들던 것과 같은 형식: 헤더에 alg 만 있다 */
