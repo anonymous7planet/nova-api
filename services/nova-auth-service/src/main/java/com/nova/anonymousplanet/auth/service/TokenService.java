@@ -8,10 +8,10 @@ import com.nova.anonymousplanet.auth.exception.token.TokenException;
 import com.nova.anonymousplanet.auth.service.jwt.JwtRefreshTokenStore;
 import com.nova.anonymousplanet.auth.service.jwt.JwtTokenProvider;
 import com.nova.anonymousplanet.core.exception.category.UnauthorizedException;
-import io.jsonwebtoken.Claims;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -154,9 +154,9 @@ public class TokenService {
         }
 
         // 회원 uuid와 deviceId는 서명된 토큰 안의 값만 믿는다
-        Claims claims = tokenProvider.getRefreshTokenClaims(refreshToken);
-        String userUuid = claims.getSubject();
-        String deviceId = claims.get("deviceId", String.class);
+        Jwt jwt = tokenProvider.getRefreshTokenClaims(refreshToken);
+        String userUuid = jwt.getSubject();
+        String deviceId = jwt.getClaimAsString("deviceId");
         if (!StringUtils.hasText(userUuid) || !StringUtils.hasText(deviceId)) {
             throw new TokenException();
         }

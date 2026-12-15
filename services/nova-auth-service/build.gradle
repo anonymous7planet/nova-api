@@ -1,8 +1,6 @@
 // nova-auth-service: 회원가입·로그인·토큰 발급/재발급·세션(Redis) 관리
 // 공통 라이브러리·Spring Cloud·Redis는 루트 build.gradle에서 모든 서비스에 적용된다.
 dependencies {
-    // JWT 발급
-    implementation libs.jjwt.api
-    runtimeOnly libs.jjwt.impl
-    runtimeOnly libs.jjwt.jackson
+    // JWT 발급·검증: Spring Security 의 JwtEncoder·JwtDecoder
+    implementation 'org.springframework.security:spring-security-oauth2-jose'
 }

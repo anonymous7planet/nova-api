@@ -18,10 +18,9 @@ dependencies {
     // 추적 기록 전송기. management.opentelemetry.tracing.export.otlp.endpoint 를 설정해야 보낸다 (기본: 안 보냄)
     runtimeOnly 'io.opentelemetry:opentelemetry-exporter-otlp'
 
-    // JWT
-    implementation libs.jjwt.api
-    runtimeOnly libs.jjwt.impl
-    runtimeOnly libs.jjwt.jackson
+    // JWT 검증: Spring Security OAuth2 Resource Server (oauth2ResourceServer + ReactiveJwtDecoder)
+    implementation 'org.springframework.security:spring-security-oauth2-resource-server'
+    implementation 'org.springframework.security:spring-security-oauth2-jose'
 
     // 로그: JSON 형식(logstash), logback <if> 조건식(janino)
     implementation libs.logstash.logback.encoder

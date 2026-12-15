@@ -1,6 +1,7 @@
 package com.nova.anonymousplanet.gateway.configuration.security;
 
 import com.nova.anonymousplanet.gateway.configuration.properties.NovaGatewaySecurityProperties;
+import com.nova.anonymousplanet.gateway.service.jwt.JwtRefreshTokenStore;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,6 +12,8 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.security.oauth2.jwt.BadJwtException;
+import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
 import reactor.core.publisher.Mono;
 
 import java.net.URI;
@@ -20,9 +23,7 @@ import java.net.http.HttpResponse;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 /**
  * 실제 서버(일반 포트 + 관리 포트)를 띄워 게이트웨이 관리 포트 동작을 확인한다.
@@ -82,15 +83,13 @@ class ManagementPortGatewayIntegrationTest {
     static class TestApp {
 
         @Bean
-        JwtAuthenticationManager jwtAuthenticationManager() {
-            JwtAuthenticationManager manager = mock(JwtAuthenticationManager.class);
-            when(manager.authenticate(any())).thenReturn(Mono.empty());
-            return manager;
+        ReactiveJwtDecoder reactiveJwtDecoder() {
+            return token -> Mono.error(new BadJwtException("이 테스트는 토큰을 쓰지 않는다"));
         }
 
         @Bean
-        JwtAuthenticationConverter jwtAuthenticationConverter() {
-            return new JwtAuthenticationConverter();
+        JwtSessionAuthenticationConverter jwtSessionAuthenticationConverter() {
+            return new JwtSessionAuthenticationConverter(mock(JwtRefreshTokenStore.class));
         }
 
         @Bean

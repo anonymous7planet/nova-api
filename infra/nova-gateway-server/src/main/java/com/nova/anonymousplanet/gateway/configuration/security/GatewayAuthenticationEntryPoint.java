@@ -6,6 +6,9 @@ import com.nova.anonymousplanet.gateway.util.NovaGatewayResponseUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.jwt.JwtValidationException;
 import org.springframework.security.web.server.ServerAuthenticationEntryPoint;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
@@ -40,11 +43,25 @@ public class GatewayAuthenticationEntryPoint implements ServerAuthenticationEntr
             return NovaGatewayResponseUtils.sendError(exchange, novaAuth.getErrorCode(), null);
         }
 
+        // Spring Security 가 토큰을 거절한 경우: 만료면 앱이 재발급을 요청할 수 있게 코드를 구분한다
+        if (ex instanceof OAuth2AuthenticationException) {
+            return NovaGatewayResponseUtils.sendError(
+                    exchange, isExpired(ex) ? GatewayErrorCode.TOKEN_EXPIRED : GatewayErrorCode.TOKEN_INVALID, null);
+        }
+
         // Project Nova의 공통 에러 코드 중 401에 해당하는 코드 사용 (예: INVALID_TOKEN)
         return NovaGatewayResponseUtils.sendError(
                 exchange,
                 GatewayErrorCode.UNAUTHORIZED,
                 "인증 정보가 유효하지 않거나 만료되었습니다."
         );
+    }
+
+    /** JwtTimestampValidator 는 만료 전용 코드를 주지 않아 설명("Jwt expired at ...")으로 구분한다 */
+    private static boolean isExpired(AuthenticationException ex) {
+        return ex.getCause() instanceof JwtValidationException validation
+                && validation.getErrors().stream()
+                .map(OAuth2Error::getDescription)
+                .anyMatch(description -> description != null && description.startsWith("Jwt expired"));
     }
 }

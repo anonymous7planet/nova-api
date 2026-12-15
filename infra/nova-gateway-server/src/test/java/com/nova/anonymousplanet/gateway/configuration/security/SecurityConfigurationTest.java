@@ -1,14 +1,15 @@
 package com.nova.anonymousplanet.gateway.configuration.security;
 
 import com.nova.anonymousplanet.gateway.configuration.properties.NovaGatewaySecurityProperties;
+import com.nova.anonymousplanet.gateway.dto.RefreshTokenStoreDto;
+import com.nova.anonymousplanet.gateway.service.jwt.JwtRefreshTokenStore;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
 import org.springframework.security.web.server.SecurityWebFilterChain;
 import org.springframework.security.web.server.WebFilterChainProxy;
 import org.springframework.test.web.reactive.server.WebTestClient;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 
 import java.util.List;
+import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -24,7 +26,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * 게이트웨이 경로별 권한 검증 (관리 경로는 ADMIN 만, 헬스체크는 누구나)
- * - 실제 JWT 대신 토큰 문자열 "admin"/"user" 로 권한을 정하는 가짜 인증 매니저를 쓴다.
+ * - 실제 JWT 대신 토큰 문자열 "admin"/"user" 로 권한을 정하는 가짜 디코더를 쓴다.
  */
 class SecurityConfigurationTest {
 
@@ -41,17 +43,18 @@ class SecurityConfigurationTest {
 
     @BeforeEach
     void setUp() {
-        JwtAuthenticationManager manager = mock(JwtAuthenticationManager.class);
-        when(manager.authenticate(any())).thenAnswer(invocation -> {
-            Authentication auth = invocation.getArgument(0);
-            String role = "admin".equals(auth.getCredentials()) ? "ROLE_ADMIN" : "ROLE_USER";
-            return Mono.just(new UsernamePasswordAuthenticationToken(auth.getPrincipal(), null,
-                    List.of(new SimpleGrantedAuthority(role))));
-        });
+        ReactiveJwtDecoder decoder = token -> Mono.just(Jwt.withTokenValue(token)
+                .header("alg", "HS256")
+                .subject("user-uuid")
+                .claim("deviceId", "device-1")
+                .claim("role", "admin".equals(token) ? "ROLE_ADMIN" : "ROLE_USER")
+                .build());
+        JwtRefreshTokenStore store = mock(JwtRefreshTokenStore.class);
+        when(store.get(any())).thenReturn(Optional.of(new RefreshTokenStoreDto.GetResponse(1L, "NORMAL")));
 
         context = new AnnotationConfigApplicationContext();
-        context.registerBean(JwtAuthenticationManager.class, () -> manager);
-        context.registerBean(JwtAuthenticationConverter.class, JwtAuthenticationConverter::new);
+        context.registerBean(ReactiveJwtDecoder.class, () -> decoder);
+        context.registerBean(JwtSessionAuthenticationConverter.class, () -> new JwtSessionAuthenticationConverter(store));
         context.registerBean(GatewayAuthenticationEntryPoint.class, GatewayAuthenticationEntryPoint::new);
         // 운영자가 YAML 공개 경로에 관리 경로를 넣어도 열리면 안 된다
         context.registerBean(NovaGatewaySecurityProperties.class,
