@@ -7,7 +7,7 @@
 
 | 분류 | 클래스 | 설명 |
 |---|---|---|
-| 이벤트 | `NovaEvent<T>` | 이벤트 봉투 `{topic, payload, publishedAt}` (`NovaEvent.of(UserTopic.REGISTERED, payload)`). `topic`은 토픽 이름 문자열 |
+| 이벤트 | `NovaEvent<T>` | 이벤트 봉투 `{eventId, topic, payload, publishedAt}` (`NovaEvent.of(UserTopic.REGISTERED, payload)`). `eventId`는 자동으로 만드는 고유 번호, `topic`은 토픽 이름 문자열 |
 | 토픽 | `NovaTopic` | 토픽 이름 규칙: `nova.{서비스}.{이벤트}.v1` |
 | | `UserTopic` | 회원 이벤트 토픽 (`REGISTERED`, `PROFILE_UPDATED`) |
 | | `EmailTopic` | 메일 토픽 (`SEND_REQUESTED`) |
@@ -23,6 +23,7 @@
 | auto-configuration | 켜지는 조건 | 등록하는 빈 |
 |---|---|---|
 | `NovaKafkaAutoConfiguration` | spring-kafka가 있을 때 (Boot 기본 Kafka 설정보다 먼저) | `producerFactory`, `kafkaTemplate`, `consumerFactory`, `messageConverter`, `kafkaListenerContainerFactory`, `novaKafkaErrorHandler`(재시도·DLT), `novaDeadLetterKafkaTemplate`(DLT 전용), `NovaEventPublisher`, `EmailEventProducer`, `EventProcessHandler` |
+| `NovaKafkaIdempotencyAutoConfiguration` | DB(`DataSource`)와 트랜잭션 관리자가 있을 때 | `ProcessedEventStore`, `IdempotentEventExecutor`, `ProcessedEventMaintenance` (중복 처리 방지) |
 
 - **발행**: 값을 JSON으로 직렬화합니다(Boot 기본 `JsonMapper`, `JacksonJsonSerializer`).
 - **구독**: 값을 문자열로 읽고, `@KafkaListener` 파라미터 타입에 맞게 JSON을 변환합니다.
@@ -41,10 +42,31 @@ DLT(Dead Letter Topic)는 끝내 처리하지 못한 메시지를 모아 두는 
 
 - 실패 이유, 원래 토픽·오프셋, 구독 그룹은 DLT 메시지의 헤더(`kafka_dlt-*`)에 있습니다.
 - 재시도하는 동안 같은 파티션의 다음 메시지는 기다립니다.
-- 같은 메시지가 여러 번 처리될 수 있으므로, 리스너는 두 번 실행돼도 괜찮게 만듭니다.
+- 같은 메시지가 다시 올 수 있습니다. 아래 "중복 처리 방지"가 한 번만 처리되게 합니다.
 - 리스너 안에서 예외를 잡고 끝내면 성공으로 처리됩니다. 재시도하려면 예외를 다시 던집니다.
 - Kafka의 토픽 자동 생성을 꺼 둔 환경에서는 `-dlt` 토픽을 미리 만들어야 합니다.
 - DLT에 쌓인 메시지를 자동으로 다시 처리하는 기능은 없습니다. 원인을 고친 뒤 원래 토픽에 다시 발행합니다.
+
+## 중복 처리 방지
+
+Kafka는 메시지를 잃지 않으려고 같은 메시지를 다시 보낼 수 있습니다. 택배 송장 번호처럼 이벤트마다 고유 번호(`eventId`)를 붙이고, 처리한 번호를 서비스 DB의 `tb_processed_event`에 적어 한 번만 처리합니다.
+
+1. `EventProcessHandler.handle(...)`(또는 `AbstractEventConsumer`)이 트랜잭션을 열고 번호를 적습니다.
+2. 이미 있는 번호면 업무 로직을 실행하지 않고 넘어갑니다.
+3. 처음 보는 번호면 업무 로직을 실행합니다. 실패하면 번호도 함께 취소되어 재시도할 수 있습니다.
+
+- 번호는 구독 그룹별로 적습니다. 서로 다른 서비스는 같은 이벤트를 각각 한 번씩 처리합니다.
+- `NovaEvent`가 아니거나 `eventId`가 없는 메시지, DB가 없는 서비스는 중복 확인 없이 처리합니다.
+- **되돌릴 수 없는 작업**(메일 발송, 외부 API 호출)은 작업 직후 DB 저장 전에 서버가 꺼지면 다시 실행될 수 있습니다.
+- 업무 로직에서 `REQUIRES_NEW`나 `@Async`를 쓰면 따로 저장되므로 함께 취소되지 않습니다.
+- 같은 내용을 두 번 **발행**하면 번호가 서로 달라 두 번 처리됩니다.
+
+### 표 만들기
+
+구독하는 서비스의 DB마다 한 번씩 필요합니다. 표가 없으면 서비스가 시작되지 않고 이유를 알려 줍니다.
+
+- local·docker: `initialize-schema: true`로 자동 생성
+- dev·staging·prod: [`processed-event.sql`](src/main/resources/nova/messaging/processed-event.sql)을 배포 전에 실행
 
 ## 설정
 
@@ -56,6 +78,9 @@ DLT(Dead Letter Topic)는 끝내 처리하지 못한 메시지를 모아 두는 
 | `nova.kafka.retry.initial-interval` | `1s` | 첫 재시도까지 기다리는 시간 |
 | `nova.kafka.retry.multiplier` | `2` | 재시도마다 간격을 늘리는 배수 |
 | `nova.kafka.retry.max-interval` | `10s` | 간격의 상한 |
+| `nova.kafka.idempotency.enabled` | `true` | 중복 처리 방지 사용 여부 |
+| `nova.kafka.idempotency.retention` | `7d` | 처리 기록 보관 기간 (하루에 한 번 정리). Kafka 메시지 보관 기간보다 짧지 않게 둔다 |
+| `nova.kafka.idempotency.initialize-schema` | `false` | 시작할 때 표를 자동으로 만들지 여부 |
 
 ## 사용 예
 
@@ -73,10 +98,12 @@ public void onUserRegistered(NovaEvent<UserEvent.Registered> event) {
 
 ## 앞으로 추가할 것
 
-중복 수신 처리(멱등성), DB 저장과 발행을 함께 보장하는 Outbox 패턴
+DB 저장과 발행을 함께 보장하는 Outbox 패턴
 
 ## 테스트
 
 - `NovaKafkaAutoConfigurationTest`: 빈 등록과 설정 적용
 - `KafkaRetryAndDltIntegrationTest`: 테스트용 Kafka를 띄워 재시도·DLT를 실제로 확인
+- `KafkaIdempotencyIntegrationTest`: 테스트용 Kafka와 메모리 DB로 중복·재시도를 실제로 확인
+- `NovaKafkaIdempotencyAutoConfigurationTest`: DB 유무, 표 준비, 동시 처리, 오래된 기록 삭제
 - `NovaEventTest`: 이벤트 JSON 변환
