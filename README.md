@@ -132,7 +132,7 @@ Gradle Wrapper를 사용합니다. 프로젝트는 **폴더를 포함한 전체 
 | 라이브러리 | 하는 일 | 문서 |
 |---|---|---|
 | nova-core | 공통 응답·예외·ErrorCode, Enum(`BaseEnum`), 유틸, Jackson·Jasypt 설정 | [README](library/nova-core/README.md) |
-| nova-logging | 요청 추적 ID·MDC 필터, 환경별 logback 설정 | [README](library/nova-logging/README.md) |
+| nova-logging | 분산 추적(Micrometer Tracing)·MDC 필터, 환경별 logback 설정 | [README](library/nova-logging/README.md) |
 | nova-client | Feign 기본값(타임아웃, 조회만 재시도), 원격 오류 변환 | [README](library/nova-client/README.md) |
 | nova-web | MVC 공통 예외 처리, 언어(i18n), 비동기, 서비스 Swagger | [README](library/nova-web/README.md) |
 | nova-persistence | `BaseEntity`·Auditing, QueryDSL, Enum·JSON 컨버터, 개인정보 암호화 | [README](library/nova-persistence/README.md) |
@@ -160,6 +160,17 @@ Gradle Wrapper를 사용합니다. 프로젝트는 **폴더를 포함한 전체 
 - 설정 변경은 Kafka 위의 Spring Cloud Bus로 전파됩니다(`/nova/management/busrefresh`).
 - 비밀 값은 서버 환경변수로 넣습니다(아래 표). 설정 파일에 꼭 둬야 하면 Jasypt `ENC(...)`로 암호화합니다.
 - Actuator 기본 경로는 `/nova/management`입니다.
+
+### 분산 추적 (trace id)
+
+- 요청 하나가 게이트웨이 → 서비스 → Feign·Kafka를 거쳐도 같은 `traceId`로 이어집니다. 로그에서 이 값으로 검색합니다.
+- Micrometer Tracing + OpenTelemetry를 쓰고, 표준 헤더 `traceparent`로 전달합니다.
+- 추적 기록을 외부 도구(Tempo, Jaeger 등)로 보내는 기능은 **기본으로 꺼져 있습니다.** 아래 주소를 설정하면 보냅니다.
+
+| 키 | 기본값 | 설명 |
+|---|---|---|
+| `management.opentelemetry.tracing.export.otlp.endpoint` | 없음 (안 보냄) | OTLP 수신 주소. 예: `http://localhost:4318/v1/traces` |
+| `management.tracing.sampling.probability` | `0.1` | 보낼 요청의 비율 (`1.0`이면 전부). 로그의 `traceId`는 이 값과 관계없이 항상 찍힘 |
 
 ### 관리 포트와 Prometheus
 

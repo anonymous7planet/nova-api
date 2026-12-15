@@ -8,3 +8,11 @@ spring:
     # https://godekdls.github.io/Spring%20Cloud%20Config/spring-cloud-config-client/
     #    import: optional:configserver:http://localhost:8888
     import: optional:configserver:${CONFIG_SERVER_PROTOCOL:http}://${CONFIG_SERVER_HOST:localhost}:${CONFIG_SERVER_PORT:8888}
+
+# 외부 요청이 처음 들어오는 곳이라, 추적은 표준 헤더 traceparent 하나만 받고 부가 값(baggage)은 이어받지 않는다
+management:
+  tracing:
+    baggage:
+      enabled: false
+    propagation:
+      type: W3C

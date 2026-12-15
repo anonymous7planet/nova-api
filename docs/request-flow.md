@@ -59,8 +59,8 @@ flowchart LR
 
 | 순서 | 필터 | 종류 | 하는 일 | 실패하면 |
 |---|---|---|---|---|
-| 1 | `InternalHeaderStripFilter` | WebFilter | 클라이언트가 보낸 게이트웨이 전용 헤더 9개를 지움 (`X-User-*`, `X-Gateway-Secret`, `X-Client-IP`, `X-Request-Path`, `X-Span-Id`, `X-Service-Name`) | - (지우고 경고 로그만) |
-| 2 | `TraceIdFilter` | WebFilter | `X-Trace-Id`가 있으면 재사용, 없으면 새로 만듦. 게이트웨이 구간용 `X-Span-Id` 생성 | - |
+| 1 | `InternalHeaderStripFilter` | WebFilter | 클라이언트가 보낸 게이트웨이 전용 헤더 9개(`X-User-*`, `X-Gateway-Secret`, `X-Client-IP`, `X-Request-Path`, `X-Span-Id`, `X-Service-Name`)와 추적용 `b3`·`baggage` 헤더를 지움 | - (지우고 경고 로그만) |
+| 2 | `TraceIdFilter` | WebFilter | 표준 추적 기능(Micrometer Tracing)이 만든 추적 번호를 로그·오류 응답에 쓰도록 저장. 클라이언트가 보낸 `X-Trace-Id`는 덮어씀 | - |
 | 3 | Spring Security: `AuthenticationWebFilter` | WebFilter | 공개 경로가 아니면 `Authorization: Bearer` 토큰 검증(`JwtAuthenticationManager`): ① JWT 서명·만료 ② Redis에 로그인 세션(uuid + deviceId)이 있는지 | 401 `GATEWAY-401-*` |
 | 4 | Spring Security: 인가 | WebFilter | 공개 경로는 통과, 나머지는 인증된 요청만 통과 | 401 `GATEWAY-401-01` |
 | 5 | 라우트 필터 | GatewayFilter | `/api/{서비스}` 자르기, `X-Gateway-Secret`·`X-Service-Name` 추가 | - |
@@ -88,7 +88,7 @@ flowchart LR
 | 순서 | 필터·처리 | 하는 일 | 실패하면 |
 |---|---|---|---|
 | 1 | `MdcClearFilter` | 요청 시작과 끝에 로그 문맥(MDC)을 비움 | - |
-| 2 | `TraceAndSpanIdFilter` | `X-Trace-Id` 재사용, 서비스 구간용 `X-Span-Id` 생성. **응답 헤더**에 두 값을 넣음 | - |
+| 2 | `TraceAndSpanIdFilter` | 표준 헤더 `traceparent`로 이어받은 추적 번호를 **응답 헤더** `X-Trace-Id`, `X-Span-Id`에 넣음 | - |
 | 3 | `MdcFilter` | 요청 헤더(`X-User-Id`, `X-Client-IP`, `Accept-Language` 등)를 로그 문맥에 넣음 | - |
 | 4 | `SwaggerKeyFilter` | Swagger 문서 요청일 때만 키 확인 (local·dev에서만 켜짐) | 403 |
 | 5 | Spring Security: 검사 제외 경로 | 헬스체크·Swagger·정적 파일만 검사 없이 통과 (`SERVICE_IGNORED_PATH_PATTERNS`) | - |
@@ -99,7 +99,7 @@ flowchart LR
 | 10 | 컨트롤러 | `@CurrentUserId` 등으로 `UserContext` 사용 | - |
 | 11 | `RestExceptionHandler` | 예외를 공통 응답(`NovaResponse`)으로 바꿈. 메시지는 요청 언어로 | - |
 
-서비스가 다른 서비스를 Feign으로 부를 때는 `NovaFeignInterceptor`가 `X-Gateway-Secret`, `X-Service-Name`, `X-User-*`, `X-Trace-Id`, `X-Client-IP`, `Accept-Language`를 붙여 줍니다. 지금은 Feign 클라이언트를 쓰는 서비스가 없습니다.
+서비스가 다른 서비스를 Feign으로 부를 때는 `NovaFeignInterceptor`가 `X-Gateway-Secret`, `X-Service-Name`, `X-User-*`, `X-Trace-Id`, `X-Client-IP`, `Accept-Language`를 붙여 줍니다. 추적은 표준 헤더 `traceparent`로 이어집니다(Kafka 메시지도 같음). 지금은 Feign 클라이언트를 쓰는 서비스가 없습니다.
 
 ## 4. 로그인 성공
 
@@ -212,7 +212,8 @@ sequenceDiagram
 | `X-Device-Id` | 로그인 필수 | 그대로 전달 | 프론트 | auth: 로그인 세션 기기 구분, 로그 |
 | `Authorization` | ✅ 로그인 후 | 그대로 전달 | 프론트 | 쓰지 않음 (게이트웨이가 이미 검증) |
 | `Accept-Language` | 선택 | ko·en·ja·zh 중 하나로 **덮어씀** | 게이트웨이 | 응답 언어 |
-| `X-Trace-Id` | 선택 | 없으면 **새로 생성** | 게이트웨이 | 로그 추적, 응답에 포함 |
+| `traceparent` | 보내지 않아도 됨 | 추적 번호를 담은 표준 헤더. 현재 구간 값으로 **바꿈** | 게이트웨이 | 로그 추적을 이어받음 |
+| `X-Trace-Id` | 보내도 쓰지 않음 | 현재 추적 번호로 **덮어씀** | 게이트웨이 | 응답에 포함 |
 | `X-Span-Id` | ❌ 보내도 지움 | 게이트웨이 구간 ID | 게이트웨이 | 서비스가 새 값으로 교체 |
 | `X-Gateway-Secret` | ❌ 보내도 지움 | 설정 값 | 게이트웨이 라우트 | `NovaSecurityFilter` 검사 |
 | `X-Service-Name` | ❌ 보내도 지움 | `nova-gateway-server` | 게이트웨이 라우트 | IP 검사(서비스 간 호출일 때) |

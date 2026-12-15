@@ -156,6 +156,11 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
   - 다른 서비스는 Kafka 이벤트로 auth에 알립니다.
 - 관리자 세션 조회·강제 로그아웃은 `AdminSessionController`가 담당합니다.
 
+**분산 추적**
+- trace id·span id는 Micrometer Tracing(OpenTelemetry)이 만들고 표준 헤더 `traceparent`로 HTTP·Feign·Kafka에 전달합니다. 직접 만들지 않습니다. `X-Trace-Id`는 응답 확인용이며 클라이언트가 보낸 값은 쓰지 않습니다.
+- 서블릿 필터 순서에서 `MDC_CLEAR_FILTER + 1`은 Spring의 추적 시작 필터 자리입니다. MDC를 지우는 필터는 그보다 앞, 추적 번호를 읽는 필터는 그보다 뒤에 둡니다.
+- `KafkaTemplate`이나 리스너 팩토리를 직접 등록하면 `observationEnabled`를 켭니다. 새 스레드 풀에는 `TaskDecorator` 빈(`MdcTaskDecorator`)을 붙입니다.
+
 **Kafka 이벤트 (`nova-messaging`)**
 - 구독에 실패하면 1초 → 2초 → 4초 간격으로 재시도하고(`nova.kafka.retry.*`), 끝내 실패하면 `원래토픽-dlt`에 보관합니다(`novaKafkaErrorHandler`).
 - 리스너에서 예외를 삼키지 않습니다. 예외가 밖으로 나와야 재시도·DLT가 동작합니다. 재시도로 두 번 실행돼도 괜찮게 만듭니다.

@@ -47,6 +47,7 @@ import java.util.Map;
  * - 구독: 값은 문자열로 읽고, @KafkaListener 파라미터 타입에 맞게 JSON을 변환한다
  * - 구독 실패: 간격을 늘려 가며 재시도하고, 끝내 실패하면 "원래토픽-dlt"에 원본을 보관한다
  * - spring.kafka.* 설정을 모두 따른다. 단, 직렬화 방식은 여기서 정한다
+ * - 추적: 메시지 헤더 traceparent로 발행한 요청과 구독 처리가 같은 trace id로 이어진다
  * - {@link NovaEventPublisher}(이벤트 발행), {@link EventProcessHandler}(구독 공통 로그·예외 처리)를 등록한다
  * Boot 기본 Kafka 설정보다 먼저 등록되어 Boot 기본 빈 대신 이 빈이 쓰인다.
  * 서비스가 같은 타입(또는 이름)의 빈을 직접 등록하면 그것을 쓴다.
@@ -57,6 +58,7 @@ import java.util.Map;
  * 2026-12-10      Jinhong Min      auto-configuration으로 전환, 발행기·구독 처리기를 빈으로 등록
  * 2026-12-14      Jinhong Min      Spring Boot 4 / Jackson 3 전환: JacksonJsonSerializer, StringJacksonJsonMessageConverter
  * 2026-12-15      Jinhong Min      재시도·DLT 추가, spring.kafka.* 설정을 모두 읽도록 변경
+ * 2026-12-15      Jinhong Min      발행·구독에 분산 추적(Observation) 연결
  * ==============================================
  */
 @AutoConfiguration(before = KafkaAutoConfiguration.class, after = JacksonAutoConfiguration.class)
@@ -84,7 +86,9 @@ public class NovaKafkaAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(KafkaTemplate.class)
     public KafkaTemplate<String, Object> kafkaTemplate(ProducerFactory<String, Object> producerFactory) {
-        return new KafkaTemplate<>(producerFactory);
+        KafkaTemplate<String, Object> template = new KafkaTemplate<>(producerFactory);
+        template.setObservationEnabled(true); // 메시지 헤더에 traceparent를 붙인다
+        return template;
     }
 
     /**
@@ -161,6 +165,7 @@ public class NovaKafkaAutoConfiguration {
         // @KafkaListener의 파라미터를 보고 변환해주는 핵심 설정
         factory.setRecordMessageConverter(messageConverter);
         factory.setCommonErrorHandler(errorHandler);
+        factory.getContainerProperties().setObservationEnabled(true); // 메시지의 traceparent를 이어받는다
         return factory;
     }
 

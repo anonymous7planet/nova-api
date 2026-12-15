@@ -14,6 +14,7 @@ import org.springframework.core.Ordered;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-03-04      Jinhong Min      최초 생성
+ * 2026-12-15      Jinhong Min      표준 추적 필터(ServerHttpObservationFilter) 자리를 비우도록 순서 조정
  * ==============================================
  */
 public interface FilterOrder {
@@ -21,7 +22,8 @@ public interface FilterOrder {
     int MDC_CLEAR_FILTER = Ordered.HIGHEST_PRECEDENCE;
 
     // 1단계: 인프라/로깅 계층 (MDC 정보 주입)
-    int TRACE_FILTER = MDC_CLEAR_FILTER + 1;                // trace·span id 생성
+    // MDC_CLEAR_FILTER + 1 은 Spring의 ServerHttpObservationFilter 자리다. 여기서 추적이 시작되고 traceId·spanId가 MDC에 들어간다
+    int TRACE_FILTER = MDC_CLEAR_FILTER + 2;                // 추적 번호를 응답 헤더로 전달
     int MDC_SETUP_FILTER = TRACE_FILTER + 1;                // 로그 설정
 
     // 2단계: 보안 검증 계층 (인증 필터 전처리)

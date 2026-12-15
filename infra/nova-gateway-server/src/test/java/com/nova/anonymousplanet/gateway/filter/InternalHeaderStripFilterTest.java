@@ -69,7 +69,7 @@ class InternalHeaderStripFilterTest {
     @Test
     @DisplayName("다른 모든 필터보다 먼저 실행된다 (TraceIdFilter 보다 앞)")
     void runsFirst() {
-        assertThat(filter.getOrder()).isLessThan(new TraceIdFilter("nova-gateway-server").getOrder());
+        assertThat(filter.getOrder()).isLessThan(new TraceIdFilter().getOrder());
     }
 
     private HttpHeaders run(MockServerHttpRequest.BaseBuilder<?> request) {

@@ -26,11 +26,13 @@ import java.util.List;
  * - 지우지 않으면 클라이언트가 X-User-Id 등을 넣어 다른 사용자인 척할 수 있다.
  *   (게이트웨이는 값을 덮어쓰지 않고 추가하므로, 로그인한 요청에서도 클라이언트 값이 먼저 읽힐 수 있었다)
  * - 모든 필터(TraceIdFilter, Spring Security 포함)보다 먼저 실행된다.
- * - X-Trace-Id 는 지우지 않는다 (앱 로그와 서버 로그를 이을 때 클라이언트가 보낼 수 있음).
+ * - 추적 헤더는 표준 traceparent 하나만 쓴다. 다른 형식(b3)과 부가 값(baggage)은 서비스로 넘기지 않는다.
+ * - X-Trace-Id 는 여기서 지우지 않고 TraceIdFilter가 현재 추적 번호로 덮어쓴다.
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-12-12      Jinhong Min      최초 생성
+ * 2026-12-15      Jinhong Min      b3·baggage 추적 헤더 제거 추가
  * ==============================================
  */
 @Slf4j
@@ -47,7 +49,8 @@ public class InternalHeaderStripFilter implements WebFilter, Ordered {
             LogContextCode.CLIENT_IP.getHeaderKey(),
             LogContextCode.REQUEST_PATH.getHeaderKey(),
             LogContextCode.SPAN_ID.getHeaderKey(),
-            LogContextCode.SERVICE_NAME.getHeaderKey()
+            LogContextCode.SERVICE_NAME.getHeaderKey(),
+            "baggage", "b3", "X-B3-TraceId", "X-B3-SpanId", "X-B3-ParentSpanId", "X-B3-Sampled", "X-B3-Flags"
     );
 
     @Override

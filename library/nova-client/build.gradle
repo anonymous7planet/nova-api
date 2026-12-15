@@ -4,9 +4,14 @@ dependencies {
     api project(':library:nova-core')
     api 'org.springframework.cloud:spring-cloud-starter-openfeign'
 
+    // Feign 호출에 traceparent 헤더를 붙인다 (Spring Cloud OpenFeign이 자동 설정)
+    runtimeOnly 'io.github.openfeign:feign-micrometer'
+
     annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.springframework.boot:spring-boot-jackson'          // Boot 4: Jackson·메시지 컨버터 자동 설정은 별도 모듈
     testImplementation 'org.springframework.boot:spring-boot-http-converter'
+    testImplementation 'org.springframework.boot:spring-boot-micrometer-tracing-opentelemetry' // trace id 전달 테스트
+    testImplementation 'io.micrometer:micrometer-tracing-bridge-otel'
 }
