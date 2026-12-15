@@ -2,14 +2,13 @@
 # 버전 카탈로그: 외부 라이브러리 버전을 이 파일 한곳에서 관리한다.
 # - Spring Boot·Spring Cloud가 관리하는 라이브러리(BOM)는 버전 없이 build.gradle에 직접 적는다.
 # - BOM이 관리하지 않는 라이브러리만 여기에 버전과 함께 등록한다.
-# 사용: build.gradle에서 libs.<이름> (예: implementation libs.jjwt.api)
+# 사용: build.gradle에서 libs.<이름> (예: implementation libs.janino)
 # =====================================================================
 [versions]
 spring-boot = "4.2.0"
 spring-dependency-management = "1.1.7"
 spring-cloud = "2026.0.0"
 
-jjwt = "0.13.0"
 querydsl = "7.8"                 # io.github.openfeign.querydsl (QueryDSL 포크, Jakarta 지원)
 jasypt-spring-boot = "6.0.0"
 springdoc = "3.3.0"
@@ -20,11 +19,6 @@ jsoup = "1.18.1"
 janino = "3.1.12"               # logback <if> 조건식. Boot 4 BOM이 더 이상 버전을 관리하지 않는다
 
 [libraries]
-# JWT
-jjwt-api = { module = "io.jsonwebtoken:jjwt-api", version.ref = "jjwt" }
-jjwt-impl = { module = "io.jsonwebtoken:jjwt-impl", version.ref = "jjwt" }
-jjwt-jackson = { module = "io.jsonwebtoken:jjwt-jackson", version.ref = "jjwt" }
-
 # QueryDSL
 querydsl-core = { module = "io.github.openfeign.querydsl:querydsl-core", version.ref = "querydsl" }
 querydsl-jpa = { module = "io.github.openfeign.querydsl:querydsl-jpa", version.ref = "querydsl" }

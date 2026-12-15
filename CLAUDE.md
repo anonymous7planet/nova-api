@@ -124,8 +124,8 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
 
 **인증 흐름**
 0. **게이트웨이**는 가장 먼저 클라이언트가 보낸 게이트웨이 전용 헤더(`X-User-*`, `X-Gateway-Secret`, `X-Client-IP` 등)를 지웁니다(`InternalHeaderStripFilter`). 이 헤더들은 게이트웨이만 넣습니다. 새 내부 헤더를 추가하면 이 필터의 목록에도 넣습니다.
-1. **게이트웨이**가 JWT를 검증합니다(`JwtAuthenticationManager`, `JwtTokenProvider`).
-   - 요청마다 Redis 세션 존재도 확인합니다(`JwtRefreshTokenStore`). 세션을 지우면 access token도 즉시 막힙니다.
+1. **게이트웨이**가 JWT를 검증합니다(Spring Security `oauth2ResourceServer`, 설정은 `SecurityConfiguration`·`JwtDecoderConfiguration`).
+   - 요청마다 Redis 세션 존재도 확인합니다(`JwtSessionAuthenticationConverter`). 세션을 지우면 access token도 즉시 막힙니다.
 2. `UserHeaderFilter`가 사용자 정보(id/uuid/role/status), trace id, IP, locale을 헤더로 넘기고 게이트웨이 시크릿을 붙입니다. 헤더 키는 `LogContextCode`에 있습니다.
 3. **하위 서비스**에서는 `nova-security`의 `NovaSecurityFilter`가 동작합니다.
    - 올바른 `X-Gateway-Secret`이 없는 요청을 거부합니다(헬스체크·Swagger·정적 파일만 제외, `SecurityConstants.SERVICE_IGNORED_PATH_PATTERNS`).

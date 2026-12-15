@@ -19,8 +19,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.test.util.ReflectionTestUtils;
-import io.jsonwebtoken.Claims;
 
 import java.time.Duration;
 import java.util.List;
@@ -85,11 +85,11 @@ class TokenServiceTest {
 
     /** refresh 토큰 서명 검증 통과 + 토큰 안의 uuid·deviceId */
     private void givenValidRefreshToken(String userUuid, String deviceId) {
-        Claims claims = mock(Claims.class);
-        when(claims.getSubject()).thenReturn(userUuid);
-        when(claims.get("deviceId", String.class)).thenReturn(deviceId);
+        Jwt jwt = mock(Jwt.class);
+        when(jwt.getSubject()).thenReturn(userUuid);
+        when(jwt.getClaimAsString("deviceId")).thenReturn(deviceId);
         when(tokenProvider.validateRefreshToken(OLD_REFRESH_TOKEN)).thenReturn(true);
-        when(tokenProvider.getRefreshTokenClaims(OLD_REFRESH_TOKEN)).thenReturn(claims);
+        when(tokenProvider.getRefreshTokenClaims(OLD_REFRESH_TOKEN)).thenReturn(jwt);
     }
 
     private static void assertTokenInvalid(TokenException e) {

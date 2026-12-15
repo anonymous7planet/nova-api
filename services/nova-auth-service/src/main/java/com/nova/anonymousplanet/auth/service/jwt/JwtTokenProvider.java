@@ -1,21 +1,30 @@
 package com.nova.anonymousplanet.auth.service.jwt;
 
+import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import com.nova.anonymousplanet.auth.dto.v1.TokenDto;
-import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.ExpiredJwtException;
-import io.jsonwebtoken.JwtException;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.MalformedJwtException;
-import io.jsonwebtoken.UnsupportedJwtException;
-import io.jsonwebtoken.security.Keys;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.security.oauth2.jwt.JwtException;
+import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
+import org.springframework.security.oauth2.jwt.JwtValidationException;
+import org.springframework.security.oauth2.jwt.JwtValidators;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.Date;
+import java.time.Instant;
+import java.util.List;
 
 
 /**
@@ -33,16 +42,24 @@ import java.util.Date;
  * 2025-04-21         Jinhong Min         최초 생성
  * 2026-12-08      Jinhong Min      refresh 토큰 서명 키를 refresh 키로 수정, 파싱 실패 로그에서 토큰 원문 제거
  * 2026-12-09      Jinhong Min      만료 시간을 Duration으로 변경 (밀리초 설정값을 초로 보고 1000배 길어지던 문제 수정)
+ * 2026-12-15      Jinhong Min      jjwt 대신 Spring Security JwtEncoder·JwtDecoder 사용 (토큰 형식은 그대로)
  * ==============================================
  */
 @Slf4j
 @Component
 public class JwtTokenProvider {
+    // HS256 은 32바이트(256비트) 이상의 키가 필요하다
+    private static final int MIN_SECRET_BYTES = 32;
+    private static final JwsHeader HS256_HEADER = JwsHeader.with(MacAlgorithm.HS256).build();
+
     // 설정값이 숫자만 있으면 밀리초로 해석된다. (예: 900000 = 15분, "15m"/"14d" 형식도 가능)
     private final Duration accessTokenExpiration;
     private final Duration refreshTokenExpiration;
-    private final SecretKey accessSecretKey;
-    private final SecretKey refreshSecretKey;
+    // access 토큰과 refresh 토큰은 서로 다른 키를 쓴다
+    private final JwtEncoder accessTokenEncoder;
+    private final JwtEncoder refreshTokenEncoder;
+    private final JwtDecoder accessTokenDecoder;
+    private final JwtDecoder refreshTokenDecoder;
 
     public JwtTokenProvider(
             @Value("${nova.auth.jwt.access-token.secret}") String accessSecretKey,
@@ -52,8 +69,13 @@ public class JwtTokenProvider {
     ) {
         this.accessTokenExpiration = accessTokenExpiration;
         this.refreshTokenExpiration = refreshTokenExpiration;
-        this.accessSecretKey = Keys.hmacShaKeyFor(accessSecretKey.getBytes(StandardCharsets.UTF_8));
-        this.refreshSecretKey = Keys.hmacShaKeyFor(refreshSecretKey.getBytes(StandardCharsets.UTF_8));
+
+        SecretKey accessKey = toSecretKey(accessSecretKey, "nova.auth.jwt.access-token.secret");
+        SecretKey refreshKey = toSecretKey(refreshSecretKey, "nova.auth.jwt.refresh-token.secret");
+        this.accessTokenEncoder = new NimbusJwtEncoder(new ImmutableSecret<>(accessKey));
+        this.refreshTokenEncoder = new NimbusJwtEncoder(new ImmutableSecret<>(refreshKey));
+        this.accessTokenDecoder = createDecoder(accessKey);
+        this.refreshTokenDecoder = createDecoder(refreshKey);
     }
 
     /**
@@ -61,18 +83,10 @@ public class JwtTokenProvider {
      * userUuid와 Role, deviceId를 저장
      */
     public String createAccessToken(TokenDto.IssueRequest reqDto) {
-        Date now = new Date();
-        Date expiry = new Date(now.getTime() + accessTokenExpiration.toMillis());
-
-        return Jwts.builder()
-                .subject(reqDto.userUuid())
-                .issuedAt(now)
-                .expiration(expiry)
+        JwtClaimsSet claims = baseClaims(reqDto, accessTokenExpiration)
                 .claim("role", reqDto.role().getCode())
-                .claim("deviceId", reqDto.deviceId())
-                .signWith(accessSecretKey, Jwts.SIG.HS256)
-                .compact()
-                ;
+                .build();
+        return encode(accessTokenEncoder, claims);
     }
 
     /**
@@ -80,81 +94,75 @@ public class JwtTokenProvider {
      * userUuid와 deviceId를 저장
      */
     public String createRefreshToken(TokenDto.IssueRequest reqDto) {
-        Date now = new Date();
-        Date expiry = new Date(now.getTime() + refreshTokenExpiration.toMillis());
-
-        return Jwts.builder()
-                .subject(reqDto.userUuid())
-                .issuedAt(now)
-                .expiration(expiry)
-                .claim("deviceId", reqDto.deviceId())
-                .signWith(refreshSecretKey, Jwts.SIG.HS256) // 검증(validateRefreshToken)과 같은 refresh 키로 서명
-                .compact();
+        return encode(refreshTokenEncoder, baseClaims(reqDto, refreshTokenExpiration).build());
     }
 
     /**
-     * AccessToken의 유효성을 검증합니다.
+     * AccessToken의 유효성(서명·형식·만료)을 검증합니다.
      */
     public boolean validateAccessToken(String token) {
-        return validateToken(token, accessSecretKey);
+        return validateToken(token, accessTokenDecoder, "accessToken");
     }
 
     /**
-     * RefreshToken의 유효성을 검증합니다.
+     * RefreshToken의 유효성(서명·형식·만료)을 검증합니다.
      */
     public boolean validateRefreshToken(String token) {
-        return validateToken(token, refreshSecretKey);
+        return validateToken(token, refreshTokenDecoder, "refreshToken");
     }
 
     /**
-     * JWT 토큰의 서명과 만료 여부를 검증합니다.
-     * @param token
-     * @param key
-     * @return
+     * Access Token을 검증하고 클레임이 담긴 Jwt를 반환합니다. 검증에 실패하면 JwtException
      */
-    private boolean validateToken(String token, SecretKey key) {
-       try {
-           Jwts.parser().verifyWith(key).build().parseSignedClaims(token);
-           return true;
-       } catch (io.jsonwebtoken.security.SecurityException | MalformedJwtException e) {
-           log.error("code: C001-001, message: 잘못된 JWT 서명입니다.");
-       } catch (ExpiredJwtException e) {
-           log.error("code: C001-002, message: 만료된 JWT 토큰입니다.");
-       } catch (UnsupportedJwtException e) {
-           log.error("code: C001-003, message: 지원되지 않는 JWT 토큰입니다.");
-       } catch (IllegalArgumentException e) {
-           log.error("code: C001-004, message: JWT 토큰이 잘못되었습니다.");
-       }
-       return false;
+    public Jwt getAccessTokenClaims(String token) {
+        return accessTokenDecoder.decode(token);
     }
 
     /**
-     * Access Token에서 Claims 정보를 추출합니다.
+     * Refresh Token을 검증하고 클레임이 담긴 Jwt를 반환합니다. 검증에 실패하면 JwtException
      */
-    public Claims getAccessTokenClaims(String token) {
-        return parseClaims(token, accessSecretKey, "accessToken");
+    public Jwt getRefreshTokenClaims(String token) {
+        return refreshTokenDecoder.decode(token);
     }
 
-    /**
-     * Refresh Token에서 Claims 정보를 추출합니다.
-     */
-    public Claims getRefreshTokenClaims(String token) {
-        return parseClaims(token, refreshSecretKey, "refreshToken");
+    private static JwtClaimsSet.Builder baseClaims(TokenDto.IssueRequest reqDto, Duration expiration) {
+        Instant now = Instant.now();
+        return JwtClaimsSet.builder()
+                .subject(reqDto.userUuid())
+                .issuedAt(now)
+                .expiresAt(now.plus(expiration))
+                .claim("deviceId", reqDto.deviceId());
     }
 
-    /**
-     * JWT 토큰에서 Claims를 파싱하여 반환합니다.
-     */
-    private Claims parseClaims(String token, SecretKey key, String tokenType) {
+    private static String encode(JwtEncoder encoder, JwtClaimsSet claims) {
+        return encoder.encode(JwtEncoderParameters.from(HS256_HEADER, claims)).getTokenValue();
+    }
+
+    private static boolean validateToken(String token, JwtDecoder decoder, String tokenType) {
         try {
-            return Jwts.parser()
-                .verifyWith(key)
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
+            decoder.decode(token);
+            return true;
+        } catch (JwtValidationException e) {
+            log.error("{} 검증 실패: 만료 등 유효하지 않은 토큰", tokenType);
         } catch (JwtException | IllegalArgumentException e) {
-            log.error("{} 클레임 파싱 실패: {}", tokenType, e.getMessage()); // 토큰 원문은 로그에 남기지 않는다
-            throw new RuntimeException(tokenType + " 파싱 실패", e);
+            log.error("{} 검증 실패: 서명 또는 형식 오류", tokenType); // 토큰 원문은 로그에 남기지 않는다
         }
+        return false;
+    }
+
+    private static JwtDecoder createDecoder(SecretKey key) {
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
+        // Spring 기본값은 만료 후 60초까지 허용한다. 설정한 유효 시간을 그대로 지키도록 0초로 둔다
+        decoder.setJwtValidator(JwtValidators.createDefaultWithValidators(List.of(new JwtTimestampValidator(Duration.ZERO))));
+        return decoder;
+    }
+
+    /** 키가 짧으면 첫 로그인 때가 아니라 서비스 시작 때 실패하게 한다 */
+    private static SecretKey toSecretKey(String secret, String propertyName) {
+        byte[] bytes = secret.getBytes(StandardCharsets.UTF_8);
+        if (bytes.length < MIN_SECRET_BYTES) {
+            throw new IllegalStateException(propertyName + " 값은 " + MIN_SECRET_BYTES + "바이트 이상이어야 합니다.");
+        }
+        return new SecretKeySpec(bytes, "HmacSHA256");
     }
 }

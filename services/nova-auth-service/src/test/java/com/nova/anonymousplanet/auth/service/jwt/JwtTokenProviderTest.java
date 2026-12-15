@@ -3,12 +3,18 @@ package com.nova.anonymousplanet.auth.service.jwt;
 import com.nova.anonymousplanet.auth.dto.v1.TokenDto;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
-import io.jsonwebtoken.Claims;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.convert.ApplicationConversionService;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtException;
 
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.Base64;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -61,20 +67,20 @@ class JwtTokenProviderTest {
     @Test
     @DisplayName("refresh 토큰 클레임에는 회원 uuid와 deviceId가 담긴다")
     void refreshTokenClaims() {
-        Claims claims = provider.getRefreshTokenClaims(provider.createRefreshToken(issueRequest()));
+        Jwt jwt = provider.getRefreshTokenClaims(provider.createRefreshToken(issueRequest()));
 
-        assertEquals("user-uuid-1", claims.getSubject());
-        assertEquals("device-1", claims.get("deviceId", String.class));
+        assertEquals("user-uuid-1", jwt.getSubject());
+        assertEquals("device-1", jwt.getClaimAsString("deviceId"));
     }
 
     @Test
     @DisplayName("access 토큰 클레임에는 회원 uuid, 권한, deviceId가 담긴다")
     void accessTokenClaims() {
-        Claims claims = provider.getAccessTokenClaims(provider.createAccessToken(issueRequest()));
+        Jwt jwt = provider.getAccessTokenClaims(provider.createAccessToken(issueRequest()));
 
-        assertEquals("user-uuid-1", claims.getSubject());
-        assertEquals(UserRoleCode.USER.getCode(), claims.get("role", String.class));
-        assertEquals("device-1", claims.get("deviceId", String.class));
+        assertEquals("user-uuid-1", jwt.getSubject());
+        assertEquals(UserRoleCode.USER.getCode(), jwt.getClaimAsString("role"));
+        assertEquals("device-1", jwt.getClaimAsString("deviceId"));
     }
 
     @Test
@@ -84,24 +90,24 @@ class JwtTokenProviderTest {
         String tampered = token.substring(0, token.length() - 2) + (token.endsWith("AA") ? "BB" : "AA");
 
         assertFalse(provider.validateRefreshToken(tampered));
-        assertThrows(RuntimeException.class, () -> provider.getRefreshTokenClaims(tampered));
+        assertThrows(JwtException.class, () -> provider.getRefreshTokenClaims(tampered));
     }
 
     @Test
     @DisplayName("access 토큰은 발급 시각부터 설정한 시간(15분) 뒤에 만료된다")
     void accessTokenExpiration() {
-        Claims claims = provider.getAccessTokenClaims(provider.createAccessToken(issueRequest()));
+        Jwt jwt = provider.getAccessTokenClaims(provider.createAccessToken(issueRequest()));
 
-        long seconds = (claims.getExpiration().getTime() - claims.getIssuedAt().getTime()) / 1000;
+        long seconds = Duration.between(jwt.getIssuedAt(), jwt.getExpiresAt()).toSeconds();
         assertEquals(ACCESS_EXPIRATION.toSeconds(), seconds);
     }
 
     @Test
     @DisplayName("refresh 토큰은 발급 시각부터 설정한 시간(14일) 뒤에 만료된다")
     void refreshTokenExpiration() {
-        Claims claims = provider.getRefreshTokenClaims(provider.createRefreshToken(issueRequest()));
+        Jwt jwt = provider.getRefreshTokenClaims(provider.createRefreshToken(issueRequest()));
 
-        long seconds = (claims.getExpiration().getTime() - claims.getIssuedAt().getTime()) / 1000;
+        long seconds = Duration.between(jwt.getIssuedAt(), jwt.getExpiresAt()).toSeconds();
         assertEquals(REFRESH_EXPIRATION.toSeconds(), seconds);
     }
 
@@ -113,5 +119,50 @@ class JwtTokenProviderTest {
         assertEquals(Duration.ofMinutes(15), conversion.convert("900000", Duration.class));
         assertEquals(Duration.ofDays(14), conversion.convert("1209600000", Duration.class));
         assertEquals(Duration.ofMinutes(15), conversion.convert("15m", Duration.class));
+    }
+
+    @Test
+    @DisplayName("예전 방식(jjwt)과 같은 형식의 refresh 토큰도 그대로 검증된다 (기존 로그인 유지)")
+    void acceptsExistingTokenFormat() throws Exception {
+        long now = Instant.now().getEpochSecond();
+
+        Jwt jwt = provider.getRefreshTokenClaims(existingRefreshToken(now, now + 60));
+
+        assertEquals("user-uuid-1", jwt.getSubject());
+        assertEquals("device-1", jwt.getClaimAsString("deviceId"));
+    }
+
+    @Test
+    @DisplayName("만료된 토큰은 1초만 지나도 검증에 실패한다 (Spring 기본 60초 여유를 쓰지 않는다)")
+    void expiredToken() throws Exception {
+        long now = Instant.now().getEpochSecond();
+
+        assertFalse(provider.validateRefreshToken(existingRefreshToken(now - 60, now - 1)));
+    }
+
+    @Test
+    @DisplayName("토큰이 없거나 형식이 잘못되면 예외 없이 false")
+    void malformedToken() {
+        assertFalse(provider.validateRefreshToken("not-a-jwt"));
+        assertFalse(provider.validateRefreshToken(""));
+        assertFalse(provider.validateRefreshToken(null));
+    }
+
+    @Test
+    @DisplayName("서명 키가 32바이트보다 짧으면 시작할 때 실패한다")
+    void shortSecretFailsFast() {
+        assertThrows(IllegalStateException.class,
+                () -> new JwtTokenProvider("short", REFRESH_SECRET, ACCESS_EXPIRATION, REFRESH_EXPIRATION));
+    }
+
+    /** jjwt 가 만들던 것과 같은 형식: 헤더에 alg 만 있다 */
+    private static String existingRefreshToken(long issuedAt, long expiresAt) throws Exception {
+        Base64.Encoder encoder = Base64.getUrlEncoder().withoutPadding();
+        String payload = "{\"sub\":\"user-uuid-1\",\"iat\":%d,\"exp\":%d,\"deviceId\":\"device-1\"}".formatted(issuedAt, expiresAt);
+        String content = encoder.encodeToString("{\"alg\":\"HS256\"}".getBytes(StandardCharsets.UTF_8))
+                + "." + encoder.encodeToString(payload.getBytes(StandardCharsets.UTF_8));
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(REFRESH_SECRET.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+        return content + "." + encoder.encodeToString(mac.doFinal(content.getBytes(StandardCharsets.UTF_8)));
     }
 }
