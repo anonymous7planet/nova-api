@@ -52,7 +52,9 @@ import static org.assertj.core.api.Assertions.assertThat;
                 "resilience4j.circuitbreaker.configs.default.wait-duration-in-open-state=1s",
                 "resilience4j.circuitbreaker.configs.default.permitted-number-of-calls-in-half-open-state=2",
                 "resilience4j.timelimiter.configs.default.timeout-duration=500ms",
-                "resilience4j.timelimiter.instances.user-service.timeout-duration=5s"
+                "resilience4j.timelimiter.instances.user-service.timeout-duration=5s",
+                // 꺼진 포트의 "연결 거절"은 PC 가 바쁘면 500ms 보다 늦게 온다. 시간 초과로 먼저 끝나지 않도록 넉넉히 둔다
+                "resilience4j.timelimiter.instances.notification-service.timeout-duration=30s"
         })
 class CircuitBreakerIntegrationTest {
 

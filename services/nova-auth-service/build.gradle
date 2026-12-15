@@ -3,4 +3,9 @@
 dependencies {
     // JWT 발급·검증: Spring Security 의 JwtEncoder·JwtDecoder
     implementation 'org.springframework.security:spring-security-oauth2-jose'
+
+    // 통합 테스트: 테스트 동안만 진짜 MySQL·Redis 를 Docker 로 띄운다 (Testcontainers)
+    testImplementation 'org.springframework.boot:spring-boot-testcontainers'
+    testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
+    testImplementation 'org.testcontainers:testcontainers-mysql'
 }

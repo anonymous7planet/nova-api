@@ -31,4 +31,8 @@ dependencies {
 
     // 각 서비스 Swagger 통합 제공
     implementation libs.springdoc.webflux.ui
+
+    // 통합 테스트: 테스트 동안만 진짜 Redis 를 Docker 로 띄운다 (Testcontainers)
+    testImplementation 'org.springframework.boot:spring-boot-testcontainers'
+    testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
 }
