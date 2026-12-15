@@ -65,6 +65,12 @@ public interface FilterOrder {
      */
     int LOCALE = 20;
 
+    /**
+     * 25: 요청 수 제한 (RateLimitFilter)
+     * → X-Nova-Secret 검증을 통과한 요청만 센다. 넘으면 서비스로 보내지 않고 429 응답.
+     */
+    int RATE_LIMIT = 25;
+
 
     /**
      * 40: UserHeaderFilter

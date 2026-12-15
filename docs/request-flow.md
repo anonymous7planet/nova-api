@@ -66,9 +66,10 @@ flowchart LR
 | 5 | 라우트 필터 | GatewayFilter | `/api/{서비스}` 자르기, `X-Gateway-Secret`·`X-Service-Name` 추가 | - |
 | 6 | `CustomHeaderFilter` (10) | GlobalFilter | `X-Nova-Secret`이 설정 값과 같은지 확인 (고정 시간 비교) | 403 `COMMON-403` |
 | 7 | `LocaleGatewayFilter` (20) | GlobalFilter | `Accept-Language`를 ko·en·ja·zh 중 하나로 맞춰 덮어씀 | - (기본 ko) |
-| 8 | `UserHeaderFilter` (40) | GlobalFilter | 로그인한 요청이면 `X-User-*` 4개를 넣고, 모든 요청에 `X-Request-Path`·`X-Client-IP`를 넣음 (덮어쓰기) | - |
-| 9 | `AccessLogFilter` (100), `SlowLogFilter` (110) | GlobalFilter | 접근 로그, 느린 요청 로그 | - |
-| 10 | LoadBalancer → Netty | 내장 | Eureka에서 서비스 위치를 찾아 전달 | 503 `GATEWAY-503-*` |
+| 8 | `RateLimitFilter` (25) | GlobalFilter | 요청 수 제한. 로그인·가입은 IP마다 1분에 10번, 그 밖은 로그인 사용자마다(비로그인은 IP마다) 1초에 20번. Redis에서 세고, Redis가 고장 나면 통과시킴 | 429 `COMMON-429-00` |
+| 9 | `UserHeaderFilter` (40) | GlobalFilter | 로그인한 요청이면 `X-User-*` 4개를 넣고, 모든 요청에 `X-Request-Path`·`X-Client-IP`를 넣음 (덮어쓰기) | - |
+| 10 | `AccessLogFilter` (100), `SlowLogFilter` (110) | GlobalFilter | 접근 로그, 느린 요청 로그 | - |
+| 11 | LoadBalancer → Netty | 내장 | Eureka에서 서비스 위치를 찾아 전달 | 503 `GATEWAY-503-*` |
 
 - **오류 응답:** 모든 단계의 예외는 `GatewayExceptionHandler`가 공통 형식(`RestGatewayResponse`)으로 바꿉니다.
 - **`X-Nova-Secret` 검사 시점:** Spring Security보다 뒤에 돕니다. 그래서 공개 경로가 아닌 곳에 토큰 없이 요청하면 403이 아니라 **401**이 먼저 나옵니다.
@@ -116,7 +117,7 @@ sequenceDiagram
     Note over GW: 1 헤더 제거 (X-User-* 등)<br/>2 X-Trace-Id 생성
     Note over GW: 3 공개 경로라 토큰 검사 건너뜀
     Note over GW: 5 경로 자르기 /v1/login<br/>X-Gateway-Secret, X-Service-Name 추가
-    Note over GW: 6 X-Nova-Secret 확인 OK<br/>7 Accept-Language: en<br/>8 비로그인: X-Request-Path, X-Client-IP만 추가
+    Note over GW: 6 X-Nova-Secret 확인 OK<br/>7 Accept-Language: en<br/>8 요청 수 제한 OK<br/>9 비로그인: X-Request-Path, X-Client-IP만 추가
     GW->>AUTH: POST /v1/login (+ 게이트웨이 헤더)
     Note over AUTH: 공개 경로라 보안 필터(시크릿·IP 검사) 건너뜀
     AUTH->>DB: 이메일 해시로 회원 조회
