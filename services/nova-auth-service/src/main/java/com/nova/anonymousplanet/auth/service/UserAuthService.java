@@ -13,6 +13,7 @@ import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.util.RecordMapper;
 import com.nova.anonymousplanet.messaging.schema.email.EmailSendEvent;
 import com.nova.anonymousplanet.messaging.schema.email.InlineImage;
+import com.nova.anonymousplanet.messaging.schema.email.template.MemberEmail;
 import org.springframework.transaction.annotation.Transactional;
 import com.nova.anonymousplanet.core.constant.GenderCode;
 import lombok.RequiredArgsConstructor;
@@ -67,7 +68,7 @@ public class UserAuthService {
         persistUserWithRetry(request);
 
         // 3. 회원 가입 축하 이메일발송 - 이메일 발송은 내 소관이 아님. 이벤트만 던짐!
-        EmailSendEvent payload = new EmailSendEvent(null, request.email(), "WELCOME_CONFIRM", RecordMapper.toMap(request), null, List.of(new InlineImage("logo.png", "logo")));
+        EmailSendEvent payload = new EmailSendEvent(null, request.email(), MemberEmail.WELCOME.getPath(), RecordMapper.toMap(request), null, List.of(new InlineImage("logo.png", "logo")));
         // NovaEvent라는 전사 표준 규격으로 감싸서
 
     }

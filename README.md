@@ -255,6 +255,7 @@ scrape_configs:
 | [nova-naming-convention.md](nova-naming-convention.md) | 패키지·이름 규칙 |
 | [docs/api-client-guide.md](docs/api-client-guide.md) | **프론트 연동 안내**: 보내야 하는 헤더, 언어, 요청·응답 형식, 오류 처리 |
 | [docs/request-flow.md](docs/request-flow.md) | **요청 흐름 도식**: 로그인 성공·실패, 데이터 요청이 게이트웨이와 서비스에서 지나는 필터와 헤더 변화, 서비스 직접 접근 현황 |
+| [docs/email-template-guide.md](docs/email-template-guide.md) | **메일 템플릿**: Enum으로 메일 보내기, 파일로 내용 바꾸기, 새 종류 추가 |
 | [docs/](docs/) | 서비스 기획·화면 명세 |
 | [docker/local/README.md](docker/local/README.md) | 로컬 개발 환경 |
 

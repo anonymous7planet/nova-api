@@ -15,8 +15,6 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Component;
-import org.thymeleaf.context.Context;
-import org.thymeleaf.spring6.SpringTemplateEngine;
 
 import java.io.*;
 import java.net.URLConnection;
@@ -44,7 +42,6 @@ public class EmailSender {
 
     private final JavaMailSender mailSender;
     private final EmailProperties emailProperties;
-    private final SpringTemplateEngine thymeleafTemplateEngine;
 
     public void send(EmailPayload payload) {
         try {
@@ -60,8 +57,8 @@ public class EmailSender {
             helper.setTo(payload.to());
             helper.setSubject(payload.subject());
 
-            // 2. 본문 렌더링 (Thymeleaf)
-            applyTemplate(helper, payload);
+            // 2. 본문 (EmailTemplateRenderer가 값을 채운 HTML)
+            helper.setText(payload.html(), true);
 
             // 3. 첨부파일 및 인라인 이미지
             attachFiles(helper, payload);
@@ -74,16 +71,6 @@ public class EmailSender {
             log.error("[EmailSenderService] Failed to send to: {}. Error: {}", payload.to(), e.getMessage());
             throw new RuntimeException("Email sending failed", e);
         }
-    }
-
-    private void applyTemplate(MimeMessageHelper helper, EmailPayload payload) throws Exception {
-        Context ctx = new Context();
-        if (payload.variables() != null) {
-            payload.variables().forEach(ctx::setVariable);
-        }
-        // EmailTemplateType 열거형에서 파일명을 가져오도록 설계됨
-        String html = thymeleafTemplateEngine.process(payload.templateFileName(), ctx);
-        helper.setText(html, true);
     }
 
     private void attachFiles(MimeMessageHelper helper, EmailPayload payload) throws Exception {

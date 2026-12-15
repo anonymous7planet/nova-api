@@ -39,6 +39,9 @@ import java.util.Set;
 @ConditionalOnProperty(prefix = "nova.notification.email", name = "enabled", havingValue = "true")
 public class EmailConfiguration {
 
+    /** 프로젝트에 포함된 기본 템플릿 위치 */
+    public static final String CLASSPATH_TEMPLATE_PREFIX = "templates/email/";
+
     private final EmailProperties emailProperties;
 
 
@@ -78,8 +81,7 @@ public class EmailConfiguration {
         resolver.setTemplateMode(TemplateMode.HTML);
         resolver.setCharacterEncoding(StandardCharsets.UTF_8.name());
         resolver.setOrder(1);
-//        resolver.setCacheable(emailProperties.isTemplateCache());
-        resolver.setCacheable(false);
+        resolver.setCacheable(false); // 파일을 바꾸면 바로 반영되도록 매번 읽는다
         resolver.setCheckExistence(true); // 파일 부재 시 다음 리졸버로 Pass
         return resolver;
     }
@@ -89,12 +91,14 @@ public class EmailConfiguration {
      */
     private ITemplateResolver classPathResolver() {
         ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
-        resolver.setPrefix("templates/email/"); // Nova 표준 경로
+        resolver.setPrefix(CLASSPATH_TEMPLATE_PREFIX); // Nova 표준 경로
         resolver.setSuffix(emailProperties.getSuffix());
         resolver.setTemplateMode(TemplateMode.HTML);
         resolver.setCharacterEncoding(StandardCharsets.UTF_8.name());
         resolver.setOrder(2);
-        resolver.setCacheable(emailProperties.isTemplateCache());
+        // 외부 폴더를 쓰면 캐시하지 않는다. 기본 템플릿이 캐시에 남아 있으면 나중에 올린 같은 이름의 파일이 무시된다
+        resolver.setCacheable(emailProperties.isTemplateCache()
+                && !StringUtils.hasText(emailProperties.getExternalTemplatePath()));
         return resolver;
     }
 

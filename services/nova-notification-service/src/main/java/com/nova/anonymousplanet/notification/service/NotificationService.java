@@ -4,13 +4,13 @@ import com.nova.anonymousplanet.core.constant.NotificationTypeCode;
 import com.nova.anonymousplanet.messaging.schema.email.EmailAttachment;
 import com.nova.anonymousplanet.messaging.schema.email.InlineImage;
 import com.nova.anonymousplanet.notification.domain.entity.EmailHistoryEntity;
-import com.nova.anonymousplanet.notification.domain.entity.EmailTemplateEntity;
 import com.nova.anonymousplanet.notification.dto.v1.SenderDto;
 import com.nova.anonymousplanet.notification.model.EmailPayload;
 import com.nova.anonymousplanet.notification.provider.NotificationProvider;
 import com.nova.anonymousplanet.notification.provider.NotificationProviderFactory;
 import com.nova.anonymousplanet.notification.repository.EmailHistoryRepository;
-import com.nova.anonymousplanet.notification.repository.EmailTemplateRepository;
+import com.nova.anonymousplanet.notification.template.EmailTemplateRenderer;
+import com.nova.anonymousplanet.notification.template.RenderedEmail;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -39,27 +39,29 @@ public class NotificationService {
 
     private final NotificationProviderFactory providerFactory;
     private final EmailHistoryRepository emailHistoryRepository;
-    private final EmailTemplateRepository emailTemplateRepository;
+    private final EmailTemplateRenderer emailTemplateRenderer;
 
+    /**
+     * @param templatePath 템플릿 파일 위치 (EmailTemplate.getPath(), 예: member/welcome)
+     */
     @Transactional
-    public void sendEmail(Long recipientId, String email, String templateCode, Map<String, Object> variables, List<EmailAttachment> attachments, List<InlineImage> inlineImages) {
-        // 1. 템플릿 조회 (Project Nova: 고정 데이터는 DB 관리)
-        EmailTemplateEntity template = emailTemplateRepository.findByTemplateCode(templateCode)
-                .orElseThrow(() -> new IllegalArgumentException("Template not found: " + templateCode));
+    public void sendEmail(Long recipientId, String email, String templatePath, Map<String, Object> variables, List<EmailAttachment> attachments, List<InlineImage> inlineImages) {
+        // 1. 템플릿 파일에 값을 채워 제목과 본문을 만든다 (서버 폴더의 파일 → 없으면 기본 템플릿)
+        RenderedEmail rendered = emailTemplateRenderer.render(templatePath, variables);
 
         // 2. 이력 생성 및 저장 (Long ID 전략 및 내부 UUID 생성 포함)
-        // Entity 내부에서 createPending 등의 정적 팩토리 메서드 사용 권장
         EmailHistoryEntity history = EmailHistoryEntity.createPending(
                 recipientId,
                 email,
-                template,
+                templatePath,
+                rendered.subject(),
                 variables
         );
         emailHistoryRepository.save(history);
 
         try {
             // 3. 발송용 Payload 구성 (Email 전용 데이터 캡슐화)
-            EmailPayload payload = EmailPayload.from(history, attachments, inlineImages);
+            EmailPayload payload = new EmailPayload(email, rendered.subject(), rendered.html(), attachments, inlineImages);
 
             // 4. SendDto 조립 (공통 식별자와 페이로드 결합)
             SenderDto<EmailPayload> sendDto = new SenderDto<>(

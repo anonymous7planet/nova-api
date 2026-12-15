@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <!-- title이 메일 제목이 된다 -->
+    <title>인증번호를 확인해 주세요</title>
+</head>
+<body style="font-family: sans-serif; line-height: 1.6;">
+<p>아래 인증번호를 입력해 주세요.</p>
+<p style="font-size: 24px;"><strong th:text="${code}">123456</strong></p>
+</body>
+</html>

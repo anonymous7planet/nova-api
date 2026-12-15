@@ -2,6 +2,7 @@ package com.nova.anonymousplanet.notification.messaging.consuemr;
 
 import com.nova.anonymousplanet.messaging.consumer.EventProcessHandler;
 import com.nova.anonymousplanet.messaging.event.NovaEvent;
+import com.nova.anonymousplanet.messaging.schema.email.template.MemberEmail;
 import com.nova.anonymousplanet.messaging.schema.user.UserEvent;
 import com.nova.anonymousplanet.notification.service.NotificationService;
 import lombok.RequiredArgsConstructor;
@@ -48,8 +49,8 @@ public class UserEventConsumer {
             notificationService.sendEmail(
                     null,                            // recipientId (필요 시 DTO에 추가)
                     payload.email(),                 // 수신자 이메일
-                    "WELCOME_CONFIRM",               // DB 관리 템플릿 코드
-                    Map.of("userUuid", payload.userUuid()), // 템플릿 변수
+                    MemberEmail.WELCOME.getPath(),   // 템플릿 파일 위치
+                    Map.of("email", payload.email()), // 템플릿 변수
                     Collections.emptyList(),         // 첨부파일 없음
                     Collections.emptyList()          // 인라인 이미지 없음
             );
