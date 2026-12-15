@@ -1,6 +1,7 @@
 package com.nova.anonymousplanet.messaging.configuration;
 
 import com.nova.anonymousplanet.messaging.consumer.EventProcessHandler;
+import com.nova.anonymousplanet.messaging.producer.EmailEventProducer;
 import com.nova.anonymousplanet.messaging.producer.NovaEventPublisher;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.producer.ProducerConfig;
@@ -173,6 +174,12 @@ public class NovaKafkaAutoConfiguration {
     @ConditionalOnMissingBean
     public NovaEventPublisher novaEventPublisher(KafkaTemplate<String, Object> kafkaTemplate) {
         return new NovaEventPublisher(kafkaTemplate);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public EmailEventProducer emailEventProducer(NovaEventPublisher novaEventPublisher) {
+        return new EmailEventProducer(novaEventPublisher);
     }
 
     @Bean

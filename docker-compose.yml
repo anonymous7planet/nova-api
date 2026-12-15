@@ -192,6 +192,9 @@ services:
       context: ./
       dockerfile: services/nova-notification-service/Dockerfile
     container_name: nova-notification-service
+    volumes:
+      # 메일 템플릿·이미지 폴더. 여기에 파일을 올리면 재시작 없이 반영된다 (docs/email-template-guide.md)
+      - ${EMAIL_FILES_DIR:-./data/email}:/app/email:ro
     depends_on:
       <<: *service-depends
       system-service:

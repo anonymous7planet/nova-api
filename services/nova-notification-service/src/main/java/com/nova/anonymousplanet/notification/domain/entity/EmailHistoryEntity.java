@@ -55,10 +55,13 @@ public class EmailHistoryEntity extends BaseEntity {
     @Column(name = "recipient_email", nullable = false, length = 512, columnDefinition = "VARCHAR(512) COMMENT '암호화된 수신 이메일 주소'")
     private String recipientEmail;
 
-    /** 발송에 사용된 템플릿 참조 */
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "email_template_id", nullable = false, foreignKey = @ForeignKey(name = "fk_email_history_template"), columnDefinition = "BIGINT COMMENT '참조된 이메일 템플릿 ID'")
-    private EmailTemplateEntity template;
+    /** 발송에 사용된 템플릿 파일 위치 (예: member/welcome) */
+    @Column(name = "template_path", nullable = false, length = 100, columnDefinition = "VARCHAR(100) COMMENT '템플릿 파일 위치'")
+    private String templatePath;
+
+    /** 발송 당시 메일 제목 (템플릿 파일은 바뀔 수 있으므로 남겨 둔다) */
+    @Column(name = "subject", nullable = false, length = 500, columnDefinition = "VARCHAR(500) COMMENT '발송 당시 메일 제목'")
+    private String subject;
 
     /** 발송 당시 치환된 데이터 세트 (JSON) */
     @Convert(converter = JsonMapConverter.class)
@@ -83,12 +86,13 @@ public class EmailHistoryEntity extends BaseEntity {
     private LocalDateTime sentAt;
 
     // --- 정적 팩토리 메서드 ---
-    public static EmailHistoryEntity createPending(Long recipientId, String email, EmailTemplateEntity template, Map<String, Object> variables) {
+    public static EmailHistoryEntity createPending(Long recipientId, String email, String templatePath, String subject, Map<String, Object> variables) {
         EmailHistoryEntity entity = new EmailHistoryEntity();
         entity.externalId = UUID.randomUUID().toString();
         entity.recipientId = recipientId;
         entity.recipientEmail = email;
-        entity.template = template;
+        entity.templatePath = templatePath;
+        entity.subject = subject;
         entity.variables = variables;
         entity.status = NotificationStatusCode.PENDING;
         entity.retryCount = 0;

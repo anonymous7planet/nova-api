@@ -20,7 +20,7 @@ import java.util.Map;
 public record EmailSendEvent(
         Long recipientId,
         String email,
-        String templateCode,
+        String templatePath,   // 템플릿 파일 위치 (EmailTemplate.getPath())
         Map<String, Object> variables,
         List<EmailAttachment> attachments,
         List<InlineImage> inlineImages

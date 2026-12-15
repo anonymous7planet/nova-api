@@ -39,6 +39,11 @@ public enum NotificationErrorCode implements ErrorCode {
             "지원하지 않는 발송 채널 channel={}",
             DisplayTypeCode.LOG),
 
+    INVALID_TEMPLATE_PATH(HttpStatus.BAD_REQUEST, "NOTIFICATION-400-04",
+            "알림 템플릿 이름이 올바르지 않습니다.",
+            "템플릿 파일 위치 형식 오류 templatePath={}",
+            DisplayTypeCode.LOG),
+
     // --- [404] 리소스 없음 ---
     TEMPLATE_NOT_FOUND(HttpStatus.NOT_FOUND, "NOTIFICATION-404-01",
             "알림 템플릿을 찾을 수 없습니다.",
