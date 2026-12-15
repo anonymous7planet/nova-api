@@ -1,6 +1,9 @@
 // nova-auth-service: 회원가입·로그인·토큰 발급/재발급·세션(Redis) 관리
 // 공통 라이브러리·Spring Cloud·Redis는 루트 build.gradle에서 모든 서비스에 적용된다.
 dependencies {
+    // 예시 도메인 코드(회원 코드·이벤트·메일). 예시를 걷어낼 때 함께 지운다
+    implementation project(':library:nova-sample')
+
     // JWT 발급·검증: Spring Security 의 JwtEncoder·JwtDecoder
     implementation 'org.springframework.security:spring-security-oauth2-jose'
 

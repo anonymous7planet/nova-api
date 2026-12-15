@@ -17,6 +17,8 @@ package com.nova.anonymousplanet.auth.entity;
 
 import com.nova.anonymousplanet.auth.dto.v1.command.UserAuthCommand;
 import com.nova.anonymousplanet.core.constant.*;
+import com.nova.anonymousplanet.sample.constant.LoginProviderCode;
+import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
 import com.nova.anonymousplanet.persistence.common.BaseEntity;
 import jakarta.persistence.*;
 import lombok.AccessLevel;

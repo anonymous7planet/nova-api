@@ -40,20 +40,6 @@ public class CommonConverters {
     }
 
     @Converter(autoApply = true)
-    public static class ServiceModeCodeConverter extends BaseEnumConverter<ServiceModeCode, String> {
-        public ServiceModeCodeConverter() {
-            super(ServiceModeCode.class);
-        }
-    }
-
-    @Converter(autoApply = true)
-    public static class ReligionCodeConverter extends BaseEnumConverter<ReligionCode, String> {
-        public ReligionCodeConverter() {
-            super(ReligionCode.class);
-        }
-    }
-
-    @Converter(autoApply = true)
     public static class NotificationTypeCodeConverter extends BaseEnumConverter<NotificationTypeCode, String> {
         public NotificationTypeCodeConverter() {
             super(NotificationTypeCode.class);
@@ -68,20 +54,6 @@ public class CommonConverters {
     }
 
     @Converter(autoApply = true)
-    public static class MbtiCodeConverter extends BaseEnumConverter<MbtiCode, String> {
-        protected MbtiCodeConverter() {
-            super(MbtiCode.class);
-        }
-    }
-
-    @Converter(autoApply = true)
-    public static class LoginProviderCodeConverter extends BaseEnumConverter<LoginProviderCode, String> {
-        protected LoginProviderCodeConverter() {
-            super(LoginProviderCode.class);
-        }
-    }
-
-    @Converter(autoApply = true)
     public static class LanguageCodeConverter extends BaseEnumConverter<LanguageCode, String> {
         public LanguageCodeConverter() {
             super(LanguageCode.class);
@@ -89,30 +61,9 @@ public class CommonConverters {
     }
 
     @Converter(autoApply = true)
-    public static class JobCategoryCodeConverter extends BaseEnumConverter<JobCategoryCode, String> {
-        public JobCategoryCodeConverter() {
-            super(JobCategoryCode.class);
-        }
-    }
-
-    @Converter(autoApply = true)
     public static class GenderCodeConverter extends BaseEnumConverter<GenderCode, String> {
         public GenderCodeConverter() {
             super(GenderCode.class);
-        }
-    }
-
-    @Converter(autoApply = true)
-    public static class EduCationLevelCodeConverter extends BaseEnumConverter<EducationLevelCode, String> {
-        public EduCationLevelCodeConverter() {
-            super(EducationLevelCode.class);
-        }
-    }
-
-    @Converter(autoApply = true)
-    public static class BloodTypeCodeConverter extends BaseEnumConverter<BloodTypeCode, String> {
-        public BloodTypeCodeConverter() {
-            super(BloodTypeCode.class);
         }
     }
 

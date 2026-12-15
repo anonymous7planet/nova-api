@@ -6,7 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.nova.anonymousplanet.core.exception.category.BadRequestException;
 import com.nova.anonymousplanet.core.exception.category.NotFoundException;
 import com.nova.anonymousplanet.core.exception.category.ServerException;
-import com.nova.anonymousplanet.messaging.schema.email.template.MemberEmail;
+import com.nova.anonymousplanet.sample.email.MemberEmail;
 import com.nova.anonymousplanet.notification.configuration.EmailConfiguration;
 import com.nova.anonymousplanet.notification.configuration.EmailProperties;
 import java.io.IOException;

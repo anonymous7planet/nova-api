@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 보낼 수 있는 메일의 공통 규칙. 종류별로 Enum을 만들어 구현한다. (회원: MemberEmail, 이벤트: EventEmail)
+ * 보낼 수 있는 메일의 공통 규칙. 종류별로 Enum을 만들어 구현한다. (예: EventEmail, 예시 모듈 nova-sample의 MemberEmail)
  * 제목은 여기 두지 않는다. 템플릿 파일의 {@code <title>}이 메일 제목이 되므로, 파일만 바꾸면 제목도 바뀐다.
  */
 public interface EmailTemplate {

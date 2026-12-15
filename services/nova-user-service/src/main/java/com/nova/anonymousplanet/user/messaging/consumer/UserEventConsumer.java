@@ -2,7 +2,7 @@ package com.nova.anonymousplanet.user.messaging.consumer;
 
 import com.nova.anonymousplanet.messaging.consumer.AbstractEventConsumer;
 import com.nova.anonymousplanet.messaging.event.NovaEvent;
-import com.nova.anonymousplanet.messaging.schema.user.UserEvent;
+import com.nova.anonymousplanet.sample.event.UserEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -29,12 +29,12 @@ public class UserEventConsumer extends AbstractEventConsumer<NovaEvent<? extends
 //    private final UserApplicationService userApplicationService;
 
     // T()를 사용하여 Enum 클래스에 접근하고 메서드를 호출합니다.
-    @KafkaListener(topics ="#{T(com.nova.anonymousplanet.messaging.topic.UserTopic).REGISTERED.getTopic()}", groupId = "${spring.kafka.consumer.group-id}")
+    @KafkaListener(topics ="#{T(com.nova.anonymousplanet.sample.topic.UserTopic).REGISTERED.getTopic()}", groupId = "${spring.kafka.consumer.group-id}")
     public void consumeRegistration(NovaEvent<UserEvent.Registered> event) {
         super.handle(event);
     }
 
-    @KafkaListener(topics = "#{T(com.nova.anonymousplanet.messaging.topic.UserTopic).PROFILE_UPDATED.getTopic()}", groupId = "${spring.kafka.consumer.group-id}")
+    @KafkaListener(topics = "#{T(com.nova.anonymousplanet.sample.topic.UserTopic).PROFILE_UPDATED.getTopic()}", groupId = "${spring.kafka.consumer.group-id}")
     public void consumeUpdate(NovaEvent<UserEvent.Updated> event) {
         super.handle(event);
     }

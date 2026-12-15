@@ -1,14 +1,15 @@
-package com.nova.anonymousplanet.core.constant;
+package com.nova.anonymousplanet.sample.constant;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
+import com.nova.anonymousplanet.core.constant.BaseEnum;
 import com.nova.anonymousplanet.core.util.EnumUtils;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.core.constant
- * fileName : ReligionCode
+ * packageName : com.nova.anonymousplanet.sample.constant
+ * fileName : JobCateogryCode
  * author : Jinhong Min
  * date : 2026-01-07
  * description :
@@ -21,12 +22,15 @@ import lombok.RequiredArgsConstructor;
 
 @Getter
 @RequiredArgsConstructor
-public enum ReligionCode implements BaseEnum<String>{
-    NONE("NONE", "무교"),
-    CHRISTIAN("CHRISTIAN", "기독교"),
-    BUDDHIST("BUDDHIST", "불교"),
-    CATHOLIC("CATHOLIC", "천주교"),
-    ETC("ETC", "기타")
+public enum JobCategoryCode implements BaseEnum<String> {
+
+    OFFICE("OFFICE", "일반 직장인"),
+    PROFESSIONAL("PROFESSIONAL", "전문직"),
+    PUBLIC("PUBLIC", "공무원/공공기관"),
+    BUSINESS("BUSINESS", "사업가"),
+    FREELANCER("FREELANCER", "프리랜서"),
+    STUDENT("STUDENT", "학생"),
+    ETC("ETC", "기타");
     ;
 
     private final String code;
@@ -38,7 +42,7 @@ public enum ReligionCode implements BaseEnum<String>{
     }
 
     @JsonCreator
-    public static ReligionCode fromCode(final String code) {
-        return EnumUtils.fromCode(ReligionCode.class, code);
+    public static JobCategoryCode fromCode(final String code) {
+        return EnumUtils.fromCode(JobCategoryCode.class, code);
     }
 }

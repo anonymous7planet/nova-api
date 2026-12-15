@@ -1,6 +1,13 @@
 package com.nova.anonymousplanet.system.service;
 
 import com.nova.anonymousplanet.core.constant.*;
+import com.nova.anonymousplanet.sample.constant.BloodTypeCode;
+import com.nova.anonymousplanet.sample.constant.EducationLevelCode;
+import com.nova.anonymousplanet.sample.constant.JobCategoryCode;
+import com.nova.anonymousplanet.sample.constant.LoginProviderCode;
+import com.nova.anonymousplanet.sample.constant.MbtiCode;
+import com.nova.anonymousplanet.sample.constant.ReligionCode;
+import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
 import com.nova.anonymousplanet.core.constant.error.CommonErrorCode;
 import com.nova.anonymousplanet.core.exception.category.NotFoundException;
 import com.nova.anonymousplanet.system.exception.SystemErrorCode;

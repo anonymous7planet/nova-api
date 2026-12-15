@@ -1,6 +1,6 @@
 package com.nova.anonymousplanet.notification.messaging.consuemr;
 
-import com.nova.anonymousplanet.messaging.topic.UserTopic;
+import com.nova.anonymousplanet.sample.topic.UserTopic;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.expression.ParserContext;

@@ -1,5 +1,6 @@
-package com.nova.anonymousplanet.messaging.schema.email.template;
+package com.nova.anonymousplanet.sample.email;
 
+import com.nova.anonymousplanet.messaging.schema.email.template.EmailTemplate;
 import lombok.Getter;
 
 import java.util.List;

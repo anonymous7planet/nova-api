@@ -2,8 +2,8 @@ package com.nova.anonymousplanet.notification.messaging.consuemr;
 
 import com.nova.anonymousplanet.messaging.consumer.EventProcessHandler;
 import com.nova.anonymousplanet.messaging.event.NovaEvent;
-import com.nova.anonymousplanet.messaging.schema.email.template.MemberEmail;
-import com.nova.anonymousplanet.messaging.schema.user.UserEvent;
+import com.nova.anonymousplanet.sample.email.MemberEmail;
+import com.nova.anonymousplanet.sample.event.UserEvent;
 import com.nova.anonymousplanet.notification.service.NotificationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -38,7 +38,7 @@ public class UserEventConsumer {
      * [회원가입 완료] 이벤트 리스너
      */
     @KafkaListener(
-            topics = "#{T(com.nova.anonymousplanet.messaging.topic.UserTopic).REGISTERED.getTopic()}",
+            topics = "#{T(com.nova.anonymousplanet.sample.topic.UserTopic).REGISTERED.getTopic()}",
             groupId = "${spring.kafka.consumer.group-id}"
     )
     public void onUserRegistered(NovaEvent<UserEvent.Registered> event) {
@@ -62,7 +62,7 @@ public class UserEventConsumer {
      * 새로운 이벤트가 추가되어도 파일 하나에서 관리 가능!
      */
     @KafkaListener(
-            topics = "#{T(com.nova.anonymousplanet.messaging.topic.UserTopic).PROFILE_UPDATED.getTopic()}",
+            topics = "#{T(com.nova.anonymousplanet.sample.topic.UserTopic).PROFILE_UPDATED.getTopic()}",
             groupId = "${spring.kafka.consumer.group-id}"
     )
     public void onUserProfileUpdated(NovaEvent<UserEvent.Updated> event) {

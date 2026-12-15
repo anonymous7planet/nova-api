@@ -6,7 +6,7 @@ import com.nova.anonymousplanet.messaging.configuration.NovaKafkaAutoConfigurati
 import com.nova.anonymousplanet.messaging.configuration.NovaKafkaIdempotencyAutoConfiguration;
 import com.nova.anonymousplanet.messaging.consumer.EventProcessHandler;
 import com.nova.anonymousplanet.messaging.event.NovaEvent;
-import com.nova.anonymousplanet.messaging.topic.UserTopic;
+import com.nova.anonymousplanet.messaging.support.TestTopic;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -79,7 +79,7 @@ class NovaKafkaIdempotencyAutoConfigurationTest {
     void concurrentDuplicate() {
         withTable().run(context -> {
             IdempotentEventExecutor executor = context.getBean(IdempotentEventExecutor.class);
-            NovaEvent<String> event = NovaEvent.of(UserTopic.REGISTERED, "payload");
+            NovaEvent<String> event = NovaEvent.of(TestTopic.CREATED, "payload");
             AtomicInteger executed = new AtomicInteger();
             CountDownLatch firstRunning = new CountDownLatch(1);
 

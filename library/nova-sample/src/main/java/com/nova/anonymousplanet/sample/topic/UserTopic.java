@@ -1,4 +1,4 @@
-package com.nova.anonymousplanet.messaging.topic;
+package com.nova.anonymousplanet.sample.topic;
 
 import com.nova.anonymousplanet.messaging.topic.core.NovaTopic;
 import lombok.Getter;
@@ -6,7 +6,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.messaging.topic.core
+ * packageName : com.nova.anonymousplanet.sample.topic
  * fileName : UserTopic
  * author : Jinhong Min
  * date : 2026-03-18

@@ -8,8 +8,8 @@ import com.nova.anonymousplanet.messaging.consumer.AbstractEventConsumer;
 import com.nova.anonymousplanet.messaging.consumer.EventProcessHandler;
 import com.nova.anonymousplanet.messaging.event.NovaEvent;
 import com.nova.anonymousplanet.messaging.producer.NovaEventPublisher;
-import com.nova.anonymousplanet.messaging.schema.user.UserEvent;
-import com.nova.anonymousplanet.messaging.topic.UserTopic;
+import com.nova.anonymousplanet.messaging.support.TestEvent;
+import com.nova.anonymousplanet.messaging.support.TestTopic;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -48,7 +48,7 @@ import org.springframework.kafka.test.context.EmbeddedKafka;
 @EmbeddedKafka(partitions = 1, topics = KafkaIdempotencyIntegrationTest.TOPIC)
 class KafkaIdempotencyIntegrationTest {
 
-    static final String TOPIC = "nova.user.registration.v1";
+    static final String TOPIC = "nova.test.create.v1";
 
     @Autowired private NovaEventPublisher publisher;
     @Autowired private HandlerListener handlerListener;
@@ -67,8 +67,8 @@ class KafkaIdempotencyIntegrationTest {
     @Test
     @DisplayName("같은 메시지가 두 번 와도 구독 그룹마다 한 번만 처리한다")
     void duplicateIsSkippedPerGroup() throws Exception {
-        NovaEvent<UserEvent.Registered> event = event();
-        NovaEvent<UserEvent.Registered> last = event();
+        NovaEvent<TestEvent> event = event();
+        NovaEvent<TestEvent> last = event();
 
         publisher.publish(TOPIC, event);
         publisher.publish(TOPIC, event);
@@ -83,8 +83,8 @@ class KafkaIdempotencyIntegrationTest {
     @DisplayName("처리에 실패하면 기록과 업무 데이터가 함께 취소되고, 재시도로 다시 처리한다")
     void failureRollsBackAndRetries() throws Exception {
         handlerListener.failCount = 2;
-        NovaEvent<UserEvent.Registered> event = event();
-        NovaEvent<UserEvent.Registered> last = event();
+        NovaEvent<TestEvent> event = event();
+        NovaEvent<TestEvent> last = event();
 
         publisher.publish(TOPIC, event);
         publisher.publish(TOPIC, last);
@@ -99,7 +99,7 @@ class KafkaIdempotencyIntegrationTest {
     @Test
     @DisplayName("고유 번호가 없는 이벤트(이전 버전이 보낸 것)는 지금처럼 매번 처리한다")
     void eventWithoutIdIsAlwaysProcessed() throws Exception {
-        NovaEvent<UserEvent.Registered> old = new NovaEvent<>(null, TOPIC, event().payload(), LocalDateTime.now());
+        NovaEvent<TestEvent> old = new NovaEvent<>(null, TOPIC, event().payload(), LocalDateTime.now());
 
         publisher.publish(TOPIC, old);
         publisher.publish(TOPIC, old);
@@ -118,8 +118,8 @@ class KafkaIdempotencyIntegrationTest {
         return ids;
     }
 
-    private static NovaEvent<UserEvent.Registered> event() {
-        return NovaEvent.of(UserTopic.REGISTERED, new UserEvent.Registered(
+    private static NovaEvent<TestEvent> event() {
+        return NovaEvent.of(TestTopic.CREATED, new TestEvent(
                 UUID.randomUUID().toString(), "user@example.com", LocalDateTime.now()));
     }
 
@@ -153,7 +153,7 @@ class KafkaIdempotencyIntegrationTest {
         }
 
         @KafkaListener(topics = TOPIC, groupId = "handler-group")
-        public void onMessage(NovaEvent<UserEvent.Registered> event) {
+        public void onMessage(NovaEvent<TestEvent> event) {
             handler.handle(event, () -> {
                 jdbc.update("INSERT INTO tb_work VALUES (?)", String.valueOf(event.eventId()));
                 if (failCount-- > 0) {
@@ -169,16 +169,16 @@ class KafkaIdempotencyIntegrationTest {
     }
 
     /** AbstractEventConsumer를 상속한 구독 (user-service 방식) */
-    static class AbstractListener extends AbstractEventConsumer<NovaEvent<UserEvent.Registered>> {
+    static class AbstractListener extends AbstractEventConsumer<NovaEvent<TestEvent>> {
         final BlockingQueue<String> processed = new LinkedBlockingQueue<>();
 
         @KafkaListener(topics = TOPIC, groupId = "abstract-group")
-        public void onMessage(NovaEvent<UserEvent.Registered> event) {
+        public void onMessage(NovaEvent<TestEvent> event) {
             handle(event);
         }
 
         @Override
-        protected void onProcess(NovaEvent<UserEvent.Registered> event) {
+        protected void onProcess(NovaEvent<TestEvent> event) {
             processed.add(String.valueOf(event.eventId()));
         }
     }

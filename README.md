@@ -61,7 +61,8 @@ nova-api/
 │   └── nova-user-service        # 회원 (초기 골격)
 ├── library/                     # 공통 라이브러리 jar (auto-configuration)
 │   ├── nova-core  nova-logging  nova-client  nova-web
-│   └── nova-persistence  nova-security  nova-messaging
+│   ├── nova-persistence  nova-security  nova-messaging
+│   └── nova-sample              # 예시 도메인 코드 (새 프로젝트에서는 빼도 됨)
 ├── docker/                      # 로컬 인프라 compose, MySQL 초기화 스크립트
 ├── docker-compose.yml           # 전체 시스템 컨테이너 실행
 ├── docs/                        # 기획·화면 명세
@@ -155,6 +156,17 @@ Gradle Wrapper를 사용합니다. 프로젝트는 **폴더를 포함한 전체 
 | nova-persistence | `BaseEntity`·Auditing, QueryDSL, Enum·JSON 컨버터, 개인정보 암호화 | [README](library/nova-persistence/README.md) |
 | nova-security | 게이트웨이 시크릿 검증, `UserContext`, 관리자 권한, XSS, Feign 헤더 전파 | [README](library/nova-security/README.md) |
 | nova-messaging | Kafka 발행·구독 공통 설정, 실패 시 재시도·DLT 보관, 이벤트·토픽 정의 | [README](library/nova-messaging/README.md) |
+| nova-sample | **예시.** 회원 코드(MBTI·혈액형 등), 회원 이벤트·토픽·메일. 쓰는 서비스만 직접 추가 | [README](library/nova-sample/README.md) |
+
+### 새 프로젝트에 가져갈 것
+
+| 구분 | 모듈 |
+|---|---|
+| 그대로 가져가기 | `infra/*`, `library/*`(`nova-sample` 제외) |
+| 참고하고 바꾸기 | `services/*`. 로그인·토큰·메일 발송은 재사용하고, 회원 항목은 새 프로젝트에 맞게 바꿉니다 |
+| 빼도 되는 것 | `library/nova-sample`. 빼는 순서는 [README](library/nova-sample/README.md#빼는-방법)에 있습니다 |
+
+공통 라이브러리와 `infra/*`가 `nova-sample`을 쓰면 `SampleDependencyTest`가 실패합니다.
 
 ---
 
