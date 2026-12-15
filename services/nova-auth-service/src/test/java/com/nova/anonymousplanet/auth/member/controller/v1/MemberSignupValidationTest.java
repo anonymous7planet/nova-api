@@ -1,8 +1,7 @@
-package com.nova.anonymousplanet.auth.controller.v1;
+package com.nova.anonymousplanet.auth.member.controller.v1;
 
 import com.nova.anonymousplanet.auth.handler.RestExceptionHandler;
-import com.nova.anonymousplanet.auth.service.TokenService;
-import com.nova.anonymousplanet.auth.service.UserAuthService;
+import com.nova.anonymousplanet.auth.member.service.MemberSignupService;
 import com.nova.anonymousplanet.sample.constant.BloodTypeCode;
 import com.nova.anonymousplanet.sample.constant.EducationLevelCode;
 import com.nova.anonymousplanet.core.constant.GenderCode;
@@ -35,13 +34,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** 회원가입 요청의 비밀번호 확인 검증 */
-class UserSignupValidationTest {
+class MemberSignupValidationTest {
 
     private static final String MISMATCH = "비밀번호와 비밀번호 확인이 일치하지 않습니다.";
 
-    private final UserAuthService userAuthService = mock(UserAuthService.class);
+    private final MemberSignupService memberSignupService = mock(MemberSignupService.class);
     private final MockMvc mockMvc = MockMvcBuilders
-            .standaloneSetup(new UserAuthController(userAuthService, mock(TokenService.class)))
+            .standaloneSetup(new MemberSignupController(memberSignupService))
             .setControllerAdvice(new RestExceptionHandler())
             .setMessageConverters(new JacksonJsonHttpMessageConverter((JsonMapper) JsonUtils.getMapper()))
             .build();
@@ -83,7 +82,7 @@ class UserSignupValidationTest {
     void match() throws Exception {
         signup("Password1!").andExpect(status().isOk());
 
-        verify(userAuthService).signup(any());
+        verify(memberSignupService).signup(any());
     }
 
     @Test
@@ -95,7 +94,7 @@ class UserSignupValidationTest {
                 .andExpect(content().string(not(containsString("Password1!"))))
                 .andExpect(content().string(not(containsString("Password2!"))));
 
-        verify(userAuthService, never()).signup(any());
+        verify(memberSignupService, never()).signup(any());
     }
 
     @Test
@@ -106,6 +105,6 @@ class UserSignupValidationTest {
                 .andExpect(content().string(containsString("비밀번호 확인은 필수입니다.")))
                 .andExpect(content().string(not(containsString(MISMATCH))));
 
-        verify(userAuthService, never()).signup(any());
+        verify(memberSignupService, never()).signup(any());
     }
 }

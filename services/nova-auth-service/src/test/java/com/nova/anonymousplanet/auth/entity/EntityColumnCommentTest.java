@@ -1,5 +1,9 @@
 package com.nova.anonymousplanet.auth.entity;
 
+import com.nova.anonymousplanet.auth.member.entity.UserIdealEntity;
+import com.nova.anonymousplanet.auth.member.entity.UserIntroductionEntity;
+import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
+import com.nova.anonymousplanet.auth.member.entity.UserProfileImageEntity;
 import org.hibernate.boot.Metadata;
 import org.hibernate.boot.MetadataSources;
 import org.hibernate.boot.registry.StandardServiceRegistry;

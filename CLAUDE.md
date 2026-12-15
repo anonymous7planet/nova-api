@@ -105,6 +105,9 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
   - `infra/*`, `services/*`: Boot 플러그인, actuator
   - `services/*`: 7개 공통 라이브러리, Config·Eureka·Bus 클라이언트, Redis. 각 서비스 `build.gradle`에는 그 서비스에만 필요한 의존성만 둡니다.
 - 특정 서비스의 도메인 코드(MBTI 같은 코드 Enum, 회원 이벤트·메일)는 공통 라이브러리에 넣지 않고 `nova-sample`에 둡니다. 공통 라이브러리·`infra/*`는 `nova-sample`을 쓰지 않습니다(`SampleDependencyTest`). 쓰는 서비스만 `build.gradle`에 추가합니다.
+- auth는 **공통 인증**(계정·로그인·토큰·세션)과 **예시 회원**(`auth.member`: 가입 API·프로필·가입 이벤트)으로 나뉩니다. `auth.member`가 공통을 쓰고, 공통은 `auth.member`를 쓰지 않습니다(`MemberSeparationTest`).
+  - 가입은 `MemberSignupService` → `UserAuthService.register`(계정 만들기) → 프로필 저장 순서이고, 한 트랜잭션입니다.
+  - 공통 로그인에 프로필 값이 필요하면 엔티티를 직접 쓰지 않고 `LoginProfileProvider`로 받습니다.
 - 게이트웨이는 `nova-core`에만 의존합니다. 그래서 `nova-core`에는 Feign·서블릿 구현을 넣지 않고, Feign 설정은 `nova-client`에 둡니다.
 - 외부 라이브러리 버전은 `gradle/libs.versions.toml`(버전 카탈로그)에서 관리합니다. Spring Boot·Cloud BOM이 관리하는 라이브러리는 버전 없이 적습니다.
 

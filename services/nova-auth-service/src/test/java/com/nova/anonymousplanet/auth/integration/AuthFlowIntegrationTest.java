@@ -39,7 +39,9 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.verify;
 
 /**
  * 인증 서비스 통합 테스트: 실제 서비스를 진짜 MySQL·Redis 와 함께 띄우고 HTTP 로 호출한다.
@@ -138,6 +140,10 @@ class AuthFlowIntegrationTest {
     }
 
     private Result signup(String email, String phone, String ci) throws Exception {
+        return post("/v1/signup", signupBody(email, phone, ci), Map.of());
+    }
+
+    private static Map<String, Object> signupBody(String email, String phone, String ci) {
         Map<String, Object> body = new HashMap<>(Map.of(
                 "email", email, "password", PASSWORD, "passwordConfirm", PASSWORD,
                 "name", "홍길동", "phoneNumber", phone, "ci", ci, "city", "서울", "district", "강남구"));
@@ -145,7 +151,7 @@ class AuthFlowIntegrationTest {
                 "educationLevel", "UNIVERSITY", "elementarySchool", "가", "middleSchool", "나", "highSchool", "다"));
         body.putAll(Map.of("jobCategory", "OFFICE", "jobDetail", "개발", "religion", "NONE", "isSmoker", "N", "isDrinker", "N",
                 "isTermsAgreed", "Y", "isPrivacyAgreed", "Y", "isLocationAgreed", "Y", "isMarketingAgreed", "N", "loginProvider", "DANBY"));
-        return post("/v1/signup", body, Map.of());
+        return body;
     }
 
     /** 가입 직후 상태는 PENDING 이라 로그인할 수 없다. 승인된 회원으로 바꾼다 */
@@ -171,6 +177,7 @@ class AuthFlowIntegrationTest {
         Result login = login("flow@example.com", "phone");
         assertThat(login.status()).as("로그인 응답: %s", login.body().path("error")).isEqualTo(200);
         assertThat(login.body().path("data").path("name").asString()).isEqualTo("홍길동"); // 암호화해 저장한 이름을 복호화
+        assertThat(login.body().path("data").path("gender").toString()).as("성별은 예시 프로필에서 온다").contains("M");
 
         Result refreshed = refresh(login.token().path("refreshToken").asString());
         assertThat(refreshed.status()).isEqualTo(200);
@@ -242,6 +249,21 @@ class AuthFlowIntegrationTest {
         assertThat(signup("event@example.com", "01011110008", "ci-event-2").status()).isEqualTo(409);
         assertThat(sent.poll(1, TimeUnit.SECONDS)).isNull();
         jdbc.update("update tb_user set status_code = 'NORMAL' where status_code = 'PENDING'"); // 다른 테스트의 승인 건수에 섞이지 않게 한다
+    }
+
+    @Test
+    @DisplayName("프로필 저장에 실패하면 계정도 만들어지지 않고 가입 이벤트도 보내지 않는다")
+    void rollsBackAccountWhenProfileFails() throws Exception {
+        Integer before = jdbc.queryForObject("select count(*) from tb_user", Integer.class);
+        Map<String, Object> body = signupBody("rollback@example.com", "01011110010", "ci-rollback");
+        body.put("jobDetail", "가".repeat(300)); // 칸 길이(255)를 넘겨 프로필 저장만 실패하게 한다
+
+        assertThat(post("/v1/signup", body, Map.of()).status()).isGreaterThanOrEqualTo(400);
+
+        assertThat(jdbc.queryForObject("select count(*) from tb_user", Integer.class)).isEqualTo(before);
+        verify(novaEventPublisher, after(500).never()).publish(any(), any());
+        assertThat(signup("rollback@example.com", "01011110010", "ci-rollback").status()).as("같은 정보로 다시 가입할 수 있다").isEqualTo(200);
+        jdbc.update("update tb_user set status_code = 'NORMAL' where status_code = 'PENDING'");
     }
 
     @Test

@@ -1,4 +1,4 @@
-package com.nova.anonymousplanet.auth.entity;
+package com.nova.anonymousplanet.auth.member.entity;
 
 import com.nova.anonymousplanet.persistence.common.BaseEntity;
 import jakarta.persistence.Entity;
@@ -9,7 +9,7 @@ import java.io.Serializable;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.auth.entity
+ * packageName : com.nova.anonymousplanet.auth.member.entity
  * fileName : UserIdealEntity
  * author : Jinhong Min
  * date : 2026-01-05

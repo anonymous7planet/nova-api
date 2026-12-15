@@ -29,8 +29,6 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
 
 @Entity
 @Table(name = "tb_user", indexes = {
@@ -110,22 +108,7 @@ public class UserEntity extends BaseEntity implements Serializable {
     @OneToOne(mappedBy = "user", cascade = CascadeType.ALL)
     private UserPrivacyEntity privacy;
 
-    /** 프로필 1:1 */
-    @OneToOne(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
-    private UserProfileEntity profile;
-
-    /** 프로필 이미지 다수 (별도 Entity) */
-    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<UserProfileImageEntity> profileImages = new ArrayList<>();
-
-    /** 메인 프로필 이미지 (OneToOne - FK로 가장 무결성 높음) */
-    @OneToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "main_profile_image_id", nullable = true, comment = "대표 프로필 이미지 ID") // null 허용으로 변경
-    private UserProfileImageEntity mainImage;
-
-    /** 자기소개 다수(별도 Entity) */
-    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<UserIntroductionEntity> introductions = new ArrayList<>();
+    // 프로필·사진 같은 예시 회원 항목은 여기서 참조하지 않는다. auth.member 쪽 엔티티가 이 계정을 가리킨다.
 
 
     /**
@@ -192,19 +175,11 @@ public class UserEntity extends BaseEntity implements Serializable {
 
 
     /**
-     * 연관 관계 데이터 설정
-     * @param command
+     * 암호화한 개인정보를 계정에 연결한다. 계정을 저장하면 함께 저장된다.
      */
-    public void registerUserInfo(UserAuthCommand.UserSignupCommand command) {
-        // privacyEntity
-        this.privacy = UserPrivacyEntity.create(this, command.privacy());
-        // profileEntity
-        this.profile = UserProfileEntity.create(this, command.profile());
-        // introductionEntity
-        // ProfileImage
+    public void registerPrivacy(UserAuthCommand.UserPrivacyCommand command) {
+        this.privacy = UserPrivacyEntity.create(this, command);
     }
-
-
 
     /**
      * [관리자용] 시스템 관리자에 의한 강제 계정 생성
