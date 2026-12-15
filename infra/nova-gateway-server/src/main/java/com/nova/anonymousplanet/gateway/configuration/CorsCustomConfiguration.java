@@ -50,6 +50,9 @@ public class CorsCustomConfiguration {
         config.setAllowedHeaders(List.of("*"));
 //        config.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "X-Requested-With"));
 
+        // ✅ 브라우저 스크립트가 읽을 수 있는 응답 헤더 (429 응답의 재시도 대기 시간)
+        config.setExposedHeaders(List.of("Retry-After"));
+
         // ✅ 쿠키 허용
         config.setAllowCredentials(true);
 

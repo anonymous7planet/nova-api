@@ -172,6 +172,21 @@ Gradle Wrapper를 사용합니다. 프로젝트는 **폴더를 포함한 전체 
 | `management.opentelemetry.tracing.export.otlp.endpoint` | 없음 (안 보냄) | OTLP 수신 주소. 예: `http://localhost:4318/v1/traces` |
 | `management.tracing.sampling.probability` | `0.1` | 보낼 요청의 비율 (`1.0`이면 전부). 로그의 `traceId`는 이 값과 관계없이 항상 찍힘 |
 
+### 요청 수 제한
+
+짧은 시간에 너무 많이 요청하면 게이트웨이가 429로 막습니다(`RateLimitFilter`). 횟수는 Redis에서 세므로 게이트웨이가 여러 대여도 함께 셉니다.
+
+| 설정 (`nova.gateway.rate-limit.*`) | 기본값 | 뜻 |
+|---|---|---|
+| `enabled` | `true` | `false`면 제한하지 않음 |
+| `auth.paths` | 로그인·가입 경로 | IP마다 세는 경로 |
+| `auth.requests` / `auth.seconds` | `10` / `60` | 60초에 10번 |
+| `api.requests` / `api.seconds` | `20` / `1` | 그 밖의 요청. 1초에 20번 (로그인 사용자마다, 비로그인은 IP마다) |
+
+- **계산 방식:** 표준 `RedisRateLimiter`(토큰 버킷)입니다. 다 쓰면 한꺼번에 풀리지 않고 조금씩 채워집니다. 예: 로그인은 10번을 다 쓰면 6초마다 한 번씩 다시 할 수 있습니다.
+- **적용:** 값을 바꾸면 게이트웨이를 다시 시작해야 합니다.
+- **⚠️ 로드밸런서 뒤에 둘 때:** `GATEWAY_TRUSTED_PROXIES`에 로드밸런서 IP를 꼭 넣습니다. 비어 있으면 모든 사용자가 같은 IP로 보여 로그인 제한을 다 같이 나눠 씁니다.
+
 ### 관리 포트와 Prometheus
 
 게이트웨이·서비스는 관리 엔드포인트(`/nova/management/**`)를 **관리 전용 포트**(`management.server.port`, 일반 포트 + 10000)에서만 엽니다. 일반 포트에는 관리 엔드포인트가 없습니다.
