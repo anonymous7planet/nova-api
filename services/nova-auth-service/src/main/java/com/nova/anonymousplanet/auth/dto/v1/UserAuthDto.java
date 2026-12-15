@@ -3,6 +3,7 @@ package com.nova.anonymousplanet.auth.dto.v1;
 import com.nova.anonymousplanet.auth.dto.v1.command.UserAuthCommand;
 import com.nova.anonymousplanet.core.constant.*;
 import com.nova.anonymousplanet.core.util.RegexUtils;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.constraints.*;
 
 import java.math.BigDecimal;
@@ -145,10 +146,16 @@ public record UserAuthDto() {
             LoginProviderCode loginProvider
     ) {
         /**
-         * 비밀번호 일치 여부 확인 편의 메서드
+         * 비밀번호와 비밀번호 확인이 같은지 검사한다. 요청 검증(@Valid) 때 자동으로 실행되고, 다르면 400이다.
+         * 둘 중 하나가 비어 있으면 @NotBlank 가 알려 주므로 여기서는 통과시킨다 (오류 문구가 겹치지 않도록).
          */
+        @JsonIgnore // 요청·응답 JSON과 API 문서에 나오지 않도록
+        @AssertTrue(message = "비밀번호와 비밀번호 확인이 일치하지 않습니다.")
         public boolean isPasswordMatch() {
-            return password != null && password.equals(passwordConfirm);
+            if (password == null || password.isBlank() || passwordConfirm == null || passwordConfirm.isBlank()) {
+                return true;
+            }
+            return password.equals(passwordConfirm);
         }
         /**
          * 가공된 보안 데이터를 PrivacyCommand로 변환
