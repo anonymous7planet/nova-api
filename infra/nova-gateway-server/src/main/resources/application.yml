@@ -16,3 +16,20 @@ management:
       enabled: false
     propagation:
       type: W3C
+
+# 서킷 브레이커 기본값 (서비스마다 따로 적용). 설정 저장소의 같은 키가 이 값을 덮어쓴다
+# ⚠️ timelimiter 값을 지우면 표준 기본값 1초가 적용되어 조금만 느려도 끊긴다
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 20                          # 최근 요청 20건을 보고
+        minimum-number-of-calls: 20
+        failure-rate-threshold: 50                       # 절반 이상 실패하면 끊는다
+        wait-duration-in-open-state: 10s                 # 10초 동안 끊고
+        permitted-number-of-calls-in-half-open-state: 3  # 3건만 보내 보고 괜찮으면 다시 연결한다
+  timelimiter:
+    configs:
+      default:
+        timeout-duration: 10s                            # 서비스가 응답을 시작할 때까지 기다리는 최대 시간

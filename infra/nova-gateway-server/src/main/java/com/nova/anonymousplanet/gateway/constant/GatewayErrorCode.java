@@ -104,7 +104,7 @@ public enum GatewayErrorCode implements ErrorCode {
             "하위 서비스 연결 실패",
             DisplayTypeCode.ALERT),
     CIRCUIT_BREAKER_OPEN(HttpStatus.SERVICE_UNAVAILABLE, "GATEWAY-503-02",
-            "서킷 브레이커에 의해 연결이 차단되었습니다.",
+            "서비스 이용이 일시적으로 원활하지 않습니다. 잠시 후 다시 시도해주세요.",
             "서킷 브레이커 OPEN 상태로 요청 차단",
             DisplayTypeCode.ALERT),
     LOAD_BALANCER_ERROR(HttpStatus.SERVICE_UNAVAILABLE, "GATEWAY-503-03",

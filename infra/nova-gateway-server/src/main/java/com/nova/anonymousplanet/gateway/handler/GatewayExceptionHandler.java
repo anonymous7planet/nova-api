@@ -13,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.webflux.error.ErrorWebExceptionHandler;
+import org.springframework.cloud.gateway.support.ServiceUnavailableException;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.io.buffer.DataBufferFactory;
 import org.springframework.http.HttpStatusCode;
@@ -105,6 +106,7 @@ public class GatewayExceptionHandler implements ErrorWebExceptionHandler {
             // 1. 특정 예외 타입 패턴 매칭
             case MethodNotAllowedException e -> GatewayErrorCode.METHOD_NOT_ALLOWED;
             case ConnectException e          -> GatewayErrorCode.SERVICE_UNAVAILABLE;
+            case ServiceUnavailableException e -> GatewayErrorCode.CIRCUIT_BREAKER_OPEN; // 서킷 브레이커가 끊은 상태
             case TimeoutException e          -> CommonErrorCode.GATEWAY_TIMEOUT;
 
             // 2. ResponseStatusException 처리
@@ -148,7 +150,10 @@ public class GatewayExceptionHandler implements ErrorWebExceptionHandler {
 
         // HTTP 상태 기준: 5xx는 시스템 장애(ERROR), 401/403은 보안 경고(WARN), 그 외는 정보(INFO)
         HttpStatusCode status = errorCode.getStatus();
-        if (status.is5xxServerError()) {
+        if (errorCode == GatewayErrorCode.CIRCUIT_BREAKER_OPEN) {
+            // 끊긴 동안 요청마다 반복되므로 스택 없이 기록한다 (끊김·복구 시점은 CircuitBreakerConfiguration 이 남긴다)
+            log.warn(logMessage);
+        } else if (status.is5xxServerError()) {
             // Critical Error: 스택 트레이스를 포함하여 상세히 기록 (Sentry/ELK 알람 대상)
             log.error(logMessage, ex);
         } else if (status.value() == 401 || status.value() == 403) {

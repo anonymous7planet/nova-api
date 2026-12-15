@@ -78,6 +78,12 @@ public interface FilterOrder {
      */
     int USER_HEADER = 40;
 
+    /**
+     * 50: 서킷 브레이커 (라우트 필터)
+     * → 앞 필터가 거절한 요청(403·429)은 세지 않도록 게이트웨이 검사가 모두 끝난 뒤에 둔다.
+     */
+    int CIRCUIT_BREAKER = 50;
+
     // 30: JWT 인증 필터
     // → JWT 검증 및 사용자 정보(id, uuid, role, status, internal-auth) 헤더 주입, whiteList검사 포함
     @Deprecated

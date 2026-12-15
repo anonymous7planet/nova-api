@@ -8,8 +8,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.cloud.gateway.filter.GatewayFilter;
+import org.springframework.cloud.gateway.filter.factory.SpringCloudCircuitBreakerFilterFactory;
 import org.springframework.cloud.gateway.route.Route;
 import com.nova.anonymousplanet.gateway.filter.ServiceManagementBlockFilter;
+import com.nova.anonymousplanet.gateway.filter.order.FilterOrder;
 import org.springframework.cloud.gateway.route.RouteLocator;
 import org.springframework.cloud.gateway.route.builder.Buildable;
 import org.springframework.cloud.gateway.route.builder.GatewayFilterSpec;
@@ -24,6 +26,7 @@ import org.springframework.context.annotation.Configuration;
  * - Each route applies logging and authentication filters
  * - Swagger 문서 라우트(/nova-xxx-service/v3/api-docs)는 Swagger 를 켜도 되는 환경(local·dev + nova.swagger.enabled)에서만 만든다.
  *   운영(prod·staging)에서는 SwaggerGuardEnvironmentPostProcessor 가 nova.swagger.enabled 를 false 로 고정한다.
+ * - 2026-12-15 서비스마다 서킷 브레이커 적용 (값: resilience4j.* 설정)
  * - 2026-12-14 Swagger 라우트를 Swagger 허용 환경에서만 등록, 경로를 API 문서(/v3/api-docs)로 좁힘
  * - 2026-12-14 user-service 라우트(/api/user/**)와 Swagger 문서 라우트 추가
  */
@@ -31,6 +34,8 @@ import org.springframework.context.annotation.Configuration;
 @EnableConfigurationProperties({NovaGatewaySecurityProperties.class, NovaGatewayNetworkProperties.class})
 @RequiredArgsConstructor
 public class GatewayRouteConfiguration {
+
+    private final SpringCloudCircuitBreakerFilterFactory circuitBreakerFilterFactory;
 
     @Value("${spring.application.name}")
     private String serviceName;
@@ -84,7 +89,7 @@ public class GatewayRouteConfiguration {
     private Buildable<Route> createSystemServiceRoute(PredicateSpec r) {
         return r.path("/api/system/**")
                 .filters(
-                        f -> applyCommonFilters(f)
+                        f -> applyCommonFilters(f, "system-service")
                         // /api/system/ 부분을 뒤에 오는 모든 것($1)으로 교체
 //                          .rewritePath("/api/system/(?<segment>.*)", "/${segment}")
 
@@ -98,7 +103,7 @@ public class GatewayRouteConfiguration {
     private Buildable<Route> createNotificationServiceRoute(PredicateSpec r) {
         return r.path("/api/notification/**")
                 .filters(
-                        f -> applyCommonFilters(f)
+                        f -> applyCommonFilters(f, "notification-service")
                 )
                 .uri("lb://NOVA-NOTIFICATION-SERVICE");
     }
@@ -110,7 +115,7 @@ public class GatewayRouteConfiguration {
         return r
                 .path("/api/auth/**")
                 .filters(
-                        f -> applyCommonFilters(f)
+                        f -> applyCommonFilters(f, "auth-service")
                 )
                 .uri("lb://NOVA-AUTH-SERVICE");
     }
@@ -121,12 +126,22 @@ public class GatewayRouteConfiguration {
      * 1. Prefix 제거 (/api/service-name/** -> /**)
      * 2. JWT 인증 및 UUID -> Long ID 변환 필터 적용
      * 3. Gateway Secret 및 호출 서비스명 헤더 주입
+     * 4. 서킷 브레이커 (서비스마다 따로. 한 서비스가 멈춰도 다른 서비스는 계속 쓸 수 있다)
      */
-    private GatewayFilterSpec applyCommonFilters(GatewayFilterSpec f) {
+    private GatewayFilterSpec applyCommonFilters(GatewayFilterSpec f, String circuitBreakerName) {
         return f.stripPrefix(2)
                 .filter(SERVICE_MANAGEMENT_BLOCK) // 경로를 줄인 뒤 확인: 서비스 관리 경로는 외부에 열지 않는다
                 .addRequestHeader(LogContextCode.GATEWAY_SECRET.getHeaderKey(), gatewaySecret)
-                .addRequestHeader(LogContextCode.SERVICE_NAME.getHeaderKey(), serviceName);
+                .addRequestHeader(LogContextCode.SERVICE_NAME.getHeaderKey(), serviceName)
+                .filter(circuitBreaker(circuitBreakerName), FilterOrder.CIRCUIT_BREAKER);
+    }
+
+    /**
+     * 표준 서킷 브레이커 필터. 연결 실패와 시간 초과만 실패로 센다.
+     * 서비스가 보낸 오류 응답(500 등)은 세지 않고 그대로 전달한다 (API 하나의 버그로 서비스 전체가 끊기지 않도록).
+     */
+    private GatewayFilter circuitBreaker(String name) {
+        return circuitBreakerFilterFactory.apply(config -> config.setName(name));
     }
 
     /**
@@ -168,7 +183,7 @@ public class GatewayRouteConfiguration {
         return r
                 .path("/api/user/**")
                 .filters(
-                        f -> applyCommonFilters(f)
+                        f -> applyCommonFilters(f, "user-service")
                 )
                 .uri("lb://NOVA-USER-SERVICE");
     }

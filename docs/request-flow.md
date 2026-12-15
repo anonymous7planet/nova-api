@@ -68,8 +68,9 @@ flowchart LR
 | 7 | `LocaleGatewayFilter` (20) | GlobalFilter | `Accept-Language`를 ko·en·ja·zh 중 하나로 맞춰 덮어씀 | - (기본 ko) |
 | 8 | `RateLimitFilter` (25) | GlobalFilter | 요청 수 제한. 로그인·가입은 IP마다 1분에 10번, 그 밖은 로그인 사용자마다(비로그인은 IP마다) 1초에 20번. Redis에서 세고, Redis가 고장 나면 통과시킴 | 429 `COMMON-429-00` |
 | 9 | `UserHeaderFilter` (40) | GlobalFilter | 로그인한 요청이면 `X-User-*` 4개를 넣고, 모든 요청에 `X-Request-Path`·`X-Client-IP`를 넣음 (덮어쓰기) | - |
-| 10 | `AccessLogFilter` (100), `SlowLogFilter` (110) | GlobalFilter | 접근 로그, 느린 요청 로그 | - |
-| 11 | LoadBalancer → Netty | 내장 | Eureka에서 서비스 위치를 찾아 전달 | 503 `GATEWAY-503-*` |
+| 10 | 서킷 브레이커 (50) | GatewayFilter | 서비스마다 따로. 연결 실패·시간 초과(10초)가 많으면 잠시 끊음 | 시간 초과 504 `COMMON-504-00`, 끊긴 동안 503 `GATEWAY-503-02` |
+| 11 | `AccessLogFilter` (100), `SlowLogFilter` (110) | GlobalFilter | 접근 로그, 느린 요청 로그 | - |
+| 12 | LoadBalancer → Netty | 내장 | Eureka에서 서비스 위치를 찾아 전달 | 503 `GATEWAY-503-*` |
 
 - **오류 응답:** 모든 단계의 예외는 `GatewayExceptionHandler`가 공통 형식(`RestGatewayResponse`)으로 바꿉니다.
 - **`X-Nova-Secret` 검사 시점:** Spring Security보다 뒤에 돕니다. 그래서 공개 경로가 아닌 곳에 토큰 없이 요청하면 403이 아니라 **401**이 먼저 나옵니다.
