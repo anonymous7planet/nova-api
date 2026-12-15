@@ -12,6 +12,7 @@ import jakarta.mail.util.ByteArrayDataSource;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
@@ -20,6 +21,8 @@ import org.springframework.stereotype.Component;
 import java.io.*;
 import java.net.URLConnection;
 import java.nio.file.Paths;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * projectName : nova-api
@@ -33,6 +36,7 @@ import java.nio.file.Paths;
  * ----------------------------------------------
  * 2026-02-06      Jinhong Min      최초 생성
  * 2026-12-15      Jinhong Min      로그에 수신 이메일 주소를 가려서 남김
+ * 2026-12-15      Jinhong Min      실패 원인에서도 이메일 주소를 가리고, 잘못된 인자 오류는 그대로 전달
  * ==============================================
  */
 
@@ -69,10 +73,29 @@ public class EmailSender {
             mailSender.send(msg);
             log.info("[EmailSenderService] Sent successfully to: {}", MaskingUtils.email(payload.to()));
 
+        } catch (IllegalArgumentException e) {
+            // 다시 보내도 소용없는 오류(첨부파일 용량 초과 등). 호출한 쪽이 구분할 수 있도록 그대로 던진다
+            log.error("[EmailSenderService] Invalid email request to: {}. Error: {}", MaskingUtils.email(payload.to()), e.getMessage());
+            throw e;
         } catch (Exception e) {
-            log.error("[EmailSenderService] Failed to send to: {}. Error: {}", MaskingUtils.email(payload.to()), e.getClass().getSimpleName());
-            throw new RuntimeException("Email sending failed", e);
+            String reason = maskedReason(e, payload.to());
+            log.error("[EmailSenderService] Failed to send to: {}. Error: {}", MaskingUtils.email(payload.to()), reason);
+            // 원래 예외(e)를 cause로 넘기지 않는다: 메일 서버 오류 문구에 주소가 들어 있어 로그와 DLT에 그대로 남는다
+            RuntimeException failure = new RuntimeException("Email sending failed: " + reason);
+            failure.setStackTrace(e.getStackTrace());
+            throw failure;
         }
+    }
+
+    /** 가장 안쪽 원인의 종류와 문구. 문구 속 수신 주소는 가린다 */
+    private static String maskedReason(Exception e, String to) {
+        Throwable root = NestedExceptionUtils.getMostSpecificCause(e);
+        String message = root.getMessage();
+        if (message != null && to != null) {
+            message = Pattern.compile(Pattern.quote(to), Pattern.CASE_INSENSITIVE).matcher(message)
+                    .replaceAll(Matcher.quoteReplacement(MaskingUtils.email(to)));
+        }
+        return root.getClass().getSimpleName() + ": " + message;
     }
 
     private void attachFiles(MimeMessageHelper helper, EmailPayload payload) throws Exception {

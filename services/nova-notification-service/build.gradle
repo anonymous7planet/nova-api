@@ -4,4 +4,6 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-mail'
     implementation 'org.springframework.boot:spring-boot-starter-thymeleaf'   // 메일 템플릿
     implementation 'org.springframework.retry:spring-retry'                  // 메일 발송 재시도(@Retryable)
+
+    testRuntimeOnly 'com.h2database:h2'   // 발송 이력 트랜잭션 테스트용 메모리 DB
 }

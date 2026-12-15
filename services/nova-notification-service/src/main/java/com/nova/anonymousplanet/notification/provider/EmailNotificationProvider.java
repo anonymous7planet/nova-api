@@ -22,6 +22,7 @@ import org.springframework.stereotype.Component;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-02-06      Jinhong Min      최초 생성
+ * 2026-12-15      Jinhong Min      재시도가 모두 실패하면 예외를 다시 던져 성공으로 기록되지 않게 함
  * ==============================================
  */
 
@@ -38,6 +39,10 @@ public class EmailNotificationProvider implements NotificationProvider<EmailPayl
         return NotificationTypeCode.EMAIL;
     }
 
+    /**
+     * 참고: @EnableRetry 설정이 없어 아래 @Retryable 은 지금 동작하지 않는다. 재시도는 Kafka 공통 설정(nova.kafka.retry)이 한다.
+     * 나중에 켜면 Kafka 재시도와 횟수가 곱해지므로 둘 중 하나만 쓴다.
+     */
     @Override
     @Retryable(
             retryFor = { Exception.class },
@@ -57,12 +62,13 @@ public class EmailNotificationProvider implements NotificationProvider<EmailPayl
 
 
     /**
-     * 모든 재시도가 실패했을 때 실행되는 메서드
+     * 모든 재시도가 실패했을 때 실행되는 메서드.
+     * 예외를 반드시 다시 던진다. 던지지 않으면 호출한 쪽이 발송 성공으로 기록한다.
      * @param e 발생한 예외
      * @param sendDto 원래 전달받았던 데이터
      */
     @Recover
-    public void recover(Exception e, SenderDto<EmailPayload> sendDto) {
+    public void recover(RuntimeException e, SenderDto<EmailPayload> sendDto) {
         log.error("[EmailSender] FATAL: All retry attempts failed for HistoryId: {}. Reason: {}",
                 sendDto.historyId(), e.getMessage());
         // 여기에 추가 로직 작성 가능:
@@ -72,6 +78,7 @@ public class EmailNotificationProvider implements NotificationProvider<EmailPayl
 
         // Note: DB 상태 업데이트는 NotificationService의 catch 블록에서 수행되므로
         // 여기서 직접 DB를 건드리는 것보다 로그 및 외부 알림에 집중하는 것이 좋습니다.
+        throw e;
     }
 
 }
