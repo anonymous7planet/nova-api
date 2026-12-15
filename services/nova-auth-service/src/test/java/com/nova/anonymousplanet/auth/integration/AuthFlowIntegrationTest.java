@@ -1,5 +1,8 @@
 package com.nova.anonymousplanet.auth.integration;
 
+import com.nova.anonymousplanet.messaging.event.NovaEvent;
+import com.nova.anonymousplanet.messaging.producer.NovaEventPublisher;
+import com.nova.anonymousplanet.sample.event.UserEvent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -12,6 +15,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -28,14 +32,20 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 
 /**
  * 인증 서비스 통합 테스트: 실제 서비스를 진짜 MySQL·Redis 와 함께 띄우고 HTTP 로 호출한다.
  * - Docker 가 꺼져 있으면 건너뛴다. CI 에서는 DockerInCiTest 가 Docker 유무를 확인한다.
  * - 이미지 버전은 docker/local/docker-compose.yml 과 맞춘다.
- * - 키·비밀번호는 모두 테스트 전용 값이다. Kafka 는 쓰지 않는다 (가입·로그인은 이벤트를 보내지 않는다).
+ * - 키·비밀번호는 모두 테스트 전용 값이다. Kafka 는 띄우지 않고, 발행기(NovaEventPublisher)를 가짜로 바꿔 보낸 내용만 확인한다.
  */
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest(
@@ -82,6 +92,9 @@ class AuthFlowIntegrationTest {
 
     @Autowired
     StringRedisTemplate redis;
+
+    @MockitoBean
+    NovaEventPublisher novaEventPublisher;
 
     @DynamicPropertySource
     static void testKeys(DynamicPropertyRegistry properties) throws NoSuchAlgorithmException {
@@ -202,6 +215,33 @@ class AuthFlowIntegrationTest {
 
         assertThat(duplicate.status()).isEqualTo(409);
         assertThat(duplicate.code()).startsWith("AUTH-409");
+    }
+
+    @Test
+    @DisplayName("가입이 DB에 저장된 뒤 가입 이벤트를 한 번 보내고, 중복 가입이면 보내지 않는다")
+    void publishesRegisteredEvent() throws Exception {
+        record Sent(UserEvent.Registered payload, Integer savedUsers) {
+        }
+        BlockingQueue<Sent> sent = new LinkedBlockingQueue<>();
+        doAnswer(invocation -> {
+            NovaEvent<?> event = invocation.getArgument(1);
+            UserEvent.Registered payload = (UserEvent.Registered) event.payload();
+            // 발행하는 순간 다른 DB 연결에서도 회원이 보여야 저장이 확정된 것이다
+            sent.add(new Sent(payload, jdbc.queryForObject(
+                    "select count(*) from tb_user where user_uuid = ?", Integer.class, payload.userUuid())));
+            return null;
+        }).when(novaEventPublisher).publish(eq("nova.user.registration.v1"), any());
+
+        assertThat(signup("event@example.com", "01011110007", "ci-event").status()).isEqualTo(200);
+
+        Sent first = sent.poll(5, TimeUnit.SECONDS);
+        assertThat(first).isNotNull();
+        assertThat(first.payload().email()).isEqualTo("event@example.com");
+        assertThat(first.savedUsers()).isEqualTo(1);
+
+        assertThat(signup("event@example.com", "01011110008", "ci-event-2").status()).isEqualTo(409);
+        assertThat(sent.poll(1, TimeUnit.SECONDS)).isNull();
+        jdbc.update("update tb_user set status_code = 'NORMAL' where status_code = 'PENDING'"); // 다른 테스트의 승인 건수에 섞이지 않게 한다
     }
 
     @Test
