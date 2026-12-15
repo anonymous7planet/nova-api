@@ -34,7 +34,7 @@ public class EventProcessHandler {
             log.info("[Event-Consumer] <<< Success: {}", eventName);
         } catch (Exception e) {
             log.error("[Event-Consumer] !!! Failed: {} | Reason: {}", eventName, e.getMessage(), e);
-            // 필요 시 여기서 공통 에러 알림(Slack 등)이나 DLQ 처리를 수행할 수 있습니다.
+            // 예외를 다시 던져야 공통 에러 처리기(NovaKafkaAutoConfiguration)가 재시도하고 DLT로 보낸다
             throw e;
         }
     }

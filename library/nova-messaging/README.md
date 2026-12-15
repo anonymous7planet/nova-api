@@ -7,23 +7,39 @@
 
 | 분류 | 클래스 | 설명 |
 |---|---|---|
-| 이벤트 | `NovaEvent<T>` | 이벤트 봉투 `{topic, payload, publishedAt}` (`NovaEvent.of(topic, payload)`) |
+| 이벤트 | `NovaEvent<T>` | 이벤트 봉투 `{topic, payload, publishedAt}` (`NovaEvent.of(UserTopic.REGISTERED, payload)`). `topic`은 토픽 이름 문자열 |
 | 토픽 | `NovaTopic` | 토픽 이름 규칙: `nova.{서비스}.{이벤트}.v1` |
 | | `UserTopic` | 회원 이벤트 토픽 (`REGISTERED`, `PROFILE_UPDATED`) |
 | 이벤트 내용 | `schema/user/UserEvent`, `schema/email/EmailSendEvent` 등 | 서비스끼리 주고받는 payload 정의 |
 | 발행 | `NovaEventPublisher` | `publish(topic, payload)`. 성공·실패를 로그로 남김 |
-| 구독 | `EventProcessHandler` | 구독 로직을 감싸 시작·성공·실패 로그를 남기고, 실패하면 예외를 다시 던짐 |
+| 구독 | `EventProcessHandler` | 구독 로직을 감싸 시작·성공·실패 로그를 남기고, 실패하면 예외를 다시 던짐 (그래야 재시도·DLT가 동작) |
 | | `AbstractEventConsumer<T>` | 구독 클래스를 상속 방식으로 만들 때 사용 |
 
 ## 자동 등록되는 빈
 
 | auto-configuration | 켜지는 조건 | 등록하는 빈 |
 |---|---|---|
-| `NovaKafkaAutoConfiguration` | spring-kafka가 있을 때 (Boot 기본 Kafka 설정보다 먼저) | `producerFactory`, `kafkaTemplate`, `consumerFactory`, `messageConverter`, `kafkaListenerContainerFactory`, `NovaEventPublisher`, `EventProcessHandler` |
+| `NovaKafkaAutoConfiguration` | spring-kafka가 있을 때 (Boot 기본 Kafka 설정보다 먼저) | `producerFactory`, `kafkaTemplate`, `consumerFactory`, `messageConverter`, `kafkaListenerContainerFactory`, `novaKafkaErrorHandler`(재시도·DLT), `novaDeadLetterKafkaTemplate`(DLT 전용), `NovaEventPublisher`, `EventProcessHandler` |
 
 - **발행**: 값을 JSON으로 직렬화합니다(Boot 기본 `JsonMapper`, `JacksonJsonSerializer`).
 - **구독**: 값을 문자열로 읽고, `@KafkaListener` 파라미터 타입에 맞게 JSON을 변환합니다.
-- 서비스가 같은 타입(또는 이름)의 빈을 등록하면 그것을 씁니다.
+- `spring.kafka.*` 설정을 모두 따릅니다. 단, 직렬화 방식(serializer·deserializer)은 이 라이브러리가 정합니다.
+- 서비스가 같은 타입(또는 이름)의 빈을 등록하면 그것을 씁니다. `CommonErrorHandler` 빈을 등록하면 재시도·DLT 방식도 바꿀 수 있습니다.
+
+## 구독 실패 처리 (재시도 → DLT)
+
+DLT(Dead Letter Topic)는 끝내 처리하지 못한 메시지를 모아 두는 "반송함"입니다.
+
+1. 리스너에서 예외가 나면 1초 → 2초 → 4초 간격으로 3번 다시 시도합니다.
+2. 그래도 실패하면 `원래토픽-dlt`(예: `nova.user.registration.v1-dlt`)에 원본을 보관하고 다음 메시지로 넘어갑니다.
+3. JSON 변환 오류처럼 다시 해도 소용없는 예외는 재시도 없이 바로 DLT로 보냅니다.
+
+- 실패 이유, 원래 토픽·오프셋, 구독 그룹은 DLT 메시지의 헤더(`kafka_dlt-*`)에 있습니다.
+- 재시도하는 동안 같은 파티션의 다음 메시지는 기다립니다.
+- 같은 메시지가 여러 번 처리될 수 있으므로, 리스너는 두 번 실행돼도 괜찮게 만듭니다.
+- 리스너 안에서 예외를 잡고 끝내면 성공으로 처리됩니다. 재시도하려면 예외를 다시 던집니다.
+- Kafka의 토픽 자동 생성을 꺼 둔 환경에서는 `-dlt` 토픽을 미리 만들어야 합니다.
+- DLT에 쌓인 메시지를 자동으로 다시 처리하는 기능은 없습니다. 원인을 고친 뒤 원래 토픽에 다시 발행합니다.
 
 ## 설정
 
@@ -31,6 +47,10 @@
 |---|---|---|
 | `spring.kafka.bootstrap-servers` | `localhost:9092` | Kafka 주소 (Docker 안에서는 `nova-kafka:29092`) |
 | `spring.kafka.consumer.group-id` | - | 구독 그룹 id (서비스마다 설정) |
+| `nova.kafka.retry.max-retries` | `3` | 첫 시도 뒤 다시 시도하는 횟수 (`0`이면 바로 DLT) |
+| `nova.kafka.retry.initial-interval` | `1s` | 첫 재시도까지 기다리는 시간 |
+| `nova.kafka.retry.multiplier` | `2` | 재시도마다 간격을 늘리는 배수 |
+| `nova.kafka.retry.max-interval` | `10s` | 간격의 상한 |
 
 ## 사용 예
 
@@ -48,8 +68,10 @@ public void onUserRegistered(NovaEvent<UserEvent.Registered> event) {
 
 ## 앞으로 추가할 것
 
-실패 메시지 보관(DLT), 중복 수신 처리(멱등성), DB 저장과 발행을 함께 보장하는 Outbox 패턴
+중복 수신 처리(멱등성), DB 저장과 발행을 함께 보장하는 Outbox 패턴
 
 ## 테스트
 
-`src/test/java/.../messaging/configuration/NovaKafkaAutoConfigurationTest`
+- `NovaKafkaAutoConfigurationTest`: 빈 등록과 설정 적용
+- `KafkaRetryAndDltIntegrationTest`: 테스트용 Kafka를 띄워 재시도·DLT를 실제로 확인
+- `NovaEventTest`: 이벤트 JSON 변환

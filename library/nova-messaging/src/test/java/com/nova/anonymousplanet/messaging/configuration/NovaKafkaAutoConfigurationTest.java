@@ -15,9 +15,11 @@ import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
 import org.springframework.kafka.core.DefaultKafkaProducerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.core.ProducerFactory;
+import org.springframework.kafka.listener.CommonErrorHandler;
 import org.springframework.kafka.support.converter.StringJacksonJsonMessageConverter;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -61,11 +63,11 @@ class NovaKafkaAutoConfigurationTest {
 
             DefaultKafkaProducerFactory<?, ?> producerFactory = context.getBean(DefaultKafkaProducerFactory.class);
             assertThat(producerFactory.getConfigurationProperties())
-                    .containsEntry("bootstrap.servers", "test-broker:9092");
+                    .containsEntry("bootstrap.servers", List.of("test-broker:9092"));
 
             DefaultKafkaConsumerFactory<?, ?> consumerFactory = context.getBean(DefaultKafkaConsumerFactory.class);
             assertThat(consumerFactory.getConfigurationProperties())
-                    .containsEntry("bootstrap.servers", "test-broker:9092");
+                    .containsEntry("bootstrap.servers", List.of("test-broker:9092"));
 
             ConcurrentKafkaListenerContainerFactory<?, ?> listenerFactory =
                     context.getBean("kafkaListenerContainerFactory", ConcurrentKafkaListenerContainerFactory.class);
@@ -110,6 +112,47 @@ class NovaKafkaAutoConfigurationTest {
                     assertThat(ReflectionTestUtils.getField(context.getBean(NovaEventPublisher.class), "kafkaTemplate"))
                             .isSameAs(custom);
                 });
+    }
+
+    @Test
+    @DisplayName("spring.kafka.* 설정을 따르고, 에러 처리기를 리스너에 연결한다")
+    void kafkaPropertiesAndErrorHandler() {
+        runner.withPropertyValues(
+                "spring.kafka.consumer.auto-offset-reset=earliest",
+                "spring.kafka.producer.acks=all",
+                "spring.kafka.listener.concurrency=2").run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(DefaultKafkaConsumerFactory.class).getConfigurationProperties())
+                    .containsEntry("auto.offset.reset", "earliest");
+            assertThat(context.getBean(DefaultKafkaProducerFactory.class).getConfigurationProperties())
+                    .containsEntry("acks", "all");
+
+            Object listenerFactory = context.getBean("kafkaListenerContainerFactory");
+            assertThat(ReflectionTestUtils.getField(listenerFactory, "concurrency")).isEqualTo(2);
+            assertThat(ReflectionTestUtils.getField(listenerFactory, "commonErrorHandler"))
+                    .isSameAs(context.getBean(CommonErrorHandler.class));
+            // DLT 전용 발행기가 있어도 기본 KafkaTemplate 주입은 헷갈리지 않는다
+            assertThat(ReflectionTestUtils.getField(context.getBean(NovaEventPublisher.class), "kafkaTemplate"))
+                    .isSameAs(context.getBean("kafkaTemplate"));
+        });
+    }
+
+    @Test
+    @DisplayName("서비스가 에러 처리기를 직접 등록하면 그것을 쓴다")
+    void customErrorHandlerWins() {
+        CommonErrorHandler custom = mock(CommonErrorHandler.class);
+        runner.withBean(CommonErrorHandler.class, () -> custom).run(context -> {
+            assertThat(context).doesNotHaveBean("novaKafkaErrorHandler");
+            assertThat(ReflectionTestUtils.getField(context.getBean("kafkaListenerContainerFactory"), "commonErrorHandler"))
+                    .isSameAs(custom);
+        });
+    }
+
+    @Test
+    @DisplayName("재시도 횟수가 음수면 시작에 실패한다")
+    void negativeRetriesFail() {
+        runner.withPropertyValues("nova.kafka.retry.max-retries=-1")
+                .run(context -> assertThat(context).hasFailed());
     }
 
     @Test

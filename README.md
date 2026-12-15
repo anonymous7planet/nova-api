@@ -137,7 +137,7 @@ Gradle Wrapper를 사용합니다. 프로젝트는 **폴더를 포함한 전체 
 | nova-web | MVC 공통 예외 처리, 언어(i18n), 비동기, 서비스 Swagger | [README](library/nova-web/README.md) |
 | nova-persistence | `BaseEntity`·Auditing, QueryDSL, Enum·JSON 컨버터, 개인정보 암호화 | [README](library/nova-persistence/README.md) |
 | nova-security | 게이트웨이 시크릿 검증, `UserContext`, 관리자 권한, XSS, Feign 헤더 전파 | [README](library/nova-security/README.md) |
-| nova-messaging | Kafka 발행·구독 공통 설정, 이벤트·토픽 정의 | [README](library/nova-messaging/README.md) |
+| nova-messaging | Kafka 발행·구독 공통 설정, 실패 시 재시도·DLT 보관, 이벤트·토픽 정의 | [README](library/nova-messaging/README.md) |
 
 ---
 
