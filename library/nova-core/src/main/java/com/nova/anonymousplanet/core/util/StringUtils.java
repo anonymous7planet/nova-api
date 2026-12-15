@@ -1,8 +1,12 @@
 package com.nova.anonymousplanet.core.util;
 
 
-import java.util.UUID;
-
+/**
+ * 아직 기능이 없는 클래스. 이름이 같은 스프링 클래스와 헷갈리지 않도록 새 코드에서는 쓰지 않는다.
+ *
+ * @deprecated {@link org.springframework.util.StringUtils} 를 사용한다.
+ */
+@Deprecated(since = "2026-12-15")
 public class StringUtils {
     private StringUtils() {
         throw new IllegalStateException("Utility class");

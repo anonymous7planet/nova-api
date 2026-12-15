@@ -23,6 +23,7 @@ import java.util.Optional;
  * 2026-03-15      Jinhong Min      최초 생성
  * 2026-12-10      Jinhong Min      @Component 제거, NovaJacksonAutoConfiguration에서 빈으로 등록
  * 2026-12-12      Jinhong Min      예비 매퍼가 날짜 타입(LocalDateTime)을 직렬화하지 못하던 문제 수정
+ * 2026-12-15      Jinhong Min      fromJson 에 null·빈 문자열을 넣으면 예외 대신 Optional.empty() 반환
  * ==============================================
  */
 @Slf4j
@@ -54,9 +55,12 @@ public class JsonUtils {
     }
 
     /**
-     * JSON 문자열을 객체로 변환
+     * JSON 문자열을 객체로 변환. null·빈 문자열이거나 변환할 수 없으면 Optional.empty()
      */
     public static <T> Optional<T> fromJson(String json, Class<T> clazz) {
+        if (json == null || json.isBlank()) {
+            return Optional.empty();
+        }
         try {
             return Optional.ofNullable(getMapper().readValue(json, clazz));
         } catch (JacksonException e) {

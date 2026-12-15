@@ -30,10 +30,11 @@ public class StringToEnumConverterFactory implements ConverterFactory<String, En
                 return null;
             }
 
+            // 코드가 숫자 타입이어도 찾을 수 있도록 문자열로 바꿔 비교합니다.
             // Enum 상수 중 BaseEnum.getCode() 값이 입력값과 일치하는 것을 찾습니다.
             // 대소문자 구분이 필요 없다면 source.trim().toUpperCase() 등을 고려하세요.
             return Arrays.stream(enumType.getEnumConstants())
-                    .filter(e -> ((BaseEnum) e).getCode().equals(source.trim()))
+                    .filter(e -> String.valueOf(((BaseEnum) e).getCode()).equals(source.trim()))
                     .findFirst()
                     .orElseThrow(() -> new IllegalArgumentException(
                             String.format("Invalid Enum code [%s] for type [%s]", source, enumType.getSimpleName())

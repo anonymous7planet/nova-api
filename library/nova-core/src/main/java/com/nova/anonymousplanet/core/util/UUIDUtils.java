@@ -8,7 +8,7 @@ import java.util.UUID;
   fileName : UuidUtils
   author : Jinhong Min
   date : 2025-10-28
-  description : 
+  description : UUID 생성 유틸리티. 현재 사용하는 곳은 없다. 나중에 필요할 때 쓰도록 남겨 둔다.
   ==============================================
   DATE            AUTHOR          NOTE
   ----------------------------------------------

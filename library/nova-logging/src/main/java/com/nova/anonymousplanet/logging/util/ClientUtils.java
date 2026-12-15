@@ -22,6 +22,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 public class ClientUtils {
     private ClientUtils() {}
 
+    /** 현재 요청의 URI. 요청 밖에서 부르면 null. 현재 사용하는 곳은 없다. 나중에 필요할 때 쓰도록 남겨 둔다. */
     public static String getCurrentRequestUri() {
         try {
             HttpServletRequest request =

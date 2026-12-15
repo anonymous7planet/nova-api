@@ -10,7 +10,6 @@ import com.nova.anonymousplanet.auth.messaging.producer.UserEventProducer;
 import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
 import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
-import com.nova.anonymousplanet.core.util.RecordMapper;
 import com.nova.anonymousplanet.messaging.schema.email.EmailSendEvent;
 import com.nova.anonymousplanet.messaging.schema.email.InlineImage;
 import com.nova.anonymousplanet.messaging.schema.email.template.MemberEmail;
@@ -68,9 +67,18 @@ public class UserAuthService {
         persistUserWithRetry(request);
 
         // 3. 회원 가입 축하 이메일발송 - 이메일 발송은 내 소관이 아님. 이벤트만 던짐!
-        EmailSendEvent payload = new EmailSendEvent(null, request.email(), MemberEmail.WELCOME.getPath(), RecordMapper.toMap(request), null, List.of(new InlineImage("logo.png", "logo")));
+        EmailSendEvent payload = welcomeEmail(request.email());
         // NovaEvent라는 전사 표준 규격으로 감싸서
 
+    }
+
+    /**
+     * 가입 축하 메일 이벤트.
+     * 템플릿이 쓰는 값(email)만 담는다. 가입 요청을 통째로 담으면 비밀번호·CI가 Kafka와 이메일 이력에 남는다.
+     */
+    static EmailSendEvent welcomeEmail(String email) {
+        return new EmailSendEvent(null, email, MemberEmail.WELCOME.getPath(), Map.of("email", email), null,
+                List.of(new InlineImage("logo.png", "logo")));
     }
 
     /**
@@ -86,7 +94,7 @@ public class UserAuthService {
         String encryptedPhoneNumber = encryptionProvider.encrypt(request.phoneNumber());
         String encryptedCi = encryptionProvider.encrypt(request.ci()); // CI 암호화 추가
         String encryptedName = encryptionProvider.encrypt(request.name()); // 이름
-        String encryptedCity = encryptionProvider.encrypt(request.ci()); // 주소(시,도)
+        String encryptedCity = encryptionProvider.encrypt(request.city()); // 주소(시,도)
         String encryptedDistrict = encryptionProvider.encrypt(request.district()); // 주소(시,구)
 
         String encodedPassword = passwordEncoder.encode(request.password());
