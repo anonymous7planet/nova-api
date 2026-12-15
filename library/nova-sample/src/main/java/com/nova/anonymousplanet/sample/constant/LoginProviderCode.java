@@ -1,14 +1,15 @@
-package com.nova.anonymousplanet.core.constant;
+package com.nova.anonymousplanet.sample.constant;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
+import com.nova.anonymousplanet.core.constant.BaseEnum;
 import com.nova.anonymousplanet.core.util.EnumUtils;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.core.constant
- * fileName : ServiceModeCode
+ * packageName : com.nova.anonymousplanet.sample.constant
+ * fileName : LoginProvider
  * author : Jinhong Min
  * date : 2026-01-06
  * description :
@@ -21,11 +22,13 @@ import lombok.RequiredArgsConstructor;
 
 @Getter
 @RequiredArgsConstructor
-public enum ServiceModeCode implements BaseEnum<String> {
-    NONE("NONE", "미승인 유저"),
-    FRIEND("FRIEND", "친구 모드(승인완료)"),
-    MATCH_PENDING("MATCH_PENDING", "맞선 모드 승인 대기"),
-    MATCH("MATCH", "맞선 모드(최종 승인완료)");
+public enum LoginProviderCode implements BaseEnum<String>{
+
+    DANBY("DANBY", "DANBY를 통해 회원가입"),
+    KAKAO("KAKAO", "KAKAO를 통해 회원가입"),
+    NAVER("NAVER", "NAVER를 통해 회원가입"),
+    APPLE("APPLE" , "APPLE을 통해 회원가입")
+    ;
 
     private final String code;
     private final String desc;
@@ -36,7 +39,7 @@ public enum ServiceModeCode implements BaseEnum<String> {
     }
 
     @JsonCreator
-    public static ServiceModeCode fromCode(String code) {
-        return EnumUtils.fromCode(ServiceModeCode.class, code);
+    public static LoginProviderCode fromCode(String code) {
+        return EnumUtils.fromCode(LoginProviderCode.class, code);
     }
 }

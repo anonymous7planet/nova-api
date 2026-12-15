@@ -3,8 +3,8 @@ package com.nova.anonymousplanet.messaging.configuration;
 import com.nova.anonymousplanet.messaging.consumer.EventProcessHandler;
 import com.nova.anonymousplanet.messaging.event.NovaEvent;
 import com.nova.anonymousplanet.messaging.producer.NovaEventPublisher;
-import com.nova.anonymousplanet.messaging.schema.user.UserEvent;
-import com.nova.anonymousplanet.messaging.topic.UserTopic;
+import com.nova.anonymousplanet.messaging.support.TestEvent;
+import com.nova.anonymousplanet.messaging.support.TestTopic;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
 import io.micrometer.tracing.Tracer;
@@ -62,7 +62,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @EmbeddedKafka(partitions = 1, topics = {KafkaRetryAndDltIntegrationTest.TOPIC, KafkaRetryAndDltIntegrationTest.DLT})
 class KafkaRetryAndDltIntegrationTest {
 
-    static final String TOPIC = "nova.user.registration.v1";
+    static final String TOPIC = "nova.test.create.v1";
     static final String DLT = TOPIC + "-dlt";
 
     @Autowired private NovaEventPublisher publisher;
@@ -82,7 +82,7 @@ class KafkaRetryAndDltIntegrationTest {
     @Test
     @DisplayName("정상: 발행한 이벤트를 한 번에 처리한다")
     void success() throws Exception {
-        NovaEvent<UserEvent.Registered> event = event();
+        NovaEvent<TestEvent> event = event();
 
         publisher.publish(event.topic(), event);
 
@@ -94,7 +94,7 @@ class KafkaRetryAndDltIntegrationTest {
     @DisplayName("일시적 실패: 두 번 실패해도 재시도로 처리한다")
     void retryThenSuccess() throws Exception {
         listener.failCount = 2;
-        NovaEvent<UserEvent.Registered> event = event();
+        NovaEvent<TestEvent> event = event();
 
         publisher.publish(event.topic(), event);
 
@@ -106,8 +106,8 @@ class KafkaRetryAndDltIntegrationTest {
     @DisplayName("계속 실패: 첫 시도 + 재시도 3번 뒤 원본을 DLT에 보관하고, 다음 메시지를 처리한다")
     void exhaustedGoesToDlt() throws Exception {
         listener.failCount = 4;
-        NovaEvent<UserEvent.Registered> failed = event();
-        NovaEvent<UserEvent.Registered> next = event();
+        NovaEvent<TestEvent> failed = event();
+        NovaEvent<TestEvent> next = event();
 
         try (Consumer<String, String> dlt = dltConsumer()) {
             publisher.publish(failed.topic(), failed);
@@ -115,7 +115,7 @@ class KafkaRetryAndDltIntegrationTest {
 
             ConsumerRecord<String, String> dead = KafkaTestUtils.getSingleRecord(dlt, DLT, Duration.ofSeconds(20));
             // JSON 객체 그대로여야 한다 (문자열로 한 번 더 감싸지지 않음)
-            assertThat(dead.value()).startsWith("{").contains(failed.payload().userUuid());
+            assertThat(dead.value()).startsWith("{").contains(failed.payload().id());
             assertThat(new String(dead.headers().lastHeader(KafkaHeaders.DLT_ORIGINAL_TOPIC).value())).isEqualTo(TOPIC);
             assertThat(dead.headers().lastHeader(KafkaHeaders.DLT_EXCEPTION_MESSAGE)).isNotNull();
         }
@@ -127,7 +127,7 @@ class KafkaRetryAndDltIntegrationTest {
     @DisplayName("추적: 발행한 요청의 trace id가 구독 처리와 재시도까지 이어진다")
     void traceContinuesToListener() throws Exception {
         listener.failCount = 1;
-        NovaEvent<UserEvent.Registered> event = event();
+        NovaEvent<TestEvent> event = event();
         AtomicReference<String> publishedTrace = new AtomicReference<>();
 
         Observation.createNotStarted("test.request", observationRegistry).observe(() -> {
@@ -155,8 +155,8 @@ class KafkaRetryAndDltIntegrationTest {
         }
     }
 
-    private static NovaEvent<UserEvent.Registered> event() {
-        return NovaEvent.of(UserTopic.REGISTERED, new UserEvent.Registered(
+    private static NovaEvent<TestEvent> event() {
+        return NovaEvent.of(TestTopic.CREATED, new TestEvent(
                 UUID.randomUUID().toString(), "user@example.com", LocalDateTime.now()));
     }
 
@@ -182,7 +182,7 @@ class KafkaRetryAndDltIntegrationTest {
 
     static class TestListener {
         final AtomicInteger attempts = new AtomicInteger();
-        final BlockingQueue<NovaEvent<UserEvent.Registered>> processed = new LinkedBlockingQueue<>();
+        final BlockingQueue<NovaEvent<TestEvent>> processed = new LinkedBlockingQueue<>();
         final Queue<String> traceIds = new ConcurrentLinkedQueue<>();
         volatile int failCount;
         private final EventProcessHandler handler;
@@ -192,7 +192,7 @@ class KafkaRetryAndDltIntegrationTest {
         }
 
         @KafkaListener(topics = TOPIC)
-        public void onMessage(NovaEvent<UserEvent.Registered> event) {
+        public void onMessage(NovaEvent<TestEvent> event) {
             handler.handle(event, () -> {
                 traceIds.add(String.valueOf(MDC.get("traceId"))); // 로그에 찍히는 값
                 if (attempts.incrementAndGet() <= failCount) {

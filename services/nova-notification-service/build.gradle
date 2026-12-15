@@ -1,6 +1,9 @@
 // nova-notification-service: 이메일 등 알림 발송 (Kafka 이벤트 수신)
 // 공통 라이브러리·Spring Cloud·Redis는 루트 build.gradle에서 모든 서비스에 적용된다.
 dependencies {
+    // 예시 도메인 코드(회원 코드·이벤트·메일). 예시를 걷어낼 때 함께 지운다
+    implementation project(':library:nova-sample')
+
     implementation 'org.springframework.boot:spring-boot-starter-mail'
     implementation 'org.springframework.boot:spring-boot-starter-thymeleaf'   // 메일 템플릿
     implementation 'org.springframework.retry:spring-retry'                  // 메일 발송 재시도(@Retryable)

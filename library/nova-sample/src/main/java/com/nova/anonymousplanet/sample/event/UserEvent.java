@@ -1,10 +1,10 @@
-package com.nova.anonymousplanet.messaging.schema.user;
+package com.nova.anonymousplanet.sample.event;
 
 import java.time.LocalDateTime;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.messaging.schema.user
+ * packageName : com.nova.anonymousplanet.sample.event
  * fileName : UserEvent
  * author : Jinhong Min
  * date : 2026-03-18

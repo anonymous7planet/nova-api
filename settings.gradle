@@ -49,3 +49,7 @@ findProject(':library:nova-web')?.name = 'nova-web'
 
 include 'library:nova-client'
 findProject(':library:nova-client')?.name = 'nova-client'
+
+// 예시 도메인 코드. 새 프로젝트에 가져갈 때는 빼도 된다 (README 4장)
+include 'library:nova-sample'
+findProject(':library:nova-sample')?.name = 'nova-sample'

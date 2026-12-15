@@ -1,7 +1,7 @@
 package com.nova.anonymousplanet.messaging.event;
 
-import com.nova.anonymousplanet.messaging.schema.user.UserEvent;
-import com.nova.anonymousplanet.messaging.topic.UserTopic;
+import com.nova.anonymousplanet.messaging.support.TestEvent;
+import com.nova.anonymousplanet.messaging.support.TestTopic;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import tools.jackson.core.type.TypeReference;
@@ -20,22 +20,22 @@ class NovaEventTest {
     @DisplayName("JSON으로 바꿨다가 되돌려도 같은 이벤트다")
     void roundTrip() {
         JsonMapper mapper = JsonMapper.builder().build();
-        NovaEvent<UserEvent.Registered> event = NovaEvent.of(UserTopic.REGISTERED,
-                new UserEvent.Registered("uuid-1", "user@example.com", LocalDateTime.of(2026, 12, 15, 10, 0)));
+        NovaEvent<TestEvent> event = NovaEvent.of(TestTopic.CREATED,
+                new TestEvent("uuid-1", "user@example.com", LocalDateTime.of(2026, 12, 15, 10, 0)));
 
-        NovaEvent<UserEvent.Registered> restored = mapper.readValue(
+        NovaEvent<TestEvent> restored = mapper.readValue(
                 mapper.writeValueAsString(event), new TypeReference<>() {
                 });
 
         assertThat(restored).isEqualTo(event);
-        assertThat(restored.topic()).isEqualTo("nova.user.registration.v1");
+        assertThat(restored.topic()).isEqualTo("nova.test.create.v1");
     }
 
     @Test
     @DisplayName("이벤트마다 고유 번호가 다르고, 번호가 없는 이전 버전 메시지도 읽을 수 있다")
     void eventId() {
-        assertThat(NovaEvent.of(UserTopic.REGISTERED, "a").eventId())
-                .isNotBlank().isNotEqualTo(NovaEvent.of(UserTopic.REGISTERED, "a").eventId());
+        assertThat(NovaEvent.of(TestTopic.CREATED, "a").eventId())
+                .isNotBlank().isNotEqualTo(NovaEvent.of(TestTopic.CREATED, "a").eventId());
 
         NovaEvent<String> old = JsonMapper.builder().build().readValue(
                 "{\"topic\":\"t\",\"payload\":\"p\",\"publishedAt\":\"2026-12-15T10:00:00\"}", new TypeReference<>() {

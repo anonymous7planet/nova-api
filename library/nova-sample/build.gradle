@@ -1,0 +1,19 @@
+// nova-sample: 예시 도메인 코드 (회원 코드 Enum, 회원 이벤트·토픽, 회원 메일)
+// 새 프로젝트에 가져갈 때 빼도 되는 모듈이다. 다른 공통 라이브러리와 infra는 이 모듈을 쓰지 않는다. (SampleDependencyTest가 확인)
+dependencies {
+    api project(':library:nova-core')          // BaseEnum, EnumUtils
+    api project(':library:nova-messaging')     // NovaTopic, EmailTemplate
+    api project(':library:nova-persistence')   // BaseEnumConverter
+
+    implementation 'org.springframework.boot:spring-boot-autoconfigure'
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+}
+
+// SampleDependencyTest가 다른 모듈의 소스를 읽는다. 그 소스가 바뀌면 이전 결과를 재사용하지 않고 다시 검사한다
+tasks.named('test') {
+    inputs.files(fileTree(rootDir) {
+        include 'library/*/src/**/*.java', 'infra/*/src/**/*.java', 'library/*/build.gradle', 'infra/*/build.gradle'
+    }).withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty 'nova.root-dir', rootDir.absolutePath
+}

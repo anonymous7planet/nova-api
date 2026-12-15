@@ -1,6 +1,11 @@
 package com.nova.anonymousplanet.auth.dto.v1.command;
 
 import com.nova.anonymousplanet.core.constant.*;
+import com.nova.anonymousplanet.sample.constant.BloodTypeCode;
+import com.nova.anonymousplanet.sample.constant.EducationLevelCode;
+import com.nova.anonymousplanet.sample.constant.JobCategoryCode;
+import com.nova.anonymousplanet.sample.constant.MbtiCode;
+import com.nova.anonymousplanet.sample.constant.ReligionCode;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;

@@ -171,6 +171,17 @@ class AuthFlowIntegrationTest {
     }
 
     @Test
+    @DisplayName("회원 코드는 DB에 Enum 이름이나 순번이 아니라 코드 값으로 저장한다")
+    void storesCodeValues() throws Exception {
+        signupAndActivate("code@example.com", "01011110009", "ci-code");
+
+        Map<String, Object> profile = jdbc.queryForMap("select * from tb_user_profile order by user_id desc limit 1");
+        assertThat(profile).containsEntry("gender", "M").containsEntry("mbti", "ISTJ").containsEntry("bloodType", "A+")
+                .containsEntry("educationLevel", "UNIVERSITY").containsEntry("jobCategory", "OFFICE").containsEntry("religion", "NONE");
+        assertThat(jdbc.queryForMap("select * from tb_user order by user_id desc limit 1").values()).contains("DANBY", "NORMAL");
+    }
+
+    @Test
     @DisplayName("이메일은 DB에 원문이 아니라 암호화해 저장하고, 마지막 로그인 시각을 기록한다")
     void storesEncrypted() throws Exception {
         signupAndActivate("secret@example.com", "01011110002", "ci-secret");

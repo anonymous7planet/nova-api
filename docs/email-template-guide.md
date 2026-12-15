@@ -56,7 +56,7 @@ emailEventProducer.send(
 
 ## 4. 새 종류 추가하기
 
-1. `MemberEmail`이나 `EventEmail`에 값을 추가합니다. 새 분류는 `EmailTemplate`을 구현한 Enum을 만듭니다.
+1. `MemberEmail`(예시 모듈 `nova-sample`)이나 `EventEmail`(`nova-messaging`)에 값을 추가합니다. 새 분류는 `EmailTemplate`을 구현한 Enum을 만듭니다.
 2. `templates/email/` 아래에 기본 템플릿을 넣거나 서버 폴더에 파일을 올립니다.
 3. 메일을 **보내는 서비스**를 재배포합니다. 기본 템플릿을 넣었다면 알림 서비스도 재배포합니다.
 

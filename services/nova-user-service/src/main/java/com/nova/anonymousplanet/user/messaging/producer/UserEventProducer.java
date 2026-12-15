@@ -1,9 +1,9 @@
 package com.nova.anonymousplanet.user.messaging.producer;
 
-import com.nova.anonymousplanet.messaging.topic.UserTopic;
+import com.nova.anonymousplanet.sample.topic.UserTopic;
 import com.nova.anonymousplanet.messaging.event.NovaEvent;
 import com.nova.anonymousplanet.messaging.producer.NovaEventPublisher;
-import com.nova.anonymousplanet.messaging.schema.user.UserEvent;
+import com.nova.anonymousplanet.sample.event.UserEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;

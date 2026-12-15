@@ -12,7 +12,7 @@ import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.messaging.schema.email.EmailSendEvent;
 import com.nova.anonymousplanet.messaging.schema.email.InlineImage;
-import com.nova.anonymousplanet.messaging.schema.email.template.MemberEmail;
+import com.nova.anonymousplanet.sample.email.MemberEmail;
 import org.springframework.transaction.annotation.Transactional;
 import com.nova.anonymousplanet.core.constant.GenderCode;
 import lombok.RequiredArgsConstructor;

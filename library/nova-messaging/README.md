@@ -9,14 +9,15 @@
 |---|---|---|
 | 이벤트 | `NovaEvent<T>` | 이벤트 봉투 `{eventId, topic, payload, publishedAt}` (`NovaEvent.of(UserTopic.REGISTERED, payload)`). `eventId`는 자동으로 만드는 고유 번호, `topic`은 토픽 이름 문자열 |
 | 토픽 | `NovaTopic` | 토픽 이름 규칙: `nova.{서비스}.{이벤트}.v1` |
-| | `UserTopic` | 회원 이벤트 토픽 (`REGISTERED`, `PROFILE_UPDATED`) |
 | | `EmailTopic` | 메일 토픽 (`SEND_REQUESTED`) |
-| 이벤트 내용 | `schema/user/UserEvent`, `schema/email/EmailSendEvent` 등 | 서비스끼리 주고받는 payload 정의 |
+| 이벤트 내용 | `schema/email/EmailSendEvent` 등 | 서비스끼리 주고받는 payload 정의 |
 | 발행 | `NovaEventPublisher` | `publish(topic, payload)`. 성공·실패를 로그로 남김 |
 | | `EmailEventProducer` | 메일 발송 요청. `send(email, MemberEmail.WELCOME, 값)` ([사용법](../../docs/email-template-guide.md)) |
-| 메일 종류 | `EmailTemplate`, `MemberEmail`, `EventEmail` | 보낼 수 있는 메일과 템플릿 파일 위치 |
+| 메일 종류 | `EmailTemplate`, `EventEmail` | 보낼 수 있는 메일과 템플릿 파일 위치 |
 | 구독 | `EventProcessHandler` | 구독 로직을 감싸 시작·성공·실패 로그를 남기고, 실패하면 예외를 다시 던짐 (그래야 재시도·DLT가 동작) |
 | | `AbstractEventConsumer<T>` | 구독 클래스를 상속 방식으로 만들 때 사용 |
+
+회원 이벤트·토픽·메일(`UserEvent`, `UserTopic`, `MemberEmail`)은 예시라서 [nova-sample](../nova-sample/README.md)에 있습니다. 아래 사용 예도 그 클래스를 씁니다.
 
 ## 자동 등록되는 빈
 
@@ -89,7 +90,7 @@ Kafka는 메시지를 잃지 않으려고 같은 메시지를 다시 보낼 수 
 novaEventPublisher.publish(UserTopic.REGISTERED.getTopic(), NovaEvent.of(UserTopic.REGISTERED, registered));
 
 // 구독
-@KafkaListener(topics = "#{T(com.nova.anonymousplanet.messaging.topic.UserTopic).REGISTERED.getTopic()}",
+@KafkaListener(topics = "#{T(com.nova.anonymousplanet.sample.topic.UserTopic).REGISTERED.getTopic()}",
                groupId = "${spring.kafka.consumer.group-id}")
 public void onUserRegistered(NovaEvent<UserEvent.Registered> event) {
     eventProcessHandler.handle(event, () -> notificationService.sendWelcome(event.payload()));

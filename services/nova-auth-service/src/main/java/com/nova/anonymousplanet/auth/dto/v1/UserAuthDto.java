@@ -2,6 +2,12 @@ package com.nova.anonymousplanet.auth.dto.v1;
 
 import com.nova.anonymousplanet.auth.dto.v1.command.UserAuthCommand;
 import com.nova.anonymousplanet.core.constant.*;
+import com.nova.anonymousplanet.sample.constant.BloodTypeCode;
+import com.nova.anonymousplanet.sample.constant.EducationLevelCode;
+import com.nova.anonymousplanet.sample.constant.JobCategoryCode;
+import com.nova.anonymousplanet.sample.constant.LoginProviderCode;
+import com.nova.anonymousplanet.sample.constant.MbtiCode;
+import com.nova.anonymousplanet.sample.constant.ReligionCode;
 import com.nova.anonymousplanet.core.util.RegexUtils;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.constraints.*;

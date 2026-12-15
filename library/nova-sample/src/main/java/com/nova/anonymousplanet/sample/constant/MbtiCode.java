@@ -1,6 +1,7 @@
-package com.nova.anonymousplanet.core.constant;
+package com.nova.anonymousplanet.sample.constant;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
+import com.nova.anonymousplanet.core.constant.BaseEnum;
 import com.nova.anonymousplanet.core.util.EnumUtils;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -8,7 +9,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.common.constant
+ * packageName : com.nova.anonymousplanet.sample.constant
  * fileName : MbtiCode
  * author : Jinhong Min
  * date : 2025-04-30
