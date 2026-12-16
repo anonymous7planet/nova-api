@@ -43,7 +43,7 @@ public class ServiceManagementBlockFilter implements GatewayFilter {
         String path = exchange.getRequest().getURI().getRawPath();
         if (isManagementPath(path)) {
             log.warn("[ServiceManagementBlockFilter] 게이트웨이를 통한 서비스 관리 경로 호출을 막았습니다. path={}", path);
-            return NovaGatewayResponseUtils.sendError(exchange, GatewayErrorCode.ROUTE_NOT_FOUND, null);
+            return NovaGatewayResponseUtils.sendError(exchange, GatewayErrorCode.ROUTE_NOT_FOUND);
         }
         return chain.filter(exchange);
     }

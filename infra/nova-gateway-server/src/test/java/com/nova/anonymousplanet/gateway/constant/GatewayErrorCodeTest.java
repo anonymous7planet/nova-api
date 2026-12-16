@@ -1,6 +1,7 @@
 package com.nova.anonymousplanet.gateway.constant;
 
 import com.nova.anonymousplanet.core.constant.error.ErrorCodeVerifier;
+import com.nova.anonymousplanet.core.constant.error.ErrorMessageFileVerifier;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -17,6 +18,13 @@ class GatewayErrorCodeTest {
     @DisplayName("GatewayErrorCode는 에러 코드 규칙을 지킨다")
     void followsErrorCodeConvention() {
         List<String> violations = ErrorCodeVerifier.verify(GatewayErrorCode.class, "GATEWAY");
+        assertEquals(List.of(), violations, () -> String.join(System.lineSeparator(), violations));
+    }
+
+    @Test
+    @DisplayName("오류 메시지 번역 파일(i18n/errors_en·ja·zh)이 GatewayErrorCode와 맞는다")
+    void translationsMatchErrorCodes() {
+        List<String> violations = ErrorMessageFileVerifier.verify(GatewayErrorCode.class, "GATEWAY", "i18n/errors");
         assertEquals(List.of(), violations, () -> String.join(System.lineSeparator(), violations));
     }
 }

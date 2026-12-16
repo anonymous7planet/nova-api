@@ -67,7 +67,9 @@ public class CustomHeaderFilter implements GlobalFilter, Ordered {
 
         // 1. 헤더 검증: 없거나 값이 틀리면 즉시 차단
         if (!SecretUtils.matches(expectedHeaderValue, clientHeader)) {
-            return NovaGatewayResponseUtils.sendError(exchange, CommonErrorCode.FORBIDDEN, "Header에 Nova-Secret정보를 확인해주세요.");
+            // 원인은 개발자만 알면 되므로 응답이 아니라 로그에 남긴다 (헤더 값은 남기지 않는다)
+            log.warn("X-Nova-Secret 헤더가 {} path={}", clientHeader == null ? "없음" : "틀림", exchange.getRequest().getPath());
+            return NovaGatewayResponseUtils.sendError(exchange, CommonErrorCode.FORBIDDEN);
         }
 
         // 2. 검증 성공 시 다음 필터(JWT 필터 등)로 진행

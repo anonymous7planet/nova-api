@@ -87,6 +87,19 @@ class SecurityConfigurationTest {
     }
 
     @Test
+    @DisplayName("로그인 필요(401)·권한 부족(403) 오류 메시지는 요청 언어로 나간다")
+    void securityErrorsAreTranslated() {
+        client.get().uri("/api/auth/v1/users/me").header("Accept-Language", "en-US")
+                .exchange().expectStatus().isUnauthorized()
+                .expectBody().jsonPath("$.error.code").isEqualTo("GATEWAY-401-01")
+                .jsonPath("$.error.message").isEqualTo("Sign-in is required for this service.");
+        client.get().uri("/nova/management/metrics").header("Authorization", "Bearer user").header("Accept-Language", "zh-CN")
+                .exchange().expectStatus().isForbidden()
+                .expectBody().jsonPath("$.error.code").isEqualTo("GATEWAY-403-03")
+                .jsonPath("$.error.message").isEqualTo("您没有使用该功能的权限。");
+    }
+
+    @Test
     @DisplayName("관리 경로는 일반 회원이면 403")
     void managementForbiddenForUser() {
         client.get().uri("/nova/management/metrics")
