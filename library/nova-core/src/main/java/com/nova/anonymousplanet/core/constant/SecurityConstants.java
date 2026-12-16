@@ -48,6 +48,7 @@ public final class SecurityConstants {
             "/swagger-dynamic/**",
             // 2. UI 및 정적 리소스 관련
             "/swagger-ui/**",
+            "/swagger-ui.html",      // 통합 Swagger 첫 주소 (/swagger-ui/index.html 로 이동)
             "/*/swagger-ui.html",
             "/*/webjars/**"
     );

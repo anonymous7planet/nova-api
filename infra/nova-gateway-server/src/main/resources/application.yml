@@ -17,6 +17,13 @@ management:
     propagation:
       type: W3C
 
+# 통합 Swagger 화면 (local·dev에서만 켜짐. 그 밖의 환경은 SwaggerGuardEnvironmentPostProcessor가 springdoc을 끈다)
+# 코드(setter)로 넣으면 설정 새로고침(Bus refresh) 때 초기화되므로 반드시 설정 값으로 둔다
+springdoc:
+  swagger-ui:
+    config-url: /swagger-dynamic        # Eureka에 등록된 서비스 목록 (SwaggerConfigController)
+    disable-swagger-default-url: true   # 예제(Petstore) 주소 제거
+
 # 서킷 브레이커 기본값 (서비스마다 따로 적용). 설정 저장소의 같은 키가 이 값을 덮어쓴다
 # ⚠️ timelimiter 값을 지우면 표준 기본값 1초가 적용되어 조금만 느려도 끊긴다
 resilience4j:
