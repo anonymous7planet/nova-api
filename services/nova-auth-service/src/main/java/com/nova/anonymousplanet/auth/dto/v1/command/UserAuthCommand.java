@@ -1,42 +1,31 @@
 package com.nova.anonymousplanet.auth.dto.v1.command;
 
-import com.nova.anonymousplanet.core.constant.*;
-import com.nova.anonymousplanet.sample.constant.BloodTypeCode;
-import com.nova.anonymousplanet.sample.constant.EducationLevelCode;
-import com.nova.anonymousplanet.sample.constant.JobCategoryCode;
-import com.nova.anonymousplanet.sample.constant.MbtiCode;
-import com.nova.anonymousplanet.sample.constant.ReligionCode;
+import com.nova.anonymousplanet.core.constant.YesNoCode;
+import com.nova.anonymousplanet.sample.constant.LoginProviderCode;
 
-import java.math.BigDecimal;
-import java.time.LocalDate;
-import java.util.List;
-
-/**
- * projectName : nova-api
- * packageName : com.nova.anonymousplanet.auth.dto.v1.command
- * fileName : AuthCommand
- * author : Jinhong Min
- * date : 2026-01-07
- * description : 
- * ==============================================
- * DATE            AUTHOR          NOTE
- * ----------------------------------------------
- * 2026-01-07      Jinhong Min      최초 생성
- * ==============================================
- */
 public record UserAuthCommand() {
-    public record UserSignupCommand(
-            UserPrivacyCommand privacy,
-            UserProfileCommand profile,
-            List<UserProfileImageCommand> profileImages,
-            List<UserIntroductionCommand> introductions
 
+    /**
+     * 계정 만들기에 필요한 값. 모두 암호화하기 전의 원래 값이다. (로그에 남기지 않는다)
+     */
+    public record RegisterCommand(
+            String email,
+            String password,
+            String name,
+            String phoneNumber,
+            String ci,
+            String city,
+            String district,
+            YesNoCode isTermsAgreed,
+            YesNoCode isPrivacyAgreed,
+            YesNoCode isLocationAgreed,
+            YesNoCode isMarketingAgreed,
+            LoginProviderCode loginProvider
     ) {
-        public static UserSignupCommand of(
-                UserPrivacyCommand privacy, UserProfileCommand profile,
-                List<UserProfileImageCommand> profileImages, List<UserIntroductionCommand> introductions
-        ) {
-            return new UserSignupCommand(privacy, profile, profileImages, introductions);
+        /** 비밀번호·개인정보가 로그에 찍히지 않게 한다 */
+        @Override
+        public String toString() {
+            return "RegisterCommand[loginProvider=" + loginProvider + "]";
         }
     }
 
@@ -48,36 +37,4 @@ public record UserAuthCommand() {
             String city,       // 암호화
             String district    // 암호화
     ) {}
-
-    public record UserProfileCommand(
-            GenderCode gender,
-            LocalDate birthDate,
-            BigDecimal height,
-            MbtiCode mbti,
-            BloodTypeCode bloodType,
-
-            // 학력 관련
-            EducationLevelCode educationLevel,
-            String elementarySchool,
-            String middleSchool,
-            String highSchool,
-            String university,
-            String major,
-
-            // 직업 및 종교
-            JobCategoryCode jobCategory,
-            String jobDetail,
-            ReligionCode religion,
-
-            // 음주/흡연
-            YesNoCode isSmoker,
-            Integer smokingAmount,
-            String smokeType,
-            YesNoCode isDrinker,
-            Double drinkingAmount,
-            String drinkingType
-    ) {}
-
-    public record UserProfileImageCommand() {}
-    public record UserIntroductionCommand() {}
 }

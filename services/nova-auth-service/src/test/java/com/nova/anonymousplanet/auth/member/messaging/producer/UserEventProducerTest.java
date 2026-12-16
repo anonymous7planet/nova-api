@@ -1,4 +1,4 @@
-package com.nova.anonymousplanet.auth.messaging.producer;
+package com.nova.anonymousplanet.auth.member.messaging.producer;
 
 import com.nova.anonymousplanet.messaging.event.NovaEvent;
 import com.nova.anonymousplanet.messaging.producer.NovaEventPublisher;

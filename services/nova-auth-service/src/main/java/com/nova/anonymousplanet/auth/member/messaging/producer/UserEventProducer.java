@@ -1,4 +1,4 @@
-package com.nova.anonymousplanet.auth.messaging.producer;
+package com.nova.anonymousplanet.auth.member.messaging.producer;
 
 import com.nova.anonymousplanet.sample.topic.UserTopic;
 import com.nova.anonymousplanet.messaging.event.NovaEvent;
@@ -13,7 +13,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.auth.event
+ * packageName : com.nova.anonymousplanet.auth.member.messaging.producer
  * fileName : UserEventProducer
  * author : Jinhong Min
  * date : 2026-03-18

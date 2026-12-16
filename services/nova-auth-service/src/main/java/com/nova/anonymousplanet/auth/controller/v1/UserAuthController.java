@@ -44,15 +44,6 @@ public class UserAuthController {
     private final TokenService tokenService;
 
     /**
-     * 회원가입
-     */
-    @PostMapping("/signup")
-    public ResponseEntity<NovaResponse<Void>> signup(@RequestBody @Valid NovaRequest<UserAuthDto.SignupRequest> request) {
-        userAuthService.signup(request.body());
-        return ResponseEntity.ok(NovaResponse.success("회원 가입 성공"));
-    }
-
-    /**
      * 로그인
      * - 기기 ID는 X-Device-Id 헤더로 받는다 (없으면 400). 로그인 세션을 기기별로 구분하는 값이다.
      */

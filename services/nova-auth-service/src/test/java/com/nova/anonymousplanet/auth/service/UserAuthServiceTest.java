@@ -4,7 +4,6 @@ import com.nova.anonymousplanet.auth.dto.v1.TokenDto;
 import com.nova.anonymousplanet.auth.dto.v1.UserAuthDto;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.entity.UserPrivacyEntity;
-import com.nova.anonymousplanet.auth.entity.UserProfileEntity;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.exception.auth.LoginFailedException;
 import com.nova.anonymousplanet.auth.exception.user.DuplicateEmailException;
@@ -20,7 +19,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.Optional;
@@ -52,7 +51,7 @@ class UserAuthServiceTest {
     @Mock private TokenService tokenService;
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private EncryptionProvider encryptionProvider;
-    @Mock private ApplicationEventPublisher eventPublisher;
+    @Mock private ObjectProvider<LoginProfileProvider> loginProfileProvider;
 
     @InjectMocks
     private UserAuthService userAuthService;
@@ -83,10 +82,10 @@ class UserAuthServiceTest {
     void loginSuccess() {
         UserPrivacyEntity privacy = mock(UserPrivacyEntity.class);
         when(privacy.getName()).thenReturn("encrypted-name");
-        UserProfileEntity profile = mock(UserProfileEntity.class);
-        when(profile.getGender()).thenReturn(GenderCode.values()[0]);
+        LoginProfileProvider profileProvider = mock(LoginProfileProvider.class);
+        when(profileProvider.findGender(10L)).thenReturn(GenderCode.values()[0]);
+        when(loginProfileProvider.getIfAvailable()).thenReturn(profileProvider);
         when(user.getPrivacy()).thenReturn(privacy);
-        when(user.getProfile()).thenReturn(profile);
         when(userRepository.findByEmailHash(EMAIL_HASH)).thenReturn(Optional.of(user));
         when(passwordEncoder.matches(PASSWORD, "encoded")).thenReturn(true);
         when(encryptionProvider.decrypt("encrypted-name")).thenReturn("홍길동");
@@ -104,7 +103,7 @@ class UserAuthServiceTest {
     }
 
     @Test
-    @DisplayName("개인정보·프로필이 없어도 실패하지 않고 이름·성별을 비워서 돌려준다")
+    @DisplayName("개인정보가 없고 프로필을 주는 쪽(예시 member)이 없어도 로그인되고, 이름·성별을 비워서 돌려준다")
     void loginWithoutPrivacyAndProfile() {
         when(userRepository.findByEmailHash(EMAIL_HASH)).thenReturn(Optional.of(user));
         when(passwordEncoder.matches(PASSWORD, "encoded")).thenReturn(true);

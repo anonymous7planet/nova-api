@@ -1,12 +1,13 @@
-package com.nova.anonymousplanet.auth.entity;
+package com.nova.anonymousplanet.auth.member.entity;
 
-import com.nova.anonymousplanet.auth.dto.v1.command.UserAuthCommand;
+import com.nova.anonymousplanet.auth.member.dto.v1.command.MemberCommand;
 import com.nova.anonymousplanet.core.constant.*;
 import com.nova.anonymousplanet.sample.constant.BloodTypeCode;
 import com.nova.anonymousplanet.sample.constant.EducationLevelCode;
 import com.nova.anonymousplanet.sample.constant.JobCategoryCode;
 import com.nova.anonymousplanet.sample.constant.MbtiCode;
 import com.nova.anonymousplanet.sample.constant.ReligionCode;
+import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.persistence.common.BaseEntity;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
@@ -19,7 +20,7 @@ import java.time.LocalDate;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.auth.entity
+ * packageName : com.nova.anonymousplanet.auth.member.entity
  * fileName : UserProfileEntity
  * author : Jinhong Min
  * date : 2025-11-25
@@ -115,7 +116,7 @@ public class UserProfileEntity extends BaseEntity implements Serializable {
     /**
      * 정적 팩토리 메서드 (Command 객체를 받아 생성)
      */
-    public static UserProfileEntity create(UserEntity user, UserAuthCommand.UserProfileCommand command) {
+    public static UserProfileEntity create(UserEntity user, MemberCommand.UserProfileCommand command) {
         UserProfileEntity profile = new UserProfileEntity();
         profile.user = user;
         profile.gender = command.gender();

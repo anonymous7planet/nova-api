@@ -1,6 +1,7 @@
-package com.nova.anonymousplanet.auth.entity;
+package com.nova.anonymousplanet.auth.member.entity;
 
 import com.nova.anonymousplanet.core.constant.YesNoCode;
+import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.persistence.common.BaseEntity;
 import jakarta.persistence.*;
 import lombok.*;
@@ -9,7 +10,7 @@ import java.io.Serializable;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.auth.entity
+ * packageName : com.nova.anonymousplanet.auth.member.entity
  * fileName : UserProfileEimageEntity
  * author : Jinhong Min
  * date : 2025-11-25

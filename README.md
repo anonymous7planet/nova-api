@@ -164,9 +164,9 @@ Gradle Wrapper를 사용합니다. 프로젝트는 **폴더를 포함한 전체 
 |---|---|
 | 그대로 가져가기 | `infra/*`, `library/*`(`nova-sample` 제외) |
 | 참고하고 바꾸기 | `services/*`. 로그인·토큰·메일 발송은 재사용하고, 회원 항목은 새 프로젝트에 맞게 바꿉니다 |
-| 빼도 되는 것 | `library/nova-sample`. 빼는 순서는 [README](library/nova-sample/README.md#빼는-방법)에 있습니다 |
+| 빼도 되는 것 | auth의 `auth.member` 패키지(예시 가입 API·프로필·가입 이벤트)와 `library/nova-sample`. 빼는 순서는 [README](library/nova-sample/README.md#빼는-방법)에 있습니다 |
 
-공통 라이브러리와 `infra/*`가 `nova-sample`을 쓰면 `SampleDependencyTest`가 실패합니다.
+공통 라이브러리와 `infra/*`가 `nova-sample`을 쓰면 `SampleDependencyTest`가, auth의 공통 코드가 `auth.member`를 쓰면 `MemberSeparationTest`가 실패합니다.
 
 ---
 

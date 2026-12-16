@@ -9,11 +9,7 @@ import com.nova.anonymousplanet.auth.exception.user.DuplicateEmailException;
 import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
 import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
-import com.nova.anonymousplanet.messaging.schema.email.EmailSendEvent;
-import com.nova.anonymousplanet.messaging.schema.email.InlineImage;
-import com.nova.anonymousplanet.sample.email.MemberEmail;
-import com.nova.anonymousplanet.sample.event.UserEvent;
-import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.transaction.annotation.Transactional;
 import com.nova.anonymousplanet.core.constant.GenderCode;
 import lombok.RequiredArgsConstructor;
@@ -22,7 +18,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
 import java.util.*;
 
 /*
@@ -50,7 +45,8 @@ public class UserAuthService {
     private final PasswordEncoder passwordEncoder;
     private final EncryptionProvider encryptionProvider;
 
-    private final ApplicationEventPublisher eventPublisher;
+    /** 예시 회원 항목을 빼면 구현이 없을 수 있다 */
+    private final ObjectProvider<LoginProfileProvider> loginProfileProvider;
 
     // 이메일 중복 검사 (저장된 email_hash와 같은 방식으로 해시해서 비교)
     @Transactional(readOnly = true)
@@ -60,49 +56,34 @@ public class UserAuthService {
         }
     }
 
-    @Transactional
-    public void signup(UserAuthDto.SignupRequest request) {
-        // 1. 중복 검사 (CI 해시 또는 이메일 해시 기준)
-        validateDuplicateUser(request);
-
-        // 2. 회원가입 프로세스
-        UserEntity user = persistUserWithRetry(request);
-
-        // 3. 가입 완료 알림. 축하 메일은 이 이벤트를 받은 알림 서비스가 보낸다.
-        //    Kafka 발행은 DB 저장이 확정된 뒤 UserEventProducer가 한다.
-        eventPublisher.publishEvent(new UserEvent.Registered(user.getUuid(), request.email(), LocalDateTime.now()));
-    }
-
     /**
-     * 가입 축하 메일 이벤트.
-     * 템플릿이 쓰는 값(email)만 담는다. 가입 요청을 통째로 담으면 비밀번호·CI가 Kafka와 이메일 이력에 남는다.
-     *
-     * @deprecated 지금은 쓰지 않는다. 축하 메일은 알림 서비스가 회원가입 이벤트를 받아 보내므로, 이것까지 보내면 메일이 두 번 간다.
-     *             본문 이미지(로고)를 넣는 예시로 남겨 둔다.
+     * 계정 만들기: 중복 검사 → 비밀번호·개인정보 암호화 → 저장.
+     * 가입 API는 이 메서드를 부르고, 프로필 같은 서비스별 항목은 부르는 쪽이 같은 트랜잭션에서 저장한다. (예: MemberSignupService)
      */
-    @Deprecated
-    static EmailSendEvent welcomeEmail(String email) {
-        return new EmailSendEvent(null, email, MemberEmail.WELCOME.getPath(), Map.of("email", email), null,
-                List.of(new InlineImage("logo.png", "logo")));
+    @Transactional
+    public UserEntity register(UserAuthCommand.RegisterCommand command) {
+        // 중복 검사 (CI 해시 또는 이메일 해시 기준)
+        validateDuplicateUser(command);
+        return persistUserWithRetry(command);
     }
 
     /**
      * UUID 중복 예외 발생 시 재시도하는 로직
      */
-    private UserEntity persistUserWithRetry(UserAuthDto.SignupRequest request){
+    private UserEntity persistUserWithRetry(UserAuthCommand.RegisterCommand command){
         // 2. 데이터 암호화 및 해싱
-        String emailHash = encryptionProvider.hashForSearch(request.email());
-        String phoneHash = encryptionProvider.hashForSearch(request.phoneNumber());
-        String ciHash = encryptionProvider.hashForSearch(request.ci()); // CI 해시 추가
+        String emailHash = encryptionProvider.hashForSearch(command.email());
+        String phoneHash = encryptionProvider.hashForSearch(command.phoneNumber());
+        String ciHash = encryptionProvider.hashForSearch(command.ci()); // CI 해시 추가
 
-        String encryptedEmail = encryptionProvider.encrypt(request.email());
-        String encryptedPhoneNumber = encryptionProvider.encrypt(request.phoneNumber());
-        String encryptedCi = encryptionProvider.encrypt(request.ci()); // CI 암호화 추가
-        String encryptedName = encryptionProvider.encrypt(request.name()); // 이름
-        String encryptedCity = encryptionProvider.encrypt(request.city()); // 주소(시,도)
-        String encryptedDistrict = encryptionProvider.encrypt(request.district()); // 주소(시,구)
+        String encryptedEmail = encryptionProvider.encrypt(command.email());
+        String encryptedPhoneNumber = encryptionProvider.encrypt(command.phoneNumber());
+        String encryptedCi = encryptionProvider.encrypt(command.ci()); // CI 암호화 추가
+        String encryptedName = encryptionProvider.encrypt(command.name()); // 이름
+        String encryptedCity = encryptionProvider.encrypt(command.city()); // 주소(시,도)
+        String encryptedDistrict = encryptionProvider.encrypt(command.district()); // 주소(시,구)
 
-        String encodedPassword = passwordEncoder.encode(request.password());
+        String encodedPassword = passwordEncoder.encode(command.password());
 
         int retryCount = 0;
         while (retryCount < 3) {
@@ -113,19 +94,14 @@ public class UserAuthService {
                 // UserEntity 생성
                 UserEntity user = UserEntity.createUser(
                         uuid, emailHash, phoneHash, ciHash,
-                        encodedPassword, request.loginProvider(), UserRoleCode.USER,
-                        request.isTermsAgreed(), request.isPrivacyAgreed(),
-                        request.isLocationAgreed(), request.isMarketingAgreed()
+                        encodedPassword, command.loginProvider(), UserRoleCode.USER,
+                        command.isTermsAgreed(), command.isPrivacyAgreed(),
+                        command.isLocationAgreed(), command.isMarketingAgreed()
                 );
 
-                // 연관관계 Command객체 생성
-                UserAuthCommand.UserPrivacyCommand userPrivacyCommand = request.toPrivacyCommand(encryptedEmail, encryptedPhoneNumber, encryptedCi, encryptedName, encryptedCity, encryptedDistrict);
-                UserAuthCommand.UserProfileCommand userProfileCommand = request.toProfileCommand();
-                List<UserAuthCommand.UserProfileImageCommand> userProfileImageCommands = request.toProfileImagesCommand();
-                List<UserAuthCommand.UserIntroductionCommand> userIntroductionCommands  = request.toIntroductionsCommand();
-
-                // 연관관계 객체 생성
-                user.registerUserInfo(UserAuthCommand.UserSignupCommand.of(userPrivacyCommand, userProfileCommand, userProfileImageCommands, userIntroductionCommands));
+                // 암호화한 개인정보 연결
+                user.registerPrivacy(new UserAuthCommand.UserPrivacyCommand(
+                        encryptedEmail, encryptedPhoneNumber, encryptedCi, encryptedName, encryptedCity, encryptedDistrict));
 
                 // 저장 시도
                 userRepository.save(user);
@@ -143,9 +119,9 @@ public class UserAuthService {
         throw new RuntimeException("고유 식별자 생성 한도 초과로 가입에 실패했습니다.");
     }
 
-    private void validateDuplicateUser(UserAuthDto.SignupRequest request) {
+    private void validateDuplicateUser(UserAuthCommand.RegisterCommand command) {
         // CI 해시로 중복 가입 여부 체크 (본인인증 기반이므로 가장 확실함)
-        String ciHash = encryptionProvider.hashForSearch(request.ci());
+        String ciHash = encryptionProvider.hashForSearch(command.ci());
 
         // FIXME: Exception 캐치 안됨
         if (userRepository.existsByCiHash(ciHash)) {
@@ -153,7 +129,7 @@ public class UserAuthService {
         }
 
         // 이메일 중복 체크
-        String emailHash = encryptionProvider.hashForSearch(request.email());
+        String emailHash = encryptionProvider.hashForSearch(command.email());
         if (userRepository.existsByEmailHash(emailHash)) {
             throw new DuplicateEmailException();
         }
@@ -190,7 +166,9 @@ public class UserAuthService {
 
         // 이메일은 이메일 해시로 찾은 회원이므로 요청 값과 같다. 이름은 암호화되어 저장되어 있어 복호화한다.
         String name = user.getPrivacy() != null ? encryptionProvider.decrypt(user.getPrivacy().getName()) : null;
-        GenderCode gender = user.getProfile() != null ? user.getProfile().getGender() : null;
+        // 성별은 예시 프로필에 있다. 제공하는 쪽(auth.member)이 없으면 비운다.
+        LoginProfileProvider profileProvider = loginProfileProvider.getIfAvailable();
+        GenderCode gender = profileProvider != null ? profileProvider.findGender(user.getId()) : null;
 
         return new UserAuthDto.LoginResponse(request.email(), name, gender, token);
     }
