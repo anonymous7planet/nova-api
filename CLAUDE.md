@@ -77,8 +77,6 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
   - 모듈 `Dockerfile`이 `build/libs/`의 jar를 복사하므로 **먼저 `bootJar`를 실행**해야 합니다.
   - 환경 파일은 `env/.env.docker`입니다(`env/.env.docker.example` 참고).
   - 설정 저장소의 `docker` 프로필(DB 이름·계정)이 아직 정리되지 않았습니다.
-- 이미지 올리기: `main`에서 테스트가 통과하면 `.github/workflows/ci.yml`의 `image` 작업이 루트 `docker-compose.yml`로 이미지를 만들어 GHCR에 올립니다.
-  - 새 서비스를 compose에 추가할 때 `image: ${IMAGE_REGISTRY:-nova}/nova-<모듈>:${IMAGE_TAG:-local}`을 함께 적으면 자동으로 포함됩니다.
 
 ## 5. 설정 (`../nova-api-config`)
 
