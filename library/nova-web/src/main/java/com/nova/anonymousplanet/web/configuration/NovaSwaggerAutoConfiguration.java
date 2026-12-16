@@ -13,8 +13,6 @@ import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
-import org.springdoc.core.properties.SpringDocConfigProperties;
-import org.springdoc.core.properties.SwaggerUiConfigProperties;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -24,8 +22,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Primary;
 import org.springframework.context.annotation.Profile;
+import org.springframework.context.annotation.PropertySource;
 
 import java.util.List;
 
@@ -53,6 +51,9 @@ import java.util.List;
 @ConditionalOnClass(OpenAPI.class)
 @Profile({"local", "dev"})
 @ConditionalOnProperty(prefix = "nova.swagger", name = "enabled", havingValue = "true")
+// 화면 설정은 코드(setter)가 아니라 설정 값으로 둔다. 코드로 넣으면 설정 새로고침(Bus refresh) 때 초기화된다.
+// 서비스의 application.yml 이나 설정 서버 값이 이 기본값보다 우선한다.
+@PropertySource("classpath:nova/web/swagger-defaults.properties")
 @EnableConfigurationProperties(SwaggerProperties.class)
 public class NovaSwaggerAutoConfiguration {
 
@@ -78,27 +79,6 @@ public class NovaSwaggerAutoConfiguration {
         registrationBean.setOrder(FilterOrder.SWAGGER_KEY_FILTER);
 
         return registrationBean;
-    }
-
-    @Bean
-    @Primary
-    public SpringDocConfigProperties springDocConfigProperties(SwaggerProperties properties) {
-        SpringDocConfigProperties props = new SpringDocConfigProperties();
-        SpringDocConfigProperties.ApiDocs apiDocs = new SpringDocConfigProperties.ApiDocs();
-        apiDocs.setEnabled(properties.enabled());
-        props.setApiDocs(apiDocs);
-        return props;
-    }
-
-    @Bean
-    @Primary
-    public SwaggerUiConfigProperties swaggerUiConfigProperties(SwaggerProperties properties) {
-        SwaggerUiConfigProperties props = new SwaggerUiConfigProperties();
-        props.setEnabled(properties.enabled());
-        props.setPath("/swagger-ui.html");
-        props.setDisableSwaggerDefaultUrl(true); // Default Swagger Petstore URL 노출 방지
-        props.setDisplayRequestDuration(true);   // API 호출 소요 시간 표시
-        return props;
     }
 
     @Bean

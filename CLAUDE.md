@@ -178,6 +178,7 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
 - Swagger는 게이트웨이에서 통합 제공합니다(`SwaggerServiceResolver`, `SwaggerConfigController`).
   - local·dev에서 `nova.swagger.enabled=true`일 때만 켜집니다. prod·staging은 `SwaggerGuardEnvironmentPostProcessor`(nova-core)가 설정과 관계없이 springdoc·Swagger 라우트를 끕니다.
   - Swagger 키(`nova.swagger.header-value`)는 기본값이 없습니다. 켜 놓고 없으면 시작 실패입니다.
+  - 화면 설정(`springdoc.*`)은 설정 값으로 둡니다(게이트웨이 `application.yml`, nova-web `swagger-defaults.properties`). `@ConfigurationProperties` 객체를 `@Bean`에서 setter로 채우면 Bus refresh 때 값이 초기화됩니다.
   - 게이트웨이의 Swagger 문서 라우트(`*-api-docs`)는 `/nova-xxx-service/v3/api-docs`만 받고, `X-Nova-Secret` 검사를 건너뜁니다.
 
 ## 8. 코드 컨벤션 (`nova-naming-convention.md`)
