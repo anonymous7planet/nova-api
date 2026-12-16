@@ -23,6 +23,7 @@ import org.springframework.boot.logging.logback.LogbackLoggingSystem;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -37,11 +38,12 @@ import static org.assertj.core.api.Assertions.assertThat;
  * author : Jinhong Min
  * date : 2026-12-11
  * description :
- * discovery 서버 logback-spring.xml 이 프로필마다 맞는 설정을 고르는지 검증 (모든 환경 콘솔 출력)
+ * discovery 서버 logback-spring.xml 이 프로필마다 맞는 출력과 로그 레벨에 연결되는지 검증
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-12-11      Jinhong Min      최초 생성
+ * 2026-12-16      Jinhong Min      staging·prod 파일 로그 검증 추가
  * ==============================================
  */
 @SuppressWarnings("unchecked")
@@ -50,28 +52,55 @@ class DiscoveryServerLogbackConfigurationTest {
     private static final String SERVICE_NAME = "nova-discovery-test";
 
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"local", "docker", "dev", "staging", "prod"})
-    @DisplayName("모든 프로필: 콘솔에 쓴다")
-    void allProfilesWriteToConsole(String profile) {
+    @ValueSource(strings = {"staging", "prod"})
+    @DisplayName("staging·prod: 파일에 쓰고 ERROR 는 오류 파일에도 쓴다. 경로는 nova.logging.base-dir 를 따른다")
+    void serverProfilesWriteToFiles(String profile) throws IOException {
+        initialize(profile);
+
+        assertThat(appenderNames(Logger.ROOT_LOGGER_NAME)).containsExactlyInAnyOrder("FILE", "ERROR_FILE");
+        LoggerFactory.getLogger(getClass()).warn("discovery warn test");
+        LoggerFactory.getLogger(getClass()).error("discovery error test");
+        Path serviceDir = logDir.resolve(SERVICE_NAME);
+        assertThat(Files.readString(serviceDir.resolve(SERVICE_NAME + ".log")))
+                .contains("discovery warn test", "discovery error test");
+        assertThat(Files.readString(serviceDir.resolve(SERVICE_NAME + "-error.log")))
+                .contains("discovery error test").doesNotContain("discovery warn test");
+    }
+
+    @Test
+    @DisplayName("파일 로그는 크기로도 나누고 전체 용량 상한이 있다")
+    void fileLogsAreSizeCapped() {
+        initialize("prod");
+
+        assertSizeCapped(rootAppender("FILE"), "FILE");
+        assertSizeCapped(rootAppender("ERROR_FILE"), "ERROR_FILE");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"local", "docker", "dev"})
+    @DisplayName("local·docker·dev: 콘솔에 쓴다")
+    void consoleProfiles(String profile) {
         initialize(profile);
 
         assertThat(appenderNames(Logger.ROOT_LOGGER_NAME)).containsExactly("CONSOLE");
     }
 
     @Test
-    @DisplayName("프로필을 여러 개 켜도(prod,peer1) prod 로그 레벨이 적용된다")
+    @DisplayName("프로필을 여러 개 켜도(prod,peer1) prod 설정이 적용된다")
     void multipleProfiles() {
         initialize("prod", "peer1");
 
+        assertThat(appenderNames(Logger.ROOT_LOGGER_NAME)).containsExactlyInAnyOrder("FILE", "ERROR_FILE");
         assertThat(level(Logger.ROOT_LOGGER_NAME)).isEqualTo(Level.WARN);
         assertThat(level("com.netflix.eureka")).isEqualTo(Level.WARN);
     }
 
     @Test
-    @DisplayName("환경 프로필이 없으면 local 로그 레벨을 쓴다")
+    @DisplayName("환경 프로필이 없으면 local 설정(콘솔)을 쓴다")
     void noProfileFallsBackToLocal() {
         initialize();
 
+        assertThat(appenderNames(Logger.ROOT_LOGGER_NAME)).containsExactly("CONSOLE");
         assertThat(level(Logger.ROOT_LOGGER_NAME)).isEqualTo(Level.INFO);
         assertThat(level("com.netflix.eureka")).isEqualTo(Level.INFO);
     }
