@@ -7,6 +7,7 @@ import com.nova.anonymousplanet.core.constant.error.ErrorCode;
 import com.nova.anonymousplanet.core.model.response.NovaErrorResponse;
 import com.nova.anonymousplanet.core.model.response.NovaResponse;
 import com.nova.anonymousplanet.core.util.JsonUtils;
+import com.nova.anonymousplanet.gateway.i18n.GatewayErrorMessages;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -29,6 +30,7 @@ import java.util.Optional;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-03-10      Jinhong Min      최초 생성
+ * 2026-12-16      Jinhong Min      메시지를 요청 언어로 전송, 직접 쓴 메시지 인자 제거 (번역되지 않으므로)
  * ==============================================
  */
 @Slf4j
@@ -43,13 +45,13 @@ public class NovaGatewayResponseUtils {
     }
 
     /**
-     * 실패 응답을 JSON 형태로 전송합니다.
-     * * @param exchange  현재 서버 교환 객체
+     * 실패 응답을 JSON 형태로 전송합니다. 사용자 메시지는 에러 코드의 메시지를 요청 언어로 보냅니다.
+     *
+     * @param exchange  현재 서버 교환 객체
      * @param errorCode 전사 공통 에러 코드
-     * @param message   사용자 정의 메시지 (null일 경우 에러 코드의 기본 메시지 사용)
      * @return Mono<Void>
      */
-    public static Mono<Void> sendError(ServerWebExchange exchange, ErrorCode errorCode, String message) {
+    public static Mono<Void> sendError(ServerWebExchange exchange, ErrorCode errorCode) {
         return Mono.defer(() -> {
             // 1. HTTP 상태 코드 및 헤더 설정
             exchange.getResponse().setStatusCode(errorCode.getStatus());
@@ -57,8 +59,8 @@ public class NovaGatewayResponseUtils {
 
 
             // 2. NovaResponse.fail() 호출 시 내부적으로 TraceId 등이 주입되는 구조 유지
-            // 2-1. 메시지
-            String finalMessage = (message != null) ? message : errorCode.getMessage();
+            // 2-1. 메시지 (요청 언어)
+            String message = GatewayErrorMessages.resolve(exchange, errorCode);
             // 2-2. TraceIdFilter에서 넣은 속성 확인
             String traceId = exchange.getAttribute(LogContextCode.TRACE_ID.getMdcKey());
             // 만약 필터에서 에러가 발생하여 속성이 없다면, 헤더에서 직접 추출
@@ -72,16 +74,17 @@ public class NovaGatewayResponseUtils {
             String path = exchange.getRequest().getPath().value();
 
             // 2-5. Project Nova 표준 에러 응답 객체 생성
-            NovaErrorResponse errorDetail = NovaErrorResponse.of(errorCode);
+            NovaErrorResponse errorDetail = NovaErrorResponse.of(errorCode, message);
 
-            NovaResponse<Void> novaResponse = NovaResponse.fail(finalMessage, traceId, spanId, path, errorDetail);
+            NovaResponse<Void> novaResponse = NovaResponse.fail(message, traceId, spanId, path, errorDetail);
 
             try {
                 // 3. JSON 직렬화 및 버퍼 생성
                 byte[] data = getObjectMapper().writeValueAsString(novaResponse).getBytes(StandardCharsets.UTF_8);
                 DataBuffer buffer = exchange.getResponse().bufferFactory().wrap(data);
 
-                log.error(">>>> [Gateway Error] Path: {}, Error: {}", exchange.getRequest().getPath(), finalMessage);
+                // 로그는 요청 언어와 관계없이 개발자용 메시지로 남긴다
+                log.error(">>>> [Gateway Error] Path: {}, Error: {} {}", exchange.getRequest().getPath(), errorCode.getCode(), errorCode.getLogMessage());
 
                 return exchange.getResponse().writeWith(Mono.just(buffer));
             } catch (JacksonException e) {

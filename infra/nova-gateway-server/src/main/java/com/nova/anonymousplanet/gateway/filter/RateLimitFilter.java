@@ -91,7 +91,7 @@ public class RateLimitFilter implements GlobalFilter, Ordered {
                     }
                     log.warn("[RateLimitFilter] 요청 수 제한 초과. limit={}, key={}", limitName, key);
                     exchange.getResponse().getHeaders().set(HttpHeaders.RETRY_AFTER, String.valueOf(retryAfter));
-                    return NovaGatewayResponseUtils.sendError(exchange, CommonErrorCode.TOO_MANY_REQUESTS, null);
+                    return NovaGatewayResponseUtils.sendError(exchange, CommonErrorCode.TOO_MANY_REQUESTS);
                 });
     }
 

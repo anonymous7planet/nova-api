@@ -55,6 +55,7 @@ error.AUTH-404-01=The member does not exist.
 - 지원하지 않는 언어(예: 프랑스어)는 서버 OS 언어로 넘어가지 않고 한국어 기본 메시지를 씁니다.
 - `userMessage(...)`로 직접 지정한 문구와 원격 서비스 오류(Feign)의 메시지는 그대로 전달합니다.
 - ErrorCode를 추가·변경하면 `errors_en·ja·zh`도 고쳐야 합니다. 각 서비스의 `*ErrorCodeTest`가 `ErrorMessageFileVerifier`로 빠진 번역을 잡아냅니다.
+- 게이트웨이(WebFlux)는 nova-web을 쓰지 않아 `GatewayErrorMessages`가 같은 규칙으로 `GATEWAY-*`와 공통 오류를 번역합니다.
 
 ## 자동 등록되는 빈
 

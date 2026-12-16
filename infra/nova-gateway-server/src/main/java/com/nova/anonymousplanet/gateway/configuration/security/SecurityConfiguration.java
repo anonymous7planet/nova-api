@@ -62,7 +62,7 @@ public class SecurityConfiguration {
                         .authenticationEntryPoint(gatewayAuthenticationEntryPoint)
                         // 로그인은 했지만 권한이 부족할 때(예: 일반 회원이 관리 경로 호출) → 403
                         .accessDeniedHandler((exchange, denied) ->
-                                NovaGatewayResponseUtils.sendError(exchange, GatewayErrorCode.INSUFFICIENT_ROLE, null))
+                                NovaGatewayResponseUtils.sendError(exchange, GatewayErrorCode.INSUFFICIENT_ROLE))
                 )
 
                 // 3. 경로별 권한 설정

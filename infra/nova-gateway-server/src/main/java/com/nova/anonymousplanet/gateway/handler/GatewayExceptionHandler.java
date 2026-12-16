@@ -9,6 +9,7 @@ import com.nova.anonymousplanet.core.model.response.NovaErrorResponse;
 import com.nova.anonymousplanet.core.model.response.NovaResponse;
 import com.nova.anonymousplanet.gateway.constant.GatewayErrorCode;
 import com.nova.anonymousplanet.gateway.filter.order.FilterOrder;
+import com.nova.anonymousplanet.gateway.i18n.GatewayErrorMessages;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -40,6 +41,7 @@ import java.util.concurrent.TimeoutException;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2025-11-15      Jinhong Min      최초 생성
+ * 2026-12-16      Jinhong Min      오류 메시지를 요청 언어로 응답
  * ==============================================
  */
 @Order(FilterOrder.GLOBAL_ERROR_HANDLER)
@@ -70,7 +72,8 @@ public class GatewayExceptionHandler implements ErrorWebExceptionHandler {
         String spanId = exchange.getAttribute(LogContextCode.SPAN_ID.getMdcKey());
         String path = exchange.getRequest().getPath().value();
 
-        NovaResponse<Void> errorBody = NovaResponse.fail("실패", traceId, spanId, path, NovaErrorResponse.of(errorCode));
+        NovaResponse<Void> errorBody = NovaResponse.fail("실패", traceId, spanId, path,
+                NovaErrorResponse.of(errorCode, GatewayErrorMessages.resolve(exchange, errorCode)));
 
         // [핵심] 로그 레벨 분기 실행
         logBySeverity(errorCode, ex, traceId, path);
