@@ -4,7 +4,6 @@ import com.nova.anonymousplanet.persistence.converter.BaseEnumConverter;
 import com.nova.anonymousplanet.sample.constant.BloodTypeCode;
 import com.nova.anonymousplanet.sample.constant.EducationLevelCode;
 import com.nova.anonymousplanet.sample.constant.JobCategoryCode;
-import com.nova.anonymousplanet.sample.constant.LoginProviderCode;
 import com.nova.anonymousplanet.sample.constant.MbtiCode;
 import com.nova.anonymousplanet.sample.constant.ReligionCode;
 import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
@@ -34,13 +33,6 @@ public class SampleConverters {
     public static class JobCategoryCodeConverter extends BaseEnumConverter<JobCategoryCode, String> {
         public JobCategoryCodeConverter() {
             super(JobCategoryCode.class);
-        }
-    }
-
-    @Converter(autoApply = true)
-    public static class LoginProviderCodeConverter extends BaseEnumConverter<LoginProviderCode, String> {
-        protected LoginProviderCodeConverter() {
-            super(LoginProviderCode.class);
         }
     }
 

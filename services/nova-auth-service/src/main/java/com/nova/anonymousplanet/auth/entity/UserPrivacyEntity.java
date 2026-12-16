@@ -44,8 +44,8 @@ public class UserPrivacyEntity extends BaseEntity {
     @Column(nullable = false, unique = true, length = 100, comment = "전화번호")
     private String phoneNumber;
 
-    @Column(nullable = false, unique = true, length = 100, comment = "전화번호 인증 CI")
-    private String ci;  // 본인 인증시 넘어오는 데이터, 전화번호가 변경되어도 값이 같다
+    @Column(unique = true, length = 100, comment = "전화번호 인증 CI (암호화, 없을 수 있음)")
+    private String ci;  // 본인 인증시 넘어오는 데이터, 전화번호가 변경되어도 값이 같다. 본인인증을 하지 않은 계정은 null
 
     @Column(nullable = false, length = 100, comment = "실명")
     private String name; // 실명

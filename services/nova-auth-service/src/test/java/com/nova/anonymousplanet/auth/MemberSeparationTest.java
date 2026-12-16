@@ -27,11 +27,6 @@ class MemberSeparationTest {
     private static final Pattern EXAMPLE = Pattern.compile(
             BASE.replace(".", "\\.") + "\\.(?:auth\\.member|sample)\\.[\\w.]*\\w");
 
-    /** 아직 계정 표(tb_user)에 남아 있는 예시 값. DB 변경이 필요해 따로 옮긴다. 여기에 새로 추가하지 않는다. */
-    private static final Set<String> REMAINING = Set.of(
-            BASE + ".sample.constant.LoginProviderCode",
-            BASE + ".sample.constant.ServiceModeCode");
-
     @Test
     @DisplayName("공통 인증 코드는 예시 회원 항목을 쓰지 않는다")
     void commonAuthDoesNotUseExample() throws IOException {
@@ -52,7 +47,6 @@ class MemberSeparationTest {
             while (matcher.find()) {
                 used.add(matcher.group());
             }
-            used.removeAll(REMAINING);
             if (!used.isEmpty()) {
                 violations.put(source.relativize(file).toString(), used);
             }

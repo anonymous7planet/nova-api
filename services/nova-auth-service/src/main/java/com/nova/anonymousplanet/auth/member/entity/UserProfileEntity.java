@@ -7,6 +7,7 @@ import com.nova.anonymousplanet.sample.constant.EducationLevelCode;
 import com.nova.anonymousplanet.sample.constant.JobCategoryCode;
 import com.nova.anonymousplanet.sample.constant.MbtiCode;
 import com.nova.anonymousplanet.sample.constant.ReligionCode;
+import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.persistence.common.BaseEntity;
 import jakarta.persistence.*;
@@ -46,6 +47,10 @@ public class UserProfileEntity extends BaseEntity implements Serializable {
     @MapsId
     @JoinColumn(name = "user_id", nullable = false)
     private UserEntity user;
+
+    // 가장 긴 코드는 MATCH_PENDING(13자)
+    @Column(name = "service_mode_code", nullable = false, length = 20, comment = "서비스 이용 단계 (친구모드, 맞선모드 등)")
+    private ServiceModeCode serviceMode;
 
     @Column(length = 1, comment = "성별")
     private GenderCode gender;
@@ -119,6 +124,7 @@ public class UserProfileEntity extends BaseEntity implements Serializable {
     public static UserProfileEntity create(UserEntity user, MemberCommand.UserProfileCommand command) {
         UserProfileEntity profile = new UserProfileEntity();
         profile.user = user;
+        profile.serviceMode = ServiceModeCode.NONE; // 가입 직후: 미승인
         profile.gender = command.gender();
         profile.birthDate = command.birthDate();
         profile.height = command.height();
@@ -147,5 +153,28 @@ public class UserProfileEntity extends BaseEntity implements Serializable {
         profile.drinkingType = command.drinkingType();
 
         return profile;
+    }
+
+    /**
+     * 가입 승인 시 친구 모드로 시작. 계정 승인(UserEntity.approveRegistration)과 함께 부른다.
+     */
+    public void startFriendMode() {
+        this.serviceMode = ServiceModeCode.FRIEND;
+    }
+
+    /**
+     * 맞선 모드 가입 신청 시
+     */
+    public void applyForMatchMode() {
+        if (this.serviceMode == ServiceModeCode.FRIEND) {
+            this.serviceMode = ServiceModeCode.MATCH_PENDING;
+        }
+    }
+
+    /**
+     * 맞선 모드 최종 승인 시
+     */
+    public void approveMatchMode() {
+        this.serviceMode = ServiceModeCode.MATCH;
     }
 }

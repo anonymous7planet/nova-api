@@ -6,7 +6,6 @@ import com.nova.anonymousplanet.sample.constant.BloodTypeCode;
 import com.nova.anonymousplanet.sample.constant.EducationLevelCode;
 import com.nova.anonymousplanet.core.constant.GenderCode;
 import com.nova.anonymousplanet.sample.constant.JobCategoryCode;
-import com.nova.anonymousplanet.sample.constant.LoginProviderCode;
 import com.nova.anonymousplanet.sample.constant.MbtiCode;
 import com.nova.anonymousplanet.sample.constant.ReligionCode;
 import com.nova.anonymousplanet.core.constant.YesNoCode;
@@ -70,7 +69,6 @@ class MemberSignupValidationTest {
         for (String key : new String[]{"isSmoker", "isDrinker", "isTermsAgreed", "isPrivacyAgreed", "isLocationAgreed", "isMarketingAgreed"}) {
             body.put(key, YesNoCode.values()[0].getCode());
         }
-        body.put("loginProvider", LoginProviderCode.values()[0].getCode());
         return mockMvc.perform(post("/v1/signup")
                 .contentType(MediaType.APPLICATION_JSON)
                 .characterEncoding("UTF-8")

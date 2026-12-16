@@ -6,7 +6,6 @@ import com.nova.anonymousplanet.core.constant.*;
 import com.nova.anonymousplanet.sample.constant.BloodTypeCode;
 import com.nova.anonymousplanet.sample.constant.EducationLevelCode;
 import com.nova.anonymousplanet.sample.constant.JobCategoryCode;
-import com.nova.anonymousplanet.sample.constant.LoginProviderCode;
 import com.nova.anonymousplanet.sample.constant.MbtiCode;
 import com.nova.anonymousplanet.sample.constant.ReligionCode;
 import com.nova.anonymousplanet.core.util.RegexUtils;
@@ -139,8 +138,7 @@ public record MemberSignupDto() {
 
 
             // 기본 정보
-            @NotNull(message = "로그인 제공자 정보는 필수입니다.")
-            LoginProviderCode loginProvider
+            String loginProvider   // 지금은 쓰지 않음 (선택, 예전 형식 호환용). 이메일·비밀번호 가입은 서버가 LOCAL로 저장한다
     ) {
         /**
          * 비밀번호와 비밀번호 확인이 같은지 검사한다. 요청 검증(@Valid) 때 자동으로 실행되고, 다르면 400이다.
@@ -160,7 +158,7 @@ public record MemberSignupDto() {
         public UserAuthCommand.RegisterCommand toRegisterCommand() {
             return new UserAuthCommand.RegisterCommand(
                     email, password, name, phoneNumber, ci, city, district,
-                    isTermsAgreed, isPrivacyAgreed, isLocationAgreed, isMarketingAgreed, loginProvider
+                    isTermsAgreed, isPrivacyAgreed, isLocationAgreed, isMarketingAgreed
             );
         }
 

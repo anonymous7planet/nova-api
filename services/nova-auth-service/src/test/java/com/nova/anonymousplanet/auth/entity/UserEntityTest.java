@@ -1,5 +1,9 @@
 package com.nova.anonymousplanet.auth.entity;
 
+import com.nova.anonymousplanet.core.constant.LoginProviderCode;
+import com.nova.anonymousplanet.core.constant.UserRoleCode;
+import com.nova.anonymousplanet.core.constant.UserStatusCode;
+import com.nova.anonymousplanet.core.constant.YesNoCode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -8,6 +12,7 @@ import java.time.LocalDateTime;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -47,5 +52,37 @@ class UserEntityTest {
         user.updateLastLogin();
 
         assertTrue(user.getLastLoginAt().isAfter(old.plusHours(1)));
+    }
+
+    @Test
+    @DisplayName("관리자 계정은 본인인증 없이(CI 없음) LOCAL로 만든다")
+    void adminHasNoCi() {
+        UserEntity admin = UserEntity.createAdminUser("uuid", "email", "phone", "encoded", UserRoleCode.ADMIN);
+
+        assertNull(admin.getCiHash());
+        assertEquals(LoginProviderCode.LOCAL, admin.getLoginProvider());
+        assertEquals(UserStatusCode.NORMAL, admin.getStatus());
+    }
+
+    @Test
+    @DisplayName("소셜 계정은 제공자가 준 CI를 저장한다 (없으면 비워 둔다)")
+    void socialKeepsCi() {
+        assertEquals("ci", social("ci").getCiHash());
+        assertNull(social(null).getCiHash());
+    }
+
+    private static UserEntity social(String ciHash) {
+        return UserEntity.createSocialUser("uuid", "email", "phone", ciHash, LoginProviderCode.KAKAO, UserRoleCode.USER, YesNoCode.YES);
+    }
+
+    @Test
+    @DisplayName("가입 승인은 계정 상태만 바꾼다")
+    void approve() {
+        UserEntity user = social(null);
+
+        user.approveRegistration();
+
+        assertEquals(UserStatusCode.NORMAL, user.getStatus());
+        assertEquals(YesNoCode.YES, user.getIsActive());
     }
 }

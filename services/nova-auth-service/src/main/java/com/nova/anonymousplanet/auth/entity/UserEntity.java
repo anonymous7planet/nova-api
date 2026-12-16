@@ -17,8 +17,6 @@ package com.nova.anonymousplanet.auth.entity;
 
 import com.nova.anonymousplanet.auth.dto.v1.command.UserAuthCommand;
 import com.nova.anonymousplanet.core.constant.*;
-import com.nova.anonymousplanet.sample.constant.LoginProviderCode;
-import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
 import com.nova.anonymousplanet.persistence.common.BaseEntity;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
@@ -58,8 +56,8 @@ public class UserEntity extends BaseEntity implements Serializable {
     @Column(name = "phone_number_hash", nullable = false, unique = true, length = 100, comment = "전화번호 해시 (중복가입 방지용)")
     private String phoneNumberHash;
 
-    @Column(name = "ci_hash", nullable = false, unique = true, length = 100, comment = "전화번호 인증 번호 해시 (중복가입 방지용)")
-    private String ciHash;
+    @Column(name = "ci_hash", unique = true, length = 100, comment = "CI 해시 (중복가입 방지용, 없을 수 있음)")
+    private String ciHash; // 본인인증을 하지 않는 계정(관리자, 일부 소셜)은 null. 값이 있으면 중복될 수 없다
 
     @Column(name = "password", length = 300, comment = "비밀번호 (BCrypt 암호화, 소셜로그인시 null 가능)")
     private String password;
@@ -70,13 +68,10 @@ public class UserEntity extends BaseEntity implements Serializable {
     @Column(name = "role_code", nullable = false, length = 20, comment = "권한 (USER, ADMIN 등)")
     private UserRoleCode role;
 
-    /* --- 회원 상태 및 서비스 모드 --- */
+    /* --- 회원 상태 --- */
     // @Convert(converter = UserStatusCode.UserStatusCodeConverter.class)
     @Column(name = "status_code", nullable = false, length = 10, comment = "계정 상태 (정상, 대기, 정지 등)")
     private UserStatusCode status;
-
-    @Column(name = "service_mode_code", nullable = false, length = 10, comment = "서비스 이용 단계 (친구모드, 맞선모드 등)")
-    private ServiceModeCode serviceMode;
 
     @Column(name = "active_yn", nullable = false, length = 1, comment = "계정 활성화 여부")
     private YesNoCode isActive;
@@ -137,7 +132,6 @@ public class UserEntity extends BaseEntity implements Serializable {
                 .loginProvider(loginProvider)               // 가입 경로 (LOCAL, KAKAO 등)
                 .role(role)                                 // 기본 권한: USER
                 .status(UserStatusCode.PENDING)             // 기본 상태: 가입대기
-                .serviceMode(ServiceModeCode.NONE)          // 서비스모드: 미승인 유저
                 .isActive(YesNoCode.NO)                     // 최초 회원가입시 계정 비활성화
                 .reportCount(0)                             // 초기 신고 횟수: 0
                 .isTermsAgreed(isTermsAgreed)               // 서비스 이용약관 동의
@@ -149,11 +143,14 @@ public class UserEntity extends BaseEntity implements Serializable {
 
     /**
      * 소셜 로그인 사용자 생성 (비밀번호가 없는 경우를 위한 오버로딩)
+     *
+     * @param ciHash CI 해시. 제공자가 CI를 주지 않으면 null
      */
     public static UserEntity createSocialUser(
             String uuid,
             String emailHash,
             String phoneNumberHash,
+            String ciHash,
             LoginProviderCode loginProvider,
             UserRoleCode role,
             YesNoCode isLocationAgreed
@@ -162,7 +159,7 @@ public class UserEntity extends BaseEntity implements Serializable {
                 uuid,
                 emailHash,
                 phoneNumberHash,
-                null,
+                ciHash,
                 null, // 소셜 유저는 비밀번호 null 가능
                 loginProvider,
                 role,
@@ -182,7 +179,7 @@ public class UserEntity extends BaseEntity implements Serializable {
     }
 
     /**
-     * [관리자용] 시스템 관리자에 의한 강제 계정 생성
+     * [관리자용] 시스템 관리자에 의한 강제 계정 생성. 본인인증을 하지 않으므로 CI는 비워 둔다.
      */
     public static UserEntity createAdminUser(
             String uuid,
@@ -191,19 +188,14 @@ public class UserEntity extends BaseEntity implements Serializable {
             String encodedPassword,
             UserRoleCode role
     ) {
-        ServiceModeCode serviceMode = ServiceModeCode.MATCH;
-        if(role != UserRoleCode.ADMIN) {
-            serviceMode = ServiceModeCode.FRIEND;
-        }
         return UserEntity.builder()
                 .uuid(uuid)
                 .emailHash(emailHash)
                 .phoneNumberHash(phoneNumberHash)
                 .password(encodedPassword)
-                .loginProvider(LoginProviderCode.DANBY)
+                .loginProvider(LoginProviderCode.LOCAL)
                 .role(role)
                 .status(UserStatusCode.NORMAL)
-                .serviceMode(serviceMode)
                 .isActive(YesNoCode.YES)
                 .reportCount(0)
                 .isTermsAgreed(YesNoCode.YES)
@@ -223,7 +215,6 @@ public class UserEntity extends BaseEntity implements Serializable {
 
         if(this.role == UserRoleCode.ADMIN) {
             this.status = UserStatusCode.NORMAL;
-            this.serviceMode = ServiceModeCode.MATCH;
         }
 
         // 마지막 Login날짜 지금으로
@@ -249,27 +240,10 @@ public class UserEntity extends BaseEntity implements Serializable {
     }
 
     /**
-     * 관리자 가입 승인 시 (친구 모드로 변경)
+     * 관리자 가입 승인 시. 예시 회원의 서비스 모드는 UserProfileEntity.startFriendMode()로 함께 바꾼다.
      */
     public void approveRegistration() {
         this.status = UserStatusCode.NORMAL;
-        this.serviceMode = ServiceModeCode.FRIEND;
         this.isActive = YesNoCode.YES;
-    }
-
-    /**
-     * 맞선 모드 가입 신청 시
-     */
-    public void applyForMatchMode() {
-        if (this.serviceMode == ServiceModeCode.FRIEND) {
-            this.serviceMode = ServiceModeCode.MATCH_PENDING;
-        }
-    }
-
-    /**
-     * 맞선 모드 최종 승인 시
-     */
-    public void approveMatchMode() {
-        this.serviceMode = ServiceModeCode.MATCH;
     }
 }
