@@ -47,7 +47,7 @@ import static org.mockito.Mockito.mock;
                 "spring.cloud.discovery.client.simple.instances.nova-gateway-server[0].uri=http://localhost:1",
                 "nova.swagger.enabled=true"
         })
-@ActiveProfiles("dev")
+@ActiveProfiles("local") // dev 는 로그를 /var/log/nova 에 써서 권한 없는 곳(CI)에서 시작하지 못한다
 class SwaggerUiIntegrationTest {
 
     @LocalServerPort
