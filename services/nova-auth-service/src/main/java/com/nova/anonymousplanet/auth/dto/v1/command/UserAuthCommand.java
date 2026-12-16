@@ -1,12 +1,13 @@
 package com.nova.anonymousplanet.auth.dto.v1.command;
 
 import com.nova.anonymousplanet.core.constant.YesNoCode;
-import com.nova.anonymousplanet.sample.constant.LoginProviderCode;
 
 public record UserAuthCommand() {
 
     /**
-     * 계정 만들기에 필요한 값. 모두 암호화하기 전의 원래 값이다. (로그에 남기지 않는다)
+     * 이메일·비밀번호 계정 만들기에 필요한 값. 모두 암호화하기 전의 원래 값이다. (로그에 남기지 않는다)
+     *
+     * @param ci 본인인증 CI. 본인인증을 하지 않는 서비스는 null
      */
     public record RegisterCommand(
             String email,
@@ -19,13 +20,12 @@ public record UserAuthCommand() {
             YesNoCode isTermsAgreed,
             YesNoCode isPrivacyAgreed,
             YesNoCode isLocationAgreed,
-            YesNoCode isMarketingAgreed,
-            LoginProviderCode loginProvider
+            YesNoCode isMarketingAgreed
     ) {
         /** 비밀번호·개인정보가 로그에 찍히지 않게 한다 */
         @Override
         public String toString() {
-            return "RegisterCommand[loginProvider=" + loginProvider + "]";
+            return "RegisterCommand[***]";
         }
     }
 

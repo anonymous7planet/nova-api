@@ -61,6 +61,13 @@ public class CommonConverters {
     }
 
     @Converter(autoApply = true)
+    public static class LoginProviderCodeConverter extends BaseEnumConverter<LoginProviderCode, String> {
+        public LoginProviderCodeConverter() {
+            super(LoginProviderCode.class);
+        }
+    }
+
+    @Converter(autoApply = true)
     public static class GenderCodeConverter extends BaseEnumConverter<GenderCode, String> {
         public GenderCodeConverter() {
             super(GenderCode.class);

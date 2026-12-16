@@ -13,9 +13,9 @@ import com.nova.anonymousplanet.messaging.schema.email.EmailSendEvent;
 import com.nova.anonymousplanet.sample.constant.BloodTypeCode;
 import com.nova.anonymousplanet.sample.constant.EducationLevelCode;
 import com.nova.anonymousplanet.sample.constant.JobCategoryCode;
-import com.nova.anonymousplanet.sample.constant.LoginProviderCode;
 import com.nova.anonymousplanet.sample.constant.MbtiCode;
 import com.nova.anonymousplanet.sample.constant.ReligionCode;
+import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
 import com.nova.anonymousplanet.sample.event.UserEvent;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -55,7 +55,7 @@ class MemberSignupServiceTest {
                 LocalDate.of(1990, 1, 1), GenderCode.values()[0], MbtiCode.values()[0], BloodTypeCode.values()[0],
                 new BigDecimal("175.5"), EducationLevelCode.values()[0], "초", "중", "고", null, null,
                 JobCategoryCode.values()[0], "개발자", ReligionCode.values()[0],
-                yes, 0, null, yes, 0.0, null, yes, yes, yes, yes, LoginProviderCode.values()[0]);
+                yes, 0, null, yes, 0.0, null, yes, yes, yes, yes, null);
     }
 
     @Test
@@ -72,6 +72,7 @@ class MemberSignupServiceTest {
         assertThat(profile.getValue().getUser()).isSameAs(user);
         assertThat(profile.getValue().getHeight()).isEqualByComparingTo("175.5");
         assertThat(profile.getValue().getMbti()).isEqualTo(MbtiCode.values()[0]);
+        assertThat(profile.getValue().getServiceMode()).as("가입 직후는 미승인").isEqualTo(ServiceModeCode.NONE);
 
         ArgumentCaptor<Object> event = ArgumentCaptor.forClass(Object.class);
         verify(eventPublisher).publishEvent(event.capture());
@@ -93,7 +94,7 @@ class MemberSignupServiceTest {
         YesNoCode yes = YesNoCode.values()[0];
         verify(userAuthService).register(new UserAuthCommand.RegisterCommand(
                 "user@example.com", "Password1!", "홍길동", "01012345678", "test-ci", "서울", "강남구",
-                yes, yes, yes, yes, LoginProviderCode.values()[0]));
+                yes, yes, yes, yes));
     }
 
     @Test

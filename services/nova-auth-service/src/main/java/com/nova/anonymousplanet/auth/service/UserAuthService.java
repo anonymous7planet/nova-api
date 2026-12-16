@@ -8,6 +8,7 @@ import com.nova.anonymousplanet.auth.exception.auth.LoginFailedException;
 import com.nova.anonymousplanet.auth.exception.user.DuplicateEmailException;
 import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
 import com.nova.anonymousplanet.auth.repository.UserRepository;
+import com.nova.anonymousplanet.core.constant.LoginProviderCode;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.transaction.annotation.Transactional;
@@ -57,7 +58,7 @@ public class UserAuthService {
     }
 
     /**
-     * 계정 만들기: 중복 검사 → 비밀번호·개인정보 암호화 → 저장.
+     * 이메일·비밀번호 계정 만들기(로그인 제공자 LOCAL): 중복 검사 → 비밀번호·개인정보 암호화 → 저장.
      * 가입 API는 이 메서드를 부르고, 프로필 같은 서비스별 항목은 부르는 쪽이 같은 트랜잭션에서 저장한다. (예: MemberSignupService)
      */
     @Transactional
@@ -74,11 +75,12 @@ public class UserAuthService {
         // 2. 데이터 암호화 및 해싱
         String emailHash = encryptionProvider.hashForSearch(command.email());
         String phoneHash = encryptionProvider.hashForSearch(command.phoneNumber());
-        String ciHash = encryptionProvider.hashForSearch(command.ci()); // CI 해시 추가
+        String ci = ciOrNull(command);
+        String ciHash = encryptionProvider.hashForSearch(ci); // CI 해시 (없으면 null)
 
         String encryptedEmail = encryptionProvider.encrypt(command.email());
         String encryptedPhoneNumber = encryptionProvider.encrypt(command.phoneNumber());
-        String encryptedCi = encryptionProvider.encrypt(command.ci()); // CI 암호화 추가
+        String encryptedCi = encryptionProvider.encrypt(ci); // CI 암호화 (없으면 null)
         String encryptedName = encryptionProvider.encrypt(command.name()); // 이름
         String encryptedCity = encryptionProvider.encrypt(command.city()); // 주소(시,도)
         String encryptedDistrict = encryptionProvider.encrypt(command.district()); // 주소(시,구)
@@ -94,7 +96,7 @@ public class UserAuthService {
                 // UserEntity 생성
                 UserEntity user = UserEntity.createUser(
                         uuid, emailHash, phoneHash, ciHash,
-                        encodedPassword, command.loginProvider(), UserRoleCode.USER,
+                        encodedPassword, LoginProviderCode.LOCAL, UserRoleCode.USER,
                         command.isTermsAgreed(), command.isPrivacyAgreed(),
                         command.isLocationAgreed(), command.isMarketingAgreed()
                 );
@@ -119,12 +121,18 @@ public class UserAuthService {
         throw new RuntimeException("고유 식별자 생성 한도 초과로 가입에 실패했습니다.");
     }
 
+    /** 빈 CI는 없는 것으로 본다. 빈 문자의 해시가 저장되면 다음 사람이 중복으로 막힌다 */
+    private static String ciOrNull(UserAuthCommand.RegisterCommand command) {
+        return command.ci() == null || command.ci().isBlank() ? null : command.ci();
+    }
+
     private void validateDuplicateUser(UserAuthCommand.RegisterCommand command) {
         // CI 해시로 중복 가입 여부 체크 (본인인증 기반이므로 가장 확실함)
-        String ciHash = encryptionProvider.hashForSearch(command.ci());
+        // CI가 없으면 건너뛴다. null로 조회하면 CI 없는 다른 계정을 찾아 중복으로 잘못 판단한다.
+        String ci = ciOrNull(command);
 
         // FIXME: Exception 캐치 안됨
-        if (userRepository.existsByCiHash(ciHash)) {
+        if (ci != null && userRepository.existsByCiHash(encryptionProvider.hashForSearch(ci))) {
             throw new DuplicateEmailException();
         }
 

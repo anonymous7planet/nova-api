@@ -102,6 +102,7 @@ class NovaPersistenceAutoConfigurationTest {
             assertThat(managedTypes.getManagedClassNames())
                     .contains(BaseEntity.class.getName(),
                             CommonConverters.YesNoCodeConverter.class.getName(),
+                            CommonConverters.LoginProviderCodeConverter.class.getName(),
                             CommonConverters.UserStatusCodeConverter.class.getName());
         });
     }

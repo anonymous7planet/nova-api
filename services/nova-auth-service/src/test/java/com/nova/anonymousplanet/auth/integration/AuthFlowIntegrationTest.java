@@ -3,6 +3,11 @@ package com.nova.anonymousplanet.auth.integration;
 import com.nova.anonymousplanet.messaging.event.NovaEvent;
 import com.nova.anonymousplanet.messaging.producer.NovaEventPublisher;
 import com.nova.anonymousplanet.sample.event.UserEvent;
+import com.nova.anonymousplanet.auth.entity.UserEntity;
+import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
+import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
+import com.nova.anonymousplanet.auth.repository.UserRepository;
+import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -31,6 +36,7 @@ import java.security.KeyPairGenerator;
 import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -94,6 +100,12 @@ class AuthFlowIntegrationTest {
 
     @Autowired
     StringRedisTemplate redis;
+
+    @Autowired
+    UserRepository userRepository;
+
+    @Autowired
+    UserProfileRepository userProfileRepository;
 
     @MockitoBean
     NovaEventPublisher novaEventPublisher;
@@ -198,7 +210,39 @@ class AuthFlowIntegrationTest {
         Map<String, Object> profile = jdbc.queryForMap("select * from tb_user_profile order by user_id desc limit 1");
         assertThat(profile).containsEntry("gender", "M").containsEntry("mbti", "ISTJ").containsEntry("bloodType", "A+")
                 .containsEntry("educationLevel", "UNIVERSITY").containsEntry("jobCategory", "OFFICE").containsEntry("religion", "NONE");
-        assertThat(jdbc.queryForMap("select * from tb_user order by user_id desc limit 1").values()).contains("DANBY", "NORMAL");
+        assertThat(jdbc.queryForMap("select * from tb_user order by user_id desc limit 1").values())
+                .as("프론트가 loginProvider로 무엇을 보내도(DANBY) 이메일 가입은 LOCAL").contains("LOCAL", "NORMAL").doesNotContain("DANBY");
+    }
+
+    @Test
+    @DisplayName("서비스 모드는 예시 프로필에 저장하고, 가장 긴 코드(MATCH_PENDING)도 저장된다")
+    void storesServiceModeInProfile() throws Exception {
+        signupAndActivate("mode@example.com", "01011110011", "ci-mode");
+        Long userId = jdbc.queryForObject("select max(user_id) from tb_user_profile", Long.class);
+        assertThat(serviceMode(userId)).isEqualTo("NONE");
+
+        UserProfileEntity profile = userProfileRepository.findById(userId).orElseThrow();
+        profile.startFriendMode();
+        profile.applyForMatchMode();
+        userProfileRepository.save(profile);
+
+        assertThat(serviceMode(userId)).isEqualTo("MATCH_PENDING");
+    }
+
+    private String serviceMode(Long userId) {
+        return jdbc.queryForObject("select service_mode_code from tb_user_profile where user_id = ?", String.class, userId);
+    }
+
+    @Test
+    @DisplayName("관리자는 CI 없이 여러 명 만들 수 있고, 같은 CI로 두 번 가입하는 것은 막는다")
+    void ciIsOptionalButUnique() throws Exception {
+        for (String name : List.of("admin1", "admin2")) {
+            userRepository.save(UserEntity.createAdminUser(name, name + "-email", name + "-phone", "encoded", UserRoleCode.ADMIN));
+        }
+        assertThat(jdbc.queryForObject("select count(*) from tb_user where ci_hash is null", Integer.class)).isEqualTo(2);
+
+        signupAndActivate("ci1@example.com", "01011110012", "ci-same");
+        assertThat(signup("ci2@example.com", "01011110013", "ci-same").status()).isEqualTo(409);
     }
 
     @Test
