@@ -120,8 +120,31 @@ Gradle Wrapper를 사용합니다. 프로젝트는 **폴더를 포함한 전체 
 .\gradlew.bat :services:nova-auth-service:bootJar     # 실행 jar
 ```
 
-- PR과 `main` push마다 GitHub Actions가 전체 빌드·테스트를 실행합니다.
+- PR과 `main` push마다 GitHub Actions가 전체 빌드·테스트를 실행합니다. `main`에서는 이어서 Docker 이미지를 올립니다(아래 "Docker 이미지").
 - 코드를 바꿀 때는 JUnit 테스트를 함께 작성합니다. 라이브러리 설정은 `ApplicationContextRunner` 기반 `*AutoConfigurationTest`로 검증합니다.
+
+### Docker 이미지
+
+`main`에 머지하고 테스트가 통과하면 GitHub Actions가 앱 6개의 이미지를 만들어 GHCR(GitHub의 이미지 보관소)에 올립니다. 서버에 배포하지는 않습니다.
+
+| 항목 | 값 |
+|---|---|
+| 이미지 이름 | `ghcr.io/<저장소 소유자>/nova-<모듈>` |
+| 이름표 `<커밋 번호>` | 그 커밋으로 만든 이미지. 배포와 되돌리기에는 이것을 사용합니다 |
+| 이름표 `main` | `main`의 최신 이미지 |
+| 대상 | config, discovery, gateway, system, notification, auth (user는 compose에서 켠 뒤 추가) |
+| CPU 종류 | amd64 |
+
+- 이미지 이름은 루트 `docker-compose.yml`의 `IMAGE_REGISTRY`, `IMAGE_TAG`로 정합니다. 값을 넣지 않으면 내 PC용 이름(`nova/nova-<모듈>:local`)을 씁니다.
+- 올릴 때는 GitHub Actions의 임시 토큰을 쓰므로 따로 등록할 비밀 값이 없습니다.
+- 비밀 값은 이미지에 넣지 않고 실행할 때 환경 변수로 넣습니다.
+
+```powershell
+# 올라간 이미지 내려받기 (비공개 이미지는 read:packages 권한 토큰으로 docker login ghcr.io 먼저)
+$env:IMAGE_REGISTRY = "ghcr.io/anonymous7planet"; $env:IMAGE_TAG = "main"
+docker compose pull
+docker compose up -d --no-build
+```
 
 ### 통합 테스트 (진짜 MySQL·Redis)
 

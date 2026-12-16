@@ -10,6 +10,10 @@
 #   3) 실행
 #        docker compose up -d --build
 #
+# 이미지 이름: ${IMAGE_REGISTRY}/nova-<모듈>:${IMAGE_TAG}
+#   - 값을 넣지 않으면 내 PC용 이름(nova/nova-<모듈>:local)을 쓴다.
+#   - main에 머지하면 GitHub Actions(.github/workflows/ci.yml)가 이 파일로 이미지를 만들어 GHCR에 올린다.
+#
 # 컨테이너 안에서는 spring 프로필을 docker로 고정하고, 인프라 주소를 컨테이너 이름으로 덮어쓴다.
 # (env 파일에 localhost 값이 있어도 아래 environment가 우선한다)
 # =====================================================================
@@ -132,6 +136,7 @@ services:
   # --- [SPRING CLOUD] Config Server ---
   config-server:
     <<: *spring-app
+    image: ${IMAGE_REGISTRY:-nova}/nova-config-server:${IMAGE_TAG:-local}
     build:
       context: ./
       dockerfile: infra/nova-config-server/Dockerfile
@@ -152,6 +157,7 @@ services:
   # --- [SPRING CLOUD] Discovery Server (Eureka) ---
   discovery-server:
     <<: *spring-app
+    image: ${IMAGE_REGISTRY:-nova}/nova-discovery-server:${IMAGE_TAG:-local}
     build:
       context: ./
       dockerfile: infra/nova-discovery-server/Dockerfile
@@ -172,6 +178,7 @@ services:
   # --- [SERVICE 1] System ---
   system-service:
     <<: *spring-app
+    image: ${IMAGE_REGISTRY:-nova}/nova-system-service:${IMAGE_TAG:-local}
     build:
       context: ./
       dockerfile: services/nova-system-service/Dockerfile
@@ -188,6 +195,7 @@ services:
   # --- [SERVICE 2] Notification ---
   notification-service:
     <<: *spring-app
+    image: ${IMAGE_REGISTRY:-nova}/nova-notification-service:${IMAGE_TAG:-local}
     build:
       context: ./
       dockerfile: services/nova-notification-service/Dockerfile
@@ -209,6 +217,7 @@ services:
   # --- [SERVICE 3] Auth ---
   auth-service:
     <<: *spring-app
+    image: ${IMAGE_REGISTRY:-nova}/nova-auth-service:${IMAGE_TAG:-local}
     build:
       context: ./
       dockerfile: services/nova-auth-service/Dockerfile
@@ -238,6 +247,7 @@ services:
   # --- [GATEWAY] 외부 진입점: 사용자는 8080 포트로만 접속 ---
   gateway-server:
     <<: *spring-app
+    image: ${IMAGE_REGISTRY:-nova}/nova-gateway-server:${IMAGE_TAG:-local}
     build:
       context: ./
       dockerfile: infra/nova-gateway-server/Dockerfile
