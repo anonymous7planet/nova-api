@@ -232,6 +232,25 @@ Gradle Wrapper를 사용합니다. 프로젝트는 **폴더를 포함한 전체 
 - **확인:** 상태가 바뀌면 게이트웨이 로그에 `[CircuitBreaker]`로 남습니다.
 - **여러 대일 때:** 끊김 상태는 게이트웨이마다 따로 판단합니다.
 
+### DB 변경 (Flyway)
+
+Flyway는 DB 변경 일지입니다. 서비스가 켜질 때 `src/main/resources/db/migration`의 SQL 중 아직 실행하지 않은 것을 번호 순서대로 실행하고, DB의 `flyway_schema_history` 표에 기록합니다. JPA는 테이블을 만들지 않고 엔티티와 맞는지 검사만 합니다(`ddl-auto: validate`).
+
+| 서비스 | 테이블 관리 |
+|---|---|
+| system | Flyway |
+| notification, auth | 아직 JPA(`ddl-auto`). 차례로 옮길 예정 |
+
+테이블을 바꾸는 순서:
+
+1. `V2__add_code_description.sql`처럼 다음 번호의 새 SQL 파일을 만듭니다(밑줄 두 개).
+2. 엔티티를 같은 모양으로 고칩니다. 서로 다르면 서비스가 켜지지 않습니다.
+3. 테스트를 실행합니다(`FlywayMigrationTest`가 빈 MySQL에서 전체 SQL을 실행해 봅니다).
+
+- **이미 실행된 SQL 파일은 고치지 않습니다.** 내용이 바뀌면 Flyway가 실행을 막습니다.
+- local·docker는 전에 JPA가 만든 DB도 그대로 이어 쓰도록 `baseline-on-migrate`를 켭니다. 서버 환경(dev·staging·prod)은 켜지 않습니다.
+- DB 계정에 테이블을 만들고 바꾸는 권한이 있어야 합니다.
+
 ### 관리 포트와 Prometheus
 
 게이트웨이·서비스는 관리 엔드포인트(`/nova/management/**`)를 **관리 전용 포트**(`management.server.port`, 일반 포트 + 10000)에서만 엽니다. 일반 포트에는 관리 엔드포인트가 없습니다.
