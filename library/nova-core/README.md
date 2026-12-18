@@ -15,8 +15,9 @@
 | 오류 코드 | `ErrorCode`, `CommonErrorCode`, `RemoteErrorCode` | 서비스별 ErrorCode enum의 기준 |
 | | `ErrorCodeVerifier` | 각 서비스의 `*ErrorCodeTest`에서 코드 규칙(중복·형식) 검사 |
 | | `ErrorMessageFileVerifier` | 각 서비스의 `*ErrorCodeTest`에서 번역 파일(`errors_en·ja·zh`)이 ErrorCode와 맞는지 검사 |
-| Enum | `BaseEnum<T>` | DB·API에 코드 값(`getCode()`)으로 저장·전달되는 Enum의 기준 |
-| | `GenderCode`, `YesNoCode`, `UserRoleCode` 등 | 공통 코드 Enum |
+| Enum | `BaseEnum<T>` | DB·API에 코드 값(`getCode()`)으로 저장·전달되는 Enum의 기준. JSON 응답도 코드 값으로 나갑니다(`@JsonValue`) |
+| | `GenderCode`, `YesNoCode`, `UserRoleCode` 등 | 여러 서비스가 함께 쓰는 공통 코드 Enum. 한 서비스만 쓰는 코드는 그 서비스의 `constant`에 둡니다 |
+| | `BaseEnumVerifier` | 코드 Enum 형식 규칙(코드·설명 누락, 코드 중복, `fromCode`) 검사. 각 모듈의 `*CodeEnumTest`에서 사용 |
 | 상수 | `LogContextCode` | 서비스 간 전달 헤더 키와 MDC 키 (`X-Trace-Id`, `X-User-Id` 등) |
 | | `SecurityConstants` | 인증 없이 열리는 경로 목록 |
 | | `FilterOrder` | 서블릿 필터 실행 순서 |

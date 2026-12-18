@@ -23,8 +23,8 @@ public class SampleConverters {
     }
 
     @Converter(autoApply = true)
-    public static class EduCationLevelCodeConverter extends BaseEnumConverter<EducationLevelCode, String> {
-        public EduCationLevelCodeConverter() {
+    public static class EducationLevelCodeConverter extends BaseEnumConverter<EducationLevelCode, String> {
+        public EducationLevelCodeConverter() {
             super(EducationLevelCode.class);
         }
     }

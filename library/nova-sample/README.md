@@ -28,12 +28,12 @@ implementation project(':library:nova-sample')
 
 1. `constant`에 `BaseEnum`을 구현한 Enum을 만듭니다.
 2. `SampleConverters`에 변환기를 추가합니다. 빠뜨리면 DB에 코드 값이 저장되지 않습니다.
-3. `SampleJpaAutoConfigurationTest`의 변환기 개수를 고칩니다.
+3. `SampleJpaAutoConfigurationTest`의 변환기 개수를 고치고, `SampleCodeEnumTest` 목록에 새 Enum을 넣습니다.
 
 ## 빼는 방법
 
 1. 서비스에서 이 모듈의 클래스를 쓰는 부분을 새 프로젝트의 코드로 바꿉니다.
    - auth: `auth.member` 패키지와 그 테스트를 지우고, `UserAuthService.register`를 부르는 가입 API를 새로 만듭니다. 로그인·토큰 코드는 그대로 씁니다.
-   - notification·user: 회원 이벤트 구독, system: 코드 조회(`CodeService`)
+   - notification: 회원 이벤트 구독, system: 코드 조회(`CodeService`)
 2. 각 서비스 `build.gradle`에서 `nova-sample` 줄을 지웁니다.
 3. `settings.gradle`에서 `nova-sample` 두 줄을 지우고 폴더를 삭제합니다.

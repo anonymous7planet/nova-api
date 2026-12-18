@@ -9,10 +9,11 @@ import lombok.RequiredArgsConstructor;
 @Getter
 @RequiredArgsConstructor
 public enum UserStatusCode implements BaseEnum<String> {
-    PENDING("PENDING", "가입 대기(승인전)", false),
+
+    PENDING("PENDING", "가입 대기(승인 전)", false),
     NORMAL("NORMAL", "정상 이용 중", true),
     SUSPENDED("SUSPENDED", "이용 정지", false),
-    WITHDRAWN("WITHDRAWN", "탈퇴", false);
+    WITHDRAWN("WITHDRAWN", "탈퇴", false)
     ;
 
     private final String code;

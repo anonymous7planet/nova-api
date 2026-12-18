@@ -56,5 +56,4 @@ public enum MbtiCode implements BaseEnum<String> {
     public static MbtiCode fromCode(String code) {
         return EnumUtils.fromCode(MbtiCode.class, code);
     }
-
 }

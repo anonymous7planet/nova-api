@@ -9,8 +9,10 @@ import lombok.RequiredArgsConstructor;
 @Getter
 @RequiredArgsConstructor
 public enum YesNoCode implements BaseEnum<String> {
-    YES("Y", "Yes"),
-    NO("N", "No");
+
+    YES("Y", "예"),
+    NO("N", "아니오")
+    ;
 
     private final String code;
     private final String desc;

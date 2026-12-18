@@ -1,6 +1,6 @@
 package com.nova.anonymousplanet.notification.service;
 
-import com.nova.anonymousplanet.core.constant.NotificationTypeCode;
+import com.nova.anonymousplanet.notification.constant.NotificationTypeCode;
 import com.nova.anonymousplanet.messaging.schema.email.EmailAttachment;
 import com.nova.anonymousplanet.messaging.schema.email.InlineImage;
 import com.nova.anonymousplanet.notification.domain.entity.EmailHistoryEntity;

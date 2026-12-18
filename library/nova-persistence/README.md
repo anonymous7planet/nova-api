@@ -10,7 +10,7 @@ JPA·QueryDSL **공통 설정과 공통 엔티티** 라이브러리입니다. �
 | 공통 엔티티 | `BaseEntity` | `createdAt`·`modifiedAt` + 작성자·수정자(`createdBy`·`modifiedBy`)를 자동으로 채움 |
 | | `AbstractAuditable` | 작성자·수정자만 필요할 때 |
 | Enum 컨버터 | `CommonConverters` | 공통 Enum(`GenderCode`, `YesNoCode` 등)을 코드 값으로 저장 (`autoApply`, 따로 붙일 필요 없음) |
-| | `BaseEnumConverter<E, T>` | 서비스 Enum용 컨버터를 만들 때 상속 |
+| | `BaseEnumConverter<E, T>` | 서비스 Enum용 컨버터를 만들 때 상속. 서비스 전용 Enum은 그 Enum 안에 static 클래스로 둡니다(예: 알림 서비스 `NotificationStatusCode`) |
 | JSON 컨버터 | `JsonListConverter`, `JsonMapConverter` | `List<String>`, `Map`을 JSON 문자열 컬럼으로 저장 |
 | 암호화 | `CryptoConverter` | 필드를 AES-256-GCM으로 암호화해 저장 (`@Convert(converter = CryptoConverter.class)`) |
 | | `EncryptionProvider` | 직접 암호화·복호화, 검색용 해시(`hashForSearch`) |

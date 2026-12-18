@@ -1,6 +1,6 @@
 package com.nova.anonymousplanet.notification.provider;
 
-import com.nova.anonymousplanet.core.constant.NotificationTypeCode;
+import com.nova.anonymousplanet.notification.constant.NotificationTypeCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

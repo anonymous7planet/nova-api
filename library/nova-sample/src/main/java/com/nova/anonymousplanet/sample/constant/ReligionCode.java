@@ -22,7 +22,8 @@ import lombok.RequiredArgsConstructor;
 
 @Getter
 @RequiredArgsConstructor
-public enum ReligionCode implements BaseEnum<String>{
+public enum ReligionCode implements BaseEnum<String> {
+
     NONE("NONE", "무교"),
     CHRISTIAN("CHRISTIAN", "기독교"),
     BUDDHIST("BUDDHIST", "불교"),
@@ -39,7 +40,7 @@ public enum ReligionCode implements BaseEnum<String>{
     }
 
     @JsonCreator
-    public static ReligionCode fromCode(final String code) {
+    public static ReligionCode fromCode(String code) {
         return EnumUtils.fromCode(ReligionCode.class, code);
     }
 }

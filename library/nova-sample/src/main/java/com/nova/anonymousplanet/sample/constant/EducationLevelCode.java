@@ -9,7 +9,7 @@ import lombok.RequiredArgsConstructor;
 /**
  * projectName : nova-api
  * packageName : com.nova.anonymousplanet.sample.constant
- * fileName : EduCationLevelCode
+ * fileName : EducationLevelCode
  * author : Jinhong Min
  * date : 2026-01-07
  * description :
@@ -30,7 +30,7 @@ public enum EducationLevelCode implements BaseEnum<String> {
     UNIVERSITY_4Y("UNIVERSITY", "대학교 졸업"),
     MASTER("MASTER", "석사 졸업"),
     DOCTOR("DOCTOR", "박사 졸업"),
-    ETC("ETC", "기타");
+    ETC("ETC", "기타")
     ;
 
     private final String code;
@@ -42,7 +42,7 @@ public enum EducationLevelCode implements BaseEnum<String> {
     }
 
     @JsonCreator
-    public static EducationLevelCode fromCode(final String code) {
+    public static EducationLevelCode fromCode(String code) {
         return EnumUtils.fromCode(EducationLevelCode.class, code);
     }
 }

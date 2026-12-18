@@ -27,7 +27,7 @@ public enum LanguageCode implements BaseEnum<String> {
     KOREAN("KO", "한국어"),
     ENGLISH("EN", "영어"),
     JAPANESE("JA", "일본어"),
-    CHINES("CH", "중국어")
+    CHINESE("ZH", "중국어")
     ;
 
     private final String code;
@@ -39,7 +39,7 @@ public enum LanguageCode implements BaseEnum<String> {
     }
 
     @JsonCreator
-    public static LanguageCode fromCode(final String code) {
+    public static LanguageCode fromCode(String code) {
         return EnumUtils.fromCode(LanguageCode.class, code);
     }
 }

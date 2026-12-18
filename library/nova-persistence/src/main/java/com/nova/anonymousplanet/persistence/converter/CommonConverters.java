@@ -9,7 +9,7 @@ import jakarta.persistence.Converter;
  * fileName : CommonConverters
  * author : Jinhong Min
  * date : 2026-02-25
- * description :
+ * description : 공통 코드 Enum(nova-core)의 DB 변환기. 코드 값으로 저장한다(autoApply).
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
@@ -33,23 +33,9 @@ public class CommonConverters {
     }
 
     @Converter(autoApply = true)
-    public static class RoleCodeConverter extends BaseEnumConverter<UserRoleCode, String> {
-        public RoleCodeConverter() {
+    public static class UserRoleCodeConverter extends BaseEnumConverter<UserRoleCode, String> {
+        public UserRoleCodeConverter() {
             super(UserRoleCode.class);
-        }
-    }
-
-    @Converter(autoApply = true)
-    public static class NotificationTypeCodeConverter extends BaseEnumConverter<NotificationTypeCode, String> {
-        public NotificationTypeCodeConverter() {
-            super(NotificationTypeCode.class);
-        }
-    }
-
-    @Converter(autoApply = true)
-    public static class NotificationStatusCodeConverter extends BaseEnumConverter<NotificationStatusCode, String> {
-        public NotificationStatusCodeConverter() {
-            super(NotificationStatusCode.class);
         }
     }
 
@@ -75,8 +61,8 @@ public class CommonConverters {
     }
 
     @Converter(autoApply = true)
-    public static class AdminRoleConverter extends BaseEnumConverter<AdminRoleCode, String> {
-        public AdminRoleConverter() {
+    public static class AdminRoleCodeConverter extends BaseEnumConverter<AdminRoleCode, String> {
+        public AdminRoleCodeConverter() {
             super(AdminRoleCode.class);
         }
     }

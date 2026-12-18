@@ -10,7 +10,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.nova.anonymousplanet.core.constant.NotificationTypeCode;
+import com.nova.anonymousplanet.notification.constant.NotificationTypeCode;
 import com.nova.anonymousplanet.notification.domain.entity.EmailHistoryEntity;
 import com.nova.anonymousplanet.notification.dto.v1.SenderDto;
 import com.nova.anonymousplanet.notification.model.EmailPayload;
