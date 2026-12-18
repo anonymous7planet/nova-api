@@ -222,7 +222,7 @@ class AuthFlowIntegrationTest {
         Result login = login("flow@example.com", "phone");
         assertThat(login.status()).as("로그인 응답: %s", login.body().path("error")).isEqualTo(200);
         assertThat(login.body().path("data").path("name").asString()).isEqualTo("홍길동"); // 암호화해 저장한 이름을 복호화
-        assertThat(login.body().path("data").path("gender").toString()).as("성별은 예시 프로필에서 온다").contains("M");
+        assertThat(login.body().path("data").path("gender").asString()).as("성별은 예시 프로필에서 오고, 요청과 같은 코드 값으로 나간다").isEqualTo("M");
 
         Result refreshed = refresh(login.token().path("refreshToken").asString());
         assertThat(refreshed.status()).isEqualTo(200);

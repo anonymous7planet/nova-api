@@ -1,6 +1,6 @@
 package com.nova.anonymousplanet.notification.domain.entity;
 
-import com.nova.anonymousplanet.core.constant.NotificationStatusCode;
+import com.nova.anonymousplanet.notification.constant.NotificationStatusCode;
 import com.nova.anonymousplanet.persistence.common.BaseEntity;
 import com.nova.anonymousplanet.persistence.converter.CryptoConverter;
 import com.nova.anonymousplanet.persistence.converter.JsonMapConverter;

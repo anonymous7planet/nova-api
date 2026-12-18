@@ -22,12 +22,12 @@ import lombok.RequiredArgsConstructor;
 
 @Getter
 @RequiredArgsConstructor
-public enum LoginProviderCode implements BaseEnum<String>{
+public enum LoginProviderCode implements BaseEnum<String> {
 
-    LOCAL("LOCAL", "이메일·비밀번호로 회원가입"),
-    KAKAO("KAKAO", "KAKAO를 통해 회원가입"),
-    NAVER("NAVER", "NAVER를 통해 회원가입"),
-    APPLE("APPLE" , "APPLE을 통해 회원가입")
+    LOCAL("LOCAL", "이메일·비밀번호로 가입"),
+    KAKAO("KAKAO", "카카오 계정으로 가입"),
+    NAVER("NAVER", "네이버 계정으로 가입"),
+    APPLE("APPLE", "애플 계정으로 가입")
     ;
 
     private final String code;

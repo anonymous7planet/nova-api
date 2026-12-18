@@ -7,8 +7,8 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.nova.anonymousplanet.core.constant.NotificationStatusCode;
-import com.nova.anonymousplanet.core.constant.NotificationTypeCode;
+import com.nova.anonymousplanet.notification.constant.NotificationStatusCode;
+import com.nova.anonymousplanet.notification.constant.NotificationTypeCode;
 import com.nova.anonymousplanet.notification.domain.entity.EmailHistoryEntity;
 import com.nova.anonymousplanet.notification.model.EmailPayload;
 import com.nova.anonymousplanet.notification.provider.NotificationProvider;

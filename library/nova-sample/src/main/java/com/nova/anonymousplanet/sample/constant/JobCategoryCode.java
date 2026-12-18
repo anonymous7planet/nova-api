@@ -30,7 +30,7 @@ public enum JobCategoryCode implements BaseEnum<String> {
     BUSINESS("BUSINESS", "사업가"),
     FREELANCER("FREELANCER", "프리랜서"),
     STUDENT("STUDENT", "학생"),
-    ETC("ETC", "기타");
+    ETC("ETC", "기타")
     ;
 
     private final String code;
@@ -42,7 +42,7 @@ public enum JobCategoryCode implements BaseEnum<String> {
     }
 
     @JsonCreator
-    public static JobCategoryCode fromCode(final String code) {
+    public static JobCategoryCode fromCode(String code) {
         return EnumUtils.fromCode(JobCategoryCode.class, code);
     }
 }

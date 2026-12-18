@@ -1,6 +1,6 @@
 package com.nova.anonymousplanet.notification.provider;
 
-import com.nova.anonymousplanet.core.constant.NotificationTypeCode;
+import com.nova.anonymousplanet.notification.constant.NotificationTypeCode;
 import com.nova.anonymousplanet.notification.dto.v1.SenderDto;
 import com.nova.anonymousplanet.notification.model.EmailPayload;
 import com.nova.anonymousplanet.notification.service.sender.EmailSender;

@@ -188,7 +188,9 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
   - 계층: `controller/v1`, `dto/v1/command`, `service`, `repository`, `entity`, `exception`, `messaging/{producer,consumer}`, `configuration`
 - **접미사:**
   - 엔티티는 `*Entity`, DTO는 `*Dto`입니다.
-  - 열거형은 `*Code`입니다. 각 Enum 안에 static JPA `AttributeConverter`를 둡니다.
+  - 열거형은 `*Code`이고 `BaseEnum`을 구현합니다. 저장·요청·응답에는 모두 코드 값(`getCode`)을 씁니다(응답은 `BaseEnum`의 `@JsonValue`, 요청은 각 Enum의 `@JsonCreator fromCode`).
+  - DB 변환기(`BaseEnumConverter` 상속, `autoApply`): 공통 Enum은 `CommonConverters`(nova-persistence), 예시 Enum은 `SampleConverters`(nova-sample)에 모읍니다. 서비스 전용 Enum은 그 Enum 안에 static 클래스로 둡니다.
+  - 공통 Enum(`nova-core`)에는 여러 서비스가 함께 쓰는 코드만 둡니다. 한 서비스만 쓰는 코드는 그 서비스의 `constant` 패키지에 둡니다.
   - 유틸 클래스는 복수형으로 짓습니다(`EnumUtils`).
 - **객체 생성과 역할:**
   - 생성자보다 `@Builder`를 우선합니다.

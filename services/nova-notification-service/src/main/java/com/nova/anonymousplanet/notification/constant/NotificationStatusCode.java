@@ -1,21 +1,25 @@
-package com.nova.anonymousplanet.core.constant;
+package com.nova.anonymousplanet.notification.constant;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
+import com.nova.anonymousplanet.core.constant.BaseEnum;
 import com.nova.anonymousplanet.core.util.EnumUtils;
+import com.nova.anonymousplanet.persistence.converter.BaseEnumConverter;
+import jakarta.persistence.Converter;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.core.constant
+ * packageName : com.nova.anonymousplanet.notification.constant
  * fileName : NotificationStatusCode
  * author : Jinhong Min
  * date : 2026-02-04
- * description :
+ * description : 알림 서비스 전용 코드. DB 변환기를 이 Enum 안에 둔다.
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-02-04      Jinhong Min      최초 생성
+ * 2026-12-18      Jinhong Min      nova-core에서 알림 서비스로 이동, DB 변환기 포함
  * ==============================================
  */
 @Getter
@@ -41,5 +45,12 @@ public enum NotificationStatusCode implements BaseEnum<String> {
     @JsonCreator
     public static NotificationStatusCode fromCode(String code) {
         return EnumUtils.fromCode(NotificationStatusCode.class, code);
+    }
+
+    @Converter(autoApply = true)
+    public static class NotificationStatusCodeConverter extends BaseEnumConverter<NotificationStatusCode, String> {
+        public NotificationStatusCodeConverter() {
+            super(NotificationStatusCode.class);
+        }
     }
 }
