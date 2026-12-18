@@ -48,7 +48,7 @@
 | 중지 + 데이터 삭제 (DB 초기화) | `docker compose down -v` |
 
 - MySQL은 처음 뜰 때 서비스별 DB와 계정을 자동으로 만듭니다: `nova_system_db`, `nova_notification_db`, `nova_auth_db`, `nova_user_db` (스크립트: `docker/mysql/init/01-create-databases.sh`)
-- 테이블은 서비스가 실행될 때 만들어집니다. system은 Flyway, notification·auth는 JPA(`ddl-auto: update`)가 만듭니다.
+- 테이블은 서비스가 실행될 때 만들어집니다. system·notification은 Flyway, auth는 JPA(`ddl-auto: update`)가 만듭니다.
 - `.env`의 계정을 바꿨다면 `docker compose down -v`로 데이터를 지운 뒤 다시 띄워야 반영됩니다.
 
 ---
