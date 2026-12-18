@@ -42,7 +42,6 @@ flowchart LR
     GW -->|"lb://서비스 (Eureka)"| AUTH[auth :9002]
     GW --> SYS[system :9000]
     GW --> NOTI[notification :9001]
-    GW --> USER[user :9003]
     GW <-->|토큰 세션 조회| REDIS[(Redis)]
     AUTH <-->|토큰 세션 저장| REDIS
     AUTH --> DB[(MySQL)]
@@ -51,7 +50,6 @@ flowchart LR
 
 - **경로 규칙:** 게이트웨이는 `/api/{서비스}/` 두 단계를 잘라서 넘깁니다(`stripPrefix(2)`).
   - 예: `/api/auth/v1/login` → auth 서비스의 `/v1/login`
-- **user 서비스:** `/api/user/**`로 들어오면 user 서비스로 보냅니다(예: `/api/user/v1/...` → user 서비스의 `/v1/...`).
 
 ## 2. 게이트웨이 필터 순서
 
@@ -232,7 +230,7 @@ sequenceDiagram
 
 ## 8. 서비스 직접 접근 현황
 
-게이트웨이를 거치지 않고 서비스 포트(9000–9003)로 바로 요청하면 어떻게 되는지 정리했습니다. 환경마다 `nova.security.allowed-ips` 설정으로 차이를 둡니다.
+게이트웨이를 거치지 않고 서비스 포트(9000–9002)로 바로 요청하면 어떻게 되는지 정리했습니다. 환경마다 `nova.security.allowed-ips` 설정으로 차이를 둡니다.
 
 | 요청 경로 | 검사 | 직접 호출 결과 |
 |---|---|---|

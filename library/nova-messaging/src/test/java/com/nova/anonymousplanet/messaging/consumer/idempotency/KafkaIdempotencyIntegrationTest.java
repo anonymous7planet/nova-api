@@ -168,7 +168,7 @@ class KafkaIdempotencyIntegrationTest {
         }
     }
 
-    /** AbstractEventConsumer를 상속한 구독 (user-service 방식) */
+    /** AbstractEventConsumer를 상속한 구독 (서비스에서 쓰는 방식) */
     static class AbstractListener extends AbstractEventConsumer<NovaEvent<TestEvent>> {
         final BlockingQueue<String> processed = new LinkedBlockingQueue<>();
 
