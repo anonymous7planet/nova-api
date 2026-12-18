@@ -309,7 +309,7 @@ scrape_configs:
 | `JASYPT_ENCRYPTOR_PASSWORD` | `jasypt.encryptor.password` | 모든 앱 | 설정의 `ENC(...)` 값 복호화 비밀번호 |
 | `SWAGGER_HEADER_VALUE` | `nova.swagger.header-value` | dev의 게이트웨이·서비스 | Swagger 접근 키 |
 
-> 이 저장소는 공개 저장소입니다. 비밀번호·키·토큰은 절대 이 저장소에 넣지 않습니다.
+> 비밀번호·키·토큰은 절대 이 저장소에 넣지 않습니다. 비공개 설정 저장소(`nova-api-config`)나 환경 변수로만 관리합니다.
 
 **access token 키 한 쌍 만들기** (환경마다 따로, Git Bash에서 실행)
 

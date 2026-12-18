@@ -29,7 +29,7 @@ Claude Code가 이 저장소에서 작업할 때 따르는 안내서입니다. �
 - CI(`.github/workflows/ci.yml`)는 `./gradlew build -x bootJar`를 실행합니다. PR 전에 로컬에서 통과를 확인합니다.
 
 **보안**
-- 이 저장소(`nova-api`)는 **공개**, 설정 저장소(`nova-api-config`)는 **비공개**입니다. 비밀번호·키·토큰 등 설정 저장소의 값을 이 저장소에 옮기지 않습니다.
+- 이 저장소(`nova-api`)에는 비밀 값을 넣지 않습니다. 비밀번호·키·토큰은 비공개 설정 저장소(`nova-api-config`)와 환경 변수로만 관리하고, 설정 저장소의 값을 이 저장소에 옮기지 않습니다.
 - 비밀 값(시크릿, 키, 비밀번호, 토큰)은 화면이나 로그에 출력하지 않습니다. 비교가 필요하면 출력 없이 비교합니다.
 - `docker/local/.env`, `env/.env.docker`는 git 제외 파일입니다. 커밋하지 않습니다.
 
@@ -75,8 +75,7 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
 - MySQL 초기화: `docker/mysql/init/01-create-databases.sh`가 환경 변수(`*_DB_USER`, `*_DB_PASSWORD`)로 서비스별 DB·계정을 만듭니다.
 - 전체 컨테이너 실행: 루트 `docker-compose.yml`을 사용합니다.
   - 모듈 `Dockerfile`이 `build/libs/`의 jar를 복사하므로 **먼저 `bootJar`를 실행**해야 합니다.
-  - 환경 파일은 `env/.env.docker`입니다(`env/.env.docker.example` 참고).
-  - 설정 저장소의 `docker` 프로필(DB 이름·계정)이 아직 정리되지 않았습니다.
+  - 환경 파일은 `env/.env.docker`입니다(`env/.env.docker.example` 참고). 서비스별 DB 계정은 설정 저장소의 `docker` 프로필과 같은 변수(`*_DB_USER`, `*_DB_PASSWORD`)를 씁니다.
 
 ## 5. 설정 (`../nova-api-config`)
 
