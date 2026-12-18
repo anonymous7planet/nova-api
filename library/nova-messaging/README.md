@@ -66,8 +66,10 @@ Kafka는 메시지를 잃지 않으려고 같은 메시지를 다시 보낼 수 
 
 구독하는 서비스의 DB마다 한 번씩 필요합니다. 표가 없으면 서비스가 시작되지 않고 이유를 알려 줍니다.
 
-- local·docker: `initialize-schema: true`로 자동 생성
-- dev·staging·prod: [`processed-event.sql`](src/main/resources/nova/messaging/processed-event.sql)을 배포 전에 실행
+- Flyway를 쓰는 서비스: 서비스의 `V1__init.sql`에 같은 표를 넣어 두면 모든 환경에서 자동으로 만들어집니다(예: notification).
+- 그 밖의 서비스
+  - local·docker: `initialize-schema: true`로 자동 생성
+  - dev·staging·prod: [`processed-event.sql`](src/main/resources/nova/messaging/processed-event.sql)을 배포 전에 실행
 
 ## 설정
 

@@ -238,14 +238,16 @@ Flyway는 DB 변경 일지입니다. 서비스가 켜질 때 `src/main/resources
 
 | 서비스 | 테이블 관리 |
 |---|---|
-| system | Flyway |
-| notification, auth | 아직 JPA(`ddl-auto`). 차례로 옮길 예정 |
+| system, notification | Flyway |
+| auth | 아직 JPA(`ddl-auto`). 옮길 예정 |
 
 테이블을 바꾸는 순서:
 
 1. `V2__add_code_description.sql`처럼 다음 번호의 새 SQL 파일을 만듭니다(밑줄 두 개).
 2. 엔티티를 같은 모양으로 고칩니다. 서로 다르면 서비스가 켜지지 않습니다.
 3. 테스트를 실행합니다(`FlywayMigrationTest`가 빈 MySQL에서 전체 SQL을 실행해 봅니다).
+
+- Kafka를 구독하는 서비스는 중복 처리 기록 표(`tb_processed_event`)도 자기 `V1__init.sql`에 넣습니다. 모양은 nova-messaging의 `processed-event.sql`과 같게 둡니다.
 
 - **이미 실행된 SQL 파일은 고치지 않습니다.** 내용이 바뀌면 Flyway가 실행을 막습니다.
 - local·docker는 전에 JPA가 만든 DB도 그대로 이어 쓰도록 `baseline-on-migrate`를 켭니다. 서버 환경(dev·staging·prod)은 켜지 않습니다.

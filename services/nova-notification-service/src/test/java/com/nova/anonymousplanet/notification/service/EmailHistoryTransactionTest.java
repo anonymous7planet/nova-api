@@ -16,50 +16,50 @@ import com.nova.anonymousplanet.notification.provider.NotificationProviderFactor
 import com.nova.anonymousplanet.notification.repository.EmailHistoryRepository;
 import com.nova.anonymousplanet.notification.template.EmailTemplateRenderer;
 import com.nova.anonymousplanet.notification.template.RenderedEmail;
-import com.nova.anonymousplanet.persistence.configuration.NovaEncryptionAutoConfiguration;
-import com.nova.anonymousplanet.persistence.configuration.NovaJpaAuditingAutoConfiguration;
+import com.nova.anonymousplanet.notification.integration.NotificationDbTestSupport;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
-import org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration;
-import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
-import org.springframework.boot.persistence.autoconfigure.EntityScan;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.transaction.autoconfigure.TransactionAutoConfiguration;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
-import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.mysql.MySQLContainer;
 
 /**
- * Kafka 구독 처리처럼 바깥 트랜잭션이 취소돼도 발송 이력이 남는지 메모리 DB로 확인한다.
+ * Kafka 구독 처리처럼 바깥 트랜잭션이 취소돼도 발송 이력이 남는지 진짜 MySQL 로 확인한다.
+ * - 테이블은 서비스와 같은 Flyway SQL 로 만든다. Docker 가 꺼져 있으면 건너뛴다.
  */
+@Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest(
         classes = EmailHistoryTransactionTest.TestConfig.class,
         webEnvironment = SpringBootTest.WebEnvironment.NONE,
-        properties = {
-                "spring.config.location=optional:classpath:/no-config/", // 서비스 설정(Config 서버 등)을 읽지 않는다
-                "spring.cloud.config.enabled=false",
-                "spring.datasource.url=jdbc:h2:mem:email-history;MODE=MySQL;DB_CLOSE_DELAY=-1"
-                        + ";INIT=RUNSCRIPT FROM 'classpath:sql/email-history-h2.sql'",
-                "spring.jpa.hibernate.ddl-auto=none",
-                "nova.secret.encryption.key=test-only-key-0123456789abcdefgh", // 테스트 전용 값
-                "nova.secret.encryption.salt=test-salt"
-        })
+        properties = "spring.main.banner-mode=off")
 class EmailHistoryTransactionTest {
 
+    @Container
+    static final MySQLContainer MYSQL = NotificationDbTestSupport.mysql();
+
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry registry) {
+        for (String property : NotificationDbTestSupport.PROPERTIES) {
+            String[] keyValue = property.split("=", 2);
+            registry.add(keyValue[0], () -> keyValue[1]);
+        }
+        NotificationDbTestSupport.connect(registry, MYSQL);
+    }
+
     @Configuration
-    @ImportAutoConfiguration({DataSourceAutoConfiguration.class, HibernateJpaAutoConfiguration.class,
-            TransactionAutoConfiguration.class, NovaEncryptionAutoConfiguration.class, NovaJpaAuditingAutoConfiguration.class})
-    @EntityScan(basePackageClasses = EmailHistoryEntity.class)
-    @EnableJpaRepositories(basePackageClasses = EmailHistoryRepository.class)
-    @Import({NotificationService.class, EmailHistoryRecorder.class})
+    @Import({NotificationDbTestSupport.JpaConfig.class, NotificationService.class, EmailHistoryRecorder.class})
     static class TestConfig {
     }
 
