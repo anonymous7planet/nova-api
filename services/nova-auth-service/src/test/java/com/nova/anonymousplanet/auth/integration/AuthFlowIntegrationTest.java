@@ -8,6 +8,7 @@ import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -18,6 +19,7 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -63,7 +65,7 @@ import static org.mockito.Mockito.verify;
                 "spring.cloud.bus.enabled=false",
                 "eureka.client.enabled=false",
                 "spring.cloud.discovery.enabled=false",
-                "spring.jpa.hibernate.ddl-auto=create",  // 엔티티로 MySQL 테이블을 만든다 (가짜 DB 로는 만들 수 없던 부분)
+                "spring.jpa.hibernate.ddl-auto=validate", // 테이블은 Flyway 가 만들고, JPA 는 엔티티와 맞는지 검사만 한다 (서버 설정과 같음)
                 "spring.jpa.open-in-view=false",
                 "spring.jpa.hibernate.naming.physical-strategy=org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl",
                 "nova.security.x-gateway-secret=" + AuthFlowIntegrationTest.GATEWAY_SECRET,
@@ -118,6 +120,37 @@ class AuthFlowIntegrationTest {
         properties.add("nova.auth.jwt.access-token.private-key", () -> privateKey);
         properties.add("nova.secret.encryption.key", () -> "test-encryption-key-0123456789ab"); // 정확히 32바이트
         properties.add("nova.secret.encryption.salt", () -> "test-salt-0123456789");
+    }
+
+    @Autowired
+    Flyway flyway;
+
+    @Test
+    @DisplayName("Flyway: 빈 DB 에 모든 SQL 이 실행되고 남은 것이 없다")
+    void flywayMigratesEmptyDatabase() {
+        assertThat(flyway.info().applied()).isNotEmpty()
+                .allMatch(migration -> migration.getState().isApplied() && !migration.getState().isFailed());
+        assertThat(flyway.info().applied()[0].getScript()).isEqualTo("V1__init.sql");
+        assertThat(flyway.info().pending()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Flyway: JPA 로 만든 기존 DB 는 baseline-on-migrate 면 V1 을 건너뛰고 데이터를 지킨다")
+    void flywayKeepsExistingDatabase() {
+        // 로컬 DB 와 같은 상황: Flyway 기록 없이 테이블과 데이터만 있다 (다른 테스트와 섞이지 않게 DB 를 따로 쓴다)
+        DriverManagerDataSource existing = new DriverManagerDataSource(
+                MYSQL.getJdbcUrl().replace("/" + MYSQL.getDatabaseName(), "/existing_db") + "?createDatabaseIfNotExist=true",
+                "root", MYSQL.getPassword());
+        JdbcTemplate existingJdbc = new JdbcTemplate(existing);
+        existingJdbc.execute("create table tb_user like " + MYSQL.getDatabaseName() + ".tb_user");
+        existingJdbc.update("insert into tb_user (email_hash, phone_number_hash, user_uuid, active_yn, location_agreed_yn, marketing_agreed_yn,"
+                + " privacy_agreed_yn, terms_agreed_yn, login_provider, report_count, role_code, status_code)"
+                + " values ('old-email', 'old-phone', 'old-uuid', 'Y', 'Y', 'N', 'Y', 'Y', 'LOCAL', 0, 'USER', 'NORMAL')");
+
+        Flyway.configure().dataSource(existing).baselineOnMigrate(true).load().migrate();
+
+        assertThat(existingJdbc.queryForObject("select type from flyway_schema_history where version = '1'", String.class)).isEqualTo("BASELINE");
+        assertThat(existingJdbc.queryForObject("select count(*) from tb_user", Integer.class)).isEqualTo(1);
     }
 
     @BeforeEach
