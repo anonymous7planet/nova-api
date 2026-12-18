@@ -238,8 +238,8 @@ Flyway는 DB 변경 일지입니다. 서비스가 켜질 때 `src/main/resources
 
 | 서비스 | 테이블 관리 |
 |---|---|
-| system, notification | Flyway |
-| auth | 아직 JPA(`ddl-auto`). 옮길 예정 |
+| system, notification, auth | Flyway |
+| user | 아직 테이블 없음. 만들 때 `V1__init.sql`부터 시작 |
 
 테이블을 바꾸는 순서:
 
