@@ -131,7 +131,6 @@ public class UserAuthService {
         // CI가 없으면 건너뛴다. null로 조회하면 CI 없는 다른 계정을 찾아 중복으로 잘못 판단한다.
         String ci = ciOrNull(command);
 
-        // FIXME: Exception 캐치 안됨
         if (ci != null && userRepository.existsByCiHash(encryptionProvider.hashForSearch(ci))) {
             throw new DuplicateEmailException();
         }
@@ -166,7 +165,6 @@ public class UserAuthService {
                     .logContext("status", user.getStatus());
         }
 
-        // FIXME: 토큰 정보에 회원 구분값 넣기 userTypeCode
         TokenDto.IssueResponse token = tokenService.Issue(new TokenDto.IssueRequest(user.getId(), user.getUuid(), deviceId, user.getRole(), user.getStatus()));
 
         // 토큰 발급까지 성공한 로그인만 기록한다. (변경 감지로 트랜잭션 종료 시 UPDATE)
