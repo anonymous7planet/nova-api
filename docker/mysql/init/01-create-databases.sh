@@ -2,7 +2,7 @@
 # =====================================================================
 # 서비스별 DB와 계정 생성 (MySQL 컨테이너 최초 기동 시 1회만 실행됨)
 #
-# - 계정·비밀번호는 저장소에 두지 않고 환경 변수로 받는다. (공개 저장소)
+# - 계정·비밀번호는 저장소에 두지 않고 환경 변수로 받는다.
 #   docker/local/.env 또는 env/.env.docker 에 아래 변수를 넣는다.
 #     SYSTEM_DB_USER / SYSTEM_DB_PASSWORD
 #     NOTIFICATION_DB_USER / NOTIFICATION_DB_PASSWORD

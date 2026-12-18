@@ -59,7 +59,7 @@
 
 **config-server(8888) → discovery-server(8761) → system(9000) → notification(9001) → auth(9002) → gateway(8080)**
 
-- user-service(9003)는 게이트웨이 라우트가 아직 없어 필요할 때만 실행합니다.
+- user-service(9003)는 아직 기능이 적어(초기 골격) 필요할 때만 실행합니다. 게이트웨이 경로는 `/api/user/**`입니다.
 - 각 앱이 떴는지는 `http://localhost:{포트}/nova/management/health`로 확인합니다.
 
 ### A. 모두 IntelliJ에서 실행 (기본)
