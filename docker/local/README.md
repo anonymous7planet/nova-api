@@ -47,7 +47,7 @@
 | 중지 (데이터 유지) | `docker compose down` |
 | 중지 + 데이터 삭제 (DB 초기화) | `docker compose down -v` |
 
-- MySQL은 처음 뜰 때 서비스별 DB와 계정을 자동으로 만듭니다: `nova_system_db`, `nova_notification_db`, `nova_auth_db`, `nova_user_db` (스크립트: `docker/mysql/init/01-create-databases.sh`)
+- MySQL은 처음 뜰 때 서비스별 DB와 계정을 자동으로 만듭니다: `nova_system_db`, `nova_notification_db`, `nova_auth_db` (스크립트: `docker/mysql/init/01-create-databases.sh`)
 - 테이블은 서비스가 실행될 때 Flyway가 만듭니다(README의 "DB 변경 (Flyway)" 참고).
 - `.env`의 계정을 바꿨다면 `docker compose down -v`로 데이터를 지운 뒤 다시 띄워야 반영됩니다.
 
@@ -59,7 +59,6 @@
 
 **config-server(8888) → discovery-server(8761) → system(9000) → notification(9001) → auth(9002) → gateway(8080)**
 
-- user-service(9003)는 아직 기능이 적어(초기 골격) 필요할 때만 실행합니다. 게이트웨이 경로는 `/api/user/**`입니다.
 - 각 앱이 떴는지는 `http://localhost:{포트}/nova/management/health`로 확인합니다.
 
 ### A. 모두 IntelliJ에서 실행 (기본)

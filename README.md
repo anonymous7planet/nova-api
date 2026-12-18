@@ -35,15 +35,14 @@ flowchart LR
     GW --> AUTH[auth :9002]
     GW --> SYS[system :9000]
     GW --> NOTI[notification :9001]
-    GW --> USER[user :9003]
 
-    AUTH & SYS & NOTI & USER -.설정.-> CFG[Config Server :8888]
-    AUTH & SYS & NOTI & USER & GW -.등록.-> EUREKA[Eureka :8761]
+    AUTH & SYS & NOTI -.설정.-> CFG[Config Server :8888]
+    AUTH & SYS & NOTI & GW -.등록.-> EUREKA[Eureka :8761]
 
     AUTH --> REDIS[(Redis)]
     GW --> REDIS
-    AUTH & SYS & NOTI & USER --> MYSQL[(MySQL)]
-    AUTH & USER & NOTI <--> KAFKA[(Kafka)]
+    AUTH & SYS & NOTI --> MYSQL[(MySQL)]
+    AUTH & NOTI <--> KAFKA[(Kafka)]
 ```
 
 ### 모듈
@@ -57,8 +56,7 @@ nova-api/
 ├── services/                    # 비즈니스 서비스 (Servlet/MVC) — 도메인은 예시
 │   ├── nova-auth-service        # 회원가입·로그인·토큰 재발급·세션 관리
 │   ├── nova-system-service      # 공통 코드 조회
-│   ├── nova-notification-service# 이메일 등 알림 (Kafka 이벤트 구독)
-│   └── nova-user-service        # 회원 (초기 골격)
+│   └── nova-notification-service# 이메일 등 알림 (Kafka 이벤트 구독)
 ├── library/                     # 공통 라이브러리 jar (auto-configuration)
 │   ├── nova-core  nova-logging  nova-client  nova-web
 │   ├── nova-persistence  nova-security  nova-messaging
@@ -79,7 +77,6 @@ nova-api/
 | nova-system-service | 9000 | 19000 | `/api/system/**` |
 | nova-notification-service | 9001 | 19001 | `/api/notification/**` |
 | nova-auth-service | 9002 | 19002 | `/api/auth/**` |
-| nova-user-service | 9003 | 19003 | `/api/user/**` |
 
 **관리 포트**는 헬스체크·Prometheus 지표 같은 관리 엔드포인트 전용 "직원 출입문"입니다(아래 5장 "관리 포트와 Prometheus").
 
@@ -228,7 +225,7 @@ Gradle Wrapper를 사용합니다. 프로젝트는 **폴더를 포함한 전체 
 
 - **실패로 세는 것:** 연결 실패와 시간 초과(10초)만 셉니다. 서비스가 보낸 500 응답은 세지 않고 그대로 전달합니다.
 - **값 바꾸기:** 설정 저장소의 `resilience4j.*`를 고치고 게이트웨이를 다시 시작합니다. 기본값은 게이트웨이 `application.yml`에 있습니다.
-- **서비스 하나만 대기 시간 늘리기:** `resilience4j.timelimiter.instances.user-service.timeout-duration: 30s` (파일 올리기처럼 오래 걸리는 API가 있을 때)
+- **서비스 하나만 대기 시간 늘리기:** `resilience4j.timelimiter.instances.auth-service.timeout-duration: 30s` (파일 올리기처럼 오래 걸리는 API가 있을 때)
 - **확인:** 상태가 바뀌면 게이트웨이 로그에 `[CircuitBreaker]`로 남습니다.
 - **여러 대일 때:** 끊김 상태는 게이트웨이마다 따로 판단합니다.
 
@@ -239,7 +236,6 @@ Flyway는 DB 변경 일지입니다. 서비스가 켜질 때 `src/main/resources
 | 서비스 | 테이블 관리 |
 |---|---|
 | system, notification, auth | Flyway |
-| user | 아직 테이블 없음. 만들 때 `V1__init.sql`부터 시작 |
 
 테이블을 바꾸는 순서:
 

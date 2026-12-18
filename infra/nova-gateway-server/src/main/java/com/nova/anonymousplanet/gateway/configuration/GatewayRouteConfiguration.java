@@ -26,6 +26,7 @@ import org.springframework.context.annotation.Configuration;
  * - Each route applies logging and authentication filters
  * - Swagger 문서 라우트(/nova-xxx-service/v3/api-docs)는 Swagger 를 켜도 되는 환경(local·dev + nova.swagger.enabled)에서만 만든다.
  *   운영(prod·staging)에서는 SwaggerGuardEnvironmentPostProcessor 가 nova.swagger.enabled 를 false 로 고정한다.
+ * - 2026-12-19 user-service 라우트 삭제 (서비스 삭제)
  * - 2026-12-15 서비스마다 서킷 브레이커 적용 (값: resilience4j.* 설정)
  * - 2026-12-14 Swagger 라우트를 Swagger 허용 환경에서만 등록, 경로를 API 문서(/v3/api-docs)로 좁힘
  * - 2026-12-14 user-service 라우트(/api/user/**)와 Swagger 문서 라우트 추가
@@ -69,15 +70,13 @@ public class GatewayRouteConfiguration {
         RouteLocatorBuilder.Builder routes = builder.routes()
                 .route("system-service", this::createSystemServiceRoute)
                 .route("notification-service", this::createNotificationServiceRoute)
-                .route("auth-service", this::createAuthServiceRoute)
-                .route("user-service", this::createUserServiceRoute);
+                .route("auth-service", this::createAuthServiceRoute);
         if (swaggerEnabled) {
             // Swagger 를 켰으면 서비스로 넘길 Swagger 키가 반드시 있어야 한다
             SecretUtils.require(headerValue, "nova.swagger.header-value");
             routes.route("system-api-docs", this::createSystemServiceSwaggerRoute)
                     .route("notification-api-docs", this::createNotificationServiceSwaggerRoute)
-                    .route("auth-api-docs", this::createAuthServiceSwaggerRoute)
-                    .route("user-api-docs", this::createUserServiceSwaggerRoute);
+                    .route("auth-api-docs", this::createAuthServiceSwaggerRoute);
         }
         return routes.build();
     }
@@ -174,30 +173,6 @@ public class GatewayRouteConfiguration {
                         .addRequestHeader(headerName, headerValue)
                 )
                 .uri("lb://NOVA-NOTIFICATION-SERVICE");
-    }
-
-    /**
-     * User Service 라우팅 정의
-     */
-    private Buildable<Route> createUserServiceRoute(PredicateSpec r) {
-        return r
-                .path("/api/user/**")
-                .filters(
-                        f -> applyCommonFilters(f, "user-service")
-                )
-                .uri("lb://NOVA-USER-SERVICE");
-    }
-
-    private Buildable<Route> createUserServiceSwaggerRoute(PredicateSpec r) {
-        return r
-                .path(apiDocsPaths("nova-user-service"))
-                .filters(f -> f
-                        .rewritePath("/nova-user-service/(?<segment>.*)", "/${segment}")
-                        .filter(SERVICE_MANAGEMENT_BLOCK)
-                        .addRequestHeader(LogContextCode.GATEWAY_SECRET.getHeaderKey(), gatewaySecret)
-                        .addRequestHeader(headerName, headerValue)
-                )
-                .uri("lb://NOVA-USER-SERVICE");
     }
 
     private Buildable<Route> createAuthServiceSwaggerRoute(PredicateSpec r) {

@@ -224,17 +224,6 @@ services:
       retries: 5
       start_period: 60s
 
-  # --- [SERVICE 4] User ---
-  # nova-api-config의 docker 프로필(DB 이름·계정)이 아직 auth를 복제한 상태라 정리 후 활성화한다.
-  # user-service:
-  #   <<: *spring-app
-  #   build:
-  #     context: ./
-  #     dockerfile: services/nova-user-service/Dockerfile
-  #   container_name: nova-user-service
-  #   depends_on:
-  #     <<: *service-depends
-
   # --- [GATEWAY] 외부 진입점: 사용자는 8080 포트로만 접속 ---
   gateway-server:
     <<: *spring-app

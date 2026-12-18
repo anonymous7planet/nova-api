@@ -52,7 +52,7 @@ import static org.assertj.core.api.Assertions.assertThat;
                 "resilience4j.circuitbreaker.configs.default.wait-duration-in-open-state=1s",
                 "resilience4j.circuitbreaker.configs.default.permitted-number-of-calls-in-half-open-state=2",
                 "resilience4j.timelimiter.configs.default.timeout-duration=500ms",
-                "resilience4j.timelimiter.instances.user-service.timeout-duration=5s",
+                "resilience4j.timelimiter.instances.system-service.timeout-duration=5s",
                 // 꺼진 포트의 "연결 거절"은 PC 가 바쁘면 500ms 보다 늦게 온다. 시간 초과로 먼저 끝나지 않도록 넉넉히 둔다
                 "resilience4j.timelimiter.instances.notification-service.timeout-duration=30s"
         })
@@ -99,7 +99,7 @@ class CircuitBreakerIntegrationTest {
     @DynamicPropertySource
     static void services(DynamicPropertyRegistry properties) {
         String uri = "http://127.0.0.1:" + SERVICE.getAddress().getPort();
-        for (String service : new String[]{"NOVA-AUTH-SERVICE", "NOVA-SYSTEM-SERVICE", "NOVA-USER-SERVICE"}) {
+        for (String service : new String[]{"NOVA-AUTH-SERVICE", "NOVA-SYSTEM-SERVICE"}) {
             properties.add("spring.cloud.discovery.client.simple.instances.[" + service + "][0].uri", () -> uri);
         }
         properties.add("spring.cloud.discovery.client.simple.instances.[NOVA-NOTIFICATION-SERVICE][0].uri", () -> "http://127.0.0.1:1");
@@ -200,7 +200,7 @@ class CircuitBreakerIntegrationTest {
     void timeoutPerService() throws Exception {
         mode = Mode.SLOW;
 
-        assertThat(call("/api/user/v1/test").statusCode()).isEqualTo(200);
+        assertThat(call("/api/system/v1/test").statusCode()).isEqualTo(200);
     }
 
     @Configuration(proxyBeanMethods = false)
