@@ -14,6 +14,7 @@
 | `ErrorMessageResolver` | 오류 응답 메시지를 요청 언어로 고름 (메시지 파일에 없으면 ErrorCode의 한국어 메시지) |
 | `StringToEnumConverterFactory` | 쿼리 파라미터·경로 변수를 `BaseEnum` 코드 값으로 Enum에 바꿈 (`?gender=M`) |
 | `SwaggerKeyFilter` | Swagger 문서 요청에 키 헤더 검사 |
+| `SwaggerAnnotationVerifier` | 컨트롤러의 Swagger 어노테이션(`@Tag`·`@Operation`·`@Parameter`) 누락 검사. 각 서비스의 `SwaggerAnnotationTest`에서 사용 |
 
 ### 예외 처리 규칙
 

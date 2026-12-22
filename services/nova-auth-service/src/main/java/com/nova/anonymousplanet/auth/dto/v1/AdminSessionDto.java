@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
  * projectName : nova-api
@@ -25,8 +26,11 @@ public record AdminSessionDto() {
     /**
      * 로그인된 기기 정보 (refresh 토큰 값은 절대 내보내지 않는다)
      */
+    @Schema(description = "로그인된 기기 정보")
     public record SessionResponse(
+        @Schema(description = "기기 ID", example = "device-1234")
         String deviceId,
+        @Schema(description = "마지막 토큰 발급(로그인·재발급) 시각. 예전 형식 세션이면 null", example = "2026-12-22T10:30:00")
         LocalDateTime lastIssuedAt   // 마지막 발급(로그인·재발급) 시각. 이전 형식 세션이면 null
     ) {
         public static SessionResponse from(RefreshTokenStoreDto.GetResponse session) {
@@ -39,9 +43,11 @@ public record AdminSessionDto() {
     /**
      * 강제 로그아웃 요청 (사유는 기록용으로 필수)
      */
+    @Schema(description = "강제 로그아웃 요청")
     public record ForceLogoutRequest(
         @NotBlank(message = "강제 로그아웃 사유는 필수입니다.")
         @Size(max = 200, message = "강제 로그아웃 사유는 200자 이하로 입력해주세요.")
+        @Schema(description = "강제 로그아웃 사유 (기록용, 최대 200자)", example = "부정 사용 신고 접수", requiredMode = Schema.RequiredMode.REQUIRED)
         String reason
     ) {
     }

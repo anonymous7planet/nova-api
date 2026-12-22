@@ -16,6 +16,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
  * 예시 회원가입 요청. 계정 항목(이메일·비밀번호 등)과 예시 프로필 항목(MBTI·키 등)을 함께 받는다.
@@ -25,119 +26,153 @@ public record MemberSignupDto() {
     /**
      * 회원가입 요청 DTO
      */
+    @Schema(description = "회원가입 요청 (예시 도메인)")
     public record SignupRequest(
 
 
             // privacy
             @NotBlank(message = "이메일은 필수입니다.")
             @Email(message = "이메일 형식이 올바르지 않습니다.")
+            @Schema(description = "로그인 이메일", example = "user@example.com", requiredMode = Schema.RequiredMode.REQUIRED)
             String email,
 
             @NotBlank(message = "비밀번호는 필수입니다.")
             @Pattern(regexp = RegexUtils.PASSWORD_REGEX,
                     message = "비밀번호는 8~25자 내외이며, 영문 대소문자, 숫자, 특수문자를 각각 포함해야 합니다.")
+            @Schema(description = "비밀번호. 8~25자, 영문 대소문자·숫자·특수문자를 각각 포함", example = "Password1!", requiredMode = Schema.RequiredMode.REQUIRED)
             String password,
 
             @NotBlank(message = "비밀번호 확인은 필수입니다.")
+            @Schema(description = "비밀번호 확인. password와 같아야 한다", example = "Password1!", requiredMode = Schema.RequiredMode.REQUIRED)
             String passwordConfirm,
 
             @NotBlank(message = "이름은 필수 입력값입니다.")
+            @Schema(description = "이름", example = "홍길동", requiredMode = Schema.RequiredMode.REQUIRED)
             String name,
 
             @NotBlank(message = "전화번호는 필수 입력값입니다.")
             @Pattern(regexp = RegexUtils.PHONE_REGEX, message = "올바른 휴대폰 번호 형식이 아닙니다.")
+            @Schema(description = "휴대폰 번호 (숫자만)", example = "01012345678", requiredMode = Schema.RequiredMode.REQUIRED)
             String phoneNumber,
 
             @NotBlank(message = "본인인증 CI값은 필수입니다.")
+            @Schema(description = "본인인증 CI 값", example = "test-ci-value", requiredMode = Schema.RequiredMode.REQUIRED)
             String ci,
 
             @NotBlank(message = "거주 시/도는 필수입니다.")
+            @Schema(description = "거주 시/도", example = "서울", requiredMode = Schema.RequiredMode.REQUIRED)
             String city,
 
             @NotBlank(message = "거주 구/군은 필수입니다.")
+            @Schema(description = "거주 구/군", example = "강남구", requiredMode = Schema.RequiredMode.REQUIRED)
             String district,
 
 
             // profile
             @NotNull(message = "생년월일은 필수입니다.")
             @Past(message = "생년월일은 과거 날짜여야 합니다.")
+            @Schema(description = "생년월일", example = "1990-01-01", requiredMode = Schema.RequiredMode.REQUIRED)
             LocalDate birthDate,
 
             @NotNull(message = "성별은 필수입니다.")
+            @Schema(description = "성별 코드 (M: 남성, F: 여성)", example = "M", requiredMode = Schema.RequiredMode.REQUIRED)
             GenderCode gender,
 
             @NotNull(message = "MBTI는 필수입니다.")
+            @Schema(description = "MBTI 코드", example = "INTJ", requiredMode = Schema.RequiredMode.REQUIRED)
             MbtiCode mbti,
 
             @NotNull(message = "혈액형은 필수입니다.")
+            @Schema(description = "혈액형 코드", example = "A+", requiredMode = Schema.RequiredMode.REQUIRED)
             BloodTypeCode bloodType,
 
             @NotNull(message = "키 정보는 필수입니다.")
             @DecimalMin(value = "50.0", message = "키는 50cm 이상이어야 합니다.")
             @DecimalMax(value = "250.0", message = "키는 250cm 이하이어야 합니다.")
+            @Schema(description = "키 (cm, 50.0~250.0)", example = "175.5", requiredMode = Schema.RequiredMode.REQUIRED)
             BigDecimal height, // 175.5 형태로 전달받음
 
             // --- 학력 상세 정보 ---
             @NotNull(message = "최종 학력 수준을 선택해주세요.")
+            @Schema(description = "최종 학력 코드", requiredMode = Schema.RequiredMode.REQUIRED)
             EducationLevelCode educationLevel,
 
             @NotBlank(message = "출신 초등학교를 입력해주세요.")
+            @Schema(description = "출신 초등학교", example = "서울초등학교", requiredMode = Schema.RequiredMode.REQUIRED)
             String elementarySchool,
 
             @NotBlank(message = "출신 중학교를 입력해주세요.")
+            @Schema(description = "출신 중학교", example = "서울중학교", requiredMode = Schema.RequiredMode.REQUIRED)
             String middleSchool,
 
             @NotBlank(message = "출신 고등학교를 입력해주세요.")
+            @Schema(description = "출신 고등학교", example = "서울고등학교", requiredMode = Schema.RequiredMode.REQUIRED)
             String highSchool,
 
+            @Schema(description = "출신 대학교 (선택)", example = "서울대학교")
             String university, // 대졸 이상이 아닐 수 있으므로 NotBlank 제외
 
+            @Schema(description = "전공 (선택)", example = "컴퓨터공학")
             String major,
 
             // --- 직업 및 종교 ---
             @NotNull(message = "직업군을 선택해주세요.")
+            @Schema(description = "직업군 코드", requiredMode = Schema.RequiredMode.REQUIRED)
             JobCategoryCode jobCategory,
 
             @NotBlank(message = "상세 직업 또는 직장을 입력해주세요.")
+            @Schema(description = "상세 직업 또는 직장", example = "백엔드 개발자", requiredMode = Schema.RequiredMode.REQUIRED)
             String jobDetail,
 
             @NotNull(message = "종교를 선택해주세요.")
+            @Schema(description = "종교 코드", requiredMode = Schema.RequiredMode.REQUIRED)
             ReligionCode religion,
 
             // --- 흡연 상세 ---
             @NotNull(message = "흡연 여부를 선택해주세요.")
+            @Schema(description = "흡연 여부 (Y/N)", example = "N", requiredMode = Schema.RequiredMode.REQUIRED)
             YesNoCode isSmoker,
 
             @Min(value = 0, message = "흡연량은 0 이상이어야 합니다.")
+            @Schema(description = "하루 흡연량 (개비, 선택)", example = "0")
             Integer smokingAmount,
 
+            @Schema(description = "흡연 종류 (선택)")
             String smokeType,
 
             // --- 음주 상세 ---
             @NotNull(message = "음주 여부를 선택해주세요.")
+            @Schema(description = "음주 여부 (Y/N)", example = "Y", requiredMode = Schema.RequiredMode.REQUIRED)
             YesNoCode isDrinker,
 
             @Min(value = 0, message = "주량은 0 이상이어야 합니다.")
+            @Schema(description = "주량 (병, 선택)", example = "1.5")
             Double drinkingAmount,
 
+            @Schema(description = "주종 (선택)", example = "소주")
             String drinkingType,
 
 
             /* --- 약관 동의 관련 (필수: 이용약관·개인정보 수집은 Y여야 한다. 선택: 위치기반·마케팅) --- */
             @NotNull(message = "이용약관 동의는 필수입니다.")
+            @Schema(description = "서비스 이용약관 동의. Y여야 가입된다", example = "Y", requiredMode = Schema.RequiredMode.REQUIRED)
             YesNoCode isTermsAgreed,
 
             @NotNull(message = "개인정보 수집 동의는 필수입니다.")
+            @Schema(description = "개인정보 수집·이용 동의. Y여야 가입된다", example = "Y", requiredMode = Schema.RequiredMode.REQUIRED)
             YesNoCode isPrivacyAgreed,
 
             @NotNull(message = "위치기반 서비스 이용 동의 여부를 선택해주세요.")
+            @Schema(description = "위치기반 서비스 동의 (Y/N)", example = "N", requiredMode = Schema.RequiredMode.REQUIRED)
             YesNoCode isLocationAgreed,
 
             @NotNull(message = "마케팅 동의 여부를 선택해주세요.")
+            @Schema(description = "마케팅 활용 동의 (Y/N)", example = "N", requiredMode = Schema.RequiredMode.REQUIRED)
             YesNoCode isMarketingAgreed,
 
 
             // 기본 정보
+            @Schema(hidden = true)
             String loginProvider   // 지금은 쓰지 않음 (선택, 예전 형식 호환용). 이메일·비밀번호 가입은 서버가 LOCAL로 저장한다
     ) {
         /**

@@ -3,6 +3,7 @@ package com.nova.anonymousplanet.auth.dto.v1;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import jakarta.validation.constraints.NotBlank;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /*
   projectName : nova-api
@@ -28,11 +29,17 @@ public record TokenDto() {
     ) {
     }
 
+    @Schema(description = "발급한 토큰 정보")
     public record IssueResponse(
+        @Schema(description = "API 호출에 쓰는 access 토큰 (JWT). Authorization: Bearer 헤더로 보낸다", example = "eyJhbGciOiJSUzI1NiJ9...")
         String accessToken,     // 실제 API 호출에 사용될 Access Token (JWT)
+        @Schema(description = "토큰 종류. 항상 Bearer", example = "Bearer")
         String tokenType,       // 토큰 유형 (항상 "Bearer"로 설정)
+        @Schema(description = "access 토큰 남은 유효 시간 (초)", example = "1800")
         long expiresIn,         // Access Token의 남은 유효 시간 (초 단위)
+        @Schema(description = "access 토큰 재발급에 쓰는 refresh 토큰", example = "eyJhbGciOiJSUzI1NiJ9...")
         String refreshToken,    // Access Token 만료 시 재발급에 사용될 Refresh Token
+        @Schema(description = "refresh 토큰 남은 유효 시간 (초)", example = "1209600")
         long refreshTokenExpiresIn // Refresh Token의 남은 유효 시간 (초 단위)
     ) {}
 
@@ -40,13 +47,17 @@ public record TokenDto() {
      * 토큰 재발급 요청
      * 회원 uuid와 deviceId는 refresh 토큰 안에 들어 있으므로 따로 받지 않는다. (다른 회원 uuid로 조작하는 것을 막는다)
      */
+    @Schema(description = "토큰 재발급 요청")
     public record ReIssueRequest(
         @NotBlank(message = "refreshToken은 필수 값 입니다.")
+        @Schema(description = "로그인·재발급 때 받은 refresh 토큰", example = "eyJhbGciOiJSUzI1NiJ9...", requiredMode = Schema.RequiredMode.REQUIRED)
         String refreshToken
     ) {
     }
 
+    @Schema(description = "토큰 재발급 응답")
     public record ReIssueResponse(
+        @Schema(description = "새로 발급한 토큰 정보")
         IssueResponse tokenInfo
     ) {
     }
@@ -55,8 +66,10 @@ public record TokenDto() {
      * 현재 기기 로그아웃 요청
      * 회원 uuid와 deviceId는 refresh 토큰 안의 값을 쓴다.
      */
+    @Schema(description = "현재 기기 로그아웃 요청")
     public record LogoutRequest(
         @NotBlank(message = "refreshToken은 필수 값 입니다.")
+        @Schema(description = "로그아웃할 기기의 refresh 토큰", example = "eyJhbGciOiJSUzI1NiJ9...", requiredMode = Schema.RequiredMode.REQUIRED)
         String refreshToken
     ) {
     }

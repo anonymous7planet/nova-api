@@ -4,6 +4,8 @@ import com.nova.anonymousplanet.auth.dto.v1.TokenDto;
 import com.nova.anonymousplanet.auth.service.TokenService;
 import com.nova.anonymousplanet.core.model.request.NovaRequest;
 import com.nova.anonymousplanet.core.model.response.NovaResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -29,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 2026-12-22      Jinhong Min      토큰 저장 방식 설명을 실제 동작에 맞게 수정
  * ==============================================
  */
+@Tag(name = "토큰", description = "access 토큰 재발급")
 @RestController
 @RequestMapping("/v1/token")
 @RequiredArgsConstructor
@@ -41,6 +44,8 @@ public class TokenController {
      * 토큰 재발급
      * 요청 본문의 refresh 토큰으로 새 access·refresh 토큰을 발급한다.
      */
+    @Operation(summary = "토큰 재발급",
+            description = "요청 본문의 refresh 토큰으로 새 access·refresh 토큰을 발급한다. 인증 없이 호출한다.")
     @PostMapping("/refresh")
     public ResponseEntity<NovaResponse<TokenDto.ReIssueResponse>> refresh(
         @RequestBody @Valid NovaRequest<TokenDto.ReIssueRequest> request) {
