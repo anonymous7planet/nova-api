@@ -18,15 +18,15 @@ import org.springframework.web.bind.annotation.RestController;
  * fileName : TokenController
  * author : Jinhong Min
  * date : 2025-11-11
- * description :
- * userUuid = in-memory저장
- * accessToken = in-memory 저장
- * refreshToken = cookie저장(HttpOnly)
- * deviceId = 로컬 스토리지 저장
+ * description : 토큰 재발급 API
+ * - 앱은 로그인 응답의 accessToken·refreshToken을 저장한다.
+ * - accessToken이 만료되면 refreshToken을 요청 본문에 담아 /v1/token/refresh 로 보낸다. 쿠키는 쓰지 않는다.
+ * - 회원 uuid와 deviceId는 refreshToken 안에 들어 있어서 따로 보내지 않는다. deviceId는 앱이 만들어 로그인 때 X-Device-Id 헤더로 보낸다.
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2025-11-11      Jinhong Min      최초 생성
+ * 2026-12-22      Jinhong Min      토큰 저장 방식 설명을 실제 동작에 맞게 수정
  * ==============================================
  */
 @RestController

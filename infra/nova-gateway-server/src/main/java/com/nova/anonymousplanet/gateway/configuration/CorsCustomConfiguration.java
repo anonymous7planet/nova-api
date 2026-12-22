@@ -12,7 +12,7 @@ import java.util.List;
 /**
  * projectName : nova-api
  * packageName : com.nova.anonymousplanet.gateway.configuration
- * fileName : CorsConfiguration
+ * fileName : CorsCustomConfiguration
  * author : Jinhong Min
  * date : 2025-11-09
  * description :
@@ -26,6 +26,7 @@ import java.util.List;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2025-11-09      Jinhong Min      최초 생성
+ * 2026-12-22      Jinhong Min      허용 메서드에 PATCH 추가
  * ==============================================
  */
 @Configuration
@@ -43,8 +44,8 @@ public class CorsCustomConfiguration {
 
         config.setAllowedOriginPatterns(List.of("*"));
 
-        // ✅ 허용 메서드 (필요 시 OPTIONS 추가)
-        config.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        // ✅ 허용 메서드 (OPTIONS는 브라우저의 사전 확인 요청)
+        config.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
 
         // ✅ 허용 헤더
         config.setAllowedHeaders(List.of("*"));
