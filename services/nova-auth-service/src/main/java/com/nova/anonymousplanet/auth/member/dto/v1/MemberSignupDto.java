@@ -8,7 +8,9 @@ import com.nova.anonymousplanet.sample.constant.EducationLevelCode;
 import com.nova.anonymousplanet.sample.constant.JobCategoryCode;
 import com.nova.anonymousplanet.sample.constant.MbtiCode;
 import com.nova.anonymousplanet.sample.constant.ReligionCode;
-import com.nova.anonymousplanet.core.util.RegexUtils;
+import com.nova.anonymousplanet.core.validation.AgreedYes;
+import com.nova.anonymousplanet.core.validation.Password;
+import com.nova.anonymousplanet.core.validation.PhoneNumber;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.constraints.*;
 
@@ -31,6 +33,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * 2026-01-24      Jinhong Min      최초 생성
  * 2026-12-22      Jinhong Min      문자열 길이 제한(@Size) 추가 (긴 값이 DB 오류 500 대신 400이 되도록)
  * 2026-12-22      Jinhong Min      검증 문구를 메시지 키({violation.*})로 변경 (4개 언어)
+ * 2026-12-22      Jinhong Min      재사용 검증 어노테이션(@Password, @PhoneNumber, @AgreedYes)으로 변경
  * ==============================================
  */
 public record MemberSignupDto() {
@@ -50,8 +53,7 @@ public record MemberSignupDto() {
             String email,
 
             @NotBlank(message = "{violation.password.required}")
-            @Pattern(regexp = RegexUtils.PASSWORD_REGEX,
-                    message = "{violation.password.format}")
+            @Password
             @Schema(description = "비밀번호. 8~25자, 영문 대소문자·숫자·특수문자를 각각 포함", example = "Password1!", requiredMode = Schema.RequiredMode.REQUIRED)
             String password,
 
@@ -65,7 +67,7 @@ public record MemberSignupDto() {
             String name,
 
             @NotBlank(message = "{violation.phoneNumber.required}")
-            @Pattern(regexp = RegexUtils.PHONE_REGEX, message = "{violation.phoneNumber.format}")
+            @PhoneNumber
             @Schema(description = "휴대폰 번호 (숫자만)", example = "01012345678", requiredMode = Schema.RequiredMode.REQUIRED)
             String phoneNumber,
 
@@ -180,10 +182,12 @@ public record MemberSignupDto() {
 
             /* --- 약관 동의 관련 (필수: 이용약관·개인정보 수집은 Y여야 한다. 선택: 위치기반·마케팅) --- */
             @NotNull(message = "{violation.isTermsAgreed.required}")
+            @AgreedYes(message = "{violation.isTermsAgreed.must-agree}")
             @Schema(description = "서비스 이용약관 동의. Y여야 가입된다", example = "Y", requiredMode = Schema.RequiredMode.REQUIRED)
             YesNoCode isTermsAgreed,
 
             @NotNull(message = "{violation.isPrivacyAgreed.required}")
+            @AgreedYes(message = "{violation.isPrivacyAgreed.must-agree}")
             @Schema(description = "개인정보 수집·이용 동의. Y여야 가입된다", example = "Y", requiredMode = Schema.RequiredMode.REQUIRED)
             YesNoCode isPrivacyAgreed,
 
@@ -214,25 +218,7 @@ public record MemberSignupDto() {
             return password.equals(passwordConfirm);
         }
 
-        /**
-         * 서비스 이용약관에 동의(Y)했는지 검사한다. N이면 400이다.
-         * 값이 비어 있으면 @NotNull 이 알려 주므로 여기서는 통과시킨다 (오류 문구가 겹치지 않도록).
-         */
-        @JsonIgnore // 요청·응답 JSON과 API 문서에 나오지 않도록
-        @AssertTrue(message = "{violation.isTermsAgreed.must-agree}")
-        public boolean isTermsAgreedYes() {
-            return isTermsAgreed == null || isTermsAgreed == YesNoCode.YES;
-        }
 
-        /**
-         * 개인정보 수집·이용에 동의(Y)했는지 검사한다. N이면 400이다.
-         * 값이 비어 있으면 @NotNull 이 알려 주므로 여기서는 통과시킨다 (오류 문구가 겹치지 않도록).
-         */
-        @JsonIgnore // 요청·응답 JSON과 API 문서에 나오지 않도록
-        @AssertTrue(message = "{violation.isPrivacyAgreed.must-agree}")
-        public boolean isPrivacyAgreedYes() {
-            return isPrivacyAgreed == null || isPrivacyAgreed == YesNoCode.YES;
-        }
         /**
          * 공통 계정 만들기(UserAuthService.register)에 넘길 값
          */

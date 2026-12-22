@@ -87,6 +87,17 @@ class MemberSignupValidationTest {
     }
 
     @Test
+    @DisplayName("비밀번호 규칙(@Password)·휴대폰 번호 형식(@PhoneNumber)이 틀리면 400 이다")
+    void passwordAndPhoneFormat() throws Exception {
+        signupWith(Map.of("password", "password1", "phoneNumber", "010-1234-5678"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("비밀번호는 8~25자 내외이며, 영문 대소문자, 숫자, 특수문자를 각각 포함해야 합니다.")))
+                .andExpect(content().string(containsString("올바른 휴대폰 번호 형식이 아닙니다.")));
+
+        verify(memberSignupService, never()).signup(any());
+    }
+
+    @Test
     @DisplayName("검증 문구는 요청 언어(Accept-Language)로 나온다")
     void localizedMessage() throws Exception {
         signupWith(Map.of("isTermsAgreed", "N"), "en")
