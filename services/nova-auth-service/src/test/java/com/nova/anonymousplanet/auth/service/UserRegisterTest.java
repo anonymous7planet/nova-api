@@ -34,6 +34,7 @@ class UserRegisterTest {
     @Mock private UserRepository userRepository;
     @Mock private TokenService tokenService;
     @Mock private PasswordEncoder passwordEncoder;
+    @Mock private LoginAttemptService loginAttemptService;
     @Mock private EncryptionProvider encryptionProvider;
     @Mock private ObjectProvider<LoginProfileProvider> loginProfileProvider;
 
