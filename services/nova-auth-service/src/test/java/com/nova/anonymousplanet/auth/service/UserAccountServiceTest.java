@@ -1,0 +1,194 @@
+package com.nova.anonymousplanet.auth.service;
+
+import com.nova.anonymousplanet.auth.dto.v1.AccountDto;
+import com.nova.anonymousplanet.auth.dto.v1.TokenDto;
+import com.nova.anonymousplanet.auth.dto.v1.UserAuthDto;
+import com.nova.anonymousplanet.auth.entity.UserEntity;
+import com.nova.anonymousplanet.auth.entity.UserPrivacyEntity;
+import com.nova.anonymousplanet.auth.exception.token.NotFoundTokenException;
+import com.nova.anonymousplanet.auth.exception.user.CurrentPasswordMismatchException;
+import com.nova.anonymousplanet.auth.exception.user.SameAsOldPasswordException;
+import com.nova.anonymousplanet.auth.exception.user.UserAccountLockedException;
+import com.nova.anonymousplanet.auth.repository.UserRepository;
+import com.nova.anonymousplanet.core.constant.LoginProviderCode;
+import com.nova.anonymousplanet.core.constant.UserRoleCode;
+import com.nova.anonymousplanet.core.constant.UserStatusCode;
+import com.nova.anonymousplanet.core.constant.YesNoCode;
+import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.auth.service
+ * fileName : UserAccountServiceTest
+ * author : Jinhong Min
+ * date : 2026-12-22
+ * description : UserAuthService 내 계정 기능 단위 테스트 (비밀번호 변경, 약관 동의, 사는 곳, 계정 정보)
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-12-22      Jinhong Min      최초 생성
+ * ==============================================
+ */
+@ExtendWith(MockitoExtension.class)
+class UserAccountServiceTest {
+
+    private static final String HASH = "email-hash";
+
+    @Mock private UserRepository userRepository;
+    @Mock private TokenService tokenService;
+    @Mock private LoginAttemptService loginAttemptService;
+    @Mock private PasswordEncoder passwordEncoder;
+    @Mock private EncryptionProvider encryptionProvider;
+    @Mock private ObjectProvider<LoginProfileProvider> loginProfileProvider;
+
+    @InjectMocks
+    private UserAuthService service;
+
+    private UserEntity user;
+
+    @BeforeEach
+    void setUp() {
+        user = UserEntity.createUser("uuid-7", HASH, "phone-hash", null, "encoded-old", LoginProviderCode.LOCAL, UserRoleCode.USER,
+                YesNoCode.YES, YesNoCode.YES, YesNoCode.NO, YesNoCode.NO);
+        user.registerPrivacy(new com.nova.anonymousplanet.auth.dto.v1.command.UserAuthCommand.UserPrivacyCommand(
+                "enc-email", "enc-phone", null, "enc-name", "enc-city", "enc-district"));
+        lenient().when(userRepository.findById(7L)).thenReturn(Optional.of(user));
+        lenient().when(encryptionProvider.decrypt(any())).thenAnswer(invocation -> "dec:" + invocation.getArgument(0));
+    }
+
+    private static AccountDto.PasswordChangeRequest request(String current, String next) {
+        return new AccountDto.PasswordChangeRequest(current, next, next);
+    }
+
+    @Test
+    @DisplayName("비밀번호 변경: 새 비밀번호 저장 → 모든 기기 로그아웃 → 이 기기에 새 토큰 (이 순서)")
+    void changePassword() {
+        when(passwordEncoder.matches("Password1!", "encoded-old")).thenReturn(true);
+        when(passwordEncoder.matches("NewPassword1!", "encoded-old")).thenReturn(false);
+        when(passwordEncoder.encode("NewPassword1!")).thenReturn("encoded-new");
+        TokenDto.IssueResponse token = new TokenDto.IssueResponse("access", "Bearer", 900L, "refresh", 1_209_600L);
+        when(tokenService.Issue(new TokenDto.IssueRequest(user.getId(), "uuid-7", "phone", UserRoleCode.USER, UserStatusCode.NORMAL))).thenReturn(token);
+
+        UserAuthDto.LoginResponse response = service.changePassword(7L, request("Password1!", "NewPassword1!"), "phone");
+
+        assertThat(user.getPassword()).isEqualTo("encoded-new");
+        assertThat(response.tokenInfo()).isSameAs(token);
+        assertThat(response.email()).isEqualTo("dec:enc-email");
+        InOrder order = inOrder(loginAttemptService, tokenService);
+        order.verify(loginAttemptService).checkNotLocked(HASH);
+        order.verify(loginAttemptService).recordSuccess(HASH);
+        order.verify(tokenService).logoutAll("uuid-7");
+        order.verify(tokenService).Issue(any());
+    }
+
+    @Test
+    @DisplayName("지금 비밀번호가 틀리면 400(AUTH-400-06)이고 실패 횟수를 세며, 비밀번호·세션은 그대로다")
+    void wrongCurrentPassword() {
+        when(passwordEncoder.matches("Wrong1234!", "encoded-old")).thenReturn(false);
+
+        assertThatThrownBy(() -> service.changePassword(7L, request("Wrong1234!", "NewPassword1!"), "phone"))
+                .isInstanceOf(CurrentPasswordMismatchException.class);
+
+        assertThat(user.getPassword()).isEqualTo("encoded-old");
+        verify(loginAttemptService).recordFailure(HASH);
+        verify(tokenService, never()).logoutAll(any());
+        verify(tokenService, never()).Issue(any());
+    }
+
+    @Test
+    @DisplayName("잠긴 계정은 지금 비밀번호를 비교하지 않고 423")
+    void locked() {
+        doThrow(new UserAccountLockedException()).when(loginAttemptService).checkNotLocked(HASH);
+
+        assertThatThrownBy(() -> service.changePassword(7L, request("Password1!", "NewPassword1!"), "phone"))
+                .isInstanceOf(UserAccountLockedException.class);
+
+        verify(passwordEncoder, never()).matches(any(), any());
+    }
+
+    @Test
+    @DisplayName("새 비밀번호가 지금과 같으면 400(AUTH-400-07)")
+    void sameAsOld() {
+        when(passwordEncoder.matches("Password1!", "encoded-old")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.changePassword(7L, request("Password1!", "Password1!"), "phone"))
+                .isInstanceOf(SameAsOldPasswordException.class);
+
+        assertThat(user.getPassword()).isEqualTo("encoded-old");
+        verify(tokenService, never()).logoutAll(any());
+    }
+
+    @Test
+    @DisplayName("비밀번호가 없는 계정(소셜 가입)은 지금 비밀번호가 틀린 것으로 본다")
+    void socialAccount() {
+        UserEntity social = UserEntity.createSocialUser("uuid-8", "social-hash", "phone", null, LoginProviderCode.values()[1], UserRoleCode.USER, YesNoCode.NO);
+        when(userRepository.findById(8L)).thenReturn(Optional.of(social));
+
+        assertThatThrownBy(() -> service.changePassword(8L, request("Password1!", "NewPassword1!"), "phone"))
+                .isInstanceOf(CurrentPasswordMismatchException.class);
+        verify(loginAttemptService).recordFailure("social-hash");
+    }
+
+    @Test
+    @DisplayName("로그인 정보(회원 ID)가 없으면 401")
+    void requiresLogin() {
+        assertThatThrownBy(() -> service.changePassword(null, request("a", "b"), "phone")).isInstanceOf(NotFoundTokenException.class);
+        assertThatThrownBy(() -> service.getAccount(null)).isInstanceOf(NotFoundTokenException.class);
+    }
+
+    @Test
+    @DisplayName("선택 약관 동의만 바뀌고 필수 약관은 그대로다")
+    void updateAgreements() {
+        AccountDto.AgreementsResponse result = service.updateAgreements(7L, new AccountDto.AgreementsUpdateRequest(YesNoCode.YES, YesNoCode.YES));
+
+        assertThat(result).isEqualTo(new AccountDto.AgreementsResponse(YesNoCode.YES, YesNoCode.YES, YesNoCode.YES, YesNoCode.YES));
+        assertThat(user.getIsLocationAgreed()).isEqualTo(YesNoCode.YES);
+        assertThat(user.getIsMarketingAgreed()).isEqualTo(YesNoCode.YES);
+    }
+
+    @Test
+    @DisplayName("사는 곳은 암호화해서 저장한다")
+    void changeAddress() {
+        when(encryptionProvider.encrypt("부산")).thenReturn("enc-busan");
+        when(encryptionProvider.encrypt("해운대구")).thenReturn("enc-haeundae");
+
+        service.changeAddress(7L, "부산", "해운대구");
+
+        UserPrivacyEntity privacy = user.getPrivacy();
+        assertThat(privacy.getCity()).isEqualTo("enc-busan");
+        assertThat(privacy.getDistrict()).isEqualTo("enc-haeundae");
+    }
+
+    @Test
+    @DisplayName("계정 정보는 복호화해서 준다")
+    void getAccount() {
+        AccountDto.AccountResponse account = service.getAccount(7L);
+
+        assertThat(account.email()).isEqualTo("dec:enc-email");
+        assertThat(account.phoneNumber()).isEqualTo("dec:enc-phone");
+        assertThat(account.city()).isEqualTo("dec:enc-city");
+        assertThat(account.agreements().isTermsAgreed()).isEqualTo(YesNoCode.YES);
+    }
+}

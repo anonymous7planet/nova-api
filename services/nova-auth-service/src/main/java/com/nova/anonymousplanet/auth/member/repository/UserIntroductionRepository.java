@@ -1,5 +1,9 @@
 package com.nova.anonymousplanet.auth.member.repository;
 
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import java.util.List;
 import com.nova.anonymousplanet.auth.member.entity.UserIntroductionEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -17,4 +21,12 @@ import org.springframework.data.jpa.repository.JpaRepository;
  * ==============================================
  */
 public interface UserIntroductionRepository extends JpaRepository<UserIntroductionEntity, Long> {
+
+    /** 내 자기소개 (저장한 순서) */
+    List<UserIntroductionEntity> findByUserIdOrderByIdAsc(Long userId);
+
+    /** 내 자기소개 모두 삭제 (전체 교체용) */
+    @Modifying(flushAutomatically = true)
+    @Query("delete from UserIntroductionEntity i where i.user.id = :userId")
+    int deleteAllByUserId(@Param("userId") Long userId);
 }

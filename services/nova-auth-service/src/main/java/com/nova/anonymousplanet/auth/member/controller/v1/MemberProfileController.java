@@ -1,0 +1,57 @@
+package com.nova.anonymousplanet.auth.member.controller.v1;
+
+import com.nova.anonymousplanet.auth.member.dto.v1.MemberProfileDto;
+import com.nova.anonymousplanet.auth.member.service.MemberProfileService;
+import com.nova.anonymousplanet.core.model.request.NovaRequest;
+import com.nova.anonymousplanet.core.model.response.NovaResponse;
+import com.nova.anonymousplanet.security.annotation.CurrentUserId;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.auth.member.controller.v1
+ * fileName : MemberProfileController
+ * author : Jinhong Min
+ * date : 2026-12-22
+ * description : 내 정보 보기·프로필 수정 API (예시 도메인). 모두 로그인이 필요하다
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-12-22      Jinhong Min      최초 생성
+ * ==============================================
+ */
+@Tag(name = "내 정보 (예시)", description = "내 정보 보기와 프로필 수정. 모두 로그인이 필요하다")
+@RestController
+@RequestMapping("/v1/members")
+@RequiredArgsConstructor
+public class MemberProfileController {
+
+    private final MemberProfileService memberProfileService;
+
+    @Operation(summary = "내 정보 보기", description = "계정 정보(이메일·이름·휴대폰·사는 곳·약관 동의)와 프로필, 관심사, 자기소개를 준다. 수정 화면을 채울 때 쓴다.")
+    @GetMapping("/me")
+    public ResponseEntity<NovaResponse<MemberProfileDto.MyInfoResponse>> getMyInfo(
+            @Parameter(hidden = true) @CurrentUserId Long userId) {
+        return ResponseEntity.ok(NovaResponse.success(memberProfileService.getMyInfo(userId)));
+    }
+
+    @Operation(summary = "프로필 수정",
+            description = "프로필 전체를 바꾼다 (보내지 않은 선택 항목은 비워진다). 가입과 같은 검증 규칙을 쓴다. "
+                    + "이름·휴대폰·생년월일·성별·이메일은 바꿀 수 없다. 다른 회원과 같은 닉네임이면 409. 바뀐 내 정보를 돌려준다.")
+    @PutMapping("/me/profile")
+    public ResponseEntity<NovaResponse<MemberProfileDto.MyInfoResponse>> updateProfile(
+            @Parameter(hidden = true) @CurrentUserId Long userId,
+            @RequestBody @Valid NovaRequest<MemberProfileDto.ProfileUpdateRequest> request) {
+        return ResponseEntity.ok(NovaResponse.success(memberProfileService.updateProfile(userId, request.body()), "프로필 수정 성공"));
+    }
+}

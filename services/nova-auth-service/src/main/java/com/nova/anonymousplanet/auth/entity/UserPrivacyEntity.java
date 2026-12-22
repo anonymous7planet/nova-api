@@ -73,4 +73,12 @@ public class UserPrivacyEntity extends BaseEntity {
 
         return privacy;
     }
+
+    /**
+     * 사는 곳을 바꾼다 (암호화한 값)
+     */
+    public void changeAddress(String encryptedCity, String encryptedDistrict) {
+        this.city = encryptedCity;
+        this.district = encryptedDistrict;
+    }
 }

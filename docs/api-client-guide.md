@@ -91,6 +91,19 @@
 
 토큰 발급만 실패하면 가입은 된 상태이므로, 로그인 API로 다시 로그인하면 됩니다.
 
+### 내 정보·회원정보 변경 (로그인 필요)
+
+| 메서드 | 주소 | 내용 |
+|---|---|---|
+| GET | `/api/auth/v1/members/me` | 내 정보: `account`(이메일·이름·휴대폰·사는 곳·약관 동의) + 프로필 + 관심사 + 자기소개. 수정 화면을 채울 때 씁니다 |
+| PUT | `/api/auth/v1/members/me/profile` | 프로필 **전체 교체**. 가입과 같은 규칙이고, 보내지 않은 선택 항목은 비워집니다. 바뀐 내 정보를 돌려줍니다 |
+| PUT | `/api/auth/v1/members/me/password` | `{currentPassword, newPassword, newPasswordConfirm}` + `X-Device-Id` 헤더 |
+| PUT | `/api/auth/v1/members/me/agreements` | `{isLocationAgreed, isMarketingAgreed}` (선택 약관만) |
+
+- 이름·휴대폰·생년월일·성별·이메일은 바꿀 수 없습니다(보내도 무시). 다른 회원과 같은 닉네임이면 409 `AUTH-409-03`.
+- 비밀번호를 바꾸면 **다른 기기는 모두 로그아웃**되고, 응답 `data.tokenInfo`의 새 토큰으로 이 기기의 로그인을 이어 갑니다(저장된 토큰을 바꿔 두세요).
+- 비밀번호 오류: 지금 비밀번호가 틀리면 `AUTH-400-06`(로그인 실패 횟수에 들어가 5번이면 `AUTH-423-01`), 새 비밀번호가 지금과 같으면 `AUTH-400-07`.
+
 ### 프로필 사진 (로그인 필요)
 
 | 메서드 | 주소 | 내용 |
