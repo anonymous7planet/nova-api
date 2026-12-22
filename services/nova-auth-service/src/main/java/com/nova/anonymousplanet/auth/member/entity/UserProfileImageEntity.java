@@ -46,4 +46,17 @@ public class UserProfileImageEntity extends BaseEntity implements Serializable {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)
     private UserEntity user;
+
+    /**
+     * @param imageKey  파일 저장소의 키 (회원uuid/파일이름.jpg). 칸 이름은 imageUrl 이지만 주소가 아니라 키를 저장한다
+     * @param sortOrder 노출 순서 (1부터). 1번이 대표 사진
+     */
+    public static UserProfileImageEntity create(UserEntity user, String imageKey, int sortOrder) {
+        return UserProfileImageEntity.builder()
+                .user(user)
+                .imageUrl(imageKey)
+                .sortOrder(sortOrder)
+                .isMain(sortOrder == 1 ? YesNoCode.YES : YesNoCode.NO)
+                .build();
+    }
 }

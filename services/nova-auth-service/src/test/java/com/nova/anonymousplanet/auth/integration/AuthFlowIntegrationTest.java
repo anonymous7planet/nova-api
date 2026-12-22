@@ -5,6 +5,7 @@ import com.nova.anonymousplanet.messaging.producer.NovaEventPublisher;
 import com.nova.anonymousplanet.sample.event.UserEvent;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
+import com.nova.anonymousplanet.auth.member.image.TestImages;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
@@ -30,7 +31,16 @@ import org.testcontainers.mysql.MySQLContainer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -40,6 +50,7 @@ import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -120,6 +131,18 @@ class AuthFlowIntegrationTest {
         properties.add("nova.auth.jwt.access-token.private-key", () -> privateKey);
         properties.add("nova.secret.encryption.key", () -> "test-encryption-key-0123456789ab"); // 정확히 32바이트
         properties.add("nova.secret.encryption.salt", () -> "test-salt-0123456789");
+        properties.add("nova.storage.profile-image.dir", () -> IMAGE_DIR.toString());
+    }
+
+    /** 프로필 사진 저장 폴더 (테스트마다 새 임시 폴더) */
+    static final Path IMAGE_DIR = tempDir();
+
+    private static Path tempDir() {
+        try {
+            return Files.createTempDirectory("nova-profile-images");
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     @Autowired
@@ -183,6 +206,77 @@ class AuthFlowIntegrationTest {
 
         Result refreshed = refresh(result.token().path("refreshToken").asString());
         assertThat(refreshed.status()).as("가입 응답의 토큰은 로그인 토큰과 같다").isEqualTo(200);
+    }
+
+    /** 프로필 사진 교체 요청 (multipart). 게이트웨이가 넣어 주는 로그인 회원 헤더를 직접 넣는다 */
+    private HttpResponse<String> putImages(Long userId, String userUuid, int count) throws Exception {
+        String boundary = "nova-" + UUID.randomUUID();
+        ByteArrayOutputStream body = new ByteArrayOutputStream();
+        for (int i = 0; i < count; i++) {
+            body.writeBytes(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"files\"; filename=\"p" + i
+                    + ".png\"\r\nContent-Type: image/png\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+            body.writeBytes(TestImages.png(2000, 1000));
+            body.writeBytes("\r\n".getBytes(StandardCharsets.UTF_8));
+        }
+        body.writeBytes(("--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/v1/members/me/profile-images"))
+                .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                .header("X-Gateway-Secret", GATEWAY_SECRET)
+                .header("X-User-Id", userId.toString())
+                .header("X-User-Uuid", userUuid)
+                .PUT(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray()))
+                .build();
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            return client.send(request, HttpResponse.BodyHandlers.ofString());
+        }
+    }
+
+    private HttpResponse<byte[]> getImage(String url, Long userId) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + url.substring("/api/auth".length())))
+                .header("X-Gateway-Secret", GATEWAY_SECRET)
+                .header("X-User-Id", userId.toString())
+                .GET()
+                .build();
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            return client.send(request, HttpResponse.BodyHandlers.ofByteArray());
+        }
+    }
+
+    @Test
+    @DisplayName("프로필 사진 3장을 올리면 줄여서 저장하고 보기 주소로 받을 수 있으며, 다시 올리면 예전 사진은 사라진다")
+    void profileImages() throws Exception {
+        signupAndActivate("photo@example.com", "01011110041", "ci-photo");
+        Long userId = jdbc.queryForObject("select max(user_id) from tb_user", Long.class);
+        String uuid = jdbc.queryForObject("select user_uuid from tb_user where user_id = ?", String.class, userId);
+
+        HttpResponse<String> first = putImages(userId, uuid, 3);
+        assertThat(first.statusCode()).as("사진 올리기 응답: %s", first.body()).isEqualTo(200);
+        JsonNode images = JSON.readTree(first.body()).path("data");
+        assertThat(images.size()).isEqualTo(3);
+        assertThat(jdbc.queryForObject("select count(*) from tb_profile_image where user_id = ?", Integer.class, userId)).isEqualTo(3);
+        assertThat(jdbc.queryForObject("select isMain from tb_profile_image where user_id = ? and sortOrder = 1", String.class, userId)).isEqualTo("Y");
+
+        String oldUrl = images.get(0).path("url").asString();
+        HttpResponse<byte[]> image = getImage(oldUrl, userId);
+        assertThat(image.statusCode()).isEqualTo(200);
+        assertThat(image.headers().firstValue("Content-Type")).hasValue("image/jpeg");
+        BufferedImage decoded = ImageIO.read(new ByteArrayInputStream(image.body()));
+        assertThat(decoded.getWidth()).as("긴 변 1280px로 줄인다").isEqualTo(1280);
+        assertThat(decoded.getHeight()).isEqualTo(640);
+
+        String oldKey = jdbc.queryForObject("select imageUrl from tb_profile_image where user_id = ? and sortOrder = 1", String.class, userId);
+        assertThat(IMAGE_DIR.resolve(oldKey)).exists();
+
+        HttpResponse<String> second = putImages(userId, uuid, 4);
+        assertThat(second.statusCode()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("select count(*) from tb_profile_image where user_id = ?", Integer.class, userId)).isEqualTo(4);
+        assertThat(getImage(oldUrl, userId).statusCode()).as("교체된 사진은 볼 수 없다").isEqualTo(404);
+        assertThat(IMAGE_DIR.resolve(oldKey)).as("트랜잭션이 끝나면 예전 파일을 지운다").doesNotExist();
+
+        HttpResponse<String> tooFew = putImages(userId, uuid, 2);
+        assertThat(tooFew.statusCode()).isEqualTo(400);
+        assertThat(tooFew.body()).contains("AUTH-400-08");
+        assertThat(jdbc.queryForObject("select count(*) from tb_profile_image where user_id = ?", Integer.class, userId)).isEqualTo(4);
     }
 
     @Test

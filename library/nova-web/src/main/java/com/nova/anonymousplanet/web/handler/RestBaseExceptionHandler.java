@@ -25,6 +25,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -196,6 +198,23 @@ public class RestBaseExceptionHandler implements MessageSourceAware {
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<NovaResponse<Void>> handleMaxUploadSize(MaxUploadSizeExceededException ex) {
         return respond(CommonErrorCode.PAYLOAD_TOO_LARGE, List.of(), ex);
+    }
+
+    /**
+     * multipart 요청의 필수 파일 항목(@RequestPart) 누락
+     */
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ResponseEntity<NovaResponse<Void>> handleMissingPart(MissingServletRequestPartException ex) {
+        return respond(CommonErrorCode.MISSING_PARAMETER, List.of(new Violation(ex.getRequestPartName(), messages.text("violation.required", "필수 값입니다."))), ex,
+                ex.getRequestPartName());
+    }
+
+    /**
+     * multipart 요청을 읽을 수 없음 (multipart 가 아니거나 깨진 요청). 크기 초과는 위에서 따로 처리한다
+     */
+    @ExceptionHandler(MultipartException.class)
+    public ResponseEntity<NovaResponse<Void>> handleMultipart(MultipartException ex) {
+        return respond(CommonErrorCode.INVALID_INPUT_VALUE, List.of(), ex);
     }
 
     // =========================================================

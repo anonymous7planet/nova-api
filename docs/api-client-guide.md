@@ -79,7 +79,7 @@
 
 1. 가입 요청을 보냅니다. 헤더 `X-Device-Id`가 필요합니다.
 2. 가입하면 바로 정상 회원이 되고(승인 절차 없음), 응답 `data`는 **로그인 응답과 같습니다**(이메일, 이름, 성별, `tokenInfo`). 저장해 두고 로그인한 것처럼 씁니다.
-3. 그 토큰으로 프로필 사진을 올립니다(3~5장, 별도 API).
+3. 그 토큰으로 프로필 사진을 올립니다(3~5장, 아래 "프로필 사진").
 
 | 항목 | 규칙 |
 |---|---|
@@ -90,6 +90,24 @@
 | `elementarySchool`, `middleSchool`, `highSchool` | 선택 |
 
 토큰 발급만 실패하면 가입은 된 상태이므로, 로그인 API로 다시 로그인하면 됩니다.
+
+### 프로필 사진 (로그인 필요)
+
+| 메서드 | 주소 | 내용 |
+|---|---|---|
+| PUT | `/api/auth/v1/members/me/profile-images` | `multipart/form-data`의 `files`로 3~5장을 보내 **전체 교체**. 보낸 순서가 노출 순서, 첫 장이 대표 |
+| GET | `/api/auth/v1/members/me/profile-images` | 내 사진 목록 `[{imageId, sortOrder, isMain, url}]` |
+| GET | 목록의 `url` | 사진 파일(JPEG) |
+
+- JPEG·PNG만, 장당 10MB까지 받습니다. 서버가 긴 변 1280px JPEG로 줄이고, 휴대폰 회전 정보대로 세우며, 위치 정보 같은 메타데이터는 지웁니다.
+- 오류: 개수가 맞지 않으면 `AUTH-400-08`, 사진이 아니거나 깨졌으면 `AUTH-400-09`, 너무 크면 `COMMON-413-00`. 하나라도 잘못되면 아무것도 바뀌지 않습니다.
+- 사진 보기에도 로그인 토큰이 필요합니다. `<img src>`에는 헤더를 넣을 수 없으므로 `fetch`로 받아 `URL.createObjectURL(blob)`으로 표시합니다. 같은 주소는 하루 동안 브라우저가 다시 받지 않습니다(사진을 바꾸면 주소가 바뀝니다).
+
+```javascript
+const form = new FormData();
+photos.forEach(file => form.append('files', file));        // 순서대로, 첫 장이 대표
+await api.put('/api/auth/v1/members/me/profile-images', form); // Content-Type 은 직접 정하지 않는다 (boundary 자동)
+```
 
 ---
 
