@@ -15,7 +15,7 @@ import java.io.Serializable;
  * fileName : UserIntroductionEntity
  * author : Jinhong Min
  * date : 2025-11-25
- * description :
+ * description : 회원 자기소개 (예시 도메인). 가입할 때 1~3개를 받는다
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
@@ -41,4 +41,12 @@ public class UserIntroductionEntity extends BaseEntity implements Serializable {
 
     @Column(nullable = false, length = 1000)
     private String content; // 질문 작성 내용
+
+    public static UserIntroductionEntity create(UserEntity user, String title, String content) {
+        UserIntroductionEntity introduction = new UserIntroductionEntity();
+        introduction.user = user;
+        introduction.title = title;
+        introduction.content = content;
+        return introduction;
+    }
 }

@@ -10,7 +10,7 @@
 | 헤더 | 언제 | 값 | 없으면 |
 |---|---|---|---|
 | `X-Nova-Secret` | **모든 요청** | 앱 구분 값 (환경별 값은 백엔드 담당자에게 받습니다). 앱에 들어가는 값이라 비밀이 아니며 보안 장치도 아닙니다 | 403 `COMMON-403-00` |
-| `X-Device-Id` | **로그인** (모든 요청 권장) | 기기 고유 ID. 앱 설치·브라우저마다 한 번 만들어 저장해 두고 계속 씁니다 (최대 128자). 로그인 세션을 기기별로 구분합니다 (계정당 최대 5대) | 로그인 400 `COMMON-400-*` |
+| `X-Device-Id` | **로그인·회원가입** (모든 요청 권장) | 기기 고유 ID. 앱 설치·브라우저마다 한 번 만들어 저장해 두고 계속 씁니다 (최대 128자). 로그인 세션을 기기별로 구분합니다 (계정당 최대 5대) | 로그인 400 `COMMON-400-*` |
 | `Authorization` | 로그인 후 | `Bearer <액세스 토큰>` | 로그인이 필요한 API는 401 |
 | `Accept-Language` | 권장 | 사용자가 고른 언어 (아래 2장) | 한국어로 응답 |
 | `Content-Type` | 본문이 있을 때 | `application/json` | 415 `COMMON-415-00` |
@@ -74,6 +74,22 @@
 로그인 예: 헤더 `X-Device-Id: 6F1C2B9A-...` + 본문 `{"body": {"email": ..., "password": ...}}`
 
 > 토큰 재발급(`POST /api/auth/v1/token/refresh`)은 리프레시 토큰을 **요청 본문**으로 보냅니다.
+
+### 회원가입 (`POST /api/auth/v1/signup`)
+
+1. 가입 요청을 보냅니다. 헤더 `X-Device-Id`가 필요합니다.
+2. 가입하면 바로 정상 회원이 되고(승인 절차 없음), 응답 `data`는 **로그인 응답과 같습니다**(이메일, 이름, 성별, `tokenInfo`). 저장해 두고 로그인한 것처럼 씁니다.
+3. 그 토큰으로 프로필 사진을 올립니다(3~5장, 별도 API).
+
+| 항목 | 규칙 |
+|---|---|
+| `nickname` | 2~10자, 한글·영문·숫자. 다른 회원과 같으면 409 `AUTH-409-03` |
+| `bodyType`, `incomeRange`, `maritalStatus`, `hasChildren`, `marriagePlan`, `siblingOrder` | 필수. 코드 값은 `GET /api/system/v1/codes/enums/{이름}`으로 받습니다 (`hobby`, `bodyType` 등) |
+| `hobbies` | 관심사 코드 1~5개. 같은 값은 한 번만 저장합니다 |
+| `introductions` | 자기소개 1~3개 `[{"title": "...(100자)", "content": "...(1000자)"}]` |
+| `elementarySchool`, `middleSchool`, `highSchool` | 선택 |
+
+토큰 발급만 실패하면 가입은 된 상태이므로, 로그인 API로 다시 로그인하면 됩니다.
 
 ---
 

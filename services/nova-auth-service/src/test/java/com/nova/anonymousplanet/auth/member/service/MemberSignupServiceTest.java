@@ -3,19 +3,30 @@ package com.nova.anonymousplanet.auth.member.service;
 import com.nova.anonymousplanet.auth.dto.v1.command.UserAuthCommand;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.user.DuplicateEmailException;
+import com.nova.anonymousplanet.auth.exception.user.DuplicateNicknameException;
 import com.nova.anonymousplanet.auth.member.dto.v1.MemberSignupDto;
+import com.nova.anonymousplanet.auth.member.entity.UserHobbyEntity;
+import com.nova.anonymousplanet.auth.member.entity.UserIntroductionEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
+import com.nova.anonymousplanet.auth.member.repository.UserHobbyRepository;
+import com.nova.anonymousplanet.auth.member.repository.UserIntroductionRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.auth.service.UserAuthService;
 import com.nova.anonymousplanet.core.constant.GenderCode;
 import com.nova.anonymousplanet.core.constant.YesNoCode;
 import com.nova.anonymousplanet.messaging.schema.email.EmailSendEvent;
 import com.nova.anonymousplanet.sample.constant.BloodTypeCode;
+import com.nova.anonymousplanet.sample.constant.BodyTypeCode;
 import com.nova.anonymousplanet.sample.constant.EducationLevelCode;
+import com.nova.anonymousplanet.sample.constant.HobbyCode;
+import com.nova.anonymousplanet.sample.constant.IncomeRangeCode;
 import com.nova.anonymousplanet.sample.constant.JobCategoryCode;
+import com.nova.anonymousplanet.sample.constant.MaritalStatusCode;
+import com.nova.anonymousplanet.sample.constant.MarriagePlanCode;
 import com.nova.anonymousplanet.sample.constant.MbtiCode;
 import com.nova.anonymousplanet.sample.constant.ReligionCode;
 import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
+import com.nova.anonymousplanet.sample.constant.SiblingOrderCode;
 import com.nova.anonymousplanet.sample.event.UserEvent;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -28,6 +39,7 @@ import org.springframework.context.ApplicationEventPublisher;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -43,6 +55,8 @@ class MemberSignupServiceTest {
 
     @Mock private UserAuthService userAuthService;
     @Mock private UserProfileRepository userProfileRepository;
+    @Mock private UserIntroductionRepository userIntroductionRepository;
+    @Mock private UserHobbyRepository userHobbyRepository;
     @Mock private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
@@ -52,10 +66,16 @@ class MemberSignupServiceTest {
         YesNoCode yes = YesNoCode.values()[0];
         return new MemberSignupDto.SignupRequest(
                 "user@example.com", "Password1!", "Password1!", "홍길동", "01012345678", "test-ci", "서울", "강남구",
-                LocalDate.of(1990, 1, 1), GenderCode.values()[0], MbtiCode.values()[0], BloodTypeCode.values()[0],
+                "별빛여행자", LocalDate.of(1990, 1, 1), GenderCode.values()[0], MbtiCode.values()[0], BloodTypeCode.values()[0],
                 new BigDecimal("175.5"), EducationLevelCode.values()[0], "초", "중", "고", null, null,
                 JobCategoryCode.values()[0], "개발자", ReligionCode.values()[0],
-                yes, 0, null, yes, 0.0, null, yes, yes, yes, yes, null);
+                yes, 0, null, yes, 0.0, null,
+                BodyTypeCode.NORMAL, IncomeRangeCode.PRIVATE, MaritalStatusCode.SINGLE, YesNoCode.NO,
+                MarriagePlanCode.WITHIN_2Y, SiblingOrderCode.FIRST,
+                List.of(HobbyCode.TRAVEL, HobbyCode.MOVIE, HobbyCode.TRAVEL),
+                List.of(new MemberSignupDto.IntroductionRequest("  주말에는  ", "  산책해요  "),
+                        new MemberSignupDto.IntroductionRequest("취미", "영화 보기")),
+                yes, yes, yes, yes, null);
     }
 
     @Test
@@ -72,7 +92,14 @@ class MemberSignupServiceTest {
         assertThat(profile.getValue().getUser()).isSameAs(user);
         assertThat(profile.getValue().getHeight()).isEqualByComparingTo("175.5");
         assertThat(profile.getValue().getMbti()).isEqualTo(MbtiCode.values()[0]);
-        assertThat(profile.getValue().getServiceMode()).as("가입 직후는 미승인").isEqualTo(ServiceModeCode.NONE);
+        assertThat(profile.getValue().getServiceMode()).as("승인 절차가 없으므로 가입 직후 친구 모드").isEqualTo(ServiceModeCode.FRIEND);
+        assertThat(profile.getValue().getNickname()).isEqualTo("별빛여행자");
+        assertThat(profile.getValue().getBodyType()).isEqualTo(BodyTypeCode.NORMAL);
+        assertThat(profile.getValue().getIncomeRange()).isEqualTo(IncomeRangeCode.PRIVATE);
+        assertThat(profile.getValue().getMaritalStatus()).isEqualTo(MaritalStatusCode.SINGLE);
+        assertThat(profile.getValue().getHasChildren()).isEqualTo(YesNoCode.NO);
+        assertThat(profile.getValue().getMarriagePlan()).isEqualTo(MarriagePlanCode.WITHIN_2Y);
+        assertThat(profile.getValue().getSiblingOrder()).isEqualTo(SiblingOrderCode.FIRST);
 
         ArgumentCaptor<Object> event = ArgumentCaptor.forClass(Object.class);
         verify(eventPublisher).publishEvent(event.capture());
@@ -81,6 +108,38 @@ class MemberSignupServiceTest {
             assertThat(registered.email()).isEqualTo("user@example.com");
             assertThat(registered.registeredAt()).isNotNull();
         });
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    @DisplayName("자기소개는 앞뒤 공백을 지워 저장하고, 관심사는 같은 값을 한 번만 저장한다")
+    void savesIntroductionsAndHobbies() {
+        UserEntity user = mock(UserEntity.class);
+        when(userAuthService.register(any())).thenReturn(user);
+
+        memberSignupService.signup(request());
+
+        ArgumentCaptor<List<UserIntroductionEntity>> intros = ArgumentCaptor.forClass(List.class);
+        verify(userIntroductionRepository).saveAll(intros.capture());
+        assertThat(intros.getValue()).extracting(UserIntroductionEntity::getTitle).containsExactly("주말에는", "취미");
+        assertThat(intros.getValue()).extracting(UserIntroductionEntity::getContent).containsExactly("산책해요", "영화 보기");
+        assertThat(intros.getValue()).allSatisfy(i -> assertThat(i.getUser()).isSameAs(user));
+
+        ArgumentCaptor<List<UserHobbyEntity>> hobbies = ArgumentCaptor.forClass(List.class);
+        verify(userHobbyRepository).saveAll(hobbies.capture());
+        assertThat(hobbies.getValue()).extracting(UserHobbyEntity::getHobby).containsExactly(HobbyCode.TRAVEL, HobbyCode.MOVIE);
+    }
+
+    @Test
+    @DisplayName("닉네임이 이미 있으면 409이고, 계정도 만들지 않는다")
+    void duplicateNickname() {
+        when(userProfileRepository.existsByNickname("별빛여행자")).thenReturn(true);
+
+        assertThatThrownBy(() -> memberSignupService.signup(request())).isInstanceOf(DuplicateNicknameException.class);
+
+        verify(userAuthService, never()).register(any());
+        verify(userProfileRepository, never()).save(any());
+        verify(eventPublisher, never()).publishEvent(any(Object.class));
     }
 
     @Test

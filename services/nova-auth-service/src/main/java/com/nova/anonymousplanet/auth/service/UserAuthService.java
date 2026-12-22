@@ -164,6 +164,28 @@ public class UserAuthService {
                     .logContext("status", user.getStatus());
         }
 
+        return issueLogin(user, request.email(), deviceId);
+    }
+
+    /**
+     * 가입 직후 로그인. 가입 API가 가입 트랜잭션을 끝낸 뒤 부른다 (가입 응답에 토큰을 담아 다시 로그인하지 않아도 되게).
+     * 비밀번호는 방금 가입 요청에서 받았으므로 다시 비교하지 않는다.
+     */
+    @Transactional
+    public UserAuthDto.LoginResponse loginAfterSignup(String email, String deviceId) {
+        UserEntity user = userRepository.findByEmailHash(encryptionProvider.hashForSearch(email))
+            .orElseThrow(LoginFailedException::new);
+
+        if (!user.getStatus().isLoginAllowed()) {
+            throw new LoginFailedException()
+                    .logContext("reason", "회원 상태가 로그인을 허용하지 않은 상태")
+                    .logContext("status", user.getStatus());
+        }
+        return issueLogin(user, email, deviceId);
+    }
+
+    /** 토큰 발급 + 마지막 로그인 일시 갱신 + 응답 만들기 (로그인·가입 직후 로그인 공통) */
+    private UserAuthDto.LoginResponse issueLogin(UserEntity user, String email, String deviceId) {
         TokenDto.IssueResponse token = tokenService.Issue(new TokenDto.IssueRequest(user.getId(), user.getUuid(), deviceId, user.getRole(), user.getStatus()));
 
         // 토큰 발급까지 성공한 로그인만 기록한다. (변경 감지로 트랜잭션 종료 시 UPDATE)
@@ -175,6 +197,6 @@ public class UserAuthService {
         LoginProfileProvider profileProvider = loginProfileProvider.getIfAvailable();
         GenderCode gender = profileProvider != null ? profileProvider.findGender(user.getId()) : null;
 
-        return new UserAuthDto.LoginResponse(request.email(), name, gender, token);
+        return new UserAuthDto.LoginResponse(email, name, gender, token);
     }
 }

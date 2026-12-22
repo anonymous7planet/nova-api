@@ -1,16 +1,22 @@
 package com.nova.anonymousplanet.auth.member.controller.v1;
 
+import com.nova.anonymousplanet.auth.dto.v1.UserAuthDto;
 import com.nova.anonymousplanet.auth.member.dto.v1.MemberSignupDto;
 import com.nova.anonymousplanet.auth.member.service.MemberSignupService;
+import com.nova.anonymousplanet.auth.service.UserAuthService;
 import com.nova.anonymousplanet.core.model.request.NovaRequest;
 import com.nova.anonymousplanet.core.model.response.NovaResponse;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -34,15 +40,24 @@ import org.springframework.web.bind.annotation.RestController;
 public class MemberSignupController {
 
     private final MemberSignupService memberSignupService;
+    private final UserAuthService userAuthService;
 
     /**
      * 회원가입
+     * - 가입하면 바로 로그인 상태가 되도록 로그인과 같은 토큰을 돌려준다. 이 토큰으로 프로필 사진을 올린다.
+     * - 가입(DB 저장)이 끝난 뒤 토큰을 발급한다. 토큰 발급이 실패해도 가입은 유지되고, 로그인 API로 다시 로그인하면 된다.
      */
     @Operation(summary = "회원가입",
-            description = "계정과 예시 프로필을 만든다. 이용약관·개인정보 수집 동의는 Y여야 한다. 같은 이메일이나 본인인증 값(CI)이 있으면 409. 인증 없이 호출한다.")
+            description = "계정과 예시 프로필(자기소개·관심사 포함)을 만들고, 로그인과 같은 토큰을 돌려준다. 가입하면 바로 이용할 수 있다. "
+                    + "이용약관·개인정보 수집 동의는 Y여야 한다. 같은 이메일·본인인증 값(CI)·닉네임이 있으면 409. "
+                    + "기기 ID는 X-Device-Id 헤더로 보낸다. 인증 없이 호출한다.")
     @PostMapping("/signup")
-    public ResponseEntity<NovaResponse<Void>> signup(@RequestBody @Valid NovaRequest<MemberSignupDto.SignupRequest> request) {
+    public ResponseEntity<NovaResponse<UserAuthDto.LoginResponse>> signup(
+            @Parameter(description = "기기 ID. 앱이 만들어 보관하는 값 (최대 128자)", example = "device-1234")
+            @RequestHeader("X-Device-Id") @NotBlank @Size(max = 128) String deviceId,
+            @RequestBody @Valid NovaRequest<MemberSignupDto.SignupRequest> request) {
         memberSignupService.signup(request.body());
-        return ResponseEntity.ok(NovaResponse.success("회원 가입 성공"));
+        UserAuthDto.LoginResponse response = userAuthService.loginAfterSignup(request.body().email(), deviceId.trim());
+        return ResponseEntity.ok(NovaResponse.success(response, "회원 가입 성공"));
     }
 }

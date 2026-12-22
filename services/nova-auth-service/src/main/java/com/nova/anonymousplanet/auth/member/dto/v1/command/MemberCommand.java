@@ -3,10 +3,15 @@ package com.nova.anonymousplanet.auth.member.dto.v1.command;
 import com.nova.anonymousplanet.core.constant.GenderCode;
 import com.nova.anonymousplanet.core.constant.YesNoCode;
 import com.nova.anonymousplanet.sample.constant.BloodTypeCode;
+import com.nova.anonymousplanet.sample.constant.BodyTypeCode;
 import com.nova.anonymousplanet.sample.constant.EducationLevelCode;
+import com.nova.anonymousplanet.sample.constant.IncomeRangeCode;
 import com.nova.anonymousplanet.sample.constant.JobCategoryCode;
+import com.nova.anonymousplanet.sample.constant.MaritalStatusCode;
+import com.nova.anonymousplanet.sample.constant.MarriagePlanCode;
 import com.nova.anonymousplanet.sample.constant.MbtiCode;
 import com.nova.anonymousplanet.sample.constant.ReligionCode;
+import com.nova.anonymousplanet.sample.constant.SiblingOrderCode;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -27,6 +32,7 @@ import java.time.LocalDate;
 public record MemberCommand() {
 
     public record UserProfileCommand(
+            String nickname,
             GenderCode gender,
             LocalDate birthDate,
             BigDecimal height,
@@ -52,9 +58,18 @@ public record MemberCommand() {
             String smokeType,
             YesNoCode isDrinker,
             Double drinkingAmount,
-            String drinkingType
+            String drinkingType,
+
+            // 맞선 항목
+            BodyTypeCode bodyType,
+            IncomeRangeCode incomeRange,
+            MaritalStatusCode maritalStatus,
+            YesNoCode hasChildren,
+            MarriagePlanCode marriagePlan,
+            SiblingOrderCode siblingOrder
     ) {}
 
     public record UserProfileImageCommand() {}
-    public record UserIntroductionCommand() {}
+    /** 자기소개 한 개 (제목·내용) */
+    public record UserIntroductionCommand(String title, String content) {}
 }

@@ -1,7 +1,9 @@
 package com.nova.anonymousplanet.auth.member.controller.v1;
 
 import com.nova.anonymousplanet.auth.handler.RestExceptionHandler;
+import com.nova.anonymousplanet.auth.dto.v1.UserAuthDto;
 import com.nova.anonymousplanet.auth.member.service.MemberSignupService;
+import com.nova.anonymousplanet.auth.service.UserAuthService;
 import com.nova.anonymousplanet.sample.constant.BloodTypeCode;
 import com.nova.anonymousplanet.sample.constant.EducationLevelCode;
 import com.nova.anonymousplanet.core.constant.GenderCode;
@@ -26,26 +28,31 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** 회원가입 요청 검증: 비밀번호 확인, 필수 약관 동의 */
+/** 회원가입 요청 검증: 비밀번호 확인, 필수 약관 동의, 맞선 항목, 가입 응답 토큰 */
 class MemberSignupValidationTest {
 
     private static final String MISMATCH = "비밀번호와 비밀번호 확인이 일치하지 않습니다.";
 
     private final MemberSignupService memberSignupService = mock(MemberSignupService.class);
+    private final UserAuthService userAuthService = mock(UserAuthService.class);
     private final MockMvc mockMvc = MockMvcBuilders
-            .standaloneSetup(new MemberSignupController(memberSignupService))
+            .standaloneSetup(new MemberSignupController(memberSignupService, userAuthService))
             .setControllerAdvice(new RestExceptionHandler())
             .setMessageConverters(new JacksonJsonHttpMessageConverter((JsonMapper) JsonUtils.getMapper()))
             .setValidator(validator())
@@ -65,7 +72,7 @@ class MemberSignupValidationTest {
             "name, 50, 51", "ci, 100, 101", "city, 50, 51", "district, 50, 51",
             "elementarySchool, 100, 101", "middleSchool, 100, 101", "highSchool, 100, 101",
             "university, 100, 101", "major, 100, 101", "jobDetail, 100, 101",
-            "smokeType, 50, 51", "drinkingType, 50, 51", "loginProvider, 10, 11"
+            "smokeType, 50, 51", "drinkingType, 50, 51", "loginProvider, 10, 11", "nickname, 10, 11"
     })
     @DisplayName("문자열은 정한 길이까지만 받는다 (넘으면 DB 오류 500 대신 400)")
     void maxLength(String field, int max, int over) throws Exception {
@@ -108,7 +115,7 @@ class MemberSignupValidationTest {
                 .andExpect(content().string(containsString("氏名は50文字以内で入力してください。")));
     }
 
-    private ResultActions signupWith(Map<String, String> overrides, String language) throws Exception {
+    private ResultActions signupWith(Map<String, ?> overrides, String language) throws Exception {
         requestLanguage = language;
         try {
             return signupWith(overrides);
@@ -124,11 +131,11 @@ class MemberSignupValidationTest {
     }
 
     /** 약관 값처럼 일부 항목만 바꿔서 보낸다. 값이 null이면 그 항목을 빼고 보낸다 */
-    private ResultActions signupWith(Map<String, String> overrides) throws Exception {
+    private ResultActions signupWith(Map<String, ?> overrides) throws Exception {
         return signup("Password1!", overrides);
     }
 
-    private ResultActions signup(String passwordConfirm, Map<String, String> overrides) throws Exception {
+    private ResultActions signup(String passwordConfirm, Map<String, ?> overrides) throws Exception {
         Map<String, Object> body = new HashMap<>();
         body.put("email", "user@example.com");
         body.put("password", "Password1!");
@@ -138,7 +145,16 @@ class MemberSignupValidationTest {
         body.put("ci", "test-ci");
         body.put("city", "서울");
         body.put("district", "강남구");
+        body.put("nickname", "별빛여행자");
         body.put("birthDate", "1990-01-01");
+        body.put("bodyType", "NORMAL");
+        body.put("incomeRange", "PRIVATE");
+        body.put("maritalStatus", "SINGLE");
+        body.put("hasChildren", "N");
+        body.put("marriagePlan", "WITHIN_2Y");
+        body.put("siblingOrder", "FIRST");
+        body.put("hobbies", List.of("TRAVEL", "MOVIE"));
+        body.put("introductions", List.of(Map.of("title", "주말에는", "content", "산책해요")));
         body.put("gender", GenderCode.values()[0].getCode());
         body.put("mbti", MbtiCode.values()[0].getCode());
         body.put("bloodType", BloodTypeCode.values()[0].getCode());
@@ -162,6 +178,7 @@ class MemberSignupValidationTest {
         });
         return mockMvc.perform(post("/v1/signup")
                 .header("Accept-Language", requestLanguage == null ? "ko" : requestLanguage)
+                .header("X-Device-Id", "device-1")
                 .contentType(MediaType.APPLICATION_JSON)
                 .characterEncoding("UTF-8")
                 .content(JsonUtils.toJson(Map.of("body", body))));
@@ -238,6 +255,99 @@ class MemberSignupValidationTest {
                 .andExpect(content().string(containsString("이용약관 동의는 필수입니다.")))
                 .andExpect(content().string(not(containsString("이용약관에 동의해야 가입할 수 있습니다."))));
 
+        verify(memberSignupService, never()).signup(any());
+    }
+
+    @Test
+    @DisplayName("초·중·고 학교는 선택 항목이다")
+    void schoolsOptional() throws Exception {
+        Map<String, String> overrides = new HashMap<>();
+        overrides.put("elementarySchool", null);
+        overrides.put("middleSchool", null);
+        overrides.put("highSchool", null);
+
+        signupWith(overrides).andExpect(status().isOk());
+    }
+
+    @ParameterizedTest(name = "{0} 이 없으면 400")
+    @CsvSource({"nickname", "bodyType", "incomeRange", "maritalStatus", "hasChildren", "marriagePlan", "siblingOrder", "hobbies", "introductions"})
+    @DisplayName("맞선 항목은 필수다")
+    void matchItemsRequired(String field) throws Exception {
+        Map<String, String> overrides = new HashMap<>();
+        overrides.put(field, null);
+
+        signupWith(overrides)
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString(field)));
+        verify(memberSignupService, never()).signup(any());
+    }
+
+    @Test
+    @DisplayName("닉네임은 2자 이상, 한글·영문·숫자만 받는다")
+    void nicknameFormat() throws Exception {
+        signupWith(Map.of("nickname", "가"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("닉네임은 2~10자로 입력해주세요.")));
+        signupWith(Map.of("nickname", "별빛 여행!"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("닉네임은 한글·영문·숫자만 쓸 수 있습니다.")));
+        signupWith(Map.of("nickname", "Star7별")).andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("관심사는 1~5개만 받는다")
+    void hobbiesCount() throws Exception {
+        signupWith(Map.of("hobbies", List.of()))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("관심사는 1~5개를 골라주세요.")));
+        signupWith(Map.of("hobbies", List.of("TRAVEL", "MOVIE", "MUSIC", "CAFE", "GAME", "PET")))
+                .andExpect(status().isBadRequest());
+        signupWith(Map.of("hobbies", List.of("TRAVEL", "MOVIE", "MUSIC", "CAFE", "GAME"))).andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("자기소개는 1~3개, 제목 100자·내용 1000자까지 받는다")
+    void introductions() throws Exception {
+        Map<String, String> one = Map.of("title", "제목", "content", "내용");
+        signupWith(Map.of("introductions", List.of()))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("자기소개는 1~3개를 작성해주세요.")));
+        signupWith(Map.of("introductions", List.of(one, one, one, one))).andExpect(status().isBadRequest());
+        signupWith(Map.of("introductions", List.of(one, one, one))).andExpect(status().isOk());
+
+        signupWith(Map.of("introductions", List.of(Map.of("title", "가".repeat(100), "content", "가".repeat(1000)))))
+                .andExpect(status().isOk());
+        signupWith(Map.of("introductions", List.of(Map.of("title", "가".repeat(101), "content", "내용"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("자기소개 제목은 100자 이하로 입력해주세요.")));
+        signupWith(Map.of("introductions", List.of(Map.of("title", "제목", "content", " "))))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("자기소개 내용은 필수입니다.")));
+    }
+
+    @Test
+    @DisplayName("가입하면 바로 로그인한 것처럼 토큰을 돌려준다 (가입 저장 뒤, 같은 이메일·기기 ID로)")
+    void returnsLoginToken() throws Exception {
+        when(userAuthService.loginAfterSignup(anyString(), anyString()))
+                .thenReturn(new UserAuthDto.LoginResponse("user@example.com", "홍길동", null, null));
+
+        signupWith(Map.of())
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("\"email\":\"user@example.com\"")))
+                .andExpect(content().string(containsString("홍길동")));
+
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(memberSignupService, userAuthService);
+        order.verify(memberSignupService).signup(any());
+        order.verify(userAuthService).loginAfterSignup(eq("user@example.com"), eq("device-1"));
+    }
+
+    @Test
+    @DisplayName("기기 ID 헤더가 없으면 400 이고 가입하지 않는다")
+    void deviceIdRequired() throws Exception {
+        mockMvc.perform(post("/v1/signup")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(JsonUtils.toJson(Map.of("body", Map.of()))))
+                .andExpect(status().isBadRequest());
         verify(memberSignupService, never()).signup(any());
     }
 }

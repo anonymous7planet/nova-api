@@ -3,11 +3,16 @@ package com.nova.anonymousplanet.auth.member.entity;
 import com.nova.anonymousplanet.auth.member.dto.v1.command.MemberCommand;
 import com.nova.anonymousplanet.core.constant.*;
 import com.nova.anonymousplanet.sample.constant.BloodTypeCode;
+import com.nova.anonymousplanet.sample.constant.BodyTypeCode;
 import com.nova.anonymousplanet.sample.constant.EducationLevelCode;
+import com.nova.anonymousplanet.sample.constant.IncomeRangeCode;
 import com.nova.anonymousplanet.sample.constant.JobCategoryCode;
+import com.nova.anonymousplanet.sample.constant.MaritalStatusCode;
+import com.nova.anonymousplanet.sample.constant.MarriagePlanCode;
 import com.nova.anonymousplanet.sample.constant.MbtiCode;
 import com.nova.anonymousplanet.sample.constant.ReligionCode;
 import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
+import com.nova.anonymousplanet.sample.constant.SiblingOrderCode;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.persistence.common.BaseEntity;
 import jakarta.persistence.*;
@@ -50,6 +55,9 @@ public class UserProfileEntity extends BaseEntity implements Serializable {
     // 가장 긴 코드는 MATCH_PENDING(13자)
     @Column(name = "service_mode_code", nullable = false, length = 20, comment = "서비스 이용 단계 (친구모드, 맞선모드 등)")
     private ServiceModeCode serviceMode;
+
+    @Column(name = "nickname", length = 20, unique = true, comment = "닉네임 (중복 불가)")
+    private String nickname;
 
     @Column(length = 1, comment = "성별")
     private GenderCode gender;
@@ -116,6 +124,25 @@ public class UserProfileEntity extends BaseEntity implements Serializable {
     @Column(comment = "선호 주종")
     private String drinkingType; // 소주, 맥주, 와인 등
 
+    // --- 맞선 항목 (V3) ---
+    @Column(name = "body_type", length = 20, comment = "체형")
+    private BodyTypeCode bodyType;
+
+    @Column(name = "income_range", length = 20, comment = "연소득 구간")
+    private IncomeRangeCode incomeRange;
+
+    @Column(name = "marital_status", length = 20, comment = "결혼 경험 (미혼, 돌싱)")
+    private MaritalStatusCode maritalStatus;
+
+    @Column(name = "has_children", length = 1, comment = "자녀 유무 (Y/N)")
+    private YesNoCode hasChildren;
+
+    @Column(name = "marriage_plan", length = 20, comment = "희망 결혼 시기")
+    private MarriagePlanCode marriagePlan;
+
+    @Column(name = "sibling_order", length = 20, comment = "형제 관계")
+    private SiblingOrderCode siblingOrder;
+
 
     /**
      * 정적 팩토리 메서드 (Command 객체를 받아 생성)
@@ -123,7 +150,8 @@ public class UserProfileEntity extends BaseEntity implements Serializable {
     public static UserProfileEntity create(UserEntity user, MemberCommand.UserProfileCommand command) {
         UserProfileEntity profile = new UserProfileEntity();
         profile.user = user;
-        profile.serviceMode = ServiceModeCode.NONE; // 가입 직후: 미승인
+        profile.serviceMode = ServiceModeCode.FRIEND; // 가입 승인 절차가 없으므로 가입 직후 친구 모드로 시작한다
+        profile.nickname = command.nickname();
         profile.gender = command.gender();
         profile.birthDate = command.birthDate();
         profile.height = command.height();
@@ -151,11 +179,19 @@ public class UserProfileEntity extends BaseEntity implements Serializable {
         profile.drinkingAmount = command.drinkingAmount() != null ? command.drinkingAmount() : 0.0;
         profile.drinkingType = command.drinkingType();
 
+        // 맞선 항목
+        profile.bodyType = command.bodyType();
+        profile.incomeRange = command.incomeRange();
+        profile.maritalStatus = command.maritalStatus();
+        profile.hasChildren = command.hasChildren();
+        profile.marriagePlan = command.marriagePlan();
+        profile.siblingOrder = command.siblingOrder();
+
         return profile;
     }
 
     /**
-     * 가입 승인 시 친구 모드로 시작. 계정 승인(UserEntity.approveRegistration)과 함께 부른다.
+     * 친구 모드로 바꾼다. 지금은 가입할 때 바로 친구 모드라서 부르는 곳이 없다 (승인 절차를 다시 쓰면 계정 승인(UserEntity.approveRegistration)과 함께 부른다).
      */
     public void startFriendMode() {
         this.serviceMode = ServiceModeCode.FRIEND;
