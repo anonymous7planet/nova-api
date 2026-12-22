@@ -247,6 +247,29 @@ public class UserEntity extends BaseEntity implements Serializable {
     }
 
     /**
+     * 탈퇴: 상태만 바꾸고 데이터는 남긴다 (로그인 불가)
+     */
+    public void withdraw(LocalDateTime now) {
+        this.status = UserStatusCode.WITHDRAWN;
+        this.isActive = YesNoCode.NO;
+        this.withdrawnAt = now;
+    }
+
+    /**
+     * 탈퇴 계정의 이메일·휴대폰·CI를 풀어 준다 (재가입 허용 기간이 지나 같은 정보로 다시 가입할 때).
+     * 중복 금지 칸이라 회원마다 다른 값(released:{uuid})으로 바꾸고, CI는 비운다. 신고 횟수 같은 나머지 기록은 남는다.
+     */
+    public void releaseIdentity() {
+        String released = "released:" + this.uuid;
+        this.emailHash = released;
+        this.phoneNumberHash = released;
+        this.ciHash = null;
+        if (this.privacy != null) {
+            this.privacy.releaseIdentity(released);
+        }
+    }
+
+    /**
      * 신고 카운트 증가
      */
     public void increaseReportCount() {

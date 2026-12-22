@@ -26,4 +26,8 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
     boolean existsByEmailHash(String emailHash);
 
     boolean existsByCiHash(String ciHash);
+
+    Optional<UserEntity> findByCiHash(String ciHash);
+
+    Optional<UserEntity> findByPhoneNumberHash(String phoneNumberHash);
 }

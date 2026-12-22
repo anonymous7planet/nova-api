@@ -59,6 +59,8 @@ class UserAccountServiceTest {
     @Mock private UserRepository userRepository;
     @Mock private TokenService tokenService;
     @Mock private LoginAttemptService loginAttemptService;
+    @Mock private RejoinPolicy rejoinPolicy;
+    @Mock private java.time.Clock clock;
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private EncryptionProvider encryptionProvider;
     @Mock private ObjectProvider<LoginProfileProvider> loginProfileProvider;
@@ -156,6 +158,46 @@ class UserAccountServiceTest {
     void requiresLogin() {
         assertThatThrownBy(() -> service.changePassword(null, request("a", "b"), "phone")).isInstanceOf(NotFoundTokenException.class);
         assertThatThrownBy(() -> service.getAccount(null)).isInstanceOf(NotFoundTokenException.class);
+    }
+
+    @Test
+    @DisplayName("탈퇴: 비밀번호를 확인하고 상태만 탈퇴로 바꾼 뒤(데이터 유지) 모든 기기를 로그아웃한다")
+    void withdraw() {
+        when(passwordEncoder.matches("Password1!", "encoded-old")).thenReturn(true);
+        java.time.Instant now = java.time.Instant.parse("2026-12-22T03:00:00Z");
+        when(clock.instant()).thenReturn(now);
+        when(clock.getZone()).thenReturn(java.time.ZoneOffset.UTC);
+
+        service.withdraw(7L, new AccountDto.WithdrawRequest("Password1!", "좋은 인연"));
+
+        assertThat(user.getStatus()).isEqualTo(UserStatusCode.WITHDRAWN);
+        assertThat(user.getIsActive()).isEqualTo(YesNoCode.NO);
+        assertThat(user.getWithdrawnAt()).isEqualTo(java.time.LocalDateTime.of(2026, 12, 22, 3, 0));
+        assertThat(user.getPrivacy().getEmail()).as("데이터는 지우지 않는다").isEqualTo("enc-email");
+        verify(tokenService).logoutAll("uuid-7");
+    }
+
+    @Test
+    @DisplayName("탈퇴: 비밀번호가 틀리면 400(AUTH-400-06)이고 실패 횟수를 세며 탈퇴하지 않는다")
+    void withdrawWrongPassword() {
+        when(passwordEncoder.matches("Wrong1234!", "encoded-old")).thenReturn(false);
+
+        assertThatThrownBy(() -> service.withdraw(7L, new AccountDto.WithdrawRequest("Wrong1234!", null)))
+                .isInstanceOf(CurrentPasswordMismatchException.class);
+
+        assertThat(user.getStatus()).isEqualTo(UserStatusCode.NORMAL);
+        verify(loginAttemptService).recordFailure(HASH);
+        verify(tokenService, never()).logoutAll(any());
+    }
+
+    @Test
+    @DisplayName("탈퇴: 잠긴 계정은 비밀번호를 비교하지 않고 423")
+    void withdrawLocked() {
+        doThrow(new UserAccountLockedException()).when(loginAttemptService).checkNotLocked(HASH);
+
+        assertThatThrownBy(() -> service.withdraw(7L, new AccountDto.WithdrawRequest("Password1!", null)))
+                .isInstanceOf(UserAccountLockedException.class);
+        verify(passwordEncoder, never()).matches(any(), any());
     }
 
     @Test

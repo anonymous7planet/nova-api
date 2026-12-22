@@ -96,4 +96,33 @@ class UserEntityTest {
         assertEquals(YesNoCode.YES, user.getIsActive());
         assertTrue(user.getStatus().isLoginAllowed());
     }
+    @Test
+    @DisplayName("탈퇴하면 상태·활성 여부·탈퇴 일시만 바뀌고 나머지는 남는다")
+    void withdraw() {
+        UserEntity user = UserEntity.createUser("uuid", "email-hash", "phone-hash", "ci-hash", "encoded",
+                LoginProviderCode.LOCAL, UserRoleCode.USER, YesNoCode.YES, YesNoCode.YES, YesNoCode.NO, YesNoCode.NO);
+        LocalDateTime at = LocalDateTime.of(2026, 12, 22, 9, 0);
+
+        user.withdraw(at);
+
+        assertEquals(UserStatusCode.WITHDRAWN, user.getStatus());
+        assertEquals(YesNoCode.NO, user.getIsActive());
+        assertEquals(at, user.getWithdrawnAt());
+        assertFalse(user.getStatus().isLoginAllowed());
+        assertEquals("email-hash", user.getEmailHash());
+    }
+
+    @Test
+    @DisplayName("정보 해제(재가입 허용 시)는 이메일·휴대폰 해시를 released:{uuid} 로 바꾸고 CI는 비운다 (칸 길이 100자 안)")
+    void releaseIdentity() {
+        UserEntity user = UserEntity.createUser("11111111-2222-3333-4444-555555555555", "email-hash", "phone-hash", "ci-hash", "encoded",
+                LoginProviderCode.LOCAL, UserRoleCode.USER, YesNoCode.YES, YesNoCode.YES, YesNoCode.NO, YesNoCode.NO);
+
+        user.releaseIdentity();
+
+        assertEquals("released:11111111-2222-3333-4444-555555555555", user.getEmailHash());
+        assertEquals(user.getEmailHash(), user.getPhoneNumberHash());
+        assertNull(user.getCiHash());
+        assertTrue(user.getEmailHash().length() <= 100);
+    }
 }

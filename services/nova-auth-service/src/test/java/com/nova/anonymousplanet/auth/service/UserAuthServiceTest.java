@@ -53,6 +53,8 @@ class UserAuthServiceTest {
     @Mock private UserRepository userRepository;
     @Mock private TokenService tokenService;
     @Mock private LoginAttemptService loginAttemptService;
+    @Mock private RejoinPolicy rejoinPolicy;
+    @Mock private java.time.Clock clock;
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private EncryptionProvider encryptionProvider;
     @Mock private ObjectProvider<LoginProfileProvider> loginProfileProvider;
@@ -200,6 +202,18 @@ class UserAuthServiceTest {
         verify(user, never()).updateLastLogin();
         verify(loginAttemptService).recordFailure(EMAIL_HASH);
         verify(loginAttemptService, never()).recordSuccess(any());
+    }
+
+    @Test
+    @DisplayName("탈퇴한 회원은 비밀번호가 맞으면 410(AUTH-410-01), 틀리면 다른 실패와 같은 LOGIN_FAILED")
+    void withdrawnMember() {
+        when(user.getStatus()).thenReturn(UserStatusCode.WITHDRAWN);
+        when(userRepository.findByEmailHash(EMAIL_HASH)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches(PASSWORD, "encoded")).thenReturn(true, false);
+
+        assertThrows(com.nova.anonymousplanet.auth.exception.user.UserWithdrawnException.class, () -> userAuthService.login(request(), DEVICE_ID));
+        assertThrows(LoginFailedException.class, () -> userAuthService.login(request(), DEVICE_ID));
+        verify(tokenService, never()).Issue(any());
     }
 
     @Test

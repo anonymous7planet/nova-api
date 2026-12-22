@@ -131,6 +131,36 @@ class AccountControllerTest {
         verify(service, never()).changePassword(any(), any(), any());
     }
 
+    private ResultActions withdraw(Map<String, ?> body) throws Exception {
+        return mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/v1/members/me/withdraw")
+                .header("Accept-Language", "ko")
+                .contentType(MediaType.APPLICATION_JSON)
+                .characterEncoding("UTF-8")
+                .content(JsonUtils.toJson(Map.of("body", body))));
+    }
+
+    @Test
+    @DisplayName("탈퇴: 비밀번호와 사유(선택)로 로그인한 회원을 탈퇴시킨다")
+    void withdraw() throws Exception {
+        withdraw(Map.of("password", "Password1!", "reason", "좋은 인연을 만났어요")).andExpect(status().isOk());
+        withdraw(Map.of("password", "Password1!")).andExpect(status().isOk());
+
+        ArgumentCaptor<AccountDto.WithdrawRequest> request = ArgumentCaptor.forClass(AccountDto.WithdrawRequest.class);
+        verify(service, org.mockito.Mockito.times(2)).withdraw(eq(7L), request.capture());
+        assertThat(request.getAllValues()).extracting(AccountDto.WithdrawRequest::reason).containsExactly("좋은 인연을 만났어요", null);
+    }
+
+    @Test
+    @DisplayName("탈퇴: 비밀번호가 없거나 사유가 200자를 넘으면 400이고 탈퇴하지 않는다")
+    void withdrawInvalid() throws Exception {
+        withdraw(Map.of("reason", "그냥")).andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("지금 비밀번호를 입력해 주세요.")));
+        withdraw(Map.of("password", "Password1!", "reason", "가".repeat(201))).andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("탈퇴 사유는 200자 이하로 입력해 주세요.")));
+
+        verify(service, never()).withdraw(any(), any());
+    }
+
     @Test
     @DisplayName("선택 약관 동의: 값이 있으면 바꾸고, 빠지면 400")
     void agreements() throws Exception {

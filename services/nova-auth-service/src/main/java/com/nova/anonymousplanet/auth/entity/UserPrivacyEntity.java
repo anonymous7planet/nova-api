@@ -75,6 +75,15 @@ public class UserPrivacyEntity extends BaseEntity {
     }
 
     /**
+     * 탈퇴 계정의 이메일·휴대폰·CI를 지운다 (UserEntity.releaseIdentity 가 부른다). 중복 금지 칸이라 회원마다 다른 값을 넣는다
+     */
+    void releaseIdentity(String released) {
+        this.email = released;
+        this.phoneNumber = released;
+        this.ci = null;
+    }
+
+    /**
      * 사는 곳을 바꾼다 (암호화한 값)
      */
     public void changeAddress(String encryptedCity, String encryptedDistrict) {

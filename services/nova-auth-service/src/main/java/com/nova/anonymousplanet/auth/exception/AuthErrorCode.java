@@ -91,7 +91,7 @@ public enum AuthErrorCode implements ErrorCode {
 
     // --- [403] 접근 제한 ---
     REJOIN_RESTRICTED(HttpStatus.FORBIDDEN, "AUTH-403-01",
-            "탈퇴 후 30일 이내에는 재가입이 불가능합니다.",
+            "탈퇴한 계정의 정보로는 정해진 기간 동안 다시 가입할 수 없습니다.",
             "탈퇴 후 재가입 제한 기간 내 가입 시도",
             DisplayTypeCode.ALERT),
     USER_INACTIVE(HttpStatus.FORBIDDEN, "AUTH-403-02",
