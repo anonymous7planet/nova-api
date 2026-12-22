@@ -2,11 +2,17 @@ package com.nova.anonymousplanet.sample.converter;
 
 import com.nova.anonymousplanet.persistence.converter.BaseEnumConverter;
 import com.nova.anonymousplanet.sample.constant.BloodTypeCode;
+import com.nova.anonymousplanet.sample.constant.BodyTypeCode;
 import com.nova.anonymousplanet.sample.constant.EducationLevelCode;
+import com.nova.anonymousplanet.sample.constant.HobbyCode;
+import com.nova.anonymousplanet.sample.constant.IncomeRangeCode;
 import com.nova.anonymousplanet.sample.constant.JobCategoryCode;
+import com.nova.anonymousplanet.sample.constant.MaritalStatusCode;
+import com.nova.anonymousplanet.sample.constant.MarriagePlanCode;
 import com.nova.anonymousplanet.sample.constant.MbtiCode;
 import com.nova.anonymousplanet.sample.constant.ReligionCode;
 import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
+import com.nova.anonymousplanet.sample.constant.SiblingOrderCode;
 import jakarta.persistence.Converter;
 
 /**
@@ -65,6 +71,48 @@ public class SampleConverters {
     public static class ServiceModeCodeConverter extends BaseEnumConverter<ServiceModeCode, String> {
         public ServiceModeCodeConverter() {
             super(ServiceModeCode.class);
+        }
+    }
+
+    @Converter(autoApply = true)
+    public static class BodyTypeCodeConverter extends BaseEnumConverter<BodyTypeCode, String> {
+        public BodyTypeCodeConverter() {
+            super(BodyTypeCode.class);
+        }
+    }
+
+    @Converter(autoApply = true)
+    public static class IncomeRangeCodeConverter extends BaseEnumConverter<IncomeRangeCode, String> {
+        public IncomeRangeCodeConverter() {
+            super(IncomeRangeCode.class);
+        }
+    }
+
+    @Converter(autoApply = true)
+    public static class MaritalStatusCodeConverter extends BaseEnumConverter<MaritalStatusCode, String> {
+        public MaritalStatusCodeConverter() {
+            super(MaritalStatusCode.class);
+        }
+    }
+
+    @Converter(autoApply = true)
+    public static class MarriagePlanCodeConverter extends BaseEnumConverter<MarriagePlanCode, String> {
+        public MarriagePlanCodeConverter() {
+            super(MarriagePlanCode.class);
+        }
+    }
+
+    @Converter(autoApply = true)
+    public static class SiblingOrderCodeConverter extends BaseEnumConverter<SiblingOrderCode, String> {
+        public SiblingOrderCodeConverter() {
+            super(SiblingOrderCode.class);
+        }
+    }
+
+    @Converter(autoApply = true)
+    public static class HobbyCodeConverter extends BaseEnumConverter<HobbyCode, String> {
+        public HobbyCodeConverter() {
+            super(HobbyCode.class);
         }
     }
 }

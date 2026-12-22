@@ -4,19 +4,27 @@ import com.nova.anonymousplanet.auth.dto.v1.command.UserAuthCommand;
 import com.nova.anonymousplanet.auth.member.dto.v1.command.MemberCommand;
 import com.nova.anonymousplanet.core.constant.*;
 import com.nova.anonymousplanet.sample.constant.BloodTypeCode;
+import com.nova.anonymousplanet.sample.constant.BodyTypeCode;
 import com.nova.anonymousplanet.sample.constant.EducationLevelCode;
+import com.nova.anonymousplanet.sample.constant.HobbyCode;
+import com.nova.anonymousplanet.sample.constant.IncomeRangeCode;
 import com.nova.anonymousplanet.sample.constant.JobCategoryCode;
+import com.nova.anonymousplanet.sample.constant.MaritalStatusCode;
+import com.nova.anonymousplanet.sample.constant.MarriagePlanCode;
 import com.nova.anonymousplanet.sample.constant.MbtiCode;
 import com.nova.anonymousplanet.sample.constant.ReligionCode;
+import com.nova.anonymousplanet.sample.constant.SiblingOrderCode;
 import com.nova.anonymousplanet.core.validation.AgreedYes;
 import com.nova.anonymousplanet.core.validation.Password;
 import com.nova.anonymousplanet.core.validation.PhoneNumber;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -88,6 +96,12 @@ public record MemberSignupDto() {
 
 
             // profile
+            @NotBlank(message = "{violation.nickname.required}")
+            @Size(min = 2, max = 10, message = "{violation.nickname.size}")
+            @Pattern(regexp = "^[가-힣a-zA-Z0-9]+$", message = "{violation.nickname.format}")
+            @Schema(description = "닉네임. 2~10자, 한글·영문·숫자만. 다른 회원과 같을 수 없다", example = "별빛여행자", requiredMode = Schema.RequiredMode.REQUIRED)
+            String nickname,
+
             @NotNull(message = "{violation.birthDate.required}")
             @Past(message = "{violation.birthDate.past}")
             @Schema(description = "생년월일", example = "1990-01-01", requiredMode = Schema.RequiredMode.REQUIRED)
@@ -116,18 +130,15 @@ public record MemberSignupDto() {
             @Schema(description = "최종 학력 코드", requiredMode = Schema.RequiredMode.REQUIRED)
             EducationLevelCode educationLevel,
 
-            @NotBlank(message = "{violation.elementarySchool.required}")
-            @Schema(description = "출신 초등학교", example = "서울초등학교", requiredMode = Schema.RequiredMode.REQUIRED)
+            @Schema(description = "출신 초등학교 (선택)", example = "서울초등학교")
             @Size(max = 100, message = "{violation.elementarySchool.size}")
             String elementarySchool,
 
-            @NotBlank(message = "{violation.middleSchool.required}")
-            @Schema(description = "출신 중학교", example = "서울중학교", requiredMode = Schema.RequiredMode.REQUIRED)
+            @Schema(description = "출신 중학교 (선택)", example = "서울중학교")
             @Size(max = 100, message = "{violation.middleSchool.size}")
             String middleSchool,
 
-            @NotBlank(message = "{violation.highSchool.required}")
-            @Schema(description = "출신 고등학교", example = "서울고등학교", requiredMode = Schema.RequiredMode.REQUIRED)
+            @Schema(description = "출신 고등학교 (선택)", example = "서울고등학교")
             @Size(max = 100, message = "{violation.highSchool.size}")
             String highSchool,
 
@@ -178,6 +189,41 @@ public record MemberSignupDto() {
             @Schema(description = "주종 (선택)", example = "소주")
             @Size(max = 50, message = "{violation.drinkingType.size}")
             String drinkingType,
+
+            // --- 맞선 항목 ---
+            @NotNull(message = "{violation.bodyType.required}")
+            @Schema(description = "체형 코드", example = "NORMAL", requiredMode = Schema.RequiredMode.REQUIRED)
+            BodyTypeCode bodyType,
+
+            @NotNull(message = "{violation.incomeRange.required}")
+            @Schema(description = "연소득 구간 코드 (밝히지 않으려면 PRIVATE)", example = "FROM_50M_TO_70M", requiredMode = Schema.RequiredMode.REQUIRED)
+            IncomeRangeCode incomeRange,
+
+            @NotNull(message = "{violation.maritalStatus.required}")
+            @Schema(description = "결혼 경험 코드 (SINGLE: 미혼, DIVORCED: 돌싱)", example = "SINGLE", requiredMode = Schema.RequiredMode.REQUIRED)
+            MaritalStatusCode maritalStatus,
+
+            @NotNull(message = "{violation.hasChildren.required}")
+            @Schema(description = "자녀 유무 (Y/N)", example = "N", requiredMode = Schema.RequiredMode.REQUIRED)
+            YesNoCode hasChildren,
+
+            @NotNull(message = "{violation.marriagePlan.required}")
+            @Schema(description = "희망 결혼 시기 코드", example = "WITHIN_2Y", requiredMode = Schema.RequiredMode.REQUIRED)
+            MarriagePlanCode marriagePlan,
+
+            @NotNull(message = "{violation.siblingOrder.required}")
+            @Schema(description = "형제 관계 코드", example = "FIRST", requiredMode = Schema.RequiredMode.REQUIRED)
+            SiblingOrderCode siblingOrder,
+
+            @NotNull(message = "{violation.hobbies.required}")
+            @Size(min = 1, max = 5, message = "{violation.hobbies.size}")
+            @Schema(description = "관심사 코드 1~5개. 같은 값은 한 번만 저장한다", example = "[\"TRAVEL\", \"MOVIE\"]", requiredMode = Schema.RequiredMode.REQUIRED)
+            List<@NotNull(message = "{violation.hobbies.required}") HobbyCode> hobbies,
+
+            @NotNull(message = "{violation.introductions.required}")
+            @Size(min = 1, max = 3, message = "{violation.introductions.size}")
+            @Schema(description = "자기소개 1~3개", requiredMode = Schema.RequiredMode.REQUIRED)
+            List<@NotNull(message = "{violation.introductions.required}") @Valid IntroductionRequest> introductions,
 
 
             /* --- 약관 동의 관련 (필수: 이용약관·개인정보 수집은 Y여야 한다. 선택: 위치기반·마케팅) --- */
@@ -234,6 +280,7 @@ public record MemberSignupDto() {
          */
         public MemberCommand.UserProfileCommand toProfileCommand() {
             return new MemberCommand.UserProfileCommand(
+                    this.nickname,
                     this.gender,
                     this.birthDate,
                     this.height,
@@ -253,16 +300,49 @@ public record MemberSignupDto() {
                     this.smokeType,
                     this.isDrinker,
                     this.drinkingAmount != null ? this.drinkingAmount : 0.0,
-                    this.drinkingType
+                    this.drinkingType,
+                    this.bodyType,
+                    this.incomeRange,
+                    this.maritalStatus,
+                    this.hasChildren,
+                    this.marriagePlan,
+                    this.siblingOrder
             );
         }
         public List<MemberCommand.UserProfileImageCommand> toProfileImagesCommand() {
             List<MemberCommand.UserProfileImageCommand> profileImages = new ArrayList<>();
             return profileImages;
         }
+        /** 자기소개. 앞뒤 공백을 지운다 */
         public List<MemberCommand.UserIntroductionCommand> toIntroductionsCommand() {
-            List<MemberCommand.UserIntroductionCommand> introductions = new ArrayList<>();
-            return introductions;
+            List<MemberCommand.UserIntroductionCommand> result = new ArrayList<>();
+            if (introductions != null) {
+                for (IntroductionRequest introduction : introductions) {
+                    result.add(new MemberCommand.UserIntroductionCommand(introduction.title().trim(), introduction.content().trim()));
+                }
+            }
+            return result;
+        }
+
+        /** 관심사. 같은 값을 여러 번 보내도 한 번만 남긴다 (보낸 순서 유지) */
+        public List<HobbyCode> toHobbies() {
+            return hobbies == null ? List.of() : List.copyOf(new LinkedHashSet<>(hobbies));
         }
     }
+
+    /**
+     * 자기소개 한 개
+     */
+    @Schema(description = "자기소개 (예시 도메인)")
+    public record IntroductionRequest(
+            @NotBlank(message = "{violation.introductionTitle.required}")
+            @Size(max = 100, message = "{violation.introductionTitle.size}")
+            @Schema(description = "제목 (최대 100자)", example = "주말에는 이렇게 지내요", requiredMode = Schema.RequiredMode.REQUIRED)
+            String title,
+
+            @NotBlank(message = "{violation.introductionContent.required}")
+            @Size(max = 1000, message = "{violation.introductionContent.size}")
+            @Schema(description = "내용 (최대 1000자)", example = "산책하고 카페에서 책을 읽어요.", requiredMode = Schema.RequiredMode.REQUIRED)
+            String content
+    ) {}
 }

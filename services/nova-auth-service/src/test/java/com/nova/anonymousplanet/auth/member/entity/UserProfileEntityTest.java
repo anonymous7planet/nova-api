@@ -1,6 +1,15 @@
 package com.nova.anonymousplanet.auth.member.entity;
 
+import com.nova.anonymousplanet.core.constant.BaseEnum;
+import com.nova.anonymousplanet.sample.constant.BodyTypeCode;
+import com.nova.anonymousplanet.sample.constant.IncomeRangeCode;
+import com.nova.anonymousplanet.sample.constant.MaritalStatusCode;
+import com.nova.anonymousplanet.sample.constant.MarriagePlanCode;
 import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
+import com.nova.anonymousplanet.sample.constant.SiblingOrderCode;
+import com.nova.anonymousplanet.core.constant.YesNoCode;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import jakarta.persistence.Column;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -40,5 +49,16 @@ class UserProfileEntityTest {
         int length = UserProfileEntity.class.getDeclaredField("serviceMode").getAnnotation(Column.class).length();
 
         assertThat(ServiceModeCode.values()).allSatisfy(mode -> assertThat(mode.getCode()).hasSizeLessThanOrEqualTo(length));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({"bodyType", "incomeRange", "maritalStatus", "hasChildren", "marriagePlan", "siblingOrder"})
+    @DisplayName("맞선 항목 코드는 모두 DB 칸 길이 안에 들어간다")
+    void matchCodesFitColumn(String field) throws NoSuchFieldException {
+        var declared = UserProfileEntity.class.getDeclaredField(field);
+        int length = declared.getAnnotation(Column.class).length();
+
+        assertThat(declared.getType().getEnumConstants())
+                .allSatisfy(code -> assertThat(((BaseEnum<?>) code).getCode().toString()).hasSizeLessThanOrEqualTo(length));
     }
 }

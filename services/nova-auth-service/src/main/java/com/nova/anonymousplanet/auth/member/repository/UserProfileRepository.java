@@ -9,7 +9,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
  * fileName : UserProfileRepository
  * author : Jinhong Min
  * date : 2026-12-15
- * description :
+ * description : 회원 프로필 저장소 (예시 도메인)
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
@@ -17,4 +17,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
  * ==============================================
  */
 public interface UserProfileRepository extends JpaRepository<UserProfileEntity, Long> {
+
+    /** 닉네임 중복 검사 */
+    boolean existsByNickname(String nickname);
 }

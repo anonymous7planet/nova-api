@@ -42,7 +42,7 @@ class SampleJpaAutoConfigurationTest {
     @DisplayName("예시 코드 Enum마다 변환기가 있고, 코드 값으로 바꿨다가 그대로 되돌린다")
     @SuppressWarnings("unchecked")
     void convertsEveryCode() throws Exception {
-        assertThat(converters()).hasSize(6);
+        assertThat(converters()).hasSize(12);
         assertThat(converters()).extracting(SampleJpaAutoConfigurationTest::enumOf).doesNotHaveDuplicates()
                 .allMatch(type -> type.getPackage().equals(MbtiCode.class.getPackage()));
 

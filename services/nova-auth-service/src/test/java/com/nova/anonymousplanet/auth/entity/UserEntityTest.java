@@ -85,4 +85,15 @@ class UserEntityTest {
         assertEquals(UserStatusCode.NORMAL, user.getStatus());
         assertEquals(YesNoCode.YES, user.getIsActive());
     }
+
+    @Test
+    @DisplayName("일반 가입 계정은 승인 절차 없이 바로 정상(NORMAL)·활성이라 로그인할 수 있다")
+    void createUserIsNormal() {
+        UserEntity user = UserEntity.createUser("uuid", "email-hash", "phone-hash", null, "encoded",
+                LoginProviderCode.LOCAL, UserRoleCode.USER, YesNoCode.YES, YesNoCode.YES, YesNoCode.NO, YesNoCode.NO);
+
+        assertEquals(UserStatusCode.NORMAL, user.getStatus());
+        assertEquals(YesNoCode.YES, user.getIsActive());
+        assertTrue(user.getStatus().isLoginAllowed());
+    }
 }

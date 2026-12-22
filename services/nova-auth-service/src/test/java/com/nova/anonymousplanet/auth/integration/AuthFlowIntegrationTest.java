@@ -152,6 +152,54 @@ class AuthFlowIntegrationTest {
     }
 
     @Test
+    @DisplayName("Flyway V3: 프로필에 맞선 항목 칸이 생기고, 관심사 테이블이 생긴다")
+    void matchProfileColumns() {
+        List<String> columns = jdbc.queryForList(
+                "select column_name from information_schema.columns where table_schema = database() and table_name = 'tb_user_profile'"
+                        + " and column_name in ('nickname', 'body_type', 'income_range', 'marital_status', 'has_children', 'marriage_plan', 'sibling_order')",
+                String.class);
+        assertThat(columns).hasSize(7);
+        assertThat(jdbc.queryForObject("select count(*) from information_schema.tables where table_schema = database() and table_name = 'tb_user_hobby'",
+                Integer.class)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("가입하면 맞선 항목·자기소개·관심사(중복 제거)를 저장하고, 응답 토큰으로 바로 이어서 쓸 수 있다")
+    void signupStoresMatchItemsAndReturnsToken() throws Exception {
+        Result result = signup("match@example.com", "01011110031", "ci-match");
+        assertThat(result.status()).as("가입 응답: %s", result.body()).isEqualTo(200);
+        assertThat(result.body().path("data").path("email").asString()).isEqualTo("match@example.com");
+
+        Long userId = jdbc.queryForObject("select max(user_id) from tb_user_profile", Long.class);
+        Map<String, Object> profile = jdbc.queryForMap("select * from tb_user_profile where user_id = ?", userId);
+        assertThat(profile).containsEntry("body_type", "MUSCULAR").containsEntry("income_range", "FROM_70M_TO_100M")
+                .containsEntry("marital_status", "SINGLE").containsEntry("has_children", "N")
+                .containsEntry("marriage_plan", "WITHIN_2Y").containsEntry("sibling_order", "THIRD_OR_LATER");
+        assertThat(jdbc.queryForObject("select status_code from tb_user where user_id = ?", String.class, userId)).isEqualTo("NORMAL");
+        assertThat(jdbc.queryForList("select hobby_code from tb_user_hobby where user_id = ? order by id", String.class, userId))
+                .containsExactly("TRAVEL", "MOVIE");
+        assertThat(jdbc.queryForList("select title from tb_user_introduction where user_id = ? order by id", String.class, userId))
+                .containsExactly("주말", "음식");
+
+        Result refreshed = refresh(result.token().path("refreshToken").asString());
+        assertThat(refreshed.status()).as("가입 응답의 토큰은 로그인 토큰과 같다").isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("같은 닉네임으로는 가입할 수 없다 (409)")
+    void rejectsDuplicateNickname() throws Exception {
+        Map<String, Object> first = signupBody("nick1@example.com", "01011110032", "ci-nick-1");
+        first.put("nickname", "같은닉네임");
+        assertThat(post("/v1/signup", first, Map.of("X-Device-Id", "d")).status()).isEqualTo(200);
+
+        Map<String, Object> second = signupBody("nick2@example.com", "01011110033", "ci-nick-2");
+        second.put("nickname", "같은닉네임");
+        Result duplicate = post("/v1/signup", second, Map.of("X-Device-Id", "d"));
+        assertThat(duplicate.status()).isEqualTo(409);
+        assertThat(duplicate.code()).isEqualTo("AUTH-409-03");
+    }
+
+    @Test
     @DisplayName("Flyway: JPA 로 만든 기존 DB 는 baseline-on-migrate 면 V1 을 건너뛰고 데이터를 지킨다")
     void flywayKeepsExistingDatabase() {
         // 로컬 DB 와 같은 상황: Flyway 기록 없이 테이블과 데이터만 있다 (다른 테스트와 섞이지 않게 DB 를 따로 쓴다)
@@ -161,6 +209,10 @@ class AuthFlowIntegrationTest {
         JdbcTemplate existingJdbc = new JdbcTemplate(existing);
         existingJdbc.execute("create table tb_user like " + MYSQL.getDatabaseName() + ".tb_user");
         existingJdbc.execute("create table tb_user_privacy like " + MYSQL.getDatabaseName() + ".tb_user_privacy"); // V2 가 고치는 테이블
+        existingJdbc.execute("create table tb_user_profile like " + MYSQL.getDatabaseName() + ".tb_user_profile"); // V3 가 고치는 테이블
+        // V3 가 추가하는 칸·제약을 지워 V3 이전 모양으로 만든다 (LIKE 는 지금 모양을 복사하므로)
+        existingJdbc.execute("alter table tb_user_profile drop index uk_user_profile_nickname, drop column nickname, drop column body_type,"
+                + " drop column income_range, drop column marital_status, drop column has_children, drop column marriage_plan, drop column sibling_order");
         existingJdbc.update("insert into tb_user (email_hash, phone_number_hash, user_uuid, active_yn, location_agreed_yn, marketing_agreed_yn,"
                 + " privacy_agreed_yn, terms_agreed_yn, login_provider, report_count, role_code, status_code)"
                 + " values ('old-email', 'old-phone', 'old-uuid', 'Y', 'Y', 'N', 'Y', 'Y', 'LOCAL', 0, 'USER', 'NORMAL')");
@@ -203,8 +255,11 @@ class AuthFlowIntegrationTest {
     }
 
     private Result signup(String email, String phone, String ci) throws Exception {
-        return post("/v1/signup", signupBody(email, phone, ci), Map.of());
+        return post("/v1/signup", signupBody(email, phone, ci), Map.of("X-Device-Id", "signup-device"));
     }
+
+    /** 가입마다 다른 닉네임 (닉네임은 중복될 수 없다) */
+    private static final java.util.concurrent.atomic.AtomicInteger NICKNAME_SEQ = new java.util.concurrent.atomic.AtomicInteger();
 
     private static Map<String, Object> signupBody(String email, String phone, String ci) {
         Map<String, Object> body = new HashMap<>(Map.of(
@@ -214,14 +269,17 @@ class AuthFlowIntegrationTest {
                 "educationLevel", "UNIVERSITY", "elementarySchool", "가", "middleSchool", "나", "highSchool", "다"));
         body.putAll(Map.of("jobCategory", "OFFICE", "jobDetail", "개발", "religion", "NONE", "isSmoker", "N", "isDrinker", "N",
                 "isTermsAgreed", "Y", "isPrivacyAgreed", "Y", "isLocationAgreed", "Y", "isMarketingAgreed", "N", "loginProvider", "DANBY"));
+        body.putAll(Map.of("nickname", "nick" + NICKNAME_SEQ.incrementAndGet(), "bodyType", "MUSCULAR", "incomeRange", "FROM_70M_TO_100M",
+                "maritalStatus", "SINGLE", "hasChildren", "N", "marriagePlan", "WITHIN_2Y", "siblingOrder", "THIRD_OR_LATER",
+                "hobbies", List.of("TRAVEL", "MOVIE", "TRAVEL"),
+                "introductions", List.of(Map.of("title", "주말", "content", "산책해요"), Map.of("title", "음식", "content", "한식 좋아요"))));
         return body;
     }
 
-    /** 가입 직후 상태는 PENDING 이라 로그인할 수 없다. 승인된 회원으로 바꾼다 */
+    /** 가입한다. 승인 절차가 없어 가입 직후 정상(NORMAL)이라 바로 로그인할 수 있다 */
     private void signupAndActivate(String email, String phone, String ci) throws Exception {
         Result result = signup(email, phone, ci);
         assertThat(result.status()).as("가입 응답: %s", result.body()).isEqualTo(200);
-        assertThat(jdbc.update("update tb_user set status_code = 'NORMAL' where status_code = 'PENDING'")).isEqualTo(1);
     }
 
     private Result login(String email, String device) throws Exception {
@@ -266,14 +324,13 @@ class AuthFlowIntegrationTest {
     }
 
     @Test
-    @DisplayName("서비스 모드는 예시 프로필에 저장하고, 가장 긴 코드(MATCH_PENDING)도 저장된다")
+    @DisplayName("서비스 모드는 예시 프로필에 저장하고(가입 직후 친구 모드), 가장 긴 코드(MATCH_PENDING)도 저장된다")
     void storesServiceModeInProfile() throws Exception {
         signupAndActivate("mode@example.com", "01011110011", "ci-mode");
         Long userId = jdbc.queryForObject("select max(user_id) from tb_user_profile", Long.class);
-        assertThat(serviceMode(userId)).isEqualTo("NONE");
+        assertThat(serviceMode(userId)).isEqualTo("FRIEND");
 
         UserProfileEntity profile = userProfileRepository.findById(userId).orElseThrow();
-        profile.startFriendMode();
         profile.applyForMatchMode();
         userProfileRepository.save(profile);
 
@@ -343,7 +400,6 @@ class AuthFlowIntegrationTest {
 
         assertThat(signup("event@example.com", "01011110008", "ci-event-2").status()).isEqualTo(409);
         assertThat(sent.poll(1, TimeUnit.SECONDS)).isNull();
-        jdbc.update("update tb_user set status_code = 'NORMAL' where status_code = 'PENDING'"); // 다른 테스트의 승인 건수에 섞이지 않게 한다
     }
 
     @Test
@@ -353,12 +409,11 @@ class AuthFlowIntegrationTest {
         Map<String, Object> body = signupBody("rollback@example.com", "01011110010", "ci-rollback");
         body.put("jobDetail", "가".repeat(300)); // 칸 길이(255)를 넘겨 프로필 저장만 실패하게 한다
 
-        assertThat(post("/v1/signup", body, Map.of()).status()).isGreaterThanOrEqualTo(400);
+        assertThat(post("/v1/signup", body, Map.of("X-Device-Id", "d")).status()).isGreaterThanOrEqualTo(400);
 
         assertThat(jdbc.queryForObject("select count(*) from tb_user", Integer.class)).isEqualTo(before);
         verify(novaEventPublisher, after(500).never()).publish(any(), any());
         assertThat(signup("rollback@example.com", "01011110010", "ci-rollback").status()).as("같은 정보로 다시 가입할 수 있다").isEqualTo(200);
-        jdbc.update("update tb_user set status_code = 'NORMAL' where status_code = 'PENDING'");
     }
 
     @Test

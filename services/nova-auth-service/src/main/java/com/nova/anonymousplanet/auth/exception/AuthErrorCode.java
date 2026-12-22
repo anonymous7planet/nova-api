@@ -118,6 +118,10 @@ public enum AuthErrorCode implements ErrorCode {
             "이미 가입된 휴대폰 번호입니다.",
             "휴대폰 번호 중복",
             DisplayTypeCode.ALERT),
+    NICKNAME_ALREADY_EXISTS(HttpStatus.CONFLICT, "AUTH-409-03",
+            "이미 사용 중인 닉네임입니다.",
+            "닉네임 중복",
+            DisplayTypeCode.ALERT),
 
     // --- [410] 탈퇴 ---
     USER_WITHDRAWN(HttpStatus.GONE, "AUTH-410-01",

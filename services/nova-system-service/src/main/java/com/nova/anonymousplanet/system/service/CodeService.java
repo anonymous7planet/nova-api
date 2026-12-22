@@ -2,11 +2,17 @@ package com.nova.anonymousplanet.system.service;
 
 import com.nova.anonymousplanet.core.constant.*;
 import com.nova.anonymousplanet.sample.constant.BloodTypeCode;
+import com.nova.anonymousplanet.sample.constant.BodyTypeCode;
 import com.nova.anonymousplanet.sample.constant.EducationLevelCode;
+import com.nova.anonymousplanet.sample.constant.HobbyCode;
+import com.nova.anonymousplanet.sample.constant.IncomeRangeCode;
 import com.nova.anonymousplanet.sample.constant.JobCategoryCode;
+import com.nova.anonymousplanet.sample.constant.MaritalStatusCode;
+import com.nova.anonymousplanet.sample.constant.MarriagePlanCode;
 import com.nova.anonymousplanet.sample.constant.MbtiCode;
 import com.nova.anonymousplanet.sample.constant.ReligionCode;
 import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
+import com.nova.anonymousplanet.sample.constant.SiblingOrderCode;
 import com.nova.anonymousplanet.core.constant.error.CommonErrorCode;
 import com.nova.anonymousplanet.core.exception.category.NotFoundException;
 import com.nova.anonymousplanet.system.exception.SystemErrorCode;
@@ -53,14 +59,20 @@ public class CodeService {
     @PostConstruct // 의존성 주입 후 자동 실행
     public void init() {
         SYSTEM_CODE_MAP.put("bloodType", toResponseList("혈액형", BloodTypeCode.values()));
+        SYSTEM_CODE_MAP.put("bodyType", toResponseList("체형", BodyTypeCode.values()));
         SYSTEM_CODE_MAP.put("educationLevel", toResponseList("교육수준", EducationLevelCode.values()));
         SYSTEM_CODE_MAP.put("gender", toResponseList("성별", GenderCode.values()));
+        SYSTEM_CODE_MAP.put("hobby", toResponseList("관심사", HobbyCode.values()));
+        SYSTEM_CODE_MAP.put("incomeRange", toResponseList("연소득구간", IncomeRangeCode.values()));
         SYSTEM_CODE_MAP.put("jobCategory", toResponseList("직업카테고리", JobCategoryCode.values()));
         SYSTEM_CODE_MAP.put("language", toResponseList("언어", LanguageCode.values()));
         SYSTEM_CODE_MAP.put("loginProvider", toResponseList("로그인방법", LoginProviderCode.values()));
+        SYSTEM_CODE_MAP.put("maritalStatus", toResponseList("결혼경험", MaritalStatusCode.values()));
+        SYSTEM_CODE_MAP.put("marriagePlan", toResponseList("희망결혼시기", MarriagePlanCode.values()));
         SYSTEM_CODE_MAP.put("mbti", toResponseList("MBTI", MbtiCode.values()));
         SYSTEM_CODE_MAP.put("religion", toResponseList("종교", ReligionCode.values()));
         SYSTEM_CODE_MAP.put("serviceMode", toResponseList("서비스모드", ServiceModeCode.values()));
+        SYSTEM_CODE_MAP.put("siblingOrder", toResponseList("형제관계", SiblingOrderCode.values()));
         SYSTEM_CODE_MAP.put("yesNo", toResponseList("Yes/No", YesNoCode.values()));
     }
 

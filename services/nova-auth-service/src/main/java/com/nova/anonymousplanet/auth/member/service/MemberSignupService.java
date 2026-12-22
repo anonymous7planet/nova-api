@@ -2,7 +2,12 @@ package com.nova.anonymousplanet.auth.member.service;
 
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.member.dto.v1.MemberSignupDto;
+import com.nova.anonymousplanet.auth.exception.user.DuplicateNicknameException;
+import com.nova.anonymousplanet.auth.member.entity.UserHobbyEntity;
+import com.nova.anonymousplanet.auth.member.entity.UserIntroductionEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
+import com.nova.anonymousplanet.auth.member.repository.UserHobbyRepository;
+import com.nova.anonymousplanet.auth.member.repository.UserIntroductionRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.auth.service.UserAuthService;
 import com.nova.anonymousplanet.messaging.schema.email.EmailSendEvent;
@@ -39,17 +44,36 @@ public class MemberSignupService {
 
     private final UserAuthService userAuthService;
     private final UserProfileRepository userProfileRepository;
+    private final UserIntroductionRepository userIntroductionRepository;
+    private final UserHobbyRepository userHobbyRepository;
     private final ApplicationEventPublisher eventPublisher;
 
+    /**
+     * 회원가입: 계정 → 프로필 → 자기소개·관심사 저장. 가입하면 바로 정상(NORMAL) 상태라 로그인할 수 있다.
+     * 프로필 사진은 가입 뒤 별도 API로 올린다.
+     */
     @Transactional
     public void signup(MemberSignupDto.SignupRequest request) {
+        // 0. 닉네임 중복 (계정을 만들기 전에 검사해 불필요한 암호화를 하지 않는다)
+        if (userProfileRepository.existsByNickname(request.nickname())) {
+            throw new DuplicateNicknameException();
+        }
+
         // 1. 계정 (중복 검사, 암호화 포함)
         UserEntity user = userAuthService.register(request.toRegisterCommand());
 
-        // 2. 예시 프로필. 사진·자기소개는 아직 저장하지 않는다. (toProfileImagesCommand, toIntroductionsCommand)
+        // 2. 예시 프로필
         userProfileRepository.save(UserProfileEntity.create(user, request.toProfileCommand()));
 
-        // 3. 가입 완료 알림. 축하 메일은 이 이벤트를 받은 알림 서비스가 보낸다.
+        // 3. 자기소개·관심사
+        userIntroductionRepository.saveAll(request.toIntroductionsCommand().stream()
+                .map(c -> UserIntroductionEntity.create(user, c.title(), c.content()))
+                .toList());
+        userHobbyRepository.saveAll(request.toHobbies().stream()
+                .map(hobby -> UserHobbyEntity.create(user, hobby))
+                .toList());
+
+        // 4. 가입 완료 알림. 축하 메일은 이 이벤트를 받은 알림 서비스가 보낸다.
         //    Kafka 발행은 DB 저장이 확정된 뒤 UserEventProducer가 한다.
         eventPublisher.publishEvent(new UserEvent.Registered(user.getUuid(), request.email(), LocalDateTime.now()));
     }
