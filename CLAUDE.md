@@ -147,6 +147,9 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
   - 헬스체크·Swagger·파비콘만 코드(`SecurityConstants.SYSTEM_FREE_PATH_PATTERNS`)에서 허용합니다.
   - 목록이 비면 업무 API는 모두 로그인이 필요합니다. `/**` 앞이 `/api/{서비스}/v{n}/{자원}`보다 짧은 넓은 주소는 시작 실패입니다(`NovaGatewaySecurityProperties`).
   - 서비스에서는 로그인을 확인하지 않고 모든 주소가 같은 출처 검사를 받으므로, 서비스 코드에는 공개 주소를 적지 않습니다.
+- CORS(다른 주소의 프론트 허용)는 게이트웨이에만 둡니다. 서비스는 브라우저가 직접 부르지 않으므로 CORS 설정을 넣지 않습니다.
+  - 허용 주소는 설정 저장소 `nova-gateway-server*.yml`의 `nova.cors.allowed-origins`에 적습니다. 공통은 빈 목록(같은 주소만)이고, local·docker·dev는 프론트 개발 서버 `http://localhost:3000`을 허용합니다.
+  - 모든 사이트(`*`)는 시작 실패입니다(`NovaCorsProperties`). 쿠키 허용(`nova.cors.allow-credentials`)은 refresh token을 쿠키로 바꿀 때만 켭니다.
 - 관리 엔드포인트는 게이트웨이·서비스 모두 **관리 전용 포트**(`management.server.port`, 일반 포트 + 10000)에서만 열립니다. 이 포트로 온 요청은 검사 없이 허용하므로(`ManagementPortRequestMatcher`, `ManagementPortExchangeMatcher`) 내부망에만 열고 외부에 열지 않습니다. Prometheus는 이 포트의 `/nova/management/prometheus`를 수집합니다.
 - 관리 경로(`/nova/management/**`, 관리 포트를 쓰지 않을 때): 헬스체크만 공개입니다. 게이트웨이 자신의 관리 경로는 ADMIN만 호출할 수 있고, 게이트웨이를 거쳐 서비스의 관리 경로로 가는 요청은 `ServiceManagementBlockFilter`가 막습니다. 새 라우트를 추가하면 경로를 바꾼 뒤 이 필터를 붙입니다.
 - 게이트웨이 시크릿은 게이트웨이와 설정 저장소 `application.yml`에서 반드시 일치해야 합니다.
