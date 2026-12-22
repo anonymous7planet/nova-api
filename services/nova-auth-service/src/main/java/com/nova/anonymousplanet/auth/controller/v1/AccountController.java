@@ -15,6 +15,7 @@ import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -34,7 +35,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 2026-12-22      Jinhong Min      최초 생성
  * ==============================================
  */
-@Tag(name = "내 계정", description = "비밀번호 변경, 선택 약관 동의 변경. 모두 로그인이 필요하다")
+@Tag(name = "내 계정", description = "비밀번호 변경, 선택 약관 동의 변경, 탈퇴. 모두 로그인이 필요하다")
 @Validated
 @RestController
 @RequestMapping("/v1/members/me")
@@ -53,6 +54,18 @@ public class AccountController {
             @RequestHeader("X-Device-Id") @NotBlank @Size(max = 128) String deviceId,
             @RequestBody @Valid NovaRequest<AccountDto.PasswordChangeRequest> request) {
         return ResponseEntity.ok(NovaResponse.success(userAuthService.changePassword(userId, request.body(), deviceId.trim()), "비밀번호 변경 성공"));
+    }
+
+    @Operation(summary = "탈퇴",
+            description = "비밀번호를 다시 확인하고 탈퇴한다. 데이터는 지우지 않고 상태만 탈퇴(WITHDRAWN)로 바꾸며, 모든 기기가 로그아웃된다. "
+                    + "비밀번호가 틀리면 400(AUTH-400-06)이고 로그인 실패 횟수에 들어간다. 탈퇴 뒤 로그인하면 410(AUTH-410-01), "
+                    + "같은 이메일·휴대폰·CI로 가입하면 403(AUTH-403-01)이다 (재가입 허용 기간은 설정 nova.auth.withdrawal.rejoin-after).")
+    @PostMapping("/withdraw")
+    public ResponseEntity<NovaResponse<Void>> withdraw(
+            @Parameter(hidden = true) @CurrentUserId Long userId,
+            @RequestBody @Valid NovaRequest<AccountDto.WithdrawRequest> request) {
+        userAuthService.withdraw(userId, request.body());
+        return ResponseEntity.ok(NovaResponse.success("탈퇴 완료"));
     }
 
     @Operation(summary = "선택 약관 동의 변경", description = "위치기반 서비스·마케팅 활용 동의를 바꾼다. 필수 약관(이용약관·개인정보 수집)은 철회할 수 없다.")

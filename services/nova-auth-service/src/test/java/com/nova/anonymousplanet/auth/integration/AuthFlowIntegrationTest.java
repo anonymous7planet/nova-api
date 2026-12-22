@@ -132,6 +132,7 @@ class AuthFlowIntegrationTest {
         properties.add("nova.secret.encryption.key", () -> "test-encryption-key-0123456789ab"); // 정확히 32바이트
         properties.add("nova.secret.encryption.salt", () -> "test-salt-0123456789");
         properties.add("nova.storage.profile-image.dir", () -> IMAGE_DIR.toString());
+        properties.add("nova.auth.withdrawal.rejoin-after", () -> "30d"); // 재가입 허용 흐름까지 확인 (기본은 막기)
     }
 
     /** 프로필 사진 저장 폴더 (테스트마다 새 임시 폴더) */
@@ -458,7 +459,7 @@ class AuthFlowIntegrationTest {
         for (String name : List.of("admin1", "admin2")) {
             userRepository.save(UserEntity.createAdminUser(name, name + "-email", name + "-phone", "encoded", UserRoleCode.ADMIN));
         }
-        assertThat(jdbc.queryForObject("select count(*) from tb_user where ci_hash is null", Integer.class)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("select count(*) from tb_user where ci_hash is null and user_uuid in ('admin1', 'admin2')", Integer.class)).isEqualTo(2);
 
         signupAndActivate("ci1@example.com", "01011110012", "ci-same");
         assertThat(signup("ci2@example.com", "01011110013", "ci-same").status()).isEqualTo(409);
@@ -640,6 +641,67 @@ class AuthFlowIntegrationTest {
         assertThat(login("pw@example.com", "phone").code()).as("예전 비밀번호").isEqualTo("AUTH-400-03");
         assertThat(post("/v1/login", Map.of("email", "pw@example.com", "password", "NewPass1234!@"), Map.of("X-Device-Id", "phone")).status())
                 .isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("탈퇴하면 데이터는 남고 모든 기기가 로그아웃되며, 로그인은 410, 30일 안에 같은 정보로 가입하면 403이다")
+    void withdraw() throws Exception {
+        signupAndActivate("bye@example.com", "01011110055", "ci-bye");
+        Long userId = jdbc.queryForObject("select max(user_id) from tb_user", Long.class);
+        String uuid = jdbc.queryForObject("select user_uuid from tb_user where user_id = ?", String.class, userId);
+        String tabletRefresh = login("bye@example.com", "tablet").token().path("refreshToken").asString();
+
+        assertThat(asUser("POST", "/v1/members/me/withdraw", Map.of("password", "Wrong1234!@"), userId, uuid, Map.of()).code())
+                .isEqualTo("AUTH-400-06");
+        Result result = asUser("POST", "/v1/members/me/withdraw", Map.of("password", PASSWORD, "reason", "좋은 인연"), userId, uuid, Map.of());
+        assertThat(result.status()).as("탈퇴 응답: %s", result.body()).isEqualTo(200);
+
+        assertThat(jdbc.queryForObject("select status_code from tb_user where user_id = ?", String.class, userId)).isEqualTo("WITHDRAWN");
+        assertThat(jdbc.queryForObject("select withdrawn_at is not null from tb_user where user_id = ?", Boolean.class, userId)).isTrue();
+        assertThat(jdbc.queryForObject("select count(*) from tb_user_privacy where user_id = ?", Integer.class, userId)).as("데이터 유지").isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from tb_user_profile where user_id = ?", Integer.class, userId)).isEqualTo(1);
+        assertThat(refresh(tabletRefresh).status()).as("모든 기기 로그아웃").isEqualTo(401);
+
+        Result relogin = login("bye@example.com", "phone");
+        assertThat(relogin.status()).isEqualTo(410);
+        assertThat(relogin.code()).isEqualTo("AUTH-410-01");
+        assertThat(post("/v1/login", Map.of("email", "bye@example.com", "password", "Wrong1234!@"), Map.of("X-Device-Id", "phone")).code())
+                .as("비밀번호가 틀리면 탈퇴 여부를 알려 주지 않는다").isEqualTo("AUTH-400-03");
+
+        Result rejoin = signup("bye@example.com", "01011110055", "ci-bye");
+        assertThat(rejoin.status()).isEqualTo(403);
+        assertThat(rejoin.code()).isEqualTo("AUTH-403-01");
+    }
+
+    @Test
+    @DisplayName("재가입 허용 기간(30일)이 지나면 같은 이메일·휴대폰·CI로 다시 가입되고, 예전 계정은 정보만 풀린 채 남는다")
+    void rejoinAfterPeriod() throws Exception {
+        signupAndActivate("again@example.com", "01011110056", "ci-again");
+        Long oldId = jdbc.queryForObject("select max(user_id) from tb_user", Long.class);
+        String oldUuid = jdbc.queryForObject("select user_uuid from tb_user where user_id = ?", String.class, oldId);
+        assertThat(asUser("POST", "/v1/members/me/withdraw", Map.of("password", PASSWORD), oldId, oldUuid, Map.of()).status()).isEqualTo(200);
+        jdbc.update("update tb_user set withdrawn_at = date_sub(now(6), interval 31 day) where user_id = ?", oldId);
+
+        Result rejoin = signup("again@example.com", "01011110056", "ci-again");
+
+        assertThat(rejoin.status()).as("재가입 응답: %s", rejoin.body()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("select count(*) from tb_user where user_id <> ? and status_code = 'NORMAL' and user_id > ?",
+                Integer.class, oldId, oldId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select email_hash from tb_user where user_id = ?", String.class, oldId)).isEqualTo("released:" + oldUuid);
+        assertThat(jdbc.queryForObject("select ci_hash from tb_user where user_id = ?", String.class, oldId)).isNull();
+        assertThat(jdbc.queryForObject("select status_code from tb_user where user_id = ?", String.class, oldId)).isEqualTo("WITHDRAWN");
+        assertThat(login("again@example.com", "phone").status()).as("새 계정으로 로그인").isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("이미 가입한 휴대폰 번호로 다른 이메일 가입은 409(AUTH-409-02)")
+    void rejectsDuplicatePhone() throws Exception {
+        signupAndActivate("phone1@example.com", "01011110057", "ci-phone-1");
+
+        Result result = signup("phone2@example.com", "01011110057", "ci-phone-2");
+
+        assertThat(result.status()).isEqualTo(409);
+        assertThat(result.code()).isEqualTo("AUTH-409-02");
     }
 
     @Test

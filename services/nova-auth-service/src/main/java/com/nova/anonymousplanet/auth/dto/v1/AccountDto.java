@@ -56,6 +56,21 @@ public record AccountDto() {
     }
 
     /**
+     * 탈퇴 요청. 비밀번호를 다시 확인한다
+     */
+    @Schema(description = "탈퇴 요청")
+    public record WithdrawRequest(
+            @NotBlank(message = "{violation.currentPassword.required}")
+            @Size(max = 100, message = "{violation.currentPassword.size}")
+            @Schema(description = "지금 비밀번호 (다시 확인)", example = "Password1!", requiredMode = Schema.RequiredMode.REQUIRED)
+            String password,
+
+            @Size(max = 200, message = "{violation.withdrawReason.size}")
+            @Schema(description = "탈퇴 사유 (선택, 200자까지). 서버 로그에만 남긴다", example = "좋은 인연을 만났어요")
+            String reason
+    ) {}
+
+    /**
      * 선택 약관 동의 변경 요청. 필수 약관(이용약관·개인정보 수집)은 철회할 수 없다 (철회하려면 탈퇴)
      */
     @Schema(description = "선택 약관 동의 변경 요청")

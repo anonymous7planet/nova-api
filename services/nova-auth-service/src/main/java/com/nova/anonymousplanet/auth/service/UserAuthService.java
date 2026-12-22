@@ -9,6 +9,11 @@ import com.nova.anonymousplanet.auth.dto.v1.AccountDto;
 import com.nova.anonymousplanet.auth.exception.token.NotFoundTokenException;
 import com.nova.anonymousplanet.auth.exception.user.CurrentPasswordMismatchException;
 import com.nova.anonymousplanet.auth.exception.user.DuplicateEmailException;
+import com.nova.anonymousplanet.auth.exception.user.DuplicatePhoneNumberException;
+import com.nova.anonymousplanet.auth.exception.user.UserWithdrawnException;
+import com.nova.anonymousplanet.core.constant.UserStatusCode;
+import java.time.Clock;
+import java.time.LocalDateTime;
 import com.nova.anonymousplanet.auth.exception.user.SameAsOldPasswordException;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
@@ -47,6 +52,8 @@ public class UserAuthService {
     private final UserRepository userRepository;
     private final TokenService tokenService;
     private final LoginAttemptService loginAttemptService;
+    private final RejoinPolicy rejoinPolicy;
+    private final Clock clock;
 
     private final PasswordEncoder passwordEncoder;
     private final EncryptionProvider encryptionProvider;
@@ -143,20 +150,42 @@ public class UserAuthService {
         return command.ci() == null || command.ci().isBlank() ? null : command.ci();
     }
 
+    /**
+     * 중복 가입 검사 (CI → 이메일 → 휴대폰).
+     * 1. 쓰고 있는 계정과 겹치면 409 (CI·이메일은 AUTH-409-01, 휴대폰은 AUTH-409-02)
+     * 2. 탈퇴한 계정과만 겹치면 재가입 정책(RejoinPolicy)을 따른다. 막혀 있으면 403(AUTH-403-01),
+     *    허용되면 예전 계정의 이메일·휴대폰·CI를 풀어 주고(releaseIdentity) 바로 DB에 반영해 새 계정과 겹치지 않게 한다.
+     */
     private void validateDuplicateUser(UserAuthCommand.RegisterCommand command) {
-        // CI 해시로 중복 가입 여부 체크 (본인인증 기반이므로 가장 확실함)
         // CI가 없으면 건너뛴다. null로 조회하면 CI 없는 다른 계정을 찾아 중복으로 잘못 판단한다.
         String ci = ciOrNull(command);
+        Optional<UserEntity> byCi = ci == null ? Optional.empty() : userRepository.findByCiHash(encryptionProvider.hashForSearch(ci));
+        Optional<UserEntity> byEmail = userRepository.findByEmailHash(encryptionProvider.hashForSearch(command.email()));
+        Optional<UserEntity> byPhone = userRepository.findByPhoneNumberHash(encryptionProvider.hashForSearch(command.phoneNumber()));
 
-        if (ci != null && userRepository.existsByCiHash(encryptionProvider.hashForSearch(ci))) {
+        if (byCi.filter(UserAuthService::isActiveAccount).isPresent() || byEmail.filter(UserAuthService::isActiveAccount).isPresent()) {
             throw new DuplicateEmailException();
         }
-
-        // 이메일 중복 체크
-        String emailHash = encryptionProvider.hashForSearch(command.email());
-        if (userRepository.existsByEmailHash(emailHash)) {
-            throw new DuplicateEmailException();
+        if (byPhone.filter(UserAuthService::isActiveAccount).isPresent()) {
+            throw new DuplicatePhoneNumberException();
         }
+
+        Set<UserEntity> withdrawn = new LinkedHashSet<>();
+        byCi.ifPresent(withdrawn::add);
+        byEmail.ifPresent(withdrawn::add);
+        byPhone.ifPresent(withdrawn::add);
+        if (withdrawn.isEmpty()) {
+            return;
+        }
+        withdrawn.forEach(rejoinPolicy::checkCanRejoin);
+        withdrawn.forEach(UserEntity::releaseIdentity);
+        userRepository.flush(); // 새 계정 INSERT 보다 먼저 UPDATE 가 나가야 중복 금지 칸에 걸리지 않는다
+        log.info("재가입: 탈퇴 계정 {}개의 이메일·휴대폰·CI를 풀어 줌", withdrawn.size());
+    }
+
+    /** 탈퇴하지 않은 계정 (정상·대기·정지). 이 계정과 겹치면 중복 가입이다 */
+    private static boolean isActiveAccount(UserEntity user) {
+        return user.getStatus() != UserStatusCode.WITHDRAWN;
     }
 
     /**
@@ -185,6 +214,11 @@ public class UserAuthService {
         }
         loginAttemptService.recordSuccess(emailHash);
         UserEntity user = found.get();
+
+        // 비밀번호까지 맞은 경우에만 탈퇴했다고 알려 준다 (틀리면 위에서 LOGIN_FAILED 라 가입 여부가 드러나지 않는다)
+        if (user.getStatus() == UserStatusCode.WITHDRAWN) {
+            throw new UserWithdrawnException();
+        }
 
         if(!user.getStatus().isLoginAllowed()) {
             throw new LoginFailedException()
@@ -235,6 +269,26 @@ public class UserAuthService {
         // 다른 기기(비밀번호를 알아낸 사람일 수도 있다)는 모두 로그아웃하고, 지금 기기는 새 토큰으로 로그인을 이어 간다
         tokenService.logoutAll(user.getUuid());
         return issueLogin(user, encryptionProvider.decrypt(user.getPrivacy().getEmail()), deviceId);
+    }
+
+    /**
+     * 탈퇴: 비밀번호 다시 확인 → 상태만 WITHDRAWN 으로 (데이터는 남긴다) → 모든 기기 로그아웃.
+     * 비밀번호가 틀리면 400(AUTH-400-06)이고 로그인 실패 횟수에 들어간다. 비밀번호가 없는 계정(소셜 가입)은 지금은 탈퇴할 수 없다 (소셜 재인증을 붙일 때 바꾼다).
+     * 같은 정보로 다시 가입할 수 있는지는 RejoinPolicy(nova.auth.withdrawal.rejoin-after)가 정한다.
+     */
+    @Transactional
+    public void withdraw(Long userId, AccountDto.WithdrawRequest request) {
+        UserEntity user = findUser(userId);
+        loginAttemptService.checkNotLocked(user.getEmailHash());
+        if (user.getPassword() == null || !passwordEncoder.matches(request.password(), user.getPassword())) {
+            loginAttemptService.recordFailure(user.getEmailHash());
+            throw new CurrentPasswordMismatchException();
+        }
+        loginAttemptService.recordSuccess(user.getEmailHash());
+
+        user.withdraw(LocalDateTime.now(clock));
+        tokenService.logoutAll(user.getUuid());
+        log.info("회원 탈퇴 userUuid={}, reason={}", user.getUuid(), request.reason());
     }
 
     /**
