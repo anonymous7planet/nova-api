@@ -1,0 +1,254 @@
+package com.nova.anonymousplanet.auth.member.dto.v1;
+
+import com.nova.anonymousplanet.auth.member.dto.v1.command.MemberCommand;
+import com.nova.anonymousplanet.core.constant.*;
+import com.nova.anonymousplanet.sample.constant.BloodTypeCode;
+import com.nova.anonymousplanet.sample.constant.BodyTypeCode;
+import com.nova.anonymousplanet.sample.constant.EducationLevelCode;
+import com.nova.anonymousplanet.sample.constant.HobbyCode;
+import com.nova.anonymousplanet.sample.constant.IncomeRangeCode;
+import com.nova.anonymousplanet.sample.constant.JobCategoryCode;
+import com.nova.anonymousplanet.sample.constant.MaritalStatusCode;
+import com.nova.anonymousplanet.sample.constant.MarriagePlanCode;
+import com.nova.anonymousplanet.sample.constant.MbtiCode;
+import com.nova.anonymousplanet.sample.constant.ReligionCode;
+import com.nova.anonymousplanet.sample.constant.SiblingOrderCode;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
+import com.nova.anonymousplanet.auth.dto.v1.AccountDto;
+import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
+import com.nova.anonymousplanet.core.constant.GenderCode;
+import com.nova.anonymousplanet.auth.member.dto.v1.MemberSignupDto.IntroductionRequest;
+import java.time.LocalDate;
+
+/**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.auth.member.dto.v1
+ * fileName : MemberProfileDto
+ * author : Jinhong Min
+ * date : 2026-12-22
+ * description : 내 정보 보기·프로필 수정 요청/응답 (예시 도메인). 본인인증 값(이름·휴대폰·CI·생년월일·성별)과 이메일은 바꿀 수 없다
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-12-22      Jinhong Min      최초 생성
+ * ==============================================
+ */
+public record MemberProfileDto() {
+
+    /**
+     * 프로필 수정 요청. 가입할 때와 같은 검증 규칙을 쓴다 (전체 교체: 보내지 않은 선택 항목은 비워진다)
+     */
+    @Schema(description = "프로필 수정 요청 (예시 도메인). 이름·휴대폰·생년월일·성별·이메일은 바꿀 수 없다")
+    public record ProfileUpdateRequest(
+            @NotBlank(message = "{violation.city.required}")
+            @Schema(description = "거주 시/도", example = "서울", requiredMode = Schema.RequiredMode.REQUIRED)
+            @Size(max = 50, message = "{violation.city.size}")
+            String city,
+
+            @NotBlank(message = "{violation.district.required}")
+            @Schema(description = "거주 구/군", example = "강남구", requiredMode = Schema.RequiredMode.REQUIRED)
+            @Size(max = 50, message = "{violation.district.size}")
+            String district,
+
+
+            @NotBlank(message = "{violation.nickname.required}")
+            @Size(min = 2, max = 10, message = "{violation.nickname.size}")
+            @Pattern(regexp = "^[가-힣a-zA-Z0-9]+$", message = "{violation.nickname.format}")
+            @Schema(description = "닉네임. 2~10자, 한글·영문·숫자만. 다른 회원과 같을 수 없다 (지금 내 닉네임은 그대로 둘 수 있다)", example = "별빛여행자", requiredMode = Schema.RequiredMode.REQUIRED)
+            String nickname,
+
+            @NotNull(message = "{violation.mbti.required}")
+            @Schema(description = "MBTI 코드", example = "INTJ", requiredMode = Schema.RequiredMode.REQUIRED)
+            MbtiCode mbti,
+
+            @NotNull(message = "{violation.bloodType.required}")
+            @Schema(description = "혈액형 코드", example = "A+", requiredMode = Schema.RequiredMode.REQUIRED)
+            BloodTypeCode bloodType,
+
+            @NotNull(message = "{violation.height.required}")
+            @DecimalMin(value = "50.0", message = "{violation.height.min}")
+            @DecimalMax(value = "250.0", message = "{violation.height.max}")
+            @Schema(description = "키 (cm, 50.0~250.0)", example = "175.5", requiredMode = Schema.RequiredMode.REQUIRED)
+            BigDecimal height, // 175.5 형태로 전달받음
+
+            // --- 학력 상세 정보 ---
+            @NotNull(message = "{violation.educationLevel.required}")
+            @Schema(description = "최종 학력 코드", requiredMode = Schema.RequiredMode.REQUIRED)
+            EducationLevelCode educationLevel,
+
+            @Schema(description = "출신 초등학교 (선택)", example = "서울초등학교")
+            @Size(max = 100, message = "{violation.elementarySchool.size}")
+            String elementarySchool,
+
+            @Schema(description = "출신 중학교 (선택)", example = "서울중학교")
+            @Size(max = 100, message = "{violation.middleSchool.size}")
+            String middleSchool,
+
+            @Schema(description = "출신 고등학교 (선택)", example = "서울고등학교")
+            @Size(max = 100, message = "{violation.highSchool.size}")
+            String highSchool,
+
+            @Schema(description = "출신 대학교 (선택)", example = "서울대학교")
+            @Size(max = 100, message = "{violation.university.size}")
+            String university, // 대졸 이상이 아닐 수 있으므로 NotBlank 제외
+
+            @Schema(description = "전공 (선택)", example = "컴퓨터공학")
+            @Size(max = 100, message = "{violation.major.size}")
+            String major,
+
+            // --- 직업 및 종교 ---
+            @NotNull(message = "{violation.jobCategory.required}")
+            @Schema(description = "직업군 코드", requiredMode = Schema.RequiredMode.REQUIRED)
+            JobCategoryCode jobCategory,
+
+            @NotBlank(message = "{violation.jobDetail.required}")
+            @Schema(description = "상세 직업 또는 직장", example = "백엔드 개발자", requiredMode = Schema.RequiredMode.REQUIRED)
+            @Size(max = 100, message = "{violation.jobDetail.size}")
+            String jobDetail,
+
+            @NotNull(message = "{violation.religion.required}")
+            @Schema(description = "종교 코드", requiredMode = Schema.RequiredMode.REQUIRED)
+            ReligionCode religion,
+
+            // --- 흡연 상세 ---
+            @NotNull(message = "{violation.isSmoker.required}")
+            @Schema(description = "흡연 여부 (Y/N)", example = "N", requiredMode = Schema.RequiredMode.REQUIRED)
+            YesNoCode isSmoker,
+
+            @Min(value = 0, message = "{violation.smokingAmount.min}")
+            @Schema(description = "하루 흡연량 (개비, 선택)", example = "0")
+            Integer smokingAmount,
+
+            @Schema(description = "흡연 종류 (선택)")
+            @Size(max = 50, message = "{violation.smokeType.size}")
+            String smokeType,
+
+            // --- 음주 상세 ---
+            @NotNull(message = "{violation.isDrinker.required}")
+            @Schema(description = "음주 여부 (Y/N)", example = "Y", requiredMode = Schema.RequiredMode.REQUIRED)
+            YesNoCode isDrinker,
+
+            @Min(value = 0, message = "{violation.drinkingAmount.min}")
+            @Schema(description = "주량 (병, 선택)", example = "1.5")
+            Double drinkingAmount,
+
+            @Schema(description = "주종 (선택)", example = "소주")
+            @Size(max = 50, message = "{violation.drinkingType.size}")
+            String drinkingType,
+
+            // --- 맞선 항목 ---
+            @NotNull(message = "{violation.bodyType.required}")
+            @Schema(description = "체형 코드", example = "NORMAL", requiredMode = Schema.RequiredMode.REQUIRED)
+            BodyTypeCode bodyType,
+
+            @NotNull(message = "{violation.incomeRange.required}")
+            @Schema(description = "연소득 구간 코드 (밝히지 않으려면 PRIVATE)", example = "FROM_50M_TO_70M", requiredMode = Schema.RequiredMode.REQUIRED)
+            IncomeRangeCode incomeRange,
+
+            @NotNull(message = "{violation.maritalStatus.required}")
+            @Schema(description = "결혼 경험 코드 (SINGLE: 미혼, DIVORCED: 돌싱)", example = "SINGLE", requiredMode = Schema.RequiredMode.REQUIRED)
+            MaritalStatusCode maritalStatus,
+
+            @NotNull(message = "{violation.hasChildren.required}")
+            @Schema(description = "자녀 유무 (Y/N)", example = "N", requiredMode = Schema.RequiredMode.REQUIRED)
+            YesNoCode hasChildren,
+
+            @NotNull(message = "{violation.marriagePlan.required}")
+            @Schema(description = "희망 결혼 시기 코드", example = "WITHIN_2Y", requiredMode = Schema.RequiredMode.REQUIRED)
+            MarriagePlanCode marriagePlan,
+
+            @NotNull(message = "{violation.siblingOrder.required}")
+            @Schema(description = "형제 관계 코드", example = "FIRST", requiredMode = Schema.RequiredMode.REQUIRED)
+            SiblingOrderCode siblingOrder,
+
+            @NotNull(message = "{violation.hobbies.required}")
+            @Size(min = 1, max = 5, message = "{violation.hobbies.size}")
+            @Schema(description = "관심사 코드 1~5개. 같은 값은 한 번만 저장한다", example = "[\"TRAVEL\", \"MOVIE\"]", requiredMode = Schema.RequiredMode.REQUIRED)
+            List<@NotNull(message = "{violation.hobbies.required}") HobbyCode> hobbies,
+
+            @NotNull(message = "{violation.introductions.required}")
+            @Size(min = 1, max = 3, message = "{violation.introductions.size}")
+            @Schema(description = "자기소개 1~3개", requiredMode = Schema.RequiredMode.REQUIRED)
+            List<@NotNull(message = "{violation.introductions.required}") @Valid IntroductionRequest> introductions
+    ) {
+        /** 프로필 값. 생년월일·성별은 바꾸지 않으므로 지금 값을 그대로 넣는다 */
+        public MemberCommand.UserProfileCommand toProfileCommand(GenderCode gender, LocalDate birthDate) {
+            return new MemberCommand.UserProfileCommand(
+                    nickname, gender, birthDate, height, mbti, bloodType,
+                    educationLevel, elementarySchool, middleSchool, highSchool, university, major,
+                    jobCategory, jobDetail, religion,
+                    isSmoker, smokingAmount != null ? smokingAmount : 0, smokeType,
+                    isDrinker, drinkingAmount != null ? drinkingAmount : 0.0, drinkingType,
+                    bodyType, incomeRange, maritalStatus, hasChildren, marriagePlan, siblingOrder
+            );
+        }
+
+        /** 자기소개. 앞뒤 공백을 지운다 */
+        public List<MemberCommand.UserIntroductionCommand> toIntroductionsCommand() {
+            List<MemberCommand.UserIntroductionCommand> result = new ArrayList<>();
+            for (MemberSignupDto.IntroductionRequest introduction : introductions) {
+                result.add(new MemberCommand.UserIntroductionCommand(introduction.title().trim(), introduction.content().trim()));
+            }
+            return result;
+        }
+
+        /** 관심사. 같은 값은 한 번만 남긴다 (보낸 순서 유지) */
+        public List<HobbyCode> toHobbies() {
+            return List.copyOf(new LinkedHashSet<>(hobbies));
+        }
+    }
+
+    /**
+     * 내 정보 (수정 화면용)
+     */
+    @Schema(description = "내 정보 (예시 도메인). 계정 정보 + 프로필 + 관심사 + 자기소개")
+    public record MyInfoResponse(
+            @Schema(description = "계정 정보 (이메일, 이름, 휴대폰, 사는 곳, 약관 동의)")
+            AccountDto.AccountResponse account,
+            @Schema(description = "닉네임", example = "별빛여행자") String nickname,
+            @Schema(description = "생년월일 (바꿀 수 없음)", example = "1990-01-01") LocalDate birthDate,
+            @Schema(description = "성별 코드 (바꿀 수 없음)", example = "M") GenderCode gender,
+            @Schema(description = "키 (cm)", example = "175.5") BigDecimal height,
+            @Schema(description = "MBTI 코드", example = "INTJ") MbtiCode mbti,
+            @Schema(description = "혈액형 코드", example = "A+") BloodTypeCode bloodType,
+            @Schema(description = "최종 학력 코드") EducationLevelCode educationLevel,
+            @Schema(description = "출신 초등학교") String elementarySchool,
+            @Schema(description = "출신 중학교") String middleSchool,
+            @Schema(description = "출신 고등학교") String highSchool,
+            @Schema(description = "출신 대학교") String university,
+            @Schema(description = "전공") String major,
+            @Schema(description = "직업군 코드") JobCategoryCode jobCategory,
+            @Schema(description = "상세 직업 또는 직장") String jobDetail,
+            @Schema(description = "종교 코드") ReligionCode religion,
+            @Schema(description = "흡연 여부 (Y/N)") YesNoCode isSmoker,
+            @Schema(description = "하루 흡연량 (개비)") Integer smokingAmount,
+            @Schema(description = "흡연 종류") String smokeType,
+            @Schema(description = "음주 여부 (Y/N)") YesNoCode isDrinker,
+            @Schema(description = "주량 (병)") Double drinkingAmount,
+            @Schema(description = "주종") String drinkingType,
+            @Schema(description = "체형 코드") BodyTypeCode bodyType,
+            @Schema(description = "연소득 구간 코드") IncomeRangeCode incomeRange,
+            @Schema(description = "결혼 경험 코드") MaritalStatusCode maritalStatus,
+            @Schema(description = "자녀 유무 (Y/N)") YesNoCode hasChildren,
+            @Schema(description = "희망 결혼 시기 코드") MarriagePlanCode marriagePlan,
+            @Schema(description = "형제 관계 코드") SiblingOrderCode siblingOrder,
+            @Schema(description = "관심사 코드") List<HobbyCode> hobbies,
+            @Schema(description = "자기소개") List<MemberSignupDto.IntroductionRequest> introductions
+    ) {
+        public static MyInfoResponse of(AccountDto.AccountResponse account, UserProfileEntity p,
+                                        List<HobbyCode> hobbies, List<MemberSignupDto.IntroductionRequest> introductions) {
+            return new MyInfoResponse(account, p.getNickname(), p.getBirthDate(), p.getGender(), p.getHeight(), p.getMbti(), p.getBloodType(),
+                    p.getEducationLevel(), p.getElementarySchool(), p.getMiddleSchool(), p.getHighSchool(), p.getUniversity(), p.getMajor(),
+                    p.getJobCategory(), p.getJobDetail(), p.getReligion(),
+                    p.getIsSmoker(), p.getSmokingAmount(), p.getSmokeType(), p.getIsDrinker(), p.getDrinkingAmount(), p.getDrinkingType(),
+                    p.getBodyType(), p.getIncomeRange(), p.getMaritalStatus(), p.getHasChildren(), p.getMarriagePlan(), p.getSiblingOrder(),
+                    hobbies, introductions);
+        }
+    }
+}

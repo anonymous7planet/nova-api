@@ -191,6 +191,41 @@ public class UserProfileEntity extends BaseEntity implements Serializable {
     }
 
     /**
+     * 프로필 수정. 생년월일·성별·서비스 모드는 바꾸지 않는다 (본인인증 값, 관리 절차로 바뀌는 값)
+     */
+    public void update(MemberCommand.UserProfileCommand command) {
+        this.nickname = command.nickname();
+        this.height = command.height();
+        this.mbti = command.mbti();
+        this.bloodType = command.bloodType();
+
+        this.educationLevel = command.educationLevel();
+        this.elementarySchool = command.elementarySchool();
+        this.middleSchool = command.middleSchool();
+        this.highSchool = command.highSchool();
+        this.university = command.university();
+        this.major = command.major();
+
+        this.jobCategory = command.jobCategory();
+        this.jobDetail = command.jobDetail();
+        this.religion = command.religion();
+
+        this.isSmoker = command.isSmoker();
+        this.smokingAmount = command.smokingAmount() != null ? command.smokingAmount() : 0;
+        this.smokeType = command.smokeType();
+        this.isDrinker = command.isDrinker();
+        this.drinkingAmount = command.drinkingAmount() != null ? command.drinkingAmount() : 0.0;
+        this.drinkingType = command.drinkingType();
+
+        this.bodyType = command.bodyType();
+        this.incomeRange = command.incomeRange();
+        this.maritalStatus = command.maritalStatus();
+        this.hasChildren = command.hasChildren();
+        this.marriagePlan = command.marriagePlan();
+        this.siblingOrder = command.siblingOrder();
+    }
+
+    /**
      * 친구 모드로 바꾼다. 지금은 가입할 때 바로 친구 모드라서 부르는 곳이 없다 (승인 절차를 다시 쓰면 계정 승인(UserEntity.approveRegistration)과 함께 부른다).
      */
     public void startFriendMode() {

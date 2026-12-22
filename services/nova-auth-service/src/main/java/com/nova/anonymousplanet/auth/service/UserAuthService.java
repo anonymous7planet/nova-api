@@ -5,7 +5,12 @@ import com.nova.anonymousplanet.auth.dto.v1.TokenDto;
 import com.nova.anonymousplanet.auth.dto.v1.command.UserAuthCommand;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.auth.LoginFailedException;
+import com.nova.anonymousplanet.auth.dto.v1.AccountDto;
+import com.nova.anonymousplanet.auth.exception.token.NotFoundTokenException;
+import com.nova.anonymousplanet.auth.exception.user.CurrentPasswordMismatchException;
 import com.nova.anonymousplanet.auth.exception.user.DuplicateEmailException;
+import com.nova.anonymousplanet.auth.exception.user.SameAsOldPasswordException;
+import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
 import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.core.constant.LoginProviderCode;
@@ -205,6 +210,80 @@ public class UserAuthService {
                     .logContext("status", user.getStatus());
         }
         return issueLogin(user, email, deviceId);
+    }
+
+    /**
+     * 비밀번호 변경: 지금 비밀번호 확인 → 새 비밀번호 저장 → 모든 기기 로그아웃 → 지금 기기에 새 토큰 발급.
+     * 지금 비밀번호가 틀리면 로그인 실패처럼 횟수를 세고, 잠겨 있으면 423 이다 (비밀번호 맞히기 공격 방지).
+     * 비밀번호가 없는 계정(소셜 가입)은 바꿀 비밀번호가 없으므로 지금 비밀번호가 틀린 것으로 본다.
+     */
+    @Transactional
+    public UserAuthDto.LoginResponse changePassword(Long userId, AccountDto.PasswordChangeRequest request, String deviceId) {
+        UserEntity user = findUser(userId);
+        loginAttemptService.checkNotLocked(user.getEmailHash());
+
+        if (user.getPassword() == null || !passwordEncoder.matches(request.currentPassword(), user.getPassword())) {
+            loginAttemptService.recordFailure(user.getEmailHash());
+            throw new CurrentPasswordMismatchException();
+        }
+        loginAttemptService.recordSuccess(user.getEmailHash());
+        if (passwordEncoder.matches(request.newPassword(), user.getPassword())) {
+            throw new SameAsOldPasswordException();
+        }
+
+        user.changePassword(passwordEncoder.encode(request.newPassword()));
+        // 다른 기기(비밀번호를 알아낸 사람일 수도 있다)는 모두 로그아웃하고, 지금 기기는 새 토큰으로 로그인을 이어 간다
+        tokenService.logoutAll(user.getUuid());
+        return issueLogin(user, encryptionProvider.decrypt(user.getPrivacy().getEmail()), deviceId);
+    }
+
+    /**
+     * 선택 약관(위치기반·마케팅) 동의 변경
+     */
+    @Transactional
+    public AccountDto.AgreementsResponse updateAgreements(Long userId, AccountDto.AgreementsUpdateRequest request) {
+        UserEntity user = findUser(userId);
+        user.updateOptionalAgreements(request.isLocationAgreed(), request.isMarketingAgreed());
+        return agreements(user);
+    }
+
+    /**
+     * 사는 곳 변경 (암호화해서 저장). 프로필 수정(예시 회원)이 같은 트랜잭션에서 부른다
+     */
+    @Transactional
+    public void changeAddress(Long userId, String city, String district) {
+        findUser(userId).getPrivacy().changeAddress(encryptionProvider.encrypt(city), encryptionProvider.encrypt(district));
+    }
+
+    /**
+     * 계정 정보 (복호화). 본인 정보 보기용
+     */
+    @Transactional(readOnly = true)
+    public AccountDto.AccountResponse getAccount(Long userId) {
+        UserEntity user = findUser(userId);
+        var privacy = user.getPrivacy();
+        return new AccountDto.AccountResponse(
+                user.getUuid(),
+                encryptionProvider.decrypt(privacy.getEmail()),
+                encryptionProvider.decrypt(privacy.getName()),
+                encryptionProvider.decrypt(privacy.getPhoneNumber()),
+                encryptionProvider.decrypt(privacy.getCity()),
+                encryptionProvider.decrypt(privacy.getDistrict()),
+                user.getLoginProvider(),
+                agreements(user));
+    }
+
+    private static AccountDto.AgreementsResponse agreements(UserEntity user) {
+        return new AccountDto.AgreementsResponse(user.getIsTermsAgreed(), user.getIsPrivacyAgreed(),
+                user.getIsLocationAgreed(), user.getIsMarketingAgreed());
+    }
+
+    /** 로그인한 회원. 회원 ID가 없으면 게이트웨이를 거치지 않았거나 로그인 정보가 없는 것이다 (401) */
+    private UserEntity findUser(Long userId) {
+        if (userId == null) {
+            throw new NotFoundTokenException();
+        }
+        return userRepository.findById(userId).orElseThrow(UserNotFoundException::new);
     }
 
     /** 토큰 발급 + 마지막 로그인 일시 갱신 + 응답 만들기 (로그인·가입 직후 로그인 공통) */

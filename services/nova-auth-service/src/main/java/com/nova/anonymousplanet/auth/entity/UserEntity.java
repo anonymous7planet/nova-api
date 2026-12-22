@@ -232,6 +232,21 @@ public class UserEntity extends BaseEntity implements Serializable {
     }
 
     /**
+     * 비밀번호를 바꾼다 (인코딩한 값). 지금 비밀번호 확인은 부르는 쪽(UserAuthService.changePassword)이 한다
+     */
+    public void changePassword(String encodedPassword) {
+        this.password = encodedPassword;
+    }
+
+    /**
+     * 선택 약관(위치기반·마케팅) 동의를 바꾼다. 필수 약관은 철회할 수 없다 (철회하려면 탈퇴)
+     */
+    public void updateOptionalAgreements(YesNoCode isLocationAgreed, YesNoCode isMarketingAgreed) {
+        this.isLocationAgreed = isLocationAgreed;
+        this.isMarketingAgreed = isMarketingAgreed;
+    }
+
+    /**
      * 신고 카운트 증가
      */
     public void increaseReportCount() {

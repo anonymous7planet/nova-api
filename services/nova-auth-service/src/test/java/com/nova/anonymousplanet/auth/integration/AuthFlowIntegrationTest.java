@@ -380,6 +380,23 @@ class AuthFlowIntegrationTest {
         return post("/v1/login", Map.of("email", email, "password", PASSWORD), Map.of("X-Device-Id", device));
     }
 
+    /** 로그인한 회원 요청. 게이트웨이가 넣어 주는 회원 헤더를 직접 넣는다 */
+    private Result asUser(String method, String path, Object body, Long userId, String userUuid, Map<String, String> headers) throws Exception {
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
+                .header("Content-Type", "application/json")
+                .header("X-Gateway-Secret", GATEWAY_SECRET)
+                .header("Accept-Language", "ko")
+                .header("X-User-Id", userId.toString())
+                .header("X-User-Uuid", userUuid)
+                .method(method, body == null ? HttpRequest.BodyPublishers.noBody()
+                        : HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(Map.of("body", body))));
+        headers.forEach(request::header);
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            HttpResponse<String> response = client.send(request.build(), HttpResponse.BodyHandlers.ofString());
+            return new Result(response.statusCode(), JSON.readTree(response.body()));
+        }
+    }
+
     private Result refresh(String refreshToken) throws Exception {
         return post("/v1/token/refresh", Map.of("refreshToken", refreshToken), Map.of());
     }
@@ -570,6 +587,59 @@ class AuthFlowIntegrationTest {
         }
 
         assertThat(login("nobody@example.com", "phone").status()).isEqualTo(423);
+    }
+
+    @Test
+    @DisplayName("프로필을 수정하면 DB에 저장되고 내 정보 보기에 나온다 (생년월일은 그대로, 사는 곳은 암호화)")
+    void updateProfile() throws Exception {
+        signupAndActivate("edit@example.com", "01011110053", "ci-edit");
+        Long userId = jdbc.queryForObject("select max(user_id) from tb_user", Long.class);
+        String uuid = jdbc.queryForObject("select user_uuid from tb_user where user_id = ?", String.class, userId);
+        Map<String, Object> body = signupBody("ignored@example.com", "01000000000", "ignored");
+        body.putAll(Map.of("nickname", "수정닉" + NICKNAME_SEQ.incrementAndGet(), "city", "부산", "district", "해운대구",
+                "jobDetail", "디자이너", "hobbies", List.of("WINE"), "birthDate", "2001-02-03",
+                "introductions", List.of(Map.of("title", "새 제목", "content", "새 내용"))));
+
+        Result updated = asUser("PUT", "/v1/members/me/profile", body, userId, uuid, Map.of());
+
+        assertThat(updated.status()).as("수정 응답: %s", updated.body()).isEqualTo(200);
+        JsonNode data = updated.body().path("data");
+        assertThat(data.path("jobDetail").asString()).isEqualTo("디자이너");
+        assertThat(data.path("birthDate").asString()).as("생년월일은 바뀌지 않는다").isEqualTo("1990-01-01");
+        assertThat(data.path("account").path("city").asString()).isEqualTo("부산");
+        assertThat(data.path("account").path("email").asString()).isEqualTo("edit@example.com");
+        assertThat(jdbc.queryForList("select hobby_code from tb_user_hobby where user_id = ?", String.class, userId)).containsExactly("WINE");
+        assertThat(jdbc.queryForList("select title from tb_user_introduction where user_id = ?", String.class, userId)).containsExactly("새 제목");
+        assertThat(jdbc.queryForObject("select city from tb_user_privacy where user_id = ?", String.class, userId)).as("암호화 저장").isNotEqualTo("부산");
+
+        Result mine = asUser("GET", "/v1/members/me", null, userId, uuid, Map.of());
+        assertThat(mine.body().path("data").path("nickname").asString()).isEqualTo(body.get("nickname"));
+    }
+
+    @Test
+    @DisplayName("비밀번호를 바꾸면 예전 비밀번호로는 로그인할 수 없고, 다른 기기 토큰은 끊기며, 이 기기는 새 토큰을 받는다")
+    void changePassword() throws Exception {
+        signupAndActivate("pw@example.com", "01011110054", "ci-pw");
+        Long userId = jdbc.queryForObject("select max(user_id) from tb_user", Long.class);
+        String uuid = jdbc.queryForObject("select user_uuid from tb_user where user_id = ?", String.class, userId);
+        String tabletRefresh = login("pw@example.com", "tablet").token().path("refreshToken").asString();
+
+        Result wrong = asUser("PUT", "/v1/members/me/password",
+                Map.of("currentPassword", "Wrong1234!@", "newPassword", "NewPass1234!@", "newPasswordConfirm", "NewPass1234!@"),
+                userId, uuid, Map.of("X-Device-Id", "phone"));
+        assertThat(wrong.code()).isEqualTo("AUTH-400-06");
+
+        Result changed = asUser("PUT", "/v1/members/me/password",
+                Map.of("currentPassword", PASSWORD, "newPassword", "NewPass1234!@", "newPasswordConfirm", "NewPass1234!@"),
+                userId, uuid, Map.of("X-Device-Id", "phone"));
+        assertThat(changed.status()).as("변경 응답: %s", changed.body()).isEqualTo(200);
+        String phoneRefresh = changed.body().path("data").path("tokenInfo").path("refreshToken").asString();
+
+        assertThat(refresh(tabletRefresh).status()).as("다른 기기 세션은 끊긴다").isEqualTo(401);
+        assertThat(refresh(phoneRefresh).status()).as("이 기기는 새 토큰으로 이어 간다").isEqualTo(200);
+        assertThat(login("pw@example.com", "phone").code()).as("예전 비밀번호").isEqualTo("AUTH-400-03");
+        assertThat(post("/v1/login", Map.of("email", "pw@example.com", "password", "NewPass1234!@"), Map.of("X-Device-Id", "phone")).status())
+                .isEqualTo(200);
     }
 
     @Test

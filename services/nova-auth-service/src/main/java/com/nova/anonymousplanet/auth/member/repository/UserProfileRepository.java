@@ -20,4 +20,7 @@ public interface UserProfileRepository extends JpaRepository<UserProfileEntity, 
 
     /** 닉네임 중복 검사 */
     boolean existsByNickname(String nickname);
+
+    /** 닉네임 중복 검사 (프로필 수정용: 내 프로필은 빼고) */
+    boolean existsByNicknameAndIdNot(String nickname, Long id);
 }
