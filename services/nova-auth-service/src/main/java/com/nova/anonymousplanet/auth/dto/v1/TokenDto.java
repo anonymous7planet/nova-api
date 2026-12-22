@@ -18,6 +18,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * ----------------------------------------------
  * 2025-11-04      Jinhong Min      최초 생성
  * 2026-12-22      Jinhong Min      refreshToken 길이 제한(@Size) 추가
+ * 2026-12-22      Jinhong Min      검증 문구를 메시지 키({violation.*})로 변경 (4개 언어)
  * ==============================================
  */
 public record TokenDto() {
@@ -51,9 +52,9 @@ public record TokenDto() {
      */
     @Schema(description = "토큰 재발급 요청")
     public record ReIssueRequest(
-        @NotBlank(message = "refreshToken은 필수 값 입니다.")
+        @NotBlank(message = "{violation.refreshToken.required}")
         @Schema(description = "로그인·재발급 때 받은 refresh 토큰", example = "eyJhbGciOiJSUzI1NiJ9...", requiredMode = Schema.RequiredMode.REQUIRED)
-        @Size(max = 2048, message = "refreshToken은 2048자 이하여야 합니다.")
+        @Size(max = 2048, message = "{violation.refreshToken.size}")
         String refreshToken
     ) {
     }
@@ -71,9 +72,9 @@ public record TokenDto() {
      */
     @Schema(description = "현재 기기 로그아웃 요청")
     public record LogoutRequest(
-        @NotBlank(message = "refreshToken은 필수 값 입니다.")
+        @NotBlank(message = "{violation.refreshToken.required}")
         @Schema(description = "로그아웃할 기기의 refresh 토큰", example = "eyJhbGciOiJSUzI1NiJ9...", requiredMode = Schema.RequiredMode.REQUIRED)
-        @Size(max = 2048, message = "refreshToken은 2048자 이하여야 합니다.")
+        @Size(max = 2048, message = "{violation.refreshToken.size}")
         String refreshToken
     ) {
     }

@@ -19,6 +19,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-12-09      Jinhong Min      최초 생성
+ * 2026-12-22      Jinhong Min      검증 문구를 메시지 키({violation.*})로 변경 (4개 언어)
  * ==============================================
  */
 public record AdminSessionDto() {
@@ -45,8 +46,8 @@ public record AdminSessionDto() {
      */
     @Schema(description = "강제 로그아웃 요청")
     public record ForceLogoutRequest(
-        @NotBlank(message = "강제 로그아웃 사유는 필수입니다.")
-        @Size(max = 200, message = "강제 로그아웃 사유는 200자 이하로 입력해주세요.")
+        @NotBlank(message = "{violation.reason.required}")
+        @Size(max = 200, message = "{violation.reason.size}")
         @Schema(description = "강제 로그아웃 사유 (기록용, 최대 200자)", example = "부정 사용 신고 접수", requiredMode = Schema.RequiredMode.REQUIRED)
         String reason
     ) {
