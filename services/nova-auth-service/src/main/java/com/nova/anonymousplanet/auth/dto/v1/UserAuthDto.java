@@ -15,6 +15,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2025-11-04      Jinhong Min      최초 생성
+ * 2026-12-22      Jinhong Min      로그인 이메일·비밀번호 길이 제한(@Size) 추가 (BCrypt 는 72바이트까지만 처리)
  * ==============================================
  */
 public record UserAuthDto() {
@@ -30,10 +31,12 @@ public record UserAuthDto() {
         @Email(message = "이메일 형식이 올바르지 않습니다.")
         @NotBlank(message = "이메일은 필수입니다.")
         @Schema(description = "로그인 이메일", example = "user@example.com", requiredMode = Schema.RequiredMode.REQUIRED)
+        @Size(max = 254, message = "이메일은 254자 이하로 입력해주세요.")
         String email,
 
         @NotBlank(message = "비밀번호는 필수입니다.")
         @Schema(description = "비밀번호", example = "Password1!", requiredMode = Schema.RequiredMode.REQUIRED)
+        @Size(max = 72, message = "비밀번호는 72자 이하로 입력해주세요.")
         String password,
 
         @Schema(hidden = true)

@@ -208,4 +208,6 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
   - 관리자 API는 `/v1/admin/**`입니다(`NovaAdminAccessInterceptor`가 권한 검사).
   - 로그인·로그아웃·재발급 같은 인증 동작은 예외로 동사 주소를 씁니다(`/v1/login`, `/v1/token/refresh`).
   - 공개 여부를 주소에 넣지 않습니다(`/public/` 금지). 로그인 없이 쓰는 주소는 게이트웨이 설정 `nova.security.free-paths`에 등록합니다.
+- **요청 검증:** 요청 DTO의 문자열에는 `@Size(max = …)`를 붙입니다. 한도는 DB 칸보다 작게 잡아, 긴 값이 DB 오류(500) 대신 400이 되게 합니다. 경로 값(`@PathVariable`)과 헤더도 같습니다.
+  - 암호화해서 저장하는 칸은 평문보다 약 1.4배 + 40자 길어지므로 칸을 넉넉히 잡습니다(예: `tb_user_privacy` 512자).
 - **package-info:** 각 패키지에 이모지로 시작하는 짧은 Javadoc 설명을 담은 `package-info.java`를 둡니다.

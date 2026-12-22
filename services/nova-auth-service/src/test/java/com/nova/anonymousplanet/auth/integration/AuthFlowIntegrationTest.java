@@ -135,6 +135,23 @@ class AuthFlowIntegrationTest {
     }
 
     @Test
+    @DisplayName("Flyway V2: 암호화해서 저장하는 개인정보 칸(email·phoneNumber·ci·name)은 512자다")
+    void encryptedColumnsAreWide() {
+        List<Integer> lengths = jdbc.queryForList(
+                "select character_maximum_length from information_schema.columns where table_schema = database()"
+                        + " and table_name = 'tb_user_privacy' and column_name in ('email', 'phoneNumber', 'ci', 'name')", Integer.class);
+        assertThat(lengths).hasSize(4).containsOnly(512);
+    }
+
+    @Test
+    @DisplayName("실제 길이의 본인인증 CI(88자)와 긴 이메일도 가입된다 (암호화하면 100자를 넘는 값)")
+    void signupWithRealLengthCi() throws Exception {
+        String ci = "A".repeat(86) + "==";
+        String email = "a".repeat(60) + "@example.com";
+        signupAndActivate(email, "01011110021", ci);
+    }
+
+    @Test
     @DisplayName("Flyway: JPA 로 만든 기존 DB 는 baseline-on-migrate 면 V1 을 건너뛰고 데이터를 지킨다")
     void flywayKeepsExistingDatabase() {
         // 로컬 DB 와 같은 상황: Flyway 기록 없이 테이블과 데이터만 있다 (다른 테스트와 섞이지 않게 DB 를 따로 쓴다)
@@ -143,6 +160,7 @@ class AuthFlowIntegrationTest {
                 "root", MYSQL.getPassword());
         JdbcTemplate existingJdbc = new JdbcTemplate(existing);
         existingJdbc.execute("create table tb_user like " + MYSQL.getDatabaseName() + ".tb_user");
+        existingJdbc.execute("create table tb_user_privacy like " + MYSQL.getDatabaseName() + ".tb_user_privacy"); // V2 가 고치는 테이블
         existingJdbc.update("insert into tb_user (email_hash, phone_number_hash, user_uuid, active_yn, location_agreed_yn, marketing_agreed_yn,"
                 + " privacy_agreed_yn, terms_agreed_yn, login_provider, report_count, role_code, status_code)"
                 + " values ('old-email', 'old-phone', 'old-uuid', 'Y', 'Y', 'N', 'Y', 'Y', 'LOCAL', 0, 'USER', 'NORMAL')");

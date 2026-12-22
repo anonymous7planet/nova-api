@@ -12,6 +12,8 @@ import com.nova.anonymousplanet.core.constant.YesNoCode;
 import com.nova.anonymousplanet.core.util.JsonUtils;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.ParameterizedTest;
 import org.springframework.http.MediaType;
 import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.test.web.servlet.MockMvc;
@@ -43,6 +45,32 @@ class MemberSignupValidationTest {
             .setControllerAdvice(new RestExceptionHandler())
             .setMessageConverters(new JacksonJsonHttpMessageConverter((JsonMapper) JsonUtils.getMapper()))
             .build();
+
+    @ParameterizedTest(name = "{0}: {1}자는 통과, {2}자는 400")
+    @CsvSource({
+            "name, 50, 51", "ci, 100, 101", "city, 50, 51", "district, 50, 51",
+            "elementarySchool, 100, 101", "middleSchool, 100, 101", "highSchool, 100, 101",
+            "university, 100, 101", "major, 100, 101", "jobDetail, 100, 101",
+            "smokeType, 50, 51", "drinkingType, 50, 51", "loginProvider, 10, 11"
+    })
+    @DisplayName("문자열은 정한 길이까지만 받는다 (넘으면 DB 오류 500 대신 400)")
+    void maxLength(String field, int max, int over) throws Exception {
+        signupWith(Map.of(field, "가".repeat(max))).andExpect(status().isOk());
+        signupWith(Map.of(field, "가".repeat(over)))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString(field)));
+    }
+
+    @Test
+    @DisplayName("이메일은 254자까지 받는다")
+    void emailMaxLength() throws Exception {
+        String local64 = "a".repeat(64);
+        String ok = local64 + "@" + "b".repeat(63) + "." + "c".repeat(63) + "." + "d".repeat(254 - 64 - 1 - 63 - 1 - 63 - 1);
+        signupWith(Map.of("email", ok)).andExpect(status().isOk());
+        signupWith(Map.of("email", ok + "d"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("이메일은 254자 이하로 입력해주세요.")));
+    }
 
     private ResultActions signup(String passwordConfirm) throws Exception {
         return signup(passwordConfirm, Map.of());

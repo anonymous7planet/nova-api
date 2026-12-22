@@ -29,6 +29,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-01-24      Jinhong Min      최초 생성
+ * 2026-12-22      Jinhong Min      문자열 길이 제한(@Size) 추가 (긴 값이 DB 오류 500 대신 400이 되도록)
  * ==============================================
  */
 public record MemberSignupDto() {
@@ -44,6 +45,7 @@ public record MemberSignupDto() {
             @NotBlank(message = "이메일은 필수입니다.")
             @Email(message = "이메일 형식이 올바르지 않습니다.")
             @Schema(description = "로그인 이메일", example = "user@example.com", requiredMode = Schema.RequiredMode.REQUIRED)
+            @Size(max = 254, message = "이메일은 254자 이하로 입력해주세요.")
             String email,
 
             @NotBlank(message = "비밀번호는 필수입니다.")
@@ -58,6 +60,7 @@ public record MemberSignupDto() {
 
             @NotBlank(message = "이름은 필수 입력값입니다.")
             @Schema(description = "이름", example = "홍길동", requiredMode = Schema.RequiredMode.REQUIRED)
+            @Size(max = 50, message = "이름은 50자 이하로 입력해주세요.")
             String name,
 
             @NotBlank(message = "전화번호는 필수 입력값입니다.")
@@ -67,14 +70,17 @@ public record MemberSignupDto() {
 
             @NotBlank(message = "본인인증 CI값은 필수입니다.")
             @Schema(description = "본인인증 CI 값", example = "test-ci-value", requiredMode = Schema.RequiredMode.REQUIRED)
+            @Size(max = 100, message = "본인인증 CI값은 100자 이하여야 합니다.")
             String ci,
 
             @NotBlank(message = "거주 시/도는 필수입니다.")
             @Schema(description = "거주 시/도", example = "서울", requiredMode = Schema.RequiredMode.REQUIRED)
+            @Size(max = 50, message = "거주 시/도는 50자 이하로 입력해주세요.")
             String city,
 
             @NotBlank(message = "거주 구/군은 필수입니다.")
             @Schema(description = "거주 구/군", example = "강남구", requiredMode = Schema.RequiredMode.REQUIRED)
+            @Size(max = 50, message = "거주 구/군은 50자 이하로 입력해주세요.")
             String district,
 
 
@@ -109,20 +115,25 @@ public record MemberSignupDto() {
 
             @NotBlank(message = "출신 초등학교를 입력해주세요.")
             @Schema(description = "출신 초등학교", example = "서울초등학교", requiredMode = Schema.RequiredMode.REQUIRED)
+            @Size(max = 100, message = "출신 초등학교는 100자 이하로 입력해주세요.")
             String elementarySchool,
 
             @NotBlank(message = "출신 중학교를 입력해주세요.")
             @Schema(description = "출신 중학교", example = "서울중학교", requiredMode = Schema.RequiredMode.REQUIRED)
+            @Size(max = 100, message = "출신 중학교는 100자 이하로 입력해주세요.")
             String middleSchool,
 
             @NotBlank(message = "출신 고등학교를 입력해주세요.")
             @Schema(description = "출신 고등학교", example = "서울고등학교", requiredMode = Schema.RequiredMode.REQUIRED)
+            @Size(max = 100, message = "출신 고등학교는 100자 이하로 입력해주세요.")
             String highSchool,
 
             @Schema(description = "출신 대학교 (선택)", example = "서울대학교")
+            @Size(max = 100, message = "출신 대학교는 100자 이하로 입력해주세요.")
             String university, // 대졸 이상이 아닐 수 있으므로 NotBlank 제외
 
             @Schema(description = "전공 (선택)", example = "컴퓨터공학")
+            @Size(max = 100, message = "전공은 100자 이하로 입력해주세요.")
             String major,
 
             // --- 직업 및 종교 ---
@@ -132,6 +143,7 @@ public record MemberSignupDto() {
 
             @NotBlank(message = "상세 직업 또는 직장을 입력해주세요.")
             @Schema(description = "상세 직업 또는 직장", example = "백엔드 개발자", requiredMode = Schema.RequiredMode.REQUIRED)
+            @Size(max = 100, message = "상세 직업 또는 직장은 100자 이하로 입력해주세요.")
             String jobDetail,
 
             @NotNull(message = "종교를 선택해주세요.")
@@ -148,6 +160,7 @@ public record MemberSignupDto() {
             Integer smokingAmount,
 
             @Schema(description = "흡연 종류 (선택)")
+            @Size(max = 50, message = "흡연 종류는 50자 이하로 입력해주세요.")
             String smokeType,
 
             // --- 음주 상세 ---
@@ -160,6 +173,7 @@ public record MemberSignupDto() {
             Double drinkingAmount,
 
             @Schema(description = "주종 (선택)", example = "소주")
+            @Size(max = 50, message = "음주 종류는 50자 이하로 입력해주세요.")
             String drinkingType,
 
 
@@ -183,6 +197,7 @@ public record MemberSignupDto() {
 
             // 기본 정보
             @Schema(hidden = true)
+            @Size(max = 10, message = "로그인 제공자는 10자 이하여야 합니다.")
             String loginProvider   // 지금은 쓰지 않음 (선택, 예전 형식 호환용). 이메일·비밀번호 가입은 서버가 LOCAL로 저장한다
     ) {
         /**

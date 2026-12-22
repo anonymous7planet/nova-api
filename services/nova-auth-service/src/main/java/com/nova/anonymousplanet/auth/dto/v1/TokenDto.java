@@ -3,6 +3,7 @@ package com.nova.anonymousplanet.auth.dto.v1;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
@@ -16,6 +17,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2025-11-04      Jinhong Min      최초 생성
+ * 2026-12-22      Jinhong Min      refreshToken 길이 제한(@Size) 추가
  * ==============================================
  */
 public record TokenDto() {
@@ -51,6 +53,7 @@ public record TokenDto() {
     public record ReIssueRequest(
         @NotBlank(message = "refreshToken은 필수 값 입니다.")
         @Schema(description = "로그인·재발급 때 받은 refresh 토큰", example = "eyJhbGciOiJSUzI1NiJ9...", requiredMode = Schema.RequiredMode.REQUIRED)
+        @Size(max = 2048, message = "refreshToken은 2048자 이하여야 합니다.")
         String refreshToken
     ) {
     }
@@ -70,6 +73,7 @@ public record TokenDto() {
     public record LogoutRequest(
         @NotBlank(message = "refreshToken은 필수 값 입니다.")
         @Schema(description = "로그아웃할 기기의 refresh 토큰", example = "eyJhbGciOiJSUzI1NiJ9...", requiredMode = Schema.RequiredMode.REQUIRED)
+        @Size(max = 2048, message = "refreshToken은 2048자 이하여야 합니다.")
         String refreshToken
     ) {
     }
