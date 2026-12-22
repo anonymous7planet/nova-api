@@ -524,7 +524,7 @@ class AuthFlowIntegrationTest {
     @Test
     @DisplayName("비밀번호를 5번 틀리면 15분 잠기고, 잠긴 동안은 맞는 비밀번호도 423이다")
     void locksAfterFiveFailures() throws Exception {
-        signupAndActivate("lock@example.com", "01011110006", "ci-lock");
+        signupAndActivate("lock@example.com", "01011110051", "ci-lock");
         Map<String, String> wrong = Map.of("email", "lock@example.com", "password", "Other1234!@");
 
         for (int i = 1; i <= 5; i++) {
@@ -548,7 +548,7 @@ class AuthFlowIntegrationTest {
     @Test
     @DisplayName("로그인에 성공하면 실패 횟수가 0으로 돌아간다")
     void successResetsFailures() throws Exception {
-        signupAndActivate("reset@example.com", "01011110007", "ci-reset");
+        signupAndActivate("reset@example.com", "01011110052", "ci-reset");
         Map<String, String> wrong = Map.of("email", "reset@example.com", "password", "Other1234!@");
 
         for (int i = 0; i < 4; i++) {
