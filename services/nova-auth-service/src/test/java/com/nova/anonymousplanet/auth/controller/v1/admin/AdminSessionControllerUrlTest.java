@@ -11,6 +11,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -35,6 +36,19 @@ class AdminSessionControllerUrlTest {
         verify(service).getSessions("u-1");
         verify(service).forceLogoutAll(any(), eq("u-1"), eq("부정 사용"));
         verify(service).forceLogoutDevice(any(), eq("u-1"), eq("device-1"), eq("부정 사용"));
+    }
+
+    @Test
+    @DisplayName("회원 uuid 는 40자, 기기 ID 는 128자를 넘으면 400 이다")
+    void pathLength() throws Exception {
+        mockMvc.perform(get("/v1/admin/users/" + "u".repeat(41) + "/sessions")).andExpect(status().isBadRequest());
+        mockMvc.perform(post("/v1/admin/users/u-1/sessions/" + "d".repeat(129) + "/logout")
+                        .contentType(MediaType.APPLICATION_JSON).content(BODY))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/v1/admin/users/" + "u".repeat(40) + "/sessions")).andExpect(status().isOk());
+
+        verify(service).getSessions("u".repeat(40));
+        verifyNoMoreInteractions(service);
     }
 
     @Test

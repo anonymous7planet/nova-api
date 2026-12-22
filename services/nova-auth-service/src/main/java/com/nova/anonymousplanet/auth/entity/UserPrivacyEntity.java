@@ -19,6 +19,7 @@ import java.io.Serializable;
  * ----------------------------------------------
  * 2025-12-26      Jinhong Min      최초 생성
  * 2026-12-14      Jinhong Min      Hibernate @Comment(폐기 예정) → JPA 표준 @Column(comment) 로 변경
+ * 2026-12-22      Jinhong Min      암호화 칸 길이 100 → 512 (암호화하면 길어져 CI·긴 이메일이 저장되지 않던 문제, Flyway V2)
  * ==============================================
  */
 @Entity
@@ -38,16 +39,16 @@ public class UserPrivacyEntity extends BaseEntity {
     private UserEntity user;
 
     // AES-256 암호화되어 저장되는 실제 데이터
-    @Column(nullable = false, unique = true, length = 100, comment = "이메일")
+    @Column(nullable = false, unique = true, length = 512, comment = "이메일")
     private String email;
 
-    @Column(nullable = false, unique = true, length = 100, comment = "전화번호")
+    @Column(nullable = false, unique = true, length = 512, comment = "전화번호")
     private String phoneNumber;
 
-    @Column(unique = true, length = 100, comment = "전화번호 인증 CI (암호화, 없을 수 있음)")
+    @Column(unique = true, length = 512, comment = "전화번호 인증 CI (암호화, 없을 수 있음)")
     private String ci;  // 본인 인증시 넘어오는 데이터, 전화번호가 변경되어도 값이 같다. 본인인증을 하지 않은 계정은 null
 
-    @Column(nullable = false, length = 100, comment = "실명")
+    @Column(nullable = false, length = 512, comment = "실명")
     private String name; // 실명
 
     @Column(nullable = false, comment = "거주 시/도(암호화)")
