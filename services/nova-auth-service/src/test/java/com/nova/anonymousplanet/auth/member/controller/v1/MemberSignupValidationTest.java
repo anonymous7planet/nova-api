@@ -32,7 +32,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** 회원가입 요청의 비밀번호 확인 검증 */
+/** 회원가입 요청 검증: 비밀번호 확인, 필수 약관 동의 */
 class MemberSignupValidationTest {
 
     private static final String MISMATCH = "비밀번호와 비밀번호 확인이 일치하지 않습니다.";
@@ -45,6 +45,15 @@ class MemberSignupValidationTest {
             .build();
 
     private ResultActions signup(String passwordConfirm) throws Exception {
+        return signup(passwordConfirm, Map.of());
+    }
+
+    /** 약관 값처럼 일부 항목만 바꿔서 보낸다. 값이 null이면 그 항목을 빼고 보낸다 */
+    private ResultActions signupWith(Map<String, String> overrides) throws Exception {
+        return signup("Password1!", overrides);
+    }
+
+    private ResultActions signup(String passwordConfirm, Map<String, String> overrides) throws Exception {
         Map<String, Object> body = new HashMap<>();
         body.put("email", "user@example.com");
         body.put("password", "Password1!");
@@ -67,8 +76,15 @@ class MemberSignupValidationTest {
         body.put("jobDetail", "개발자");
         body.put("religion", ReligionCode.values()[0].getCode());
         for (String key : new String[]{"isSmoker", "isDrinker", "isTermsAgreed", "isPrivacyAgreed", "isLocationAgreed", "isMarketingAgreed"}) {
-            body.put(key, YesNoCode.values()[0].getCode());
+            body.put(key, YesNoCode.YES.getCode());
         }
+        overrides.forEach((key, value) -> {
+            if (value == null) {
+                body.remove(key);
+            } else {
+                body.put(key, value);
+            }
+        });
         return mockMvc.perform(post("/v1/signup")
                 .contentType(MediaType.APPLICATION_JSON)
                 .characterEncoding("UTF-8")
@@ -102,6 +118,49 @@ class MemberSignupValidationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(content().string(containsString("비밀번호 확인은 필수입니다.")))
                 .andExpect(content().string(not(containsString(MISMATCH))));
+
+        verify(memberSignupService, never()).signup(any());
+    }
+
+    @Test
+    @DisplayName("이용약관에 동의하지 않으면(N) 400이고 가입하지 않는다")
+    void termsNotAgreed() throws Exception {
+        signupWith(Map.of("isTermsAgreed", "N"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("이용약관에 동의해야 가입할 수 있습니다.")));
+
+        verify(memberSignupService, never()).signup(any());
+    }
+
+    @Test
+    @DisplayName("개인정보 수집에 동의하지 않으면(N) 400이고 가입하지 않는다")
+    void privacyNotAgreed() throws Exception {
+        signupWith(Map.of("isPrivacyAgreed", "N"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("개인정보 수집·이용에 동의해야 가입할 수 있습니다.")));
+
+        verify(memberSignupService, never()).signup(any());
+    }
+
+    @Test
+    @DisplayName("위치기반·마케팅은 선택이라 둘 다 N이어도 가입 처리로 넘어간다")
+    void optionalNotAgreed() throws Exception {
+        signupWith(Map.of("isLocationAgreed", "N", "isMarketingAgreed", "N"))
+                .andExpect(status().isOk());
+
+        verify(memberSignupService).signup(any());
+    }
+
+    @Test
+    @DisplayName("이용약관 값이 비어 있으면 필수 입력 오류만 알려 준다")
+    void termsMissing() throws Exception {
+        Map<String, String> overrides = new HashMap<>();
+        overrides.put("isTermsAgreed", null);
+
+        signupWith(overrides)
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("이용약관 동의는 필수입니다.")))
+                .andExpect(content().string(not(containsString("이용약관에 동의해야 가입할 수 있습니다."))));
 
         verify(memberSignupService, never()).signup(any());
     }
