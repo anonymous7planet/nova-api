@@ -12,10 +12,21 @@ import java.util.List;
 import java.util.Map;
 
 /**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.messaging.producer
+ * fileName : EmailEventProducer
+ * author : Jinhong Min
+ * date : 2026-12-15
+ * description :
  * 메일 발송 요청기. 어느 서비스에서든 주입받아 쓴다. 실제 발송은 nova-notification-service가 한다.
  * <pre>
  * emailEventProducer.send("a@b.com", MemberEmail.VERIFY_CODE, Map.of("code", "123456"));
  * </pre>
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-12-15      Jinhong Min      최초 생성
+ * ==============================================
  */
 @RequiredArgsConstructor
 public class EmailEventProducer {

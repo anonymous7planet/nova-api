@@ -13,6 +13,19 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 
+/**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.discovery.configuration
+ * fileName : SecurityConfiguration
+ * author : Jinhong Min
+ * date : 2025-04-07
+ * description :
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2025-04-07      Jinhong Min      최초 생성
+ * ==============================================
+ */
 @Configuration
 public class SecurityConfiguration {
 

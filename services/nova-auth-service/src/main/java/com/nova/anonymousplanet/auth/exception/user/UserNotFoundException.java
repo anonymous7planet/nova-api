@@ -5,11 +5,11 @@ import com.nova.anonymousplanet.core.exception.category.NotFoundException;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.core.exception.domain.user
+ * packageName : com.nova.anonymousplanet.auth.exception.user
  * fileName : UserNotFoundException
  * author : Jinhong Min
  * date : 2026-02-14
- * description : 
+ * description :
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------

@@ -13,6 +13,8 @@ import org.springframework.data.redis.serializer.StringRedisSerializer;
  * projectName : nova-api
  * packageName : com.nova.anonymousplanet.gateway.configuration
  * fileName : RedisConfiguration
+ * author : Jinhong Min
+ * date : 2026-12-09
  * description : gateway Redis 설정
  *               auth 서비스가 저장한 리프레시 토큰 세션을 읽어야 하므로 직렬화 방식을 auth와 똑같이 맞춘다.
  *               (Key·Hash Key: 문자열, Value·Hash Value: JSON)

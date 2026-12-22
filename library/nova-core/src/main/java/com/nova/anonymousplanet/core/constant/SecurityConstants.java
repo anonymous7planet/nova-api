@@ -22,8 +22,6 @@ import java.util.stream.Stream;
  * 2026-12-14      Jinhong Min      관리 경로 공개 범위 축소: 헬스체크만 공개, 나머지 관리 경로는 MANAGEMENT_PATH_PATTERN 으로 분리
  * ==============================================
  */
-
-
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class SecurityConstants {
 

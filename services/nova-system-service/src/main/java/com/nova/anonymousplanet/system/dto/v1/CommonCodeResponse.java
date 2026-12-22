@@ -7,7 +7,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.core.dto
+ * packageName : com.nova.anonymousplanet.system.dto.v1
  * fileName : CommonCodeResponse
  * author : Jinhong Min
  * date : 2026-01-09

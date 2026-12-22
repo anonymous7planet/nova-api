@@ -10,7 +10,19 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.serializer.GenericJacksonJsonRedisSerializer;
 import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 
-
+/**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.auth.configuration
+ * fileName : RedisConfiguration
+ * author : Jinhong Min
+ * date : 2025-04-04
+ * description :
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2025-04-04      Jinhong Min      최초 생성
+ * ==============================================
+ */
 @Configuration
 public class RedisConfiguration {
 

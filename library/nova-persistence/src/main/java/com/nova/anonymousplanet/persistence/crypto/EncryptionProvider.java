@@ -19,6 +19,8 @@ import java.util.List;
  * projectName : nova-api
  * packageName : com.nova.anonymousplanet.persistence.crypto
  * fileName : EncryptionProvider
+ * author : Jinhong Min
+ * date : 2026-01-06
  * description : 개인정보 양방향 암호화(AES-256-GCM)와 검색용 단방향 해시(SHA-256)
  *
  * <ul>

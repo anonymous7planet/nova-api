@@ -5,21 +5,19 @@ import com.nova.anonymousplanet.core.util.EnumUtils;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
-
-/*
-  projectName : nova-api
-  packageName : com.nova.anonymousplanet.common.constant
-  fileName : LanguageCode
-  author : Jinhong Min
-  date : 2025-10-14
-  description : 
-  ==============================================
-  DATE            AUTHOR          NOTE
-  ----------------------------------------------
-  2025-10-14      Jinhong Min      최초 생성
-  ==============================================
+/**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.core.constant
+ * fileName : LanguageCode
+ * author : Jinhong Min
+ * date : 2025-10-14
+ * description :
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2025-10-14      Jinhong Min      최초 생성
+ * ==============================================
  */
-
 @Getter
 @RequiredArgsConstructor
 public enum LanguageCode implements BaseEnum<String> {

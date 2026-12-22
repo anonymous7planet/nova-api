@@ -25,7 +25,6 @@ import org.springframework.stereotype.Component;
  * 2026-12-15      Jinhong Min      재시도가 모두 실패하면 예외를 다시 던져 성공으로 기록되지 않게 함
  * ==============================================
  */
-
 @Slf4j
 @Component
 @RequiredArgsConstructor

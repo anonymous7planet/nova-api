@@ -7,7 +7,7 @@ import org.springframework.context.annotation.Configuration;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.core.configuration.sender.email
+ * packageName : com.nova.anonymousplanet.notification.configuration
  * fileName : EmailProperties
  * author : Jinhong Min
  * date : 2025-11-17

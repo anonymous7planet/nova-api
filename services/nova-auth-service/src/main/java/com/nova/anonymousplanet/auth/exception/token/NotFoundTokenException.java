@@ -4,8 +4,8 @@ import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.core.exception.domain.auth
- * fileName : InvalidTokenException
+ * packageName : com.nova.anonymousplanet.auth.exception.token
+ * fileName : NotFoundTokenException
  * author : Jinhong Min
  * date : 2026-02-14
  * description :

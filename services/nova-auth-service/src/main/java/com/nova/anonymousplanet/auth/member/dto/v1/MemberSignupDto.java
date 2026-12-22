@@ -19,7 +19,17 @@ import java.util.List;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
- * 예시 회원가입 요청. 계정 항목(이메일·비밀번호 등)과 예시 프로필 항목(MBTI·키 등)을 함께 받는다.
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.auth.member.dto.v1
+ * fileName : MemberSignupDto
+ * author : Jinhong Min
+ * date : 2026-01-24
+ * description : 예시 회원가입 요청. 계정 항목(이메일·비밀번호 등)과 예시 프로필 항목(MBTI·키 등)을 함께 받는다.
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-01-24      Jinhong Min      최초 생성
+ * ==============================================
  */
 public record MemberSignupDto() {
 

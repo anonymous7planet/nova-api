@@ -2,7 +2,7 @@ package com.nova.anonymousplanet.messaging.schema.email;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.core.model.sender
+ * packageName : com.nova.anonymousplanet.messaging.schema.email
  * fileName : InlineImage
  * author : Jinhong Min
  * date : 2025-11-17

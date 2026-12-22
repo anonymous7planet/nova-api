@@ -33,7 +33,6 @@ import java.time.LocalDate;
  * 2026-12-14      Jinhong Min      Hibernate @Comment(폐기 예정) → JPA 표준 @Column(comment) 로 변경
  * ==============================================
  */
-
 @Entity
 @Table(name = "tb_user_profile")
 @Getter

@@ -28,7 +28,7 @@ import tools.jackson.databind.json.JsonMapper;
  * ----------------------------------------------
  * 2026-02-23      Jinhong Min      최초 생성
  * 2026-12-10      Jinhong Min      AutoConfiguration.imports에 등록 (그동안 패키지 스캔으로만 켜지고 있었음),
- *                                   기본 ObjectMapper 결정(@ConditionalOnMissingBean) 뒤에 등록되도록 JacksonAutoConfiguration 이후로 순서 지정
+ * 기본 ObjectMapper 결정(@ConditionalOnMissingBean) 뒤에 등록되도록 JacksonAutoConfiguration 이후로 순서 지정
  * 2026-12-14      Jinhong Min      Spring Boot 4 / Jackson 3 전환: JsonMapper + JsonFactory 의 characterEscapes, 타입 주입 후보에서 제외
  * ==============================================
  */

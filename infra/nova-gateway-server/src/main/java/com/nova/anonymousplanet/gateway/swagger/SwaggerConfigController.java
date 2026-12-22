@@ -24,7 +24,6 @@ import java.util.Map;
  * 2026-12-14      Jinhong Min      nova.swagger.enabled=true 일 때만 등록
  * ==============================================
  */
-
 @Slf4j
 @RestController
 @RequiredArgsConstructor

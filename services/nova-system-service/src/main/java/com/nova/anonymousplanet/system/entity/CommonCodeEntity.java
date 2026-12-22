@@ -15,7 +15,7 @@ import java.util.List;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.core.entity
+ * packageName : com.nova.anonymousplanet.system.entity
  * fileName : CommonCodeEntity
  * author : Jinhong Min
  * date : 2026-01-09
@@ -27,7 +27,6 @@ import java.util.List;
  * 2026-12-14      Jinhong Min      Hibernate @Comment(폐기 예정) → JPA 표준 @Column(comment) 로 변경
  * ==============================================
  */
-
 @Entity
 @Table(name = "tb_common_code")
 @Getter

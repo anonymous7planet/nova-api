@@ -8,7 +8,7 @@ import java.lang.reflect.Field;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.common.validator
+ * packageName : com.nova.anonymousplanet.auth.validator
  * fileName : PasswordMatchValidator
  * author : Jinhong Min
  * date : 2025-04-30

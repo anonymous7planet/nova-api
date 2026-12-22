@@ -5,7 +5,17 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 메일 토픽
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.messaging.topic
+ * fileName : EmailTopic
+ * author : Jinhong Min
+ * date : 2026-12-15
+ * description : 메일 토픽
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-12-15      Jinhong Min      최초 생성
+ * ==============================================
  */
 @Getter
 @RequiredArgsConstructor

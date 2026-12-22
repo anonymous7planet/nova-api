@@ -4,8 +4,19 @@ import java.util.List;
 import java.util.Map;
 
 /**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.messaging.schema.email.template
+ * fileName : EmailTemplate
+ * author : Jinhong Min
+ * date : 2026-12-15
+ * description :
  * 보낼 수 있는 메일의 공통 규칙. 종류별로 Enum을 만들어 구현한다. (예: EventEmail, 예시 모듈 nova-sample의 MemberEmail)
  * 제목은 여기 두지 않는다. 템플릿 파일의 {@code <title>}이 메일 제목이 되므로, 파일만 바꾸면 제목도 바뀐다.
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-12-15      Jinhong Min      최초 생성
+ * ==============================================
  */
 public interface EmailTemplate {
 

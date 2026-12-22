@@ -12,7 +12,7 @@ import java.io.IOException;
 /**
  * projectName : nova-api
  * packageName : com.nova.anonymousplanet.security.handler
- * fileName : AccessDeniedHandler
+ * fileName : NovaAccessDeniedHandler
  * author : Jinhong Min
  * date : 2026-02-02
  * description :

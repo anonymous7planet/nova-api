@@ -1,18 +1,6 @@
 package com.nova.anonymousplanet.persistence.common;
 
-/*
-  projectName : nova-api
-  packageName : com.nova.anonymousplanet.common.entity.common
-  fileName : BaseEntity
-  author : Jinhong Min
-  date : 2025-05-02
-  description :
-  ==============================================
-  DATE            AUTHOR          NOTE
-  ----------------------------------------------
-  2025-05-02      Jinhong Min      최초 생성
-  ==============================================
- */
+
 import jakarta.persistence.Column;
 import jakarta.persistence.EntityListeners;
 import jakarta.persistence.GeneratedValue;
@@ -31,6 +19,19 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.time.LocalDateTime;
 
+/**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.persistence.common
+ * fileName : BaseEntity
+ * author : Jinhong Min
+ * date : 2025-05-02
+ * description :
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2025-05-02      Jinhong Min      최초 생성
+ * ==============================================
+ */
 @Getter
 @MappedSuperclass
 public abstract class BaseEntity extends AbstractAuditable {

@@ -19,7 +19,6 @@ import lombok.RequiredArgsConstructor;
  * 2026-01-06      Jinhong Min      최초 생성
  * ==============================================
  */
-
 @Getter
 @RequiredArgsConstructor
 public enum ServiceModeCode implements BaseEnum<String> {

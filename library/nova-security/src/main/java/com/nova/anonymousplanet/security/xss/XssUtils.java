@@ -6,7 +6,7 @@ import org.jsoup.safety.Safelist;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.security.util
+ * packageName : com.nova.anonymousplanet.security.xss
  * fileName : XssUtils
  * author : Jinhong Min
  * date : 2026-02-23

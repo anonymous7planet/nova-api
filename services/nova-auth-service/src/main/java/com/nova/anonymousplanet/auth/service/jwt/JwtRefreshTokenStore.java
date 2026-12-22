@@ -20,7 +20,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.time.Duration;
 
-
 /**
  * projectName : nova-api
  * packageName : com.nova.anonymousplanet.auth.service.jwt
@@ -45,7 +44,7 @@ import java.time.Duration;
  * ----------------------------------------------
  * 2025-04-21      Jinhong Min      최초 생성
  * 2026-12-08      Jinhong Min      구조 정비(필드명 상수화, 변환 로직 통합), 예외를 ServerException으로 변경,
- *                                  토큰 비교를 상수 시간 비교로 변경, 로그 문구 한글화
+ * 토큰 비교를 상수 시간 비교로 변경, 로그 문구 한글화
  * 2026-12-09      Jinhong Min      세션에 마지막 발급 시각(issuedAt) 저장
  * ==============================================
  */

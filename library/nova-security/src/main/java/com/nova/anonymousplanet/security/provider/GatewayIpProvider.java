@@ -10,19 +10,19 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/*
-  projectName : nova-api
-  packageName : com.nova.anonymousplanet.auth.provider
-  fileName : GatewayIPProvider
-  author : Jinhong Min
-  date : 2025-11-04
-  description : 
-  ==============================================
-  DATE            AUTHOR          NOTE
-  ----------------------------------------------
-  2025-11-04      Jinhong Min      최초 생성
-  2026-12-14      Jinhong Min      하드코딩 IP(172.30.1.96, 127.0.0.1) 제거, 목록 교체를 스레드 안전하게
-  ==============================================
+/**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.security.provider
+ * fileName : GatewayIpProvider
+ * author : Jinhong Min
+ * date : 2025-11-04
+ * description :
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2025-11-04      Jinhong Min      최초 생성
+ * 2026-12-14      Jinhong Min      하드코딩 IP(172.30.1.96, 127.0.0.1) 제거, 목록 교체를 스레드 안전하게
+ * ==============================================
  */
 @Slf4j
 @RequiredArgsConstructor

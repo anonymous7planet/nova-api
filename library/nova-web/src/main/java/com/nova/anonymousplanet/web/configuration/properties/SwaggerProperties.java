@@ -5,7 +5,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.web.properties
+ * packageName : com.nova.anonymousplanet.web.configuration.properties
  * fileName : SwaggerProperties
  * author : Jinhong Min
  * date : 2026-03-04
@@ -20,7 +20,6 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * 2026-12-14      Jinhong Min      키 기본값(nova-default-secret 등) 제거
  * ==============================================
  */
-
 @ConfigurationProperties(prefix = "nova.swagger")
 public record SwaggerProperties(
         @DefaultValue("false") boolean enabled,

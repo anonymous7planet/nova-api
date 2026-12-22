@@ -18,7 +18,7 @@ import java.util.Set;
 /**
  * projectName : nova-api
  * packageName : com.nova.anonymousplanet.gateway.filter
- * fileName : ClientInfoFliter
+ * fileName : ClientInfoFilter
  * author : Jinhong Min
  * date : 2025-12-02
  * description :

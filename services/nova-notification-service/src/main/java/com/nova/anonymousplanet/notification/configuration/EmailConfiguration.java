@@ -21,7 +21,7 @@ import java.util.Set;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.messaging.configuration
+ * packageName : com.nova.anonymousplanet.notification.configuration
  * fileName : EmailConfiguration
  * author : Jinhong Min
  * date : 2025-11-17
@@ -32,7 +32,6 @@ import java.util.Set;
  * 2025-11-17      Jinhong Min      최초 생성
  * ==============================================
  */
-
 @Slf4j
 @Configuration
 @RequiredArgsConstructor

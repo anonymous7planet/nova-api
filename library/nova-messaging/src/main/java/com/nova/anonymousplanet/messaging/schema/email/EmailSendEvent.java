@@ -6,7 +6,7 @@ import java.util.Map;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.core.dto.v1
+ * packageName : com.nova.anonymousplanet.messaging.schema.email
  * fileName : EmailSendEvent
  * author : Jinhong Min
  * date : 2026-02-06

@@ -16,8 +16,8 @@ import java.util.Map;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.core.controller
- * fileName : CommonCodeController
+ * packageName : com.nova.anonymousplanet.system.controller.v1
+ * fileName : CodeController
  * author : Jinhong Min
  * date : 2026-01-07
  * description :

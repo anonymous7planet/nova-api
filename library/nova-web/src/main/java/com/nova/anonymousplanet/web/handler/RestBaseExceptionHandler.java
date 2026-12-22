@@ -48,7 +48,6 @@ import java.util.List;
  * 2026-12-08      Jinhong Min      로그 형식 통일, 파라미터 검증/405/415/413/누락·타입 오류 핸들러 추가
  * ==============================================
  */
-
 @Slf4j
 public class RestBaseExceptionHandler implements MessageSourceAware {
 

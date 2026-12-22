@@ -10,8 +10,19 @@ import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
 import jakarta.persistence.Converter;
 
 /**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.sample.converter
+ * fileName : SampleConverters
+ * author : Jinhong Min
+ * date : 2026-12-15
+ * description :
  * 예시 코드 Enum을 DB에 코드 값으로 저장하는 변환기.
  * 엔티티에 따로 붙일 필요 없다. (SampleJpaAutoConfiguration이 JPA에 등록)
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-12-15      Jinhong Min      최초 생성
+ * ==============================================
  */
 public class SampleConverters {
 

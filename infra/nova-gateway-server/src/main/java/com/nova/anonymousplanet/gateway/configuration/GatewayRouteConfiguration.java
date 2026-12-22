@@ -21,15 +21,26 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.gateway.configuration
+ * fileName : GatewayRouteConfiguration
+ * author : Jinhong Min
+ * date : 2025-11-10
+ * description :
  * GatewayRouteConfig
  * - Java-based routing configuration
  * - Each route applies logging and authentication filters
  * - Swagger 문서 라우트(/nova-xxx-service/v3/api-docs)는 Swagger 를 켜도 되는 환경(local·dev + nova.swagger.enabled)에서만 만든다.
  *   운영(prod·staging)에서는 SwaggerGuardEnvironmentPostProcessor 가 nova.swagger.enabled 를 false 로 고정한다.
- * - 2026-12-19 user-service 라우트 삭제 (서비스 삭제)
- * - 2026-12-15 서비스마다 서킷 브레이커 적용 (값: resilience4j.* 설정)
- * - 2026-12-14 Swagger 라우트를 Swagger 허용 환경에서만 등록, 경로를 API 문서(/v3/api-docs)로 좁힘
- * - 2026-12-14 user-service 라우트(/api/user/**)와 Swagger 문서 라우트 추가
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2025-11-10      Jinhong Min      최초 생성
+ * 2026-12-14      Jinhong Min      Swagger 라우트를 Swagger 허용 환경에서만 등록, 경로를 API 문서(/v3/api-docs)로 좁힘
+ * 2026-12-14      Jinhong Min      user-service 라우트(/api/user/**)와 Swagger 문서 라우트 추가
+ * 2026-12-15      Jinhong Min      서비스마다 서킷 브레이커 적용 (값: resilience4j.* 설정)
+ * 2026-12-18      Jinhong Min      user-service 라우트 삭제 (서비스 삭제)
+ * ==============================================
  */
 @Configuration
 @EnableConfigurationProperties({NovaGatewaySecurityProperties.class, NovaGatewayNetworkProperties.class})

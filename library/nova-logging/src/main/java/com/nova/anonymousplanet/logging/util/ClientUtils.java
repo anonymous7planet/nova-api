@@ -4,10 +4,9 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
-
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.core.util
+ * packageName : com.nova.anonymousplanet.logging.util
  * fileName : ClientUtils
  * author : Jinhong Min
  * date : 2025-12-08

@@ -7,6 +7,19 @@ import org.springframework.util.StringUtils;
 
 import java.util.Arrays;
 
+/**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.web.configuration.converter
+ * fileName : StringToEnumConverterFactory
+ * author : Jinhong Min
+ * date : 2026-03-01
+ * description :
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-03-01      Jinhong Min      최초 생성
+ * ==============================================
+ */
 public class StringToEnumConverterFactory implements ConverterFactory<String, Enum<? extends BaseEnum>> {
     @Override
     public <T extends Enum<? extends BaseEnum>> Converter<String, T> getConverter(Class<T> targetType) {

@@ -5,7 +5,7 @@ import com.nova.anonymousplanet.core.exception.category.ForbiddenException;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.core.exception.domain.user
+ * packageName : com.nova.anonymousplanet.auth.exception.user
  * fileName : UserAccountLockedException
  * author : Jinhong Min
  * date : 2026-02-14

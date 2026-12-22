@@ -19,8 +19,19 @@ import java.util.List;
 import java.util.Map;
 
 /**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.auth.member.service
+ * fileName : MemberSignupService
+ * author : Jinhong Min
+ * date : 2026-12-15
+ * description :
  * 예시 회원가입: 공통 계정 만들기 → 예시 프로필 저장 → 가입 이벤트.
  * 한 트랜잭션이라 프로필 저장에 실패하면 계정도 만들어지지 않는다.
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-12-15      Jinhong Min      최초 생성
+ * ==============================================
  */
 @Service
 @RequiredArgsConstructor

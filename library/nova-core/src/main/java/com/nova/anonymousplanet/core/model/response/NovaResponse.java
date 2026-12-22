@@ -7,6 +7,9 @@ import org.slf4j.MDC;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 
+
+// 페이징 응답은 NovaResponse<NovaPagingResponse<T>> 형태로 사용
+
 /**
  * projectName : nova-api
  * packageName : com.nova.anonymousplanet.core.model.response
@@ -21,7 +24,6 @@ import java.time.LocalDateTime;
  * 2026-12-08      Jinhong Min      null 필드는 {} 대신 null로 응답, 추적 정보 주입을 팩토리로 이동, requestId -> spanId
  * ==============================================
  */
-// 페이징 응답은 NovaResponse<NovaPagingResponse<T>> 형태로 사용
 public record NovaResponse<T>(
         @JsonProperty("success") // JSON 응답에서는 success로 보이게 강제
         boolean isSuccess,

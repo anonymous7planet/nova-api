@@ -16,7 +16,7 @@ import java.util.Map;
 /**
  * projectName : nova-api
  * packageName : com.nova.anonymousplanet.notification.messaging.consuemr
- * fileName : UserConsumer
+ * fileName : UserEventConsumer
  * author : Jinhong Min
  * date : 2026-03-18
  * description :
@@ -26,7 +26,6 @@ import java.util.Map;
  * 2026-03-18      Jinhong Min      최초 생성
  * ==============================================
  */
-
 @Slf4j
 @Component
 @RequiredArgsConstructor

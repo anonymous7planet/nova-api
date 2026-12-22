@@ -12,6 +12,8 @@ import org.springframework.context.annotation.Bean;
  * projectName : nova-api
  * packageName : com.nova.anonymousplanet.persistence.configuration
  * fileName : NovaEncryptionAutoConfiguration
+ * author : Jinhong Min
+ * date : 2026-12-09
  * description : 개인정보 암호화 빈 등록.
  * nova.secret.encryption.key가 설정된 서비스에서만 {@link EncryptionProvider}를 만든다.
  * 키나 salt가 잘못되면 애플리케이션이 시작되지 않는다(잘못된 키로 데이터가 쌓이는 것을 막기 위함).

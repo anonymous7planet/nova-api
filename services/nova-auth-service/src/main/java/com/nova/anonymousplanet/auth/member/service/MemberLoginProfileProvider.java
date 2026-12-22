@@ -8,7 +8,17 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
- * 로그인 응답에 예시 프로필의 성별을 넣어 준다.
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.auth.member.service
+ * fileName : MemberLoginProfileProvider
+ * author : Jinhong Min
+ * date : 2026-12-15
+ * description : 로그인 응답에 예시 프로필의 성별을 넣어 준다.
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-12-15      Jinhong Min      최초 생성
+ * ==============================================
  */
 @Component
 @RequiredArgsConstructor

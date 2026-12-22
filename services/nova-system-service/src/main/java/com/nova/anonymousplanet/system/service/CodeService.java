@@ -27,7 +27,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.core.service.sender.v1
+ * packageName : com.nova.anonymousplanet.system.service
  * fileName : CodeService
  * author : Jinhong Min
  * date : 2026-01-09

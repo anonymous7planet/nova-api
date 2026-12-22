@@ -22,8 +22,19 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.notification.template
+ * fileName : EmailTemplateRenderer
+ * author : Jinhong Min
+ * date : 2026-12-15
+ * description :
  * 템플릿 파일에 값을 채워 메일 제목과 본문을 만든다.
  * 서버의 템플릿 폴더(external-template-path)를 먼저 찾고, 없으면 프로젝트에 포함된 기본 템플릿을 쓴다.
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-12-15      Jinhong Min      최초 생성
+ * ==============================================
  */
 @Component
 @RequiredArgsConstructor

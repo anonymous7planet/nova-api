@@ -2,7 +2,7 @@ package com.nova.anonymousplanet.messaging.topic.core;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.messaging.core
+ * packageName : com.nova.anonymousplanet.messaging.topic.core
  * fileName : NovaTopic
  * author : Jinhong Min
  * date : 2026-03-18

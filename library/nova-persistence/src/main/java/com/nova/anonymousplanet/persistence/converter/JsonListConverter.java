@@ -24,7 +24,6 @@ import java.util.List;
  * 2026-12-15      Jinhong Min      변환 실패 시 빈 목록으로 바꾸지 않고 예외 발생 (저장 시 원본이 사라지는 것 방지)
  * ==============================================
  */
-
 @Converter
 public class JsonListConverter implements AttributeConverter<List<String>, String> {
 

@@ -1,18 +1,6 @@
 package com.nova.anonymousplanet.system.configuration.security;
 
-/*
-  projectName : nova-api
-  packageName : com.nova.anonymousplanet.auth.configuration.security
-  fileName : SecurityConfiguration
-  author : Jinhong Min
-  date : 2025-11-04
-  description : 
-  ==============================================
-  DATE            AUTHOR          NOTE
-  ----------------------------------------------
-  2025-11-04      Jinhong Min      최초 생성
-  ==============================================
- */
+
 
 import com.nova.anonymousplanet.security.configuration.NovaSecurityConfigurer;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +10,19 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.web.SecurityFilterChain;
 
+/**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.system.configuration.security
+ * fileName : SecurityConfiguration
+ * author : Jinhong Min
+ * date : 2025-11-04
+ * description :
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2025-11-04      Jinhong Min      최초 생성
+ * ==============================================
+ */
 @Configuration
 @EnableWebSecurity
 @RequiredArgsConstructor

@@ -22,6 +22,8 @@ import java.util.List;
  * projectName : nova-api
  * packageName : com.nova.anonymousplanet.gateway.configuration.security
  * fileName : JwtSessionAuthenticationConverter
+ * author : Jinhong Min
+ * date : 2026-12-15
  * description : 검증이 끝난 토큰(Jwt) + Redis 세션 → 인증 정보(UserPrincipal).
  *               서명·만료는 Spring Security(ReactiveJwtDecoder)가 먼저 확인하고, 여기서는 로그인 세션이 남아 있는지만 본다.
  * ==============================================

@@ -8,7 +8,7 @@ import lombok.RequiredArgsConstructor;
 /**
  * projectName : nova-api
  * packageName : com.nova.anonymousplanet.core.constant
- * fileName : LoginProvider
+ * fileName : LoginProviderCode
  * author : Jinhong Min
  * date : 2026-01-06
  * description :
@@ -19,7 +19,6 @@ import lombok.RequiredArgsConstructor;
  * 2026-12-16      Jinhong Min      nova-sample에서 이동, DANBY → LOCAL
  * ==============================================
  */
-
 @Getter
 @RequiredArgsConstructor
 public enum LoginProviderCode implements BaseEnum<String> {

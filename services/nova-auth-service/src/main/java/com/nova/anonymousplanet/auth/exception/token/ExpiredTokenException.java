@@ -4,7 +4,7 @@ import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.core.exception.domain.auth
+ * packageName : com.nova.anonymousplanet.auth.exception.token
  * fileName : ExpiredTokenException
  * author : Jinhong Min
  * date : 2026-02-14

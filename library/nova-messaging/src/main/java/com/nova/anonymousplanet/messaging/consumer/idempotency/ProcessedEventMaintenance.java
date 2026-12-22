@@ -19,11 +19,22 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 /**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.messaging.consumer.idempotency
+ * fileName : ProcessedEventMaintenance
+ * author : Jinhong Min
+ * date : 2026-12-15
+ * description :
  * 처리 기록 표(tb_processed_event) 준비와 정리
  * - Kafka 리스너가 시작되기 전에 표를 만들거나(initialize-schema=true) 표가 있는지 확인한다.
  *   표가 없는 채로 시작하면 모든 이벤트가 실패해 DLT로 가므로, 서비스 시작을 멈추고 이유를 알린다
  * - 보관 기간(retention)이 지난 기록을 하루에 한 번 지운다
  * - {@code @KafkaListener}가 없는 서비스에서는 아무것도 하지 않는다
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-12-15      Jinhong Min      최초 생성
+ * ==============================================
  */
 @Slf4j
 @RequiredArgsConstructor

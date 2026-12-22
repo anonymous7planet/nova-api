@@ -5,6 +5,7 @@ import java.util.regex.Pattern;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import org.springframework.util.StringUtils;
+
 /**
  * projectName : nova-api
  * packageName : com.nova.anonymousplanet.core.util
@@ -21,7 +22,6 @@ import org.springframework.util.StringUtils;
  * 2026-12-15      Jinhong Min      형식이 다른 값이 가려지지 않던 문제 수정, 짧은 이메일 ID·한 글자 이름도 가림
  * ==============================================
  */
-
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class MaskingUtils {
 

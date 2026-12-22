@@ -6,9 +6,9 @@ import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
 import org.springframework.cloud.openfeign.EnableFeignClients;
 
 /**
- * projectName : Default (Template) Project
- * packageName : com.nova.anonymousplanet
- * fileName : ${NAME}
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.system
+ * fileName : SystemServiceApplication
  * author : Jinhong Min
  * date : 2026-01-11
  * description :
@@ -18,7 +18,6 @@ import org.springframework.cloud.openfeign.EnableFeignClients;
  * 2026-01-11      Jinhong Min      최초 생성
  * ==============================================
  */
-
 @EnableFeignClients
 @EnableDiscoveryClient
 @SpringBootApplication

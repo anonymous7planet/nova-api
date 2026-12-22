@@ -11,7 +11,7 @@ import java.util.Optional;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.auth.configuration
+ * packageName : com.nova.anonymousplanet.notification.configuration
  * fileName : JpaAuditConfiguration
  * author : Jinhong Min
  * date : 2026-02-03
