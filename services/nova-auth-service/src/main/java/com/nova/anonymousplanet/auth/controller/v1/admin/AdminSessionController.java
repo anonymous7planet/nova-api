@@ -6,6 +6,9 @@ import com.nova.anonymousplanet.core.model.request.NovaRequest;
 import com.nova.anonymousplanet.core.model.response.NovaResponse;
 import com.nova.anonymousplanet.security.context.UserContext;
 import com.nova.anonymousplanet.security.context.UserInfo;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -32,6 +35,7 @@ import java.util.List;
  * 2026-12-09      Jinhong Min      최초 생성
  * ==============================================
  */
+@Tag(name = "관리자 - 세션", description = "회원의 로그인 기기 조회와 강제 로그아웃. 관리자 권한이 필요하다")
 @RestController
 @RequestMapping("/v1/admin/users/{userUuid}")
 @RequiredArgsConstructor
@@ -42,17 +46,20 @@ public class AdminSessionController {
     /**
      * 로그인된 기기 목록 조회
      */
+    @Operation(summary = "로그인 기기 목록 조회", description = "회원이 로그인한 기기 ID와 마지막 발급 시각을 돌려준다. 토큰 값은 내보내지 않는다.")
     @GetMapping("/sessions")
-    public ResponseEntity<NovaResponse<List<AdminSessionDto.SessionResponse>>> getSessions(@PathVariable String userUuid) {
+    public ResponseEntity<NovaResponse<List<AdminSessionDto.SessionResponse>>> getSessions(
+            @Parameter(description = "대상 회원 uuid", example = "0f8fad5b-d9cb-469f-a165-70867728950e") @PathVariable String userUuid) {
         return ResponseEntity.ok(NovaResponse.success(adminSessionService.getSessions(userUuid)));
     }
 
     /**
      * 모든 기기 강제 로그아웃
      */
+    @Operation(summary = "모든 기기 강제 로그아웃", description = "회원의 모든 기기 로그인 세션을 삭제한다. 사유는 기록용으로 필수다.")
     @PostMapping("/logout")
     public ResponseEntity<NovaResponse<Void>> forceLogoutAll(
-            @PathVariable String userUuid,
+            @Parameter(description = "대상 회원 uuid", example = "0f8fad5b-d9cb-469f-a165-70867728950e") @PathVariable String userUuid,
             @RequestBody @Valid NovaRequest<AdminSessionDto.ForceLogoutRequest> request) {
         adminSessionService.forceLogoutAll(currentAdminUuid(), userUuid, request.body().reason());
         return ResponseEntity.ok(NovaResponse.success());
@@ -61,10 +68,11 @@ public class AdminSessionController {
     /**
      * 특정 기기 강제 로그아웃
      */
+    @Operation(summary = "특정 기기 강제 로그아웃", description = "회원의 한 기기 로그인 세션만 삭제한다. 사유는 기록용으로 필수다.")
     @PostMapping("/sessions/{deviceId}/logout")
     public ResponseEntity<NovaResponse<Void>> forceLogoutDevice(
-            @PathVariable String userUuid,
-            @PathVariable String deviceId,
+            @Parameter(description = "대상 회원 uuid", example = "0f8fad5b-d9cb-469f-a165-70867728950e") @PathVariable String userUuid,
+            @Parameter(description = "강제 로그아웃할 기기 ID", example = "device-1234") @PathVariable String deviceId,
             @RequestBody @Valid NovaRequest<AdminSessionDto.ForceLogoutRequest> request) {
         adminSessionService.forceLogoutDevice(currentAdminUuid(), userUuid, deviceId, request.body().reason());
         return ResponseEntity.ok(NovaResponse.success());

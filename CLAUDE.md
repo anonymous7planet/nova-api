@@ -180,6 +180,8 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
   - Swagger 키(`nova.swagger.header-value`)는 기본값이 없습니다. 켜 놓고 없으면 시작 실패입니다.
   - 화면 설정(`springdoc.*`)은 설정 값으로 둡니다(게이트웨이 `application.yml`, nova-web `swagger-defaults.properties`). `@ConfigurationProperties` 객체를 `@Bean`에서 setter로 채우면 Bus refresh 때 값이 초기화됩니다.
   - 게이트웨이의 Swagger 문서 라우트(`*-api-docs`)는 `/nova-xxx-service/v3/api-docs`만 받고, `X-Nova-Secret` 검사를 건너뜁니다.
+  - 컨트롤러에는 `@Tag`(묶음 이름), API 메서드마다 `@Operation`(요약), 경로 값·쿼리 값·헤더마다 `@Parameter`(설명)를 한국어로 답니다. 요청·응답 DTO 필드에는 `@Schema`(설명·예시 값)를 답니다. 문서에 내보내지 않을 API는 `@Hidden`을 붙입니다.
+  - 각 서비스의 `SwaggerAnnotationTest`가 `SwaggerAnnotationVerifier`(nova-web)로 빠진 어노테이션을 잡아냅니다. 새 서비스를 만들면 이 테스트도 함께 둡니다.
 
 ## 8. 코드 컨벤션 (`nova-naming-convention.md`)
 

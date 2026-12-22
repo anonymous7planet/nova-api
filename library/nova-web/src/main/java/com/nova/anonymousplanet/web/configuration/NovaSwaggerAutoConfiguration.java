@@ -118,7 +118,7 @@ public class NovaSwaggerAutoConfiguration {
     private Info apiInfo() {
         return new Info()
                 .title("Project Nova - Danby API Document")
-                .description("Nova 프로젝트의 통합 API 문서 (Java 21 / Spring Boot 3.4.4)")
+                .description("Nova 프로젝트의 서비스별 API 문서")
                 .version("1.0.0")
                 .contact(new Contact().name("Nova Development Team"));
     }
