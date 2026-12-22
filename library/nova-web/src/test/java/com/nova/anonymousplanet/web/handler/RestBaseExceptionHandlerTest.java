@@ -1,5 +1,11 @@
 package com.nova.anonymousplanet.web.handler;
 
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.MultipartFile;
+import java.util.List;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import com.nova.anonymousplanet.core.constant.DisplayTypeCode;
 import com.nova.anonymousplanet.core.constant.error.CommonErrorCode;
 import com.nova.anonymousplanet.core.constant.error.RemoteErrorCode;
@@ -68,6 +74,16 @@ class RestBaseExceptionHandlerTest {
         @GetMapping("/boom")
         public String boom() {
             throw new IllegalStateException("unexpected");
+        }
+
+        @PostMapping("/upload")
+        public String upload(@RequestPart("files") List<MultipartFile> files) {
+            return "ok";
+        }
+
+        @GetMapping("/broken-multipart")
+        public String brokenMultipart() {
+            throw new MultipartException("Failed to parse multipart servlet request");
         }
     }
 
@@ -156,6 +172,23 @@ class RestBaseExceptionHandlerTest {
                         .content("hello"))
                 .andExpect(status().isUnsupportedMediaType())
                 .andExpect(jsonPath("$.error.code").value(CommonErrorCode.UNSUPPORTED_MEDIA_TYPE.getCode()));
+    }
+
+    @Test
+    @DisplayName("multipart 요청에 필수 파일 항목이 없으면 400(COMMON-400-06)이고 항목 이름을 알려 준다")
+    void missingRequestPart() throws Exception {
+        mockMvc.perform(multipart("/test/upload").file(new MockMultipartFile("other", "a.jpg", "image/jpeg", new byte[]{1})))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value(CommonErrorCode.MISSING_PARAMETER.getCode()))
+                .andExpect(jsonPath("$.error.violations[0].field").value("files"));
+    }
+
+    @Test
+    @DisplayName("multipart 요청을 읽을 수 없으면 500이 아니라 400(COMMON-400-01)이다")
+    void brokenMultipart() throws Exception {
+        mockMvc.perform(get("/test/broken-multipart"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value(CommonErrorCode.INVALID_INPUT_VALUE.getCode()));
     }
 
     @Test

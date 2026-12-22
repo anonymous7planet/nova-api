@@ -54,6 +54,14 @@ public enum AuthErrorCode implements ErrorCode {
             "기존과 다른 비밀번호를 입력해주세요.",
             "새 비밀번호가 기존 비밀번호와 동일",
             DisplayTypeCode.ALERT),
+    PROFILE_IMAGE_COUNT(HttpStatus.BAD_REQUEST, "AUTH-400-08",
+            "프로필 사진은 3~5장을 올려주세요.",
+            "프로필 사진 개수 오류",
+            DisplayTypeCode.ALERT),
+    PROFILE_IMAGE_INVALID(HttpStatus.BAD_REQUEST, "AUTH-400-09",
+            "JPEG 또는 PNG 사진만 올릴 수 있습니다.",
+            "프로필 사진 형식 오류 (JPEG·PNG 아님, 깨진 파일, 너무 큰 그림)",
+            DisplayTypeCode.ALERT),
 
     // --- [401] 토큰 인증 ---
     TOKEN_INVALID(HttpStatus.UNAUTHORIZED, "AUTH-401-01",

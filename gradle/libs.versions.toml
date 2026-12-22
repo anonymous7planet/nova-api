@@ -16,6 +16,7 @@ logstash-logback = "9.0"
 commons-text = "1.11.0"
 commons-lang3 = "3.17.0"         # 취약점(GHSA-j288-q9x7-2f5v) 대응 버전. nova-security에서 strictly로 고정
 jsoup = "1.18.1"
+metadata-extractor = "2.22.0"   # 사진 회전 정보(EXIF) 읽기 (Apache 2.0)
 janino = "3.1.12"               # logback <if> 조건식. Boot 4 BOM이 더 이상 버전을 관리하지 않는다
 
 [libraries]
@@ -32,6 +33,7 @@ springdoc-webmvc-ui = { module = "org.springdoc:springdoc-openapi-starter-webmvc
 springdoc-webflux-ui = { module = "org.springdoc:springdoc-openapi-starter-webflux-ui", version.ref = "springdoc" }
 
 # 로그 (JSON 형식, logback 조건식)
+metadata-extractor = { module = "com.drewnoakes:metadata-extractor", version.ref = "metadata-extractor" }
 janino = { module = "org.codehaus.janino:janino", version.ref = "janino" }
 logstash-logback-encoder = { module = "net.logstash.logback:logstash-logback-encoder", version.ref = "logstash-logback" }
 
