@@ -123,14 +123,14 @@ public record MemberSignupDto() {
             String drinkingType,
 
 
-            /* --- 약관 동의 관련 (필수 항목은 true 검증) --- */
+            /* --- 약관 동의 관련 (필수: 이용약관·개인정보 수집은 Y여야 한다. 선택: 위치기반·마케팅) --- */
             @NotNull(message = "이용약관 동의는 필수입니다.")
             YesNoCode isTermsAgreed,
 
             @NotNull(message = "개인정보 수집 동의는 필수입니다.")
             YesNoCode isPrivacyAgreed,
 
-            @NotNull(message = "위치기반 서비스 이용 동의는 필수입니다.")
+            @NotNull(message = "위치기반 서비스 이용 동의 여부를 선택해주세요.")
             YesNoCode isLocationAgreed,
 
             @NotNull(message = "마케팅 동의 여부를 선택해주세요.")
@@ -151,6 +151,26 @@ public record MemberSignupDto() {
                 return true;
             }
             return password.equals(passwordConfirm);
+        }
+
+        /**
+         * 서비스 이용약관에 동의(Y)했는지 검사한다. N이면 400이다.
+         * 값이 비어 있으면 @NotNull 이 알려 주므로 여기서는 통과시킨다 (오류 문구가 겹치지 않도록).
+         */
+        @JsonIgnore // 요청·응답 JSON과 API 문서에 나오지 않도록
+        @AssertTrue(message = "이용약관에 동의해야 가입할 수 있습니다.")
+        public boolean isTermsAgreedYes() {
+            return isTermsAgreed == null || isTermsAgreed == YesNoCode.YES;
+        }
+
+        /**
+         * 개인정보 수집·이용에 동의(Y)했는지 검사한다. N이면 400이다.
+         * 값이 비어 있으면 @NotNull 이 알려 주므로 여기서는 통과시킨다 (오류 문구가 겹치지 않도록).
+         */
+        @JsonIgnore // 요청·응답 JSON과 API 문서에 나오지 않도록
+        @AssertTrue(message = "개인정보 수집·이용에 동의해야 가입할 수 있습니다.")
+        public boolean isPrivacyAgreedYes() {
+            return isPrivacyAgreed == null || isPrivacyAgreed == YesNoCode.YES;
         }
         /**
          * 공통 계정 만들기(UserAuthService.register)에 넘길 값
