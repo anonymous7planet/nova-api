@@ -63,6 +63,18 @@ public class UserAuthController {
         return ResponseEntity.ok(NovaResponse.success(response));
     }
 
+    /** 관리자 로그인 (관리자 권한 계정만) */
+    @Operation(summary = "관리자 로그인",
+            description = "관리자 화면용 로그인. 관리자 권한(SYSTEM·ADMIN·MANAGER) 계정만 받고, 일반 회원은 이메일·비밀번호가 맞아도 400(AUTH-400-03)이다. "
+                    + "응답·잠금(5번 실패 시 423)은 일반 로그인과 같다. 기기 ID는 X-Device-Id 헤더로 보낸다. 인증 없이 호출한다.")
+    @PostMapping("/login/admin")
+    public ResponseEntity<NovaResponse<UserAuthDto.LoginResponse>> loginAdmin(
+            @Parameter(description = "기기 ID. 앱이 만들어 보관하는 값 (최대 128자)", example = "admin-pc-1")
+            @RequestHeader("X-Device-Id") @NotBlank @Size(max = 128) String deviceId,
+            @RequestBody @Valid NovaRequest<UserAuthDto.LoginRequest> request) {
+        return ResponseEntity.ok(NovaResponse.success(userAuthService.loginAdmin(request.body(), deviceId.trim())));
+    }
+
     /**
      * 현재 기기 로그아웃
      * 인증 없이 호출할 수 있다. (access 토큰이 만료된 상태에서도 로그아웃 가능)

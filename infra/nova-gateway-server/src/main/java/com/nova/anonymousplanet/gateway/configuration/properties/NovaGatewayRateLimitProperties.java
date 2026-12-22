@@ -33,7 +33,7 @@ public record NovaGatewayRateLimitProperties(
      * @param paths 게이트웨이가 받은 원래 경로 기준 패턴 (예: /api/auth/v1/login)
      */
     public record Auth(
-            @DefaultValue({"/api/auth/v1/login", "/api/auth/v1/signup"}) List<String> paths,
+            @DefaultValue({"/api/auth/v1/login", "/api/auth/v1/login/admin", "/api/auth/v1/signup"}) List<String> paths,
             @DefaultValue("10") int requests,
             @DefaultValue("60") int seconds
     ) {
