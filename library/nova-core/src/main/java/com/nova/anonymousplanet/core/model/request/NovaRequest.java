@@ -20,13 +20,14 @@ import java.time.LocalDateTime;
  * ----------------------------------------------
  * 2026-02-28      Jinhong Min      최초 생성
  * 2026-12-14      Jinhong Min      header 선택 항목으로 변경 (기기 정보는 HTTP 헤더로 통일)
+ * 2026-12-22      Jinhong Min      검증 문구를 메시지 키({violation.*})로 변경 (4개 언어)
  * ==============================================
  */
 public record NovaRequest<T>(
         RequestHeader header,
 
         @Valid
-        @NotNull(message = "요청 본문(body)은 필수입니다.")
+        @NotNull(message = "{violation.body.required}")
         T body
 ) {
     /**

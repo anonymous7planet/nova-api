@@ -12,6 +12,10 @@ import com.nova.anonymousplanet.core.constant.YesNoCode;
 import com.nova.anonymousplanet.core.util.JsonUtils;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
+import org.springframework.boot.validation.MessageInterpolatorFactory;
+import com.nova.anonymousplanet.web.locale.NovaLocaleResolver;
+import com.nova.anonymousplanet.web.configuration.NovaLocaleAutoConfiguration;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.springframework.http.MediaType;
@@ -44,7 +48,17 @@ class MemberSignupValidationTest {
             .standaloneSetup(new MemberSignupController(memberSignupService))
             .setControllerAdvice(new RestExceptionHandler())
             .setMessageConverters(new JacksonJsonHttpMessageConverter((JsonMapper) JsonUtils.getMapper()))
+            .setValidator(validator())
+            .setLocaleResolver(new NovaLocaleResolver())
             .build();
+
+    /** 운영과 같이 검증 문구 키({violation...})를 메시지 파일에서 요청 언어로 찾는 검증기 */
+    private static LocalValidatorFactoryBean validator() {
+        LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
+        validator.setMessageInterpolator(new MessageInterpolatorFactory(new NovaLocaleAutoConfiguration().messageSource()).getObject());
+        validator.afterPropertiesSet();
+        return validator;
+    }
 
     @ParameterizedTest(name = "{0}: {1}자는 통과, {2}자는 400")
     @CsvSource({
@@ -71,6 +85,28 @@ class MemberSignupValidationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(content().string(containsString("이메일은 254자 이하로 입력해주세요.")));
     }
+
+    @Test
+    @DisplayName("검증 문구는 요청 언어(Accept-Language)로 나온다")
+    void localizedMessage() throws Exception {
+        signupWith(Map.of("isTermsAgreed", "N"), "en")
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("You must agree to the terms of service to sign up.")));
+        signupWith(Map.of("name", "가".repeat(51)), "ja")
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("氏名は50文字以内で入力してください。")));
+    }
+
+    private ResultActions signupWith(Map<String, String> overrides, String language) throws Exception {
+        requestLanguage = language;
+        try {
+            return signupWith(overrides);
+        } finally {
+            requestLanguage = null;
+        }
+    }
+
+    private String requestLanguage;
 
     private ResultActions signup(String passwordConfirm) throws Exception {
         return signup(passwordConfirm, Map.of());
@@ -114,6 +150,7 @@ class MemberSignupValidationTest {
             }
         });
         return mockMvc.perform(post("/v1/signup")
+                .header("Accept-Language", requestLanguage == null ? "ko" : requestLanguage)
                 .contentType(MediaType.APPLICATION_JSON)
                 .characterEncoding("UTF-8")
                 .content(JsonUtils.toJson(Map.of("body", body))));
