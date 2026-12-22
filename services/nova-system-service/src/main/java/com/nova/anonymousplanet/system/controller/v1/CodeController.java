@@ -25,11 +25,12 @@ import java.util.Map;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-01-07      Jinhong Min      최초 생성
+ * 2026-12-22      Jinhong Min      주소 정리: /v1/code/public/system·group → /v1/codes/enums·groups
  * ==============================================
  */
 @Tag(name = "공통 코드", description = "화면 선택 목록에 쓰는 코드 조회. 인증 없이 호출한다")
 @RestController
-@RequestMapping("/v1/code")
+@RequestMapping("/v1/codes")
 @RequiredArgsConstructor
 public class CodeController {
 
@@ -40,7 +41,7 @@ public class CodeController {
      * @return 각 카테고리별 Enum 코드 리스트 맵
      */
     @Operation(summary = "시스템 코드 전체 조회", description = "서버에 정의된 코드(성별·언어 등) 전체를 종류별로 돌려준다.")
-    @GetMapping("/public/system")
+    @GetMapping("/enums")
     public ResponseEntity<NovaResponse<Map<String, CodeResponse.EnumCodeResponse<?>>>> getAllSystemCodes() {
         // 변수명: systemCodeMap (복수형 맵)
         Map<String,CodeResponse.EnumCodeResponse<?>> systemCodes = codeService.getAllSystemCodes();
@@ -52,7 +53,7 @@ public class CodeController {
      * @param enumName 조회할 항목명 (예: gender, mbti)
      */
     @Operation(summary = "시스템 코드 한 종류 조회", description = "이름으로 코드 한 종류만 돌려준다. 없는 이름이면 404.")
-    @GetMapping("/public/system/{enumName}")
+    @GetMapping("/enums/{enumName}")
     public ResponseEntity<NovaResponse<CodeResponse.EnumCodeResponse<?>>> getSpecificSystemCodes(
             @Parameter(description = "코드 종류 이름", example = "gender") @PathVariable String enumName) {
         // 변수명: codes (복수형)
@@ -66,7 +67,7 @@ public class CodeController {
      * 취미, 관심사 등 관리자 페이지에서 수정이 가능한 계층형 데이터를 조회할 때 사용합니다.
      */
     @Operation(summary = "DB 공통 코드 그룹 조회", description = "취미·관심사처럼 관리자가 바꿀 수 있는 계층형 코드를 트리 구조로 돌려준다. 이름은 Accept-Language 언어로 나간다.")
-    @GetMapping("/public/group/{groupCode}")
+    @GetMapping("/groups/{groupCode}")
     public ResponseEntity<NovaResponse<List<CommonCodeResponse>>> getGroupCodes(
             @Parameter(description = "코드 그룹 ID", example = "HOBBY") @PathVariable String groupCode,
             @Parameter(description = "응답 언어 (ko, en, ja, zh)", example = "ko") @RequestHeader(name = "Accept-Language", defaultValue = "ko") String lang) {

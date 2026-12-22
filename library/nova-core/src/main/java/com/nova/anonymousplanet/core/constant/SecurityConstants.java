@@ -20,6 +20,7 @@ import java.util.stream.Stream;
  * 2026-12-09      Jinhong Min      로그아웃 경로 분리: /token/refresh/** 제거, /v1/logout 추가
  * 2026-12-14      Jinhong Min      서비스용 검사 제외 경로(SERVICE_IGNORED_PATH_PATTERNS) 추가
  * 2026-12-14      Jinhong Min      관리 경로 공개 범위 축소: 헬스체크만 공개, 나머지 관리 경로는 MANAGEMENT_PATH_PATTERN 으로 분리
+ * 2026-12-22      Jinhong Min      업무 API 공개 주소(public 규칙, 로그인 등)를 게이트웨이 설정으로 이동
  * ==============================================
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
@@ -59,32 +60,12 @@ public final class SecurityConstants {
             "/favicon-16x16.png"
     );
 
-    // [4] 규약 기반 공개 API 패턴 (Project Nova 표준)
-    public static final List<String> PUBLIC_API_PATTERNS = List.of(
-            "/api/*/v1/*/public/**", // gateway
-            "/v1/*/public/**"        // 각 서비스
-    );
-
-    // [5] Auth PAI
-    public static final List<String> AUTH_API_PATS = List.of(
-            "/api/auth/v1/signup",
-            "/api/auth/v1/login",
-            "/api/auth/v1/token/refresh",
-            "/api/auth/v1/logout",          // 현재 기기 로그아웃 (refresh 토큰으로 본인 확인)
-            "/v1/signup",
-            "/v1/login",
-            "/v1/token/refresh",
-            "/v1/logout"
-            // 주의: 전체 로그아웃(/v1/logout/all)은 access 토큰 인증이 필요하므로 여기에 넣지 않는다. (/** 패턴 금지)
-    );
-
-    // [최종] 전사 공통 허용 경로 통합 (Filter에서 참조)
+    // [최종] 게이트웨이가 로그인 없이 통과시키는 인프라 경로 (헬스체크·Swagger·정적 파일)
+    // 로그인·공통 코드 같은 업무 API 공개 주소는 코드가 아니라 게이트웨이 설정(nova.security.free-paths)에서 관리한다.
     public static final List<String> SYSTEM_FREE_PATH_PATTERNS = Stream.of(
                     MONITORING_PATHS,
                     SWAGGER_PATHS,
-                    STATIC_RESOURCE_PATHS,
-                    PUBLIC_API_PATTERNS,
-                    AUTH_API_PATS
+                    STATIC_RESOURCE_PATHS
             )
             .flatMap(List::stream)
             .toList();

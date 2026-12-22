@@ -23,6 +23,7 @@ import java.util.List;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2025-11-04      Jinhong Min      최초 생성
+ * 2026-12-22      Jinhong Min      공개 주소 목록 삭제 (게이트웨이 설정에서만 관리)
  * ==============================================
  */
 @Configuration
@@ -32,13 +33,9 @@ public class SecurityConfiguration {
 
     private final NovaSecurityConfigurer novaConfigurer;
 
-    // 각 서비스 고정 FREE_PATHS(Gateway서버에도 무조건 등록 필요)
-    private static final String[] SERVICE_FREE_PATHS = {
-            "/v1/signup",
-            "/v1/login",
-            "/v1/token/refresh",
-            "/v1/logout"      // 현재 기기 로그아웃. 전체 로그아웃(/v1/logout/all)은 인증 필요
-    };
+    // 로그인 없이 쓰는 주소는 게이트웨이 설정(nova.security.free-paths)에서만 정한다.
+    // 서비스에서는 모든 주소가 같은 출처 검사(게이트웨이·허용 IP)를 받으므로 여기에는 적지 않는다.
+    private static final String[] SERVICE_FREE_PATHS = {};
 
 
     @Bean

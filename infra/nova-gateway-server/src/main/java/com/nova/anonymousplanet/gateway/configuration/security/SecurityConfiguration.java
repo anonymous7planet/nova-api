@@ -72,7 +72,7 @@ public class SecurityConfiguration {
                         .pathMatchers(SecurityConstants.MONITORING_PATHS.toArray(String[]::new)).permitAll() // 헬스체크
                         // 관리 경로(busrefresh·metrics 등)는 ADMIN 만. YAML 공개 경로(free-paths)에 넣어도 열리지 않도록 화이트리스트보다 먼저 둔다
                         .pathMatchers(SecurityConstants.MANAGEMENT_PATH_PATTERN).hasRole("ADMIN")
-                        .pathMatchers(novaGatewaySecurityProperties.getFinalFreePaths().toArray(String[]::new)).permitAll() // 화이트리스트 허용
+                        .pathMatchers(novaGatewaySecurityProperties.getFinalFreePaths().toArray(String[]::new)).permitAll() // 로그인 없이 통과 (인프라 경로 + 설정 nova.security.free-paths)
                         .anyExchange().authenticated()        // 그 외 모든 요청은 인증 필요
                 )
 
