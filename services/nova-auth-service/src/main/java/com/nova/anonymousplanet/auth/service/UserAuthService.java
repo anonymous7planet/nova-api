@@ -41,12 +41,25 @@ public class UserAuthService {
 
     private final UserRepository userRepository;
     private final TokenService tokenService;
+    private final LoginAttemptService loginAttemptService;
 
     private final PasswordEncoder passwordEncoder;
     private final EncryptionProvider encryptionProvider;
 
     /** 예시 회원 항목을 빼면 구현이 없을 수 있다 */
     private final ObjectProvider<LoginProfileProvider> loginProfileProvider;
+
+    /** 없는 이메일일 때 비교할 가짜 해시. 처음 쓸 때 한 번 만든다 (비밀번호 비교와 같은 시간이 걸리도록 같은 인코더로) */
+    private volatile String dummyPasswordHash;
+
+    private String dummyPasswordHash() {
+        String hash = dummyPasswordHash;
+        if (hash == null) {
+            hash = passwordEncoder.encode(UUID.randomUUID().toString());
+            dummyPasswordHash = hash;
+        }
+        return hash;
+    }
 
     // 이메일 중복 검사 (저장된 email_hash와 같은 방식으로 해시해서 비교)
     @Transactional(readOnly = true)
@@ -151,12 +164,22 @@ public class UserAuthService {
      */
     @Transactional // 마지막 로그인 일시 갱신(쓰기) + privacy·profile 연관 엔티티 조회
     public UserAuthDto.LoginResponse login(UserAuthDto.LoginRequest request, String deviceId) {
-        UserEntity user = userRepository.findByEmailHash(encryptionProvider.hashForSearch(request.email()))
-            .orElseThrow(LoginFailedException::new);
+        String emailHash = encryptionProvider.hashForSearch(request.email());
+        // 1. 잠긴 이메일이면 비밀번호를 비교하지 않는다 (없는 이메일도 똑같이 잠긴다)
+        loginAttemptService.checkNotLocked(emailHash);
 
-        if (!passwordEncoder.matches(request.password(), user.getPassword())) {
-            throw new LoginFailedException().logContext("reason", "패스워드 불일치");
+        // 2. 없는 이메일·비밀번호 없는 계정(소셜)도 가짜 해시와 비교해 응답 시간을 맞춘다 (응답 속도로 가입 여부를 알 수 없게)
+        Optional<UserEntity> found = userRepository.findByEmailHash(emailHash);
+        String encodedPassword = found.map(UserEntity::getPassword).orElse(null);
+        boolean matches = passwordEncoder.matches(request.password(), encodedPassword != null ? encodedPassword : dummyPasswordHash());
+        if (found.isEmpty() || encodedPassword == null || !matches) {
+            boolean locked = loginAttemptService.recordFailure(emailHash);
+            throw new LoginFailedException()
+                    .logContext("reason", found.isEmpty() ? "회원 없음" : "패스워드 불일치")
+                    .logContext("locked", locked);
         }
+        loginAttemptService.recordSuccess(emailHash);
+        UserEntity user = found.get();
 
         if(!user.getStatus().isLoginAllowed()) {
             throw new LoginFailedException()

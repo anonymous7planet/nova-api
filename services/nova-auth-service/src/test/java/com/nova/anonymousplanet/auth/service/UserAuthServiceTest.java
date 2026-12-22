@@ -7,6 +7,7 @@ import com.nova.anonymousplanet.auth.entity.UserPrivacyEntity;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.exception.auth.LoginFailedException;
 import com.nova.anonymousplanet.auth.exception.user.DuplicateEmailException;
+import com.nova.anonymousplanet.auth.exception.user.UserAccountLockedException;
 import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
 import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.core.constant.GenderCode;
@@ -30,6 +31,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -49,6 +52,7 @@ class UserAuthServiceTest {
 
     @Mock private UserRepository userRepository;
     @Mock private TokenService tokenService;
+    @Mock private LoginAttemptService loginAttemptService;
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private EncryptionProvider encryptionProvider;
     @Mock private ObjectProvider<LoginProfileProvider> loginProfileProvider;
@@ -100,6 +104,10 @@ class UserAuthServiceTest {
         assertEquals(GenderCode.values()[0], response.gender());
         assertSame(token, response.tokenInfo());
         verify(user).updateLastLogin();
+        var order = inOrder(loginAttemptService);
+        order.verify(loginAttemptService).checkNotLocked(EMAIL_HASH);
+        order.verify(loginAttemptService).recordSuccess(EMAIL_HASH);
+        verify(loginAttemptService, never()).recordFailure(any());
     }
 
     @Test
@@ -117,13 +125,56 @@ class UserAuthServiceTest {
     }
 
     @Test
-    @DisplayName("회원이 없으면 LOGIN_FAILED")
+    @DisplayName("회원이 없어도 가짜 해시와 비밀번호를 비교하고(응답 시간 맞추기) 실패 횟수를 센 뒤 LOGIN_FAILED")
     void userNotFound() {
         when(userRepository.findByEmailHash(EMAIL_HASH)).thenReturn(Optional.empty());
+        when(passwordEncoder.encode(any())).thenReturn("dummy-hash");
 
         LoginFailedException e = assertThrows(LoginFailedException.class, () -> userAuthService.login(request(), DEVICE_ID));
 
         assertEquals(AuthErrorCode.LOGIN_FAILED, e.getErrorCode());
+        verify(passwordEncoder).matches(PASSWORD, "dummy-hash");
+        verify(loginAttemptService).recordFailure(EMAIL_HASH);
+        verify(tokenService, never()).Issue(any());
+    }
+
+    @Test
+    @DisplayName("가짜 해시는 처음 한 번만 만든다")
+    void dummyHashIsCreatedOnce() {
+        when(userRepository.findByEmailHash(EMAIL_HASH)).thenReturn(Optional.empty());
+        when(passwordEncoder.encode(any())).thenReturn("dummy-hash");
+
+        assertThrows(LoginFailedException.class, () -> userAuthService.login(request(), DEVICE_ID));
+        assertThrows(LoginFailedException.class, () -> userAuthService.login(request(), DEVICE_ID));
+
+        verify(passwordEncoder, org.mockito.Mockito.times(1)).encode(any());
+        verify(passwordEncoder, org.mockito.Mockito.times(2)).matches(PASSWORD, "dummy-hash");
+    }
+
+    @Test
+    @DisplayName("비밀번호가 없는 계정(소셜 가입)은 가짜 해시와 비교하고 LOGIN_FAILED")
+    void accountWithoutPassword() {
+        when(user.getPassword()).thenReturn(null);
+        when(userRepository.findByEmailHash(EMAIL_HASH)).thenReturn(Optional.of(user));
+        when(passwordEncoder.encode(any())).thenReturn("dummy-hash");
+        lenient().when(passwordEncoder.matches(PASSWORD, "dummy-hash")).thenReturn(true);
+
+        assertThrows(LoginFailedException.class, () -> userAuthService.login(request(), DEVICE_ID));
+
+        verify(loginAttemptService).recordFailure(EMAIL_HASH);
+        verify(tokenService, never()).Issue(any());
+    }
+
+    @Test
+    @DisplayName("잠긴 이메일이면 423이고, 회원 조회·비밀번호 비교를 하지 않는다")
+    void lockedAccount() {
+        doThrow(new UserAccountLockedException()).when(loginAttemptService).checkNotLocked(EMAIL_HASH);
+
+        UserAccountLockedException e = assertThrows(UserAccountLockedException.class, () -> userAuthService.login(request(), DEVICE_ID));
+
+        assertEquals(AuthErrorCode.ACCOUNT_LOCKED, e.getErrorCode());
+        verify(userRepository, never()).findByEmailHash(any());
+        verify(passwordEncoder, never()).matches(any(), any());
         verify(tokenService, never()).Issue(any());
     }
 
@@ -147,6 +198,8 @@ class UserAuthServiceTest {
         assertThrows(LoginFailedException.class, () -> userAuthService.login(request(), DEVICE_ID));
         verify(tokenService, never()).Issue(any());
         verify(user, never()).updateLastLogin();
+        verify(loginAttemptService).recordFailure(EMAIL_HASH);
+        verify(loginAttemptService, never()).recordSuccess(any());
     }
 
     @Test

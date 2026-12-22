@@ -522,6 +522,57 @@ class AuthFlowIntegrationTest {
     }
 
     @Test
+    @DisplayName("비밀번호를 5번 틀리면 15분 잠기고, 잠긴 동안은 맞는 비밀번호도 423이다")
+    void locksAfterFiveFailures() throws Exception {
+        signupAndActivate("lock@example.com", "01011110006", "ci-lock");
+        Map<String, String> wrong = Map.of("email", "lock@example.com", "password", "Other1234!@");
+
+        for (int i = 1; i <= 5; i++) {
+            Result result = post("/v1/login", wrong, Map.of("X-Device-Id", "phone"));
+            assertThat(result.code()).as("%d번째 실패", i).isEqualTo("AUTH-400-03");
+        }
+
+        Result locked = login("lock@example.com", "phone");
+        assertThat(locked.status()).isEqualTo(423);
+        assertThat(locked.code()).isEqualTo("AUTH-423-01");
+
+        var lockKeys = redis.keys("auth:login:lock:*");
+        assertThat(lockKeys).hasSize(1);
+        assertThat(lockKeys.iterator().next()).as("Redis 키에 이메일 원문을 쓰지 않는다").doesNotContain("lock@example.com");
+        assertThat(redis.getExpire(lockKeys.iterator().next())).isBetween(800L, 900L);
+
+        redis.delete(lockKeys);
+        assertThat(login("lock@example.com", "phone").status()).as("잠금이 풀리면 다시 로그인된다").isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("로그인에 성공하면 실패 횟수가 0으로 돌아간다")
+    void successResetsFailures() throws Exception {
+        signupAndActivate("reset@example.com", "01011110007", "ci-reset");
+        Map<String, String> wrong = Map.of("email", "reset@example.com", "password", "Other1234!@");
+
+        for (int i = 0; i < 4; i++) {
+            post("/v1/login", wrong, Map.of("X-Device-Id", "phone"));
+        }
+        assertThat(login("reset@example.com", "phone").status()).isEqualTo(200);
+        for (int i = 0; i < 4; i++) {
+            post("/v1/login", wrong, Map.of("X-Device-Id", "phone"));
+        }
+
+        assertThat(login("reset@example.com", "phone").status()).isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("없는 이메일도 5번 틀리면 잠긴다 (잠김 응답으로 가입 여부를 알 수 없게)")
+    void unknownEmailIsLockedToo() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            assertThat(login("nobody@example.com", "phone").code()).isEqualTo("AUTH-400-03");
+        }
+
+        assertThat(login("nobody@example.com", "phone").status()).isEqualTo(423);
+    }
+
+    @Test
     @DisplayName("전체 로그아웃하면 모든 기기의 토큰을 다시 쓸 수 없다")
     void logoutAllDevices() throws Exception {
         signupAndActivate("devices@example.com", "01011110006", "ci-devices");
