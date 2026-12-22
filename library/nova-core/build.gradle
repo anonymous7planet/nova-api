@@ -30,4 +30,5 @@ dependencies {
     compileOnly 'org.springframework:spring-webmvc'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.springframework.boot:spring-boot-starter-validation' // 검증 어노테이션 테스트용 구현체(hibernate-validator)
 }

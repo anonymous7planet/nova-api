@@ -18,6 +18,7 @@
 | Enum | `BaseEnum<T>` | DB·API에 코드 값(`getCode()`)으로 저장·전달되는 Enum의 기준. JSON 응답도 코드 값으로 나갑니다(`@JsonValue`) |
 | | `GenderCode`, `YesNoCode`, `UserRoleCode` 등 | 여러 서비스가 함께 쓰는 공통 코드 Enum. 한 서비스만 쓰는 코드는 그 서비스의 `constant`에 둡니다 |
 | | `BaseEnumVerifier` | 코드 Enum 형식 규칙(코드·설명 누락, 코드 중복, `fromCode`) 검사. 각 모듈의 `*CodeEnumTest`에서 사용 |
+| 요청 검증 | `@Password`, `@PhoneNumber`, `@AgreedYes` | 재사용 검증 어노테이션: 비밀번호 규칙, 휴대폰 번호 형식, 필수 동의(Y). null 은 통과(필수 여부는 `@NotBlank`·`@NotNull`). 기본 문구 `violation.password.format`, `violation.phoneNumber.format`, `violation.must-agree` |
 | 상수 | `LogContextCode` | 서비스 간 전달 헤더 키와 MDC 키 (`X-Trace-Id`, `X-User-Id` 등) |
 | | `SecurityConstants` | 인증 없이 열리는 경로 목록 |
 | | `FilterOrder` | 서블릿 필터 실행 순서 |

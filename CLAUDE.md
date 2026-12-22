@@ -210,6 +210,7 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
   - 공개 여부를 주소에 넣지 않습니다(`/public/` 금지). 로그인 없이 쓰는 주소는 게이트웨이 설정 `nova.security.free-paths`에 등록합니다.
 - **요청 검증:** 요청 DTO의 문자열에는 `@Size(max = …)`를 붙입니다. 한도는 DB 칸보다 작게 잡아, 긴 값이 DB 오류(500) 대신 400이 되게 합니다. 경로 값(`@PathVariable`)과 헤더도 같습니다.
   - 검증 문구는 직접 쓰지 않고 키로 적습니다: `@NotBlank(message = "{violation.email.required}")`. 문구는 서비스의 `errors_<언어>.properties` 4개(ko 포함)에 둡니다. `{max}`처럼 어노테이션 값을 넣을 수 있습니다.
+  - 자주 쓰는 규칙은 nova-core의 재사용 어노테이션을 씁니다: `@Password`(비밀번호 규칙), `@PhoneNumber`(휴대폰 번호), `@AgreedYes`(필수 동의 Y). null은 통과하므로 필수 여부는 `@NotBlank`·`@NotNull`을 함께 붙입니다.
   - 각 서비스의 `ValidationMessageTest`가 `ValidationMessageVerifier`(nova-web)로 직접 쓴 문구와 빠진 번역을 잡아냅니다. 새 서비스를 만들면 이 테스트도 함께 둡니다.
   - 암호화해서 저장하는 칸은 평문보다 약 1.4배 + 40자 길어지므로 칸을 넉넉히 잡습니다(예: `tb_user_privacy` 512자).
 - **package-info:** 각 패키지에 이모지로 시작하는 짧은 Javadoc 설명을 담은 `package-info.java`를 둡니다.
