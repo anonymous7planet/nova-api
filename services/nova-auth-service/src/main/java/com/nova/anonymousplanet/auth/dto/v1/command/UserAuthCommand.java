@@ -2,6 +2,19 @@ package com.nova.anonymousplanet.auth.dto.v1.command;
 
 import com.nova.anonymousplanet.core.constant.YesNoCode;
 
+/**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.auth.dto.v1.command
+ * fileName : UserAuthCommand
+ * author : Jinhong Min
+ * date : 2026-01-24
+ * description :
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-01-24      Jinhong Min      최초 생성
+ * ==============================================
+ */
 public record UserAuthCommand() {
 
     /**

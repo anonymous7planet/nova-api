@@ -1,20 +1,6 @@
 package com.nova.anonymousplanet.auth.controller.v1;
 
-/*
-  projectName : nova-api
-  packageName : com.nova.anonymousplanet.auth.controller
-  fileName : UserController
-  author : Jinhong Min
-  date : 2025-10-28
-  description : 
-  ==============================================
-  DATE            AUTHOR          NOTE
-  ----------------------------------------------
-  2025-10-28      Jinhong Min      최초 생성
-  2026-12-09      Jinhong Min      로그아웃 API 추가 (현재 기기 / 전체 기기)
-  2026-12-14      Jinhong Min      로그인 기기 ID를 X-Device-Id 헤더로 받음
-  ==============================================
- */
+
 
 import com.nova.anonymousplanet.auth.dto.v1.UserAuthDto;
 import com.nova.anonymousplanet.auth.dto.v1.TokenDto;
@@ -38,6 +24,21 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.auth.controller.v1
+ * fileName : UserAuthController
+ * author : Jinhong Min
+ * date : 2025-10-28
+ * description :
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2025-10-28      Jinhong Min      최초 생성
+ * 2026-12-09      Jinhong Min      로그아웃 API 추가 (현재 기기 / 전체 기기)
+ * 2026-12-14      Jinhong Min      로그인 기기 ID를 X-Device-Id 헤더로 받음
+ * ==============================================
+ */
 @Tag(name = "인증", description = "로그인·로그아웃")
 @RestController
 @RequestMapping("/v1")

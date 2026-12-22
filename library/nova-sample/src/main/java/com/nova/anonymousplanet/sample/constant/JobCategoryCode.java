@@ -9,7 +9,7 @@ import lombok.RequiredArgsConstructor;
 /**
  * projectName : nova-api
  * packageName : com.nova.anonymousplanet.sample.constant
- * fileName : JobCateogryCode
+ * fileName : JobCategoryCode
  * author : Jinhong Min
  * date : 2026-01-07
  * description :
@@ -19,7 +19,6 @@ import lombok.RequiredArgsConstructor;
  * 2026-01-07      Jinhong Min      최초 생성
  * ==============================================
  */
-
 @Getter
 @RequiredArgsConstructor
 public enum JobCategoryCode implements BaseEnum<String> {

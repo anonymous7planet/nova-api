@@ -27,7 +27,7 @@ import java.util.regex.Pattern;
 /**
  * projectName : nova-api
  * packageName : com.nova.anonymousplanet.notification.service.sender
- * fileName : EmailSenderService
+ * fileName : EmailSender
  * author : Jinhong Min
  * date : 2026-02-06
  * description :
@@ -39,7 +39,6 @@ import java.util.regex.Pattern;
  * 2026-12-15      Jinhong Min      실패 원인에서도 이메일 주소를 가리고, 잘못된 인자 오류는 그대로 전달
  * ==============================================
  */
-
 @Slf4j
 @Component
 @RequiredArgsConstructor

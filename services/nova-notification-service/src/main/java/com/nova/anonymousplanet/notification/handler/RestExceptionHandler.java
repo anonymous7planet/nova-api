@@ -5,7 +5,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.auth.handler
+ * packageName : com.nova.anonymousplanet.notification.handler
  * fileName : RestExceptionHandler
  * author : Jinhong Min
  * date : 2025-11-13

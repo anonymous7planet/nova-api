@@ -5,18 +5,18 @@ import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import jakarta.validation.constraints.NotBlank;
 import io.swagger.v3.oas.annotations.media.Schema;
 
-/*
-  projectName : nova-api
-  packageName : com.nova.anonymousplanet.auth.dto
-  fileName : TokenDto
-  author : Jinhong Min
-  date : 2025-11-04
-  description : 
-  ==============================================
-  DATE            AUTHOR          NOTE
-  ----------------------------------------------
-  2025-11-04      Jinhong Min      최초 생성
-  ==============================================
+/**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.auth.dto.v1
+ * fileName : TokenDto
+ * author : Jinhong Min
+ * date : 2025-11-04
+ * description :
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2025-11-04      Jinhong Min      최초 생성
+ * ==============================================
  */
 public record TokenDto() {
 

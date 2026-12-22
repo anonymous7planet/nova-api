@@ -4,7 +4,7 @@ import org.springframework.core.Ordered;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.gateway.filter
+ * packageName : com.nova.anonymousplanet.gateway.filter.order
  * fileName : FilterOrder
  * author : Jinhong Min
  * date : 2025-11-15

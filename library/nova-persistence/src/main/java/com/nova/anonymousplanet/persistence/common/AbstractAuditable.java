@@ -8,18 +8,18 @@ import org.springframework.data.annotation.CreatedBy;
 import org.springframework.data.annotation.LastModifiedBy;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
-/*
-  projectName : nova-api
-  packageName : com.nova.anonymousplanet.persistence.common
-  fileName : AbstractAuditable
-  author : Jinhong Min
-  date : 2025-11-06
-  description : 
-  ==============================================
-  DATE            AUTHOR          NOTE
-  ----------------------------------------------
-  2025-11-06      Jinhong Min      최초 생성
-  ==============================================
+/**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.persistence.common
+ * fileName : AbstractAuditable
+ * author : Jinhong Min
+ * date : 2025-11-06
+ * description :
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2025-11-06      Jinhong Min      최초 생성
+ * ==============================================
  */
 @Getter
 @MappedSuperclass

@@ -7,6 +7,19 @@ import com.nova.anonymousplanet.core.exception.common.InvalidEnumCodeException;
 import java.util.Arrays;
 import java.util.Objects;
 
+/**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.core.util
+ * fileName : EnumUtils
+ * author : Jinhong Min
+ * date : 2025-04-15
+ * description :
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2025-04-15      Jinhong Min      최초 생성
+ * ==============================================
+ */
 public class EnumUtils {
 
     private EnumUtils() {

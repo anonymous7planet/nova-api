@@ -12,7 +12,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
-
 /**
  * projectName : nova-api
  * packageName : com.nova.anonymousplanet.gateway.filter
@@ -29,7 +28,6 @@ import reactor.core.publisher.Mono;
  * 2026-12-11      Jinhong Min      Accept-Language 하나로 통일, 지원 언어로 맞추고 기본 언어는 한국어로 고정
  * ==============================================
  */
-
 @Slf4j
 @Component
 public class LocaleGatewayFilter implements GlobalFilter, Ordered {

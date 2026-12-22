@@ -2,18 +2,18 @@ package com.nova.anonymousplanet.core.util;
 
 import java.util.UUID;
 
-/*
-  projectName : nova-api
-  packageName : com.nova.anonymousplanet.common.util
-  fileName : UuidUtils
-  author : Jinhong Min
-  date : 2025-10-28
-  description : UUID 생성 유틸리티. 현재 사용하는 곳은 없다. 나중에 필요할 때 쓰도록 남겨 둔다.
-  ==============================================
-  DATE            AUTHOR          NOTE
-  ----------------------------------------------
-  2025-10-28      Jinhong Min      최초 생성
-  ==============================================
+/**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.core.util
+ * fileName : UUIDUtils
+ * author : Jinhong Min
+ * date : 2025-10-28
+ * description : UUID 생성 유틸리티. 현재 사용하는 곳은 없다. 나중에 필요할 때 쓰도록 남겨 둔다.
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2025-10-28      Jinhong Min      최초 생성
+ * ==============================================
  */
 public class UUIDUtils {
 

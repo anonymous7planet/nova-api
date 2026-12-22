@@ -19,7 +19,6 @@ import java.util.List;
  * 2026-02-06      Jinhong Min      최초 생성
  * ==============================================
  */
-
 @Component
 @RequiredArgsConstructor
 public class NotificationProviderFactory {

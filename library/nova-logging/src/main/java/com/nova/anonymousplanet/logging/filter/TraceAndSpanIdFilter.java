@@ -13,7 +13,7 @@ import java.io.IOException;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.core.filter
+ * packageName : com.nova.anonymousplanet.logging.filter
  * fileName : TraceAndSpanIdFilter
  * author : Jinhong Min
  * date : 2025-12-04

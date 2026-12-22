@@ -11,7 +11,7 @@ import java.util.Optional;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.core
+ * packageName : com.nova.anonymousplanet.system.repository
  * fileName : CommonCodeRepository
  * author : Jinhong Min
  * date : 2026-01-09

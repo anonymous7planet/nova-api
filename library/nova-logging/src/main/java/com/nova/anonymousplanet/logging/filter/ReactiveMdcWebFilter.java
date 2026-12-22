@@ -13,6 +13,12 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.logging.filter
+ * fileName : ReactiveMdcWebFilter
+ * author : Jinhong Min
+ * date : 2026-01-24
+ * description :
  * ReactiveMdcWebFilter (WebFlux)
  *
  * - Reactive 환경에서는 ThreadLocal(MDC) 사용이 바로 동작하지 않는다.
@@ -21,6 +27,11 @@ import java.util.Map;
  *
  * NOTE: 로깅 프레임워크에서 ReactorContext -> MDC 연동 설정이 필요하거나,
  *       로그 출력 시 명시적으로 MDC 값을 읽어 출력하는 방식을 병행하세요.
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-01-24      Jinhong Min      최초 생성
+ * ==============================================
  */
 @Slf4j
 public class ReactiveMdcWebFilter implements WebFilter, Ordered {

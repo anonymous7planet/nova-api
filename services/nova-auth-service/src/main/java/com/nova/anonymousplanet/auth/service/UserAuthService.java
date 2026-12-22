@@ -21,20 +21,19 @@ import org.springframework.stereotype.Service;
 
 import java.util.*;
 
-/*
-  projectName : nova-api
-  packageName : com.nova.anonymousplanet.auth.service
-  fileName : AuthService
-  author : Jinhong Min
-  date : 2025-11-04
-  description : 
-  ==============================================
-  DATE            AUTHOR          NOTE
-  ----------------------------------------------
-  2025-11-04      Jinhong Min      최초 생성
-  ==============================================
+/**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.auth.service
+ * fileName : UserAuthService
+ * author : Jinhong Min
+ * date : 2025-11-04
+ * description :
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2025-11-04      Jinhong Min      최초 생성
+ * ==============================================
  */
-
 @Slf4j
 @Service
 @RequiredArgsConstructor

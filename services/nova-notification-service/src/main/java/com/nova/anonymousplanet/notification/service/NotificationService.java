@@ -19,7 +19,7 @@ import java.util.Map;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.notification.service.sender
+ * packageName : com.nova.anonymousplanet.notification.service
  * fileName : NotificationService
  * author : Jinhong Min
  * date : 2026-02-06

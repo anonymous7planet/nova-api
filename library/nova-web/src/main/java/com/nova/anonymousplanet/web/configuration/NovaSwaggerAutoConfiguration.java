@@ -27,6 +27,15 @@ import org.springframework.context.annotation.PropertySource;
 
 import java.util.List;
 
+
+@AutoConfiguration(beforeName = "org.springdoc.core.configuration.SpringDocConfiguration")
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+@ConditionalOnClass(OpenAPI.class)
+@Profile({"local", "dev"})
+@ConditionalOnProperty(prefix = "nova.swagger", name = "enabled", havingValue = "true")
+// 화면 설정은 코드(setter)가 아니라 설정 값으로 둔다. 코드로 넣으면 설정 새로고침(Bus refresh) 때 초기화된다.
+// 서비스의 application.yml 이나 설정 서버 값이 이 기본값보다 우선한다.
+
 /**
  * projectName : nova-api
  * packageName : com.nova.anonymousplanet.web.configuration
@@ -46,13 +55,6 @@ import java.util.List;
  * 2026-12-14      Jinhong Min      Swagger 키 필수(기본값 제거), Authorize 창: X-Gateway-Secret 대신 X-Nova-Secret
  * ==============================================
  */
-@AutoConfiguration(beforeName = "org.springdoc.core.configuration.SpringDocConfiguration")
-@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
-@ConditionalOnClass(OpenAPI.class)
-@Profile({"local", "dev"})
-@ConditionalOnProperty(prefix = "nova.swagger", name = "enabled", havingValue = "true")
-// 화면 설정은 코드(setter)가 아니라 설정 값으로 둔다. 코드로 넣으면 설정 새로고침(Bus refresh) 때 초기화된다.
-// 서비스의 application.yml 이나 설정 서버 값이 이 기본값보다 우선한다.
 @PropertySource("classpath:nova/web/swagger-defaults.properties")
 @EnableConfigurationProperties(SwaggerProperties.class)
 public class NovaSwaggerAutoConfiguration {

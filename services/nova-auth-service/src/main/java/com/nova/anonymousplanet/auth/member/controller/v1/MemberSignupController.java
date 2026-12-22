@@ -15,7 +15,17 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 예시 회원가입 API
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.auth.member.controller.v1
+ * fileName : MemberSignupController
+ * author : Jinhong Min
+ * date : 2026-12-15
+ * description : 예시 회원가입 API
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-12-15      Jinhong Min      최초 생성
+ * ==============================================
  */
 @Tag(name = "회원가입 (예시)", description = "예시 도메인의 회원가입. 계정 정보와 예시 프로필을 함께 받는다")
 @RestController

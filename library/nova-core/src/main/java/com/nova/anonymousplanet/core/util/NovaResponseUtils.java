@@ -14,7 +14,7 @@ import java.io.IOException;
 /**
  * projectName : nova-api
  * packageName : com.nova.anonymousplanet.core.util
- * fileName : NovaFilterResponseUtils
+ * fileName : NovaResponseUtils
  * author : Jinhong Min
  * date : 2026-03-04
  * description :

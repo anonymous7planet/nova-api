@@ -8,7 +8,7 @@ import java.lang.annotation.*;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.common.annotation
+ * packageName : com.nova.anonymousplanet.auth.annotation
  * fileName : PasswordMatch
  * author : Jinhong Min
  * date : 2025-04-30

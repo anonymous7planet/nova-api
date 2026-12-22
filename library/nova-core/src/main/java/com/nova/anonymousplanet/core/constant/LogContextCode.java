@@ -6,7 +6,7 @@ import lombok.RequiredArgsConstructor;
 /**
  * projectName : nova-api
  * packageName : com.nova.anonymousplanet.core.constant
- * fileName : RequestHeaderCode
+ * fileName : LogContextCode
  * author : Jinhong Min
  * date : 2026-01-22
  * description :
@@ -17,7 +17,6 @@ import lombok.RequiredArgsConstructor;
  * 2026-12-14      Jinhong Min      X-Device-Id 추가 (기기 정보는 헤더로 통일)
  * ==============================================
  */
-
 @Getter
 @RequiredArgsConstructor
 public enum LogContextCode {

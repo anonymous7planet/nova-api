@@ -8,7 +8,7 @@ import java.util.UUID;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.core.event
+ * packageName : com.nova.anonymousplanet.messaging.event
  * fileName : NovaEvent
  * author : Jinhong Min
  * date : 2026-02-03

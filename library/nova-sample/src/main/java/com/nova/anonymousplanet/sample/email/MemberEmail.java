@@ -6,7 +6,17 @@ import lombok.Getter;
 import java.util.List;
 
 /**
- * 회원 메일
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.sample.email
+ * fileName : MemberEmail
+ * author : Jinhong Min
+ * date : 2026-12-15
+ * description : 회원 메일
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-12-15      Jinhong Min      최초 생성
+ * ==============================================
  */
 @Getter
 public enum MemberEmail implements EmailTemplate {

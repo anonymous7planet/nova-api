@@ -8,6 +8,8 @@ import java.util.List;
  * projectName : nova-api
  * packageName : com.nova.anonymousplanet.persistence.crypto
  * fileName : EncryptionProperties
+ * author : Jinhong Min
+ * date : 2026-12-09
  * description : 개인정보 암호화 설정 (nova-api-config의 nova.secret.encryption.*)
  *
  * <pre>
@@ -23,6 +25,11 @@ import java.util.List;
  * @param key          현재 키. 새로 암호화하는 값은 항상 이 키를 사용한다.
  * @param salt         검색용 해시 salt. 바꾸면 기존 해시로 검색할 수 없게 되므로 교체하지 않는다.
  * @param previousKeys 이전 키 목록. 복호화할 때만 사용한다.
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-12-09      Jinhong Min      최초 생성
+ * ==============================================
  */
 @ConfigurationProperties(prefix = "nova.secret.encryption")
 public record EncryptionProperties(

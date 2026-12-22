@@ -9,7 +9,17 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
 /**
- * 다른 서비스가 EmailEventProducer로 보낸 메일 발송 요청을 처리한다.
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.notification.messaging.consuemr
+ * fileName : EmailEventConsumer
+ * author : Jinhong Min
+ * date : 2026-12-15
+ * description : 다른 서비스가 EmailEventProducer로 보낸 메일 발송 요청을 처리한다.
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-12-15      Jinhong Min      최초 생성
+ * ==============================================
  */
 @Component
 @RequiredArgsConstructor

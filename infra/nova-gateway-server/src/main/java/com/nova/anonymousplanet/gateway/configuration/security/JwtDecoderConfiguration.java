@@ -24,6 +24,8 @@ import java.util.List;
  * projectName : nova-api
  * packageName : com.nova.anonymousplanet.gateway.configuration.security
  * fileName : JwtDecoderConfiguration
+ * author : Jinhong Min
+ * date : 2026-12-15
  * description : access 토큰의 서명·형식·만료·발급자(iss)·대상(aud)을 검증하는 Spring Security 디코더.
  *
  * gateway는 공개키만 가지므로 토큰을 확인할 수만 있고 만들 수는 없다. 다음 설정도 필요 없다.

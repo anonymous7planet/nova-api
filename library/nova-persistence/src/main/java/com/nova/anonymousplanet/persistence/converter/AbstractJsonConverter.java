@@ -19,7 +19,6 @@ import lombok.extern.slf4j.Slf4j;
  * 2026-02-06      Jinhong Min      최초 생성
  * ==============================================
  */
-
 @Slf4j
 public abstract class AbstractJsonConverter<T> implements AttributeConverter<T, String> {
 

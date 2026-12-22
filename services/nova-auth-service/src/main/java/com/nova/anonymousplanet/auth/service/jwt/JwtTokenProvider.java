@@ -36,10 +36,9 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
 
-
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.auth.infrastructure.jwt
+ * packageName : com.nova.anonymousplanet.auth.service.jwt
  * fileName : JwtTokenProvider
  * author : Jinhong Min
  * date : 2025-04-21

@@ -6,7 +6,6 @@ import com.nova.anonymousplanet.core.util.EnumUtils;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
-
 /**
  * projectName : nova-api
  * packageName : com.nova.anonymousplanet.sample.constant
@@ -20,7 +19,6 @@ import lombok.RequiredArgsConstructor;
  * 2025-04-30      Jinhong Min      최초 생성
  * ==============================================
  */
-
 @Getter
 @RequiredArgsConstructor
 public enum BloodTypeCode implements BaseEnum<String> {

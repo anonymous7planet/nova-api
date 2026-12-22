@@ -9,8 +9,8 @@ import java.util.List;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.core.dto.sender
- * fileName : EmailPayloadDto
+ * packageName : com.nova.anonymousplanet.notification.model
+ * fileName : EmailPayload
  * author : Jinhong Min
  * date : 2025-11-17
  * description :
@@ -20,7 +20,6 @@ import java.util.List;
  * 2025-11-17      Jinhong Min      최초 생성
  * ==============================================
  */
-
 public record EmailPayload(
         String to,
         String subject,

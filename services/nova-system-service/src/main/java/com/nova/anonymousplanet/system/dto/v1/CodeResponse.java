@@ -7,9 +7,16 @@ import java.util.Arrays;
 import java.util.List;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+
+
+
+/**
+ * 공통 코드 응답을 관리하는 최상위 클래스
+ */
+
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.core.dto
+ * packageName : com.nova.anonymousplanet.system.dto.v1
  * fileName : CodeResponse
  * author : Jinhong Min
  * date : 2026-01-07
@@ -19,11 +26,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * ----------------------------------------------
  * 2026-01-07      Jinhong Min      최초 생성
  * ==============================================
- */
-
-
-/**
- * 공통 코드 응답을 관리하는 최상위 클래스
  */
 public record CodeResponse() {
 

@@ -6,7 +6,7 @@ import com.nova.anonymousplanet.core.constant.UserStatusCode;
 /**
  * projectName : nova-api
  * packageName : com.nova.anonymousplanet.security.context
- * fileName : UserINfo
+ * fileName : UserInfo
  * author : Jinhong Min
  * date : 2026-02-02
  * description :

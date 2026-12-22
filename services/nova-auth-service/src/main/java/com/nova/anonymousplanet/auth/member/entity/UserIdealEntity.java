@@ -7,6 +7,15 @@ import lombok.*;
 
 import java.io.Serializable;
 
+
+
+//@Entity
+//@Table(name = "tb_user_ideal")
+//@Getter
+//@NoArgsConstructor(access = AccessLevel.PROTECTED)
+//@Builder
+//@AllArgsConstructor
+
 /**
  * projectName : nova-api
  * packageName : com.nova.anonymousplanet.auth.member.entity
@@ -20,13 +29,6 @@ import java.io.Serializable;
  * 2026-01-05      Jinhong Min      최초 생성
  * ==============================================
  */
-
-//@Entity
-//@Table(name = "tb_user_ideal")
-//@Getter
-//@NoArgsConstructor(access = AccessLevel.PROTECTED)
-//@Builder
-//@AllArgsConstructor
 public class UserIdealEntity extends BaseEntity implements Serializable {
 
 

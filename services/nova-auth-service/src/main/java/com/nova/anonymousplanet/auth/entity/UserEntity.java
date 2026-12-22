@@ -1,20 +1,5 @@
 package com.nova.anonymousplanet.auth.entity;
 
-/*
-  projectName : nova-api
-  packageName : com.nova.anonymousplanet.auth.domain.user
-  fileName : UserEntity
-  author : Jinhong Min
-  date : 2025-10-27
-  description : 
-  ==============================================
-  DATE            AUTHOR          NOTE
-  ----------------------------------------------
-  2025-10-27      Jinhong Min      최초 생성
-  2026-12-14      Jinhong Min      Hibernate @Comment(폐기 예정) → JPA 표준 @Column(comment) 로 변경
-  ==============================================
- */
-
 import com.nova.anonymousplanet.auth.dto.v1.command.UserAuthCommand;
 import com.nova.anonymousplanet.core.constant.*;
 import com.nova.anonymousplanet.persistence.common.BaseEntity;
@@ -28,6 +13,20 @@ import lombok.NoArgsConstructor;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 
+/**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.auth.entity
+ * fileName : UserEntity
+ * author : Jinhong Min
+ * date : 2025-10-27
+ * description :
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2025-10-27      Jinhong Min      최초 생성
+ * 2026-12-14      Jinhong Min      Hibernate @Comment(폐기 예정) → JPA 표준 @Column(comment) 로 변경
+ * ==============================================
+ */
 @Entity
 @Table(name = "tb_user", indexes = {
         @Index(name = "idx_user_uuid", columnList = "user_uuid"),

@@ -24,7 +24,6 @@ import org.springframework.transaction.event.TransactionalEventListener;
  * 2026-03-18      Jinhong Min      최초 생성
  * ==============================================
  */
-
 @Slf4j
 @Component
 @RequiredArgsConstructor

@@ -6,6 +6,19 @@ import org.springframework.aop.interceptor.AsyncUncaughtExceptionHandler;
 
 import java.lang.reflect.Method;
 
+/**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.web.handler
+ * fileName : AsyncBaseExceptionHandler
+ * author : Jinhong Min
+ * date : 2025-04-22
+ * description :
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2025-04-22      Jinhong Min      최초 생성
+ * ==============================================
+ */
 @Slf4j
 public class AsyncBaseExceptionHandler implements AsyncUncaughtExceptionHandler {
 

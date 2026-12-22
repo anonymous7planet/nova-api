@@ -8,9 +8,20 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.notification.service
+ * fileName : EmailHistoryRecorder
+ * author : Jinhong Min
+ * date : 2026-12-15
+ * description :
  * 메일 발송 이력을 항상 별도 트랜잭션으로 바로 저장한다.
  * 발송이 실패하면 예외를 다시 던져 Kafka가 재시도하게 하는데, 같은 트랜잭션에 기록하면 그때 실패 이력까지 취소된다.
  * 재시도할 때마다 이력이 한 줄씩 남는다 (한 줄 = 발송 시도 한 번).
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-12-15      Jinhong Min      최초 생성
+ * ==============================================
  */
 @Service
 @RequiredArgsConstructor

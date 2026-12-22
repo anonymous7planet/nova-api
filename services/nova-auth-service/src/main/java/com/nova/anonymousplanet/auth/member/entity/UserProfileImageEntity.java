@@ -11,7 +11,7 @@ import java.io.Serializable;
 /**
  * projectName : nova-api
  * packageName : com.nova.anonymousplanet.auth.member.entity
- * fileName : UserProfileEimageEntity
+ * fileName : UserProfileImageEntity
  * author : Jinhong Min
  * date : 2025-11-25
  * description :

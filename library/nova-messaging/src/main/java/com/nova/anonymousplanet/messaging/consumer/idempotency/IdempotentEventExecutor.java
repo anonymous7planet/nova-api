@@ -8,10 +8,21 @@ import org.springframework.transaction.support.TransactionOperations;
 import org.springframework.util.StringUtils;
 
 /**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.messaging.consumer.idempotency
+ * fileName : IdempotentEventExecutor
+ * author : Jinhong Min
+ * date : 2026-12-15
+ * description :
  * 같은 이벤트가 다시 와도 업무 로직을 한 번만 실행한다.
  * - 처리 기록과 업무 로직을 트랜잭션 하나로 묶는다: 실패하면 기록도 취소되어 재시도할 수 있다
  * - 기록은 구독 그룹별로 남긴다: 다른 서비스가 같은 이벤트를 처리하는 것은 막지 않는다
  * - 메일 발송처럼 되돌릴 수 없는 작업은, 작업 직후 저장 전에 서버가 꺼지면 다시 실행될 수 있다
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-12-15      Jinhong Min      최초 생성
+ * ==============================================
  */
 @Slf4j
 @RequiredArgsConstructor

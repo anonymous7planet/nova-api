@@ -1,3 +1,18 @@
+
+
+/**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.messaging.configuration
+ * fileName : NovaKafkaIdempotencyAutoConfiguration
+ * author : Jinhong Min
+ * date : 2026-12-15
+ * description :
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-12-15      Jinhong Min      최초 생성
+ * ==============================================
+ */
 package com.nova.anonymousplanet.messaging.configuration;
 
 import com.nova.anonymousplanet.messaging.consumer.idempotency.IdempotentEventExecutor;

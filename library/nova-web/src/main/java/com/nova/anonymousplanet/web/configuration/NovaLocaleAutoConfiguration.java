@@ -13,7 +13,6 @@ import org.springframework.context.support.ReloadableResourceBundleMessageSource
 import org.springframework.web.servlet.DispatcherServlet;
 import org.springframework.web.servlet.LocaleResolver;
 
-
 /**
  * projectName : nova-api
  * packageName : com.nova.anonymousplanet.web.configuration

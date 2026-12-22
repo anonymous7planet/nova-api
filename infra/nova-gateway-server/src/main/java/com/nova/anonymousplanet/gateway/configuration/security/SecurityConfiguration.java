@@ -36,7 +36,6 @@ import org.springframework.security.web.server.util.matcher.ServerWebExchangeMat
  * 2026-12-15      Jinhong Min      토큰 검증을 Spring Security oauth2ResourceServer 로 변경, 토큰 오류도 공통 형식으로 응답
  * ==============================================
  */
-
 @Slf4j
 @Configuration
 @EnableWebFluxSecurity

@@ -18,7 +18,6 @@ import java.util.Optional;
  * 2026-02-06      Jinhong Min      최초 생성
  * ==============================================
  */
-
 public interface EmailHistoryRepository extends JpaRepository<EmailHistoryEntity, Long> {
     // 외부 노출용 UUID로 이력 조회
     Optional<EmailHistoryEntity> findByExternalId(String externalId);

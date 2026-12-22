@@ -12,7 +12,7 @@ import java.util.stream.Stream;
 /**
  * projectName : nova-api
  * packageName : com.nova.anonymousplanet.gateway.configuration.properties
- * fileName : JwtAuthProperties
+ * fileName : NovaGatewaySecurityProperties
  * author : Jinhong Min
  * date : 2026-01-20
  * description :
@@ -27,7 +27,6 @@ import java.util.stream.Stream;
  * 2026-01-20      Jinhong Min      최초 생성
  * ==============================================
  */
-
 @Slf4j
 @ConfigurationProperties(prefix = "nova.security")
 public record NovaGatewaySecurityProperties(

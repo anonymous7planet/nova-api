@@ -5,7 +5,7 @@ import com.nova.anonymousplanet.core.exception.category.BadRequestException;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.core.exception.domain.common
+ * packageName : com.nova.anonymousplanet.core.exception.common
  * fileName : InvalidEnumCodeException
  * author : Jinhong Min
  * date : 2026-02-14

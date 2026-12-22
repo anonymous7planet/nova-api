@@ -27,7 +27,6 @@ import java.io.IOException;
  * 2026-12-11      Jinhong Min      가장 바깥으로 이동, 시작할 때도 비우기
  * ==============================================
  */
-
 @Slf4j
 public class MdcClearFilter extends OncePerRequestFilter {
     @Override

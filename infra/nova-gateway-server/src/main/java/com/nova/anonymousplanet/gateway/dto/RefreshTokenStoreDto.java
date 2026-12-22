@@ -1,6 +1,5 @@
 package com.nova.anonymousplanet.gateway.dto;
 
-
 /**
  * projectName : nova-api
  * packageName : com.nova.anonymousplanet.gateway.dto

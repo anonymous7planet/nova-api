@@ -5,6 +5,19 @@ import lombok.Builder;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 
+/**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.gateway.dto.response
+ * fileName : RestGatewayResponse
+ * author : Jinhong Min
+ * date : 2025-11-14
+ * description :
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2025-11-14      Jinhong Min      최초 생성
+ * ==============================================
+ */
 @Deprecated
 public record RestGatewayResponse(
         boolean isSuccess,

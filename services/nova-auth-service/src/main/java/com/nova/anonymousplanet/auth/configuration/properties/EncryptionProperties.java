@@ -4,7 +4,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.auth.properties
+ * packageName : com.nova.anonymousplanet.auth.configuration.properties
  * fileName : EncryptionProperties
  * author : Jinhong Min
  * date : 2026-02-03

@@ -13,6 +13,12 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 
 /**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.logging.filter
+ * fileName : MdcFilter
+ * author : Jinhong Min
+ * date : 2026-01-24
+ * description :
  * MdcFilter (Servlet)
  *
  * - Gateway 또는 클라이언트에서 전달한 X-* 헤더들을 MDC에 저장하여
@@ -21,6 +27,11 @@ import java.io.IOException;
  *
  * 사용: Spring Boot 프로젝트에 nova-logging 의존성을 추가하면
  * LoggingAutoConfiguration이 자동으로 등록해준다.
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-01-24      Jinhong Min      최초 생성
+ * ==============================================
  */
 @Slf4j
 public class MdcFilter extends OncePerRequestFilter {

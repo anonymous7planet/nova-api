@@ -14,7 +14,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
-
 /**
  * projectName : nova-api
  * packageName : com.nova.anonymousplanet.gateway.configuration.security
@@ -28,7 +27,6 @@ import reactor.core.publisher.Mono;
  * 2026-03-10      Jinhong Min      최초 생성
  * ==============================================
  */
-
 @Slf4j
 @Component
 @RequiredArgsConstructor

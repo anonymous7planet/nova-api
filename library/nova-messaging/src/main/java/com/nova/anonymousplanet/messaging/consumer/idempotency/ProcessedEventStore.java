@@ -3,7 +3,17 @@ package com.nova.anonymousplanet.messaging.consumer.idempotency;
 import java.time.LocalDateTime;
 
 /**
- * 처리한 이벤트의 고유 번호를 적어 두는 곳. 다른 저장소를 쓰려면 이 타입의 빈을 등록한다.
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.messaging.consumer.idempotency
+ * fileName : ProcessedEventStore
+ * author : Jinhong Min
+ * date : 2026-12-15
+ * description : 처리한 이벤트의 고유 번호를 적어 두는 곳. 다른 저장소를 쓰려면 이 타입의 빈을 등록한다.
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-12-15      Jinhong Min      최초 생성
+ * ==============================================
  */
 public interface ProcessedEventStore {
 

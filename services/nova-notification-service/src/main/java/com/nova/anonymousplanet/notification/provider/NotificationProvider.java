@@ -6,7 +6,7 @@ import com.nova.anonymousplanet.notification.dto.v1.SenderDto;
 /**
  * projectName : nova-api
  * packageName : com.nova.anonymousplanet.notification.provider
- * fileName : SenderProvider
+ * fileName : NotificationProvider
  * author : Jinhong Min
  * date : 2026-02-06
  * description :

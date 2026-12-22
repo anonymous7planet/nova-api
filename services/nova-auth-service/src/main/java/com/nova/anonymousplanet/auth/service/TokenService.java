@@ -21,7 +21,7 @@ import java.util.List;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.auth.application.service
+ * packageName : com.nova.anonymousplanet.auth.service
  * fileName : TokenService
  * author : Jinhong Min
  * date : 2025-05-16
@@ -50,7 +50,7 @@ import java.util.List;
  * - 다른 서비스에서 변경: Kafka 이벤트를 발행하고 auth 서비스가 수신해 삭제
  * 세션이 삭제되면 다음 재발급은 401이 되고, 재로그인 시 login()에서 DB 상태를 검사한다.
  * 이미 발급된 access 토큰은 만료될 때까지 유효하므로 access 토큰 유효 시간은 짧게 유지한다.
- **/
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor

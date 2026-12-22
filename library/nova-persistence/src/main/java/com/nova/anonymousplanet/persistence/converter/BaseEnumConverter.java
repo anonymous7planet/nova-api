@@ -5,7 +5,19 @@ import com.nova.anonymousplanet.core.util.EnumUtils;
 import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Converter;
 
-
+/**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.persistence.converter
+ * fileName : BaseEnumConverter
+ * author : Jinhong Min
+ * date : 2025-04-15
+ * description :
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2025-04-15      Jinhong Min      최초 생성
+ * ==============================================
+ */
 @Converter
 public abstract class BaseEnumConverter<E extends Enum<E> & BaseEnum<T>, T> implements AttributeConverter<E, T> {
 

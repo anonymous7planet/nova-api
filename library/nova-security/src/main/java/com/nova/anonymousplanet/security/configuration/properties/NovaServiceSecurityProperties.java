@@ -9,8 +9,8 @@ import java.util.List;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.security.configuration
- * fileName : NovaSecurityProperties
+ * packageName : com.nova.anonymousplanet.security.configuration.properties
+ * fileName : NovaServiceSecurityProperties
  * author : Jinhong Min
  * date : 2026-02-02
  * description :
