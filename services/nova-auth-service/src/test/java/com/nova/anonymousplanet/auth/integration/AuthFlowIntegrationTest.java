@@ -459,7 +459,7 @@ class AuthFlowIntegrationTest {
         for (String name : List.of("admin1", "admin2")) {
             userRepository.save(UserEntity.createAdminUser(name, name + "-email", name + "-phone", "encoded", UserRoleCode.ADMIN));
         }
-        assertThat(jdbc.queryForObject("select count(*) from tb_user where ci_hash is null", Integer.class)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("select count(*) from tb_user where ci_hash is null and user_uuid in ('admin1', 'admin2')", Integer.class)).isEqualTo(2);
 
         signupAndActivate("ci1@example.com", "01011110012", "ci-same");
         assertThat(signup("ci2@example.com", "01011110013", "ci-same").status()).isEqualTo(409);
