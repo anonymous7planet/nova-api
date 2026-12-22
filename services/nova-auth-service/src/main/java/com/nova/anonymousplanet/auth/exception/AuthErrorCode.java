@@ -130,6 +130,10 @@ public enum AuthErrorCode implements ErrorCode {
             "이미 사용 중인 닉네임입니다.",
             "닉네임 중복",
             DisplayTypeCode.ALERT),
+    LAST_ADMIN_WITHDRAW(HttpStatus.CONFLICT, "AUTH-409-04",
+            "마지막 남은 관리자는 탈퇴할 수 없습니다. 다른 관리자를 먼저 만들어 주세요.",
+            "관리자가 0명이 되는 탈퇴 시도",
+            DisplayTypeCode.ALERT),
 
     // --- [410] 탈퇴 ---
     USER_WITHDRAWN(HttpStatus.GONE, "AUTH-410-01",

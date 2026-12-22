@@ -204,6 +204,43 @@ class UserAuthServiceTest {
         verify(loginAttemptService, never()).recordSuccess(any());
     }
 
+    @org.junit.jupiter.params.ParameterizedTest(name = "{0}")
+    @org.junit.jupiter.params.provider.EnumSource(value = UserRoleCode.class, names = {"SYSTEM", "ADMIN", "MANAGER"})
+    @DisplayName("일반 로그인은 관리자 권한 계정을 받지 않는다 (비밀번호가 맞아도 같은 LOGIN_FAILED)")
+    void userLoginRejectsAdmins(UserRoleCode role) {
+        when(user.getRole()).thenReturn(role);
+        when(userRepository.findByEmailHash(EMAIL_HASH)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches(PASSWORD, "encoded")).thenReturn(true);
+
+        LoginFailedException e = assertThrows(LoginFailedException.class, () -> userAuthService.login(request(), DEVICE_ID));
+
+        assertEquals(AuthErrorCode.LOGIN_FAILED, e.getErrorCode());
+        verify(tokenService, never()).Issue(any());
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest(name = "{0}")
+    @org.junit.jupiter.params.provider.EnumSource(value = UserRoleCode.class, names = {"SYSTEM", "ADMIN", "MANAGER"})
+    @DisplayName("관리자 로그인은 관리자 권한(SYSTEM·ADMIN·MANAGER) 계정을 받는다")
+    void adminLoginAcceptsAdmins(UserRoleCode role) {
+        when(user.getRole()).thenReturn(role);
+        when(userRepository.findByEmailHash(EMAIL_HASH)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches(PASSWORD, "encoded")).thenReturn(true);
+        when(tokenService.Issue(any())).thenReturn(token());
+        when(loginProfileProvider.getIfAvailable()).thenReturn(null);
+
+        assertEquals(EMAIL, userAuthService.loginAdmin(request(), DEVICE_ID).email());
+    }
+
+    @Test
+    @DisplayName("관리자 로그인은 일반 회원(USER)을 받지 않는다")
+    void adminLoginRejectsUser() {
+        when(userRepository.findByEmailHash(EMAIL_HASH)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches(PASSWORD, "encoded")).thenReturn(true);
+
+        assertThrows(LoginFailedException.class, () -> userAuthService.loginAdmin(request(), DEVICE_ID));
+        verify(tokenService, never()).Issue(any());
+    }
+
     @Test
     @DisplayName("탈퇴한 회원은 비밀번호가 맞으면 410(AUTH-410-01), 틀리면 다른 실패와 같은 LOGIN_FAILED")
     void withdrawnMember() {

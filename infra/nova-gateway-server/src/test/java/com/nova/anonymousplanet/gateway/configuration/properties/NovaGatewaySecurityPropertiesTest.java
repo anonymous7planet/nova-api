@@ -26,6 +26,7 @@ class NovaGatewaySecurityPropertiesTest {
     static final List<String> CONFIG_FREE_PATHS = List.of(
             "/api/auth/v1/signup",
             "/api/auth/v1/login",
+            "/api/auth/v1/login/admin",
             "/api/auth/v1/token/refresh",
             "/api/auth/v1/logout",
             "/api/system/v1/codes/**"
@@ -46,6 +47,7 @@ class NovaGatewaySecurityPropertiesTest {
     void configuredPathsArePublic() {
         assertTrue(isFree("/api/auth/v1/signup"));
         assertTrue(isFree("/api/auth/v1/login"));
+        assertTrue(isFree("/api/auth/v1/login/admin"));
         assertTrue(isFree("/api/auth/v1/token/refresh"));
         assertTrue(isFree("/api/auth/v1/logout"));
         assertTrue(isFree("/api/system/v1/codes/enums"));

@@ -76,6 +76,19 @@ class UserAuthControllerTest {
     }
 
     @Test
+    @DisplayName("관리자 로그인은 /v1/login/admin 으로 받고 관리자용 로그인(loginAdmin)으로 처리한다")
+    void loginAdmin() throws Exception {
+        mockMvc.perform(post("/v1/login/admin")
+                        .header("X-Device-Id", " admin-pc ")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(LOGIN_BODY))
+                .andExpect(status().isOk());
+
+        verify(userAuthService).loginAdmin(new UserAuthDto.LoginRequest("user@example.com", "pw", null), "admin-pc");
+        verify(userAuthService, org.mockito.Mockito.never()).login(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
     @DisplayName("본문에 예전처럼 deviceId 를 넣어도 오류 없이 헤더 값을 쓴다")
     void loginPrefersHeaderOverBodyDeviceId() throws Exception {
         mockMvc.perform(post("/v1/login")

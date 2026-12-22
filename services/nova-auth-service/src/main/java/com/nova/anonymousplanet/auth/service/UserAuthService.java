@@ -10,6 +10,8 @@ import com.nova.anonymousplanet.auth.exception.token.NotFoundTokenException;
 import com.nova.anonymousplanet.auth.exception.user.CurrentPasswordMismatchException;
 import com.nova.anonymousplanet.auth.exception.user.DuplicateEmailException;
 import com.nova.anonymousplanet.auth.exception.user.DuplicatePhoneNumberException;
+import com.nova.anonymousplanet.auth.exception.user.LastAdminWithdrawException;
+import com.nova.anonymousplanet.core.util.RegexUtils;
 import com.nova.anonymousplanet.auth.exception.user.UserWithdrawnException;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import java.time.Clock;
@@ -198,6 +200,23 @@ public class UserAuthService {
      */
     @Transactional // 마지막 로그인 일시 갱신(쓰기) + privacy·profile 연관 엔티티 조회
     public UserAuthDto.LoginResponse login(UserAuthDto.LoginRequest request, String deviceId) {
+        return login(request, deviceId, USER_ROLES);
+    }
+
+    /**
+     * 관리자 로그인. 일반 로그인과 같고, 관리자 권한(SYSTEM·ADMIN·MANAGER) 계정만 받는다.
+     */
+    @Transactional
+    public UserAuthDto.LoginResponse loginAdmin(UserAuthDto.LoginRequest request, String deviceId) {
+        return login(request, deviceId, ADMIN_ROLES);
+    }
+
+    /** 일반 로그인이 받는 권한 */
+    static final Set<UserRoleCode> USER_ROLES = EnumSet.of(UserRoleCode.USER);
+    /** 관리자 로그인이 받는 권한 */
+    static final Set<UserRoleCode> ADMIN_ROLES = EnumSet.of(UserRoleCode.SYSTEM, UserRoleCode.ADMIN, UserRoleCode.MANAGER);
+
+    private UserAuthDto.LoginResponse login(UserAuthDto.LoginRequest request, String deviceId, Set<UserRoleCode> allowedRoles) {
         String emailHash = encryptionProvider.hashForSearch(request.email());
         // 1. 잠긴 이메일이면 비밀번호를 비교하지 않는다 (없는 이메일도 똑같이 잠긴다)
         loginAttemptService.checkNotLocked(emailHash);
@@ -224,6 +243,12 @@ public class UserAuthService {
             throw new LoginFailedException()
                     .logContext("reason", "회원 상태가 로그인을 허용하지 않은 상태")
                     .logContext("status", user.getStatus());
+        }
+        // 일반 앱과 관리자 화면의 로그인을 나눈다. 다른 쪽 계정이어도 같은 LOGIN_FAILED (계정 종류를 알려 주지 않는다)
+        if (!allowedRoles.contains(user.getRole())) {
+            throw new LoginFailedException()
+                    .logContext("reason", "이 로그인에서 받지 않는 권한")
+                    .logContext("role", user.getRole());
         }
 
         return issueLogin(user, request.email(), deviceId);
@@ -286,9 +311,47 @@ public class UserAuthService {
         }
         loginAttemptService.recordSuccess(user.getEmailHash());
 
+        // 관리자가 0명이 되면 관리자 화면에 아무도 들어갈 수 없다
+        if (user.getRole() == UserRoleCode.ADMIN && userRepository.countByRoleAndStatusNot(UserRoleCode.ADMIN, UserStatusCode.WITHDRAWN) <= 1) {
+            throw new LastAdminWithdrawException();
+        }
+
         user.withdraw(LocalDateTime.now(clock));
         tokenService.logoutAll(user.getUuid());
         log.info("회원 탈퇴 userUuid={}, reason={}", user.getUuid(), request.reason());
+    }
+
+    /**
+     * 첫 관리자 만들기 (서버 시작 때 InitialAdminInitializer 가 부른다).
+     * ADMIN 이 이미 있거나, 같은 이메일 계정이 있으면 만들지 않는다. 비밀번호는 가입과 같은 규칙이어야 한다 (아니면 시작 실패).
+     * 관리자도 개인정보(암호화한 이메일 등)를 남겨 비밀번호 변경·내 계정 보기가 일반 회원과 똑같이 동작하게 한다.
+     *
+     * @return 만들었으면 true
+     */
+    @Transactional
+    public boolean createInitialAdminIfAbsent(String email, String password) {
+        if (userRepository.existsByRole(UserRoleCode.ADMIN)) {
+            log.debug("관리자가 이미 있어 첫 관리자를 만들지 않음");
+            return false;
+        }
+        if (!RegexUtils.isEmailFormat(email) || !RegexUtils.isValidPassword(password)) {
+            throw new IllegalStateException("첫 관리자 설정이 잘못되었습니다: 이메일 형식이거나, 비밀번호가 가입 규칙(8~25자, 영문 대소문자·숫자·특수문자)에 맞아야 합니다.");
+        }
+        String emailHash = encryptionProvider.hashForSearch(email);
+        if (userRepository.existsByEmailHash(emailHash)) {
+            log.warn("첫 관리자 이메일과 같은 계정이 이미 있어 만들지 않음");
+            return false;
+        }
+
+        String uuid = UUID.randomUUID().toString();
+        String noPhone = "admin:" + uuid; // 관리자는 휴대폰이 없다. 중복 금지 칸이라 계정마다 다른 값을 넣는다
+        UserEntity admin = UserEntity.createAdminUser(uuid, emailHash, noPhone, passwordEncoder.encode(password), UserRoleCode.ADMIN);
+        admin.registerPrivacy(new UserAuthCommand.UserPrivacyCommand(
+                encryptionProvider.encrypt(email), encryptionProvider.encrypt(noPhone), null,
+                encryptionProvider.encrypt("관리자"), encryptionProvider.encrypt("-"), encryptionProvider.encrypt("-")));
+        userRepository.save(admin);
+        log.info("첫 관리자 계정을 만들었습니다 userUuid={}", uuid);
+        return true;
     }
 
     /**

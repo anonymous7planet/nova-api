@@ -177,6 +177,43 @@ class UserAccountServiceTest {
         verify(tokenService).logoutAll("uuid-7");
     }
 
+    private UserEntity admin(UserRoleCode role) {
+        UserEntity admin = UserEntity.createAdminUser("admin-uuid", "admin-hash", "admin:phone", "encoded-admin", role);
+        when(userRepository.findById(9L)).thenReturn(Optional.of(admin));
+        when(passwordEncoder.matches("Password1!", "encoded-admin")).thenReturn(true);
+        return admin;
+    }
+
+    @Test
+    @DisplayName("탈퇴: 마지막 남은 ADMIN 은 409(AUTH-409-04)이고 탈퇴하지 않는다")
+    void lastAdminCannotWithdraw() {
+        UserEntity admin = admin(UserRoleCode.ADMIN);
+        when(userRepository.countByRoleAndStatusNot(UserRoleCode.ADMIN, UserStatusCode.WITHDRAWN)).thenReturn(1L);
+
+        assertThatThrownBy(() -> service.withdraw(9L, new AccountDto.WithdrawRequest("Password1!", null)))
+                .isInstanceOf(com.nova.anonymousplanet.auth.exception.user.LastAdminWithdrawException.class);
+
+        assertThat(admin.getStatus()).isEqualTo(UserStatusCode.NORMAL);
+        verify(tokenService, never()).logoutAll(any());
+    }
+
+    @Test
+    @DisplayName("탈퇴: ADMIN 이 둘 이상이면 탈퇴할 수 있고, MANAGER 는 개수를 보지 않는다")
+    void adminCanWithdrawWhenOthersExist() {
+        when(clock.instant()).thenReturn(java.time.Instant.parse("2026-12-22T03:00:00Z"));
+        when(clock.getZone()).thenReturn(java.time.ZoneOffset.UTC);
+        UserEntity admin = admin(UserRoleCode.ADMIN);
+        when(userRepository.countByRoleAndStatusNot(UserRoleCode.ADMIN, UserStatusCode.WITHDRAWN)).thenReturn(2L);
+
+        service.withdraw(9L, new AccountDto.WithdrawRequest("Password1!", null));
+        assertThat(admin.getStatus()).isEqualTo(UserStatusCode.WITHDRAWN);
+
+        UserEntity manager = admin(UserRoleCode.MANAGER);
+        service.withdraw(9L, new AccountDto.WithdrawRequest("Password1!", null));
+        assertThat(manager.getStatus()).isEqualTo(UserStatusCode.WITHDRAWN);
+        verify(userRepository, org.mockito.Mockito.times(1)).countByRoleAndStatusNot(any(), any());
+    }
+
     @Test
     @DisplayName("탈퇴: 비밀번호가 틀리면 400(AUTH-400-06)이고 실패 횟수를 세며 탈퇴하지 않는다")
     void withdrawWrongPassword() {

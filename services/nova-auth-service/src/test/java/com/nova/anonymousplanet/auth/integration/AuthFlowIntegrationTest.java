@@ -133,7 +133,13 @@ class AuthFlowIntegrationTest {
         properties.add("nova.secret.encryption.salt", () -> "test-salt-0123456789");
         properties.add("nova.storage.profile-image.dir", () -> IMAGE_DIR.toString());
         properties.add("nova.auth.withdrawal.rejoin-after", () -> "30d"); // 재가입 허용 흐름까지 확인 (기본은 막기)
+        properties.add("nova.auth.initial-admin.email", () -> ADMIN_EMAIL);
+        properties.add("nova.auth.initial-admin.password", () -> ADMIN_PASSWORD);
     }
+
+    /** 서버 시작 때 만들어지는 첫 관리자 */
+    static final String ADMIN_EMAIL = "first-admin@nova.test";
+    static final String ADMIN_PASSWORD = "Admin1234!@";
 
     /** 프로필 사진 저장 폴더 (테스트마다 새 임시 폴더) */
     static final Path IMAGE_DIR = tempDir();
@@ -702,6 +708,35 @@ class AuthFlowIntegrationTest {
 
         assertThat(result.status()).isEqualTo(409);
         assertThat(result.code()).isEqualTo("AUTH-409-02");
+    }
+
+    @Test
+    @DisplayName("서버가 켜질 때 첫 관리자가 만들어지고, 관리자 로그인만 되며, 마지막 관리자는 탈퇴할 수 없다")
+    void initialAdmin() throws Exception {
+        // 다른 테스트가 같은 DB에 만든 관리자(admin1, admin2)는 이 테스트에서 빼고 본다
+        String first = "role_code = 'ROLE_ADMIN' and user_uuid not in ('admin1', 'admin2')";
+        jdbc.update("update tb_user set status_code = 'WITHDRAWN' where user_uuid in ('admin1', 'admin2')");
+        assertThat(jdbc.queryForObject("select count(*) from tb_user where " + first + " and password <> ?", Integer.class, ADMIN_PASSWORD))
+                .as("첫 관리자 한 명, 비밀번호는 인코딩해서 저장").isEqualTo(1);
+
+        Map<String, String> credentials = Map.of("email", ADMIN_EMAIL, "password", ADMIN_PASSWORD);
+        Result adminLogin = post("/v1/login/admin", credentials, Map.of("X-Device-Id", "admin-pc"));
+        assertThat(adminLogin.status()).as("관리자 로그인 응답: %s", adminLogin.body()).isEqualTo(200);
+        assertThat(post("/v1/login", credentials, Map.of("X-Device-Id", "admin-pc")).code()).as("일반 로그인은 거부").isEqualTo("AUTH-400-03");
+
+        signupAndActivate("plain@example.com", "01011110058", "ci-plain");
+        assertThat(post("/v1/login/admin", Map.of("email", "plain@example.com", "password", PASSWORD), Map.of("X-Device-Id", "phone")).code())
+                .as("일반 회원은 관리자 로그인 불가").isEqualTo("AUTH-400-03");
+
+        Long adminId = jdbc.queryForObject("select user_id from tb_user where " + first, Long.class);
+        String adminUuid = jdbc.queryForObject("select user_uuid from tb_user where user_id = ?", String.class, adminId);
+        Result withdraw = asUser("POST", "/v1/admin/me/withdraw", Map.of("password", ADMIN_PASSWORD), adminId, adminUuid,
+                Map.of("X-User-Role", "ROLE_ADMIN"));
+        assertThat(withdraw.status()).as("마지막 관리자 탈퇴: %s", withdraw.body()).isEqualTo(409);
+        assertThat(withdraw.code()).isEqualTo("AUTH-409-04");
+
+        Result mine = asUser("GET", "/v1/admin/users/" + adminUuid + "/sessions", null, adminId, adminUuid, Map.of("X-User-Role", "ROLE_ADMIN"));
+        assertThat(mine.status()).as("관리자 API 접근").isEqualTo(200);
     }
 
     @Test
