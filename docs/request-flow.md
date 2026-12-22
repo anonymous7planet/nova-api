@@ -73,10 +73,8 @@ flowchart LR
 - **오류 응답:** 모든 단계의 예외는 `GatewayExceptionHandler`가 공통 형식(`RestGatewayResponse`)으로 바꿉니다.
 - **`X-Nova-Secret` 검사 시점:** Spring Security보다 뒤에 돕니다. 그래서 공개 경로가 아닌 곳에 토큰 없이 요청하면 403이 아니라 **401**이 먼저 나옵니다.
 - **공개 경로(게이트웨이):**
-  - 인증 API: `/api/auth/v1/signup`, `/login`, `/token/refresh`, `/logout`
-  - 공개 API 규칙: `/api/*/v1/*/public/**`
-  - Swagger·헬스체크(`/nova/management/health`)
-  - `nova.security.free-paths` 설정 값
+  - 설정 저장소 `nova-gateway-server.yml`의 `nova.security.free-paths`: 가입·로그인·재발급·현재 기기 로그아웃(`/api/auth/v1/...`), 공통 코드(`/api/system/v1/codes/**`)
+  - Swagger·헬스체크(`/nova/management/health`)는 코드에서 허용
 - **관리 경로(게이트웨이):**
   - 게이트웨이 자신의 `/nova/management/**`(busrefresh·metrics 등)는 **ADMIN 토큰**이 있어야 합니다. 일반 회원은 403(`GATEWAY-403-03`)입니다. `free-paths`에 넣어도 열리지 않습니다.
   - 게이트웨이를 거쳐 **서비스의** 관리 경로로 가는 요청(예: `/api/auth/nova/management/env`)은 `ServiceManagementBlockFilter`가 404로 막습니다. 서비스 관리 경로는 내부망·Eureka에서만 씁니다.
@@ -236,7 +234,7 @@ sequenceDiagram
 |---|---|---|
 | 관리 포트(19000~)의 `/nova/management/**` (헬스체크, prometheus, busrefresh 등) | 없음 | 내부망에서만 열어 두는 전용 포트. 로드밸런서·인터넷에 열지 않음 |
 | Swagger | local·dev에서만 Swagger 키 (운영은 항상 꺼짐) | 키가 있으면 문서만 볼 수 있음 |
-| 공개 경로(로그인·회원가입·토큰 재발급·로그아웃, `/v1/*/public/**`) | ① `X-Gateway-Secret` ② 요청 출처 | 시크릿을 알고, 허용된 출처에서 보내면 통과 |
+| 공개 경로(로그인·회원가입·토큰 재발급·로그아웃·공통 코드) | ① `X-Gateway-Secret` ② 요청 출처 | 시크릿을 알고, 허용된 출처에서 보내면 통과 |
 | 일반 포트의 관리 경로 `/nova/management/**` | - | 없음 (관리 엔드포인트는 관리 포트에만 있음) |
 | 그 밖의 모든 API | ① ② 같음 | 같음 |
 

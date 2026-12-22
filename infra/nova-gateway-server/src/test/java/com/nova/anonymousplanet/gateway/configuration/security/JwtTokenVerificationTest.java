@@ -70,7 +70,8 @@ class JwtTokenVerificationTest {
         context.registerBean(ReactiveJwtDecoder.class, () -> decoder(publicKey(KEY)));
         context.registerBean(JwtSessionAuthenticationConverter.class, () -> new JwtSessionAuthenticationConverter(store));
         context.registerBean(GatewayAuthenticationEntryPoint.class, GatewayAuthenticationEntryPoint::new);
-        context.registerBean(NovaGatewaySecurityProperties.class, () -> new NovaGatewaySecurityProperties(List.of()));
+        context.registerBean(NovaGatewaySecurityProperties.class,
+                () -> new NovaGatewaySecurityProperties(List.of("/api/auth/v1/login", "/api/auth/v1/token/refresh")));
         context.registerBean(ManagementPortExchangeMatcher.class, ManagementPortExchangeMatcher::new);
         context.register(SecurityConfiguration.class);
         context.refresh();

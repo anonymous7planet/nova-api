@@ -33,6 +33,7 @@ import java.util.List;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-12-09      Jinhong Min      최초 생성
+ * 2026-12-22      Jinhong Min      전체 강제 로그아웃 주소를 /sessions/logout 으로 정리
  * ==============================================
  */
 @Tag(name = "관리자 - 세션", description = "회원의 로그인 기기 조회와 강제 로그아웃. 관리자 권한이 필요하다")
@@ -57,7 +58,7 @@ public class AdminSessionController {
      * 모든 기기 강제 로그아웃
      */
     @Operation(summary = "모든 기기 강제 로그아웃", description = "회원의 모든 기기 로그인 세션을 삭제한다. 사유는 기록용으로 필수다.")
-    @PostMapping("/logout")
+    @PostMapping("/sessions/logout")
     public ResponseEntity<NovaResponse<Void>> forceLogoutAll(
             @Parameter(description = "대상 회원 uuid", example = "0f8fad5b-d9cb-469f-a165-70867728950e") @PathVariable String userUuid,
             @RequestBody @Valid NovaRequest<AdminSessionDto.ForceLogoutRequest> request) {

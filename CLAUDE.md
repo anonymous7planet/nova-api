@@ -143,7 +143,10 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
    - 사용자 정보가 없으면 401입니다.
    - ADMIN·MANAGER가 아니면 403입니다.
 
-- 인증 없이 열리는 경로는 `SecurityConstants`(`AUTH_API_PATS`, `MONITORING_PATHS` 등)에 있습니다.
+- 로그인 없이 쓰는 업무 API 주소(로그인·가입·공통 코드 등)는 설정 저장소 `nova-gateway-server.yml`의 `nova.security.free-paths`에서만 관리합니다. 게이트웨이 주소 기준(`/api/{서비스}/v1/...`)으로 적습니다.
+  - 헬스체크·Swagger·파비콘만 코드(`SecurityConstants.SYSTEM_FREE_PATH_PATTERNS`)에서 허용합니다.
+  - 목록이 비면 업무 API는 모두 로그인이 필요합니다. `/**` 앞이 `/api/{서비스}/v{n}/{자원}`보다 짧은 넓은 주소는 시작 실패입니다(`NovaGatewaySecurityProperties`).
+  - 서비스에서는 로그인을 확인하지 않고 모든 주소가 같은 출처 검사를 받으므로, 서비스 코드에는 공개 주소를 적지 않습니다.
 - 관리 엔드포인트는 게이트웨이·서비스 모두 **관리 전용 포트**(`management.server.port`, 일반 포트 + 10000)에서만 열립니다. 이 포트로 온 요청은 검사 없이 허용하므로(`ManagementPortRequestMatcher`, `ManagementPortExchangeMatcher`) 내부망에만 열고 외부에 열지 않습니다. Prometheus는 이 포트의 `/nova/management/prometheus`를 수집합니다.
 - 관리 경로(`/nova/management/**`, 관리 포트를 쓰지 않을 때): 헬스체크만 공개입니다. 게이트웨이 자신의 관리 경로는 ADMIN만 호출할 수 있고, 게이트웨이를 거쳐 서비스의 관리 경로로 가는 요청은 `ServiceManagementBlockFilter`가 막습니다. 새 라우트를 추가하면 경로를 바꾼 뒤 이 필터를 붙입니다.
 - 게이트웨이 시크릿은 게이트웨이와 설정 저장소 `application.yml`에서 반드시 일치해야 합니다.
@@ -198,4 +201,11 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
   - 생성자보다 `@Builder`를 우선합니다.
   - VO는 도메인 내부 표현용, DTO는 계층 간 전달용입니다.
   - CUD는 Command, 조회는 Query로 구분합니다.
+- **API 주소:**
+  - 모양은 `/api/{서비스}/v{버전}/{자원}`입니다. 게이트웨이가 `/api/{서비스}`를 떼고 서비스에는 `/v1/{자원}`으로 보냅니다. 버전은 서비스마다 따로 올립니다.
+  - 자원은 소문자 복수 명사, 여러 단어는 `-`로 잇습니다(`codes`, `login-histories`).
+  - 동작은 HTTP 메서드로 나타냅니다(GET 조회, POST 생성, PUT·PATCH 수정, DELETE 삭제). 메서드로 나타내기 어려운 동작만 맨 끝에 동사를 붙여 POST로 씁니다(`/sessions/logout`).
+  - 관리자 API는 `/v1/admin/**`입니다(`NovaAdminAccessInterceptor`가 권한 검사).
+  - 로그인·로그아웃·재발급 같은 인증 동작은 예외로 동사 주소를 씁니다(`/v1/login`, `/v1/token/refresh`).
+  - 공개 여부를 주소에 넣지 않습니다(`/public/` 금지). 로그인 없이 쓰는 주소는 게이트웨이 설정 `nova.security.free-paths`에 등록합니다.
 - **package-info:** 각 패키지에 이모지로 시작하는 짧은 Javadoc 설명을 담은 `package-info.java`를 둡니다.

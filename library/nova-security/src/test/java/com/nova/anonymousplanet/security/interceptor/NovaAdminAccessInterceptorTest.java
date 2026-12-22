@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class NovaAdminAccessInterceptorTest {
 
     private final NovaAdminAccessInterceptor interceptor = new NovaAdminAccessInterceptor();
-    private final MockHttpServletRequest request = new MockHttpServletRequest("POST", "/v1/admin/users/u-1/logout");
+    private final MockHttpServletRequest request = new MockHttpServletRequest("POST", "/v1/admin/users/u-1/sessions/logout");
     private final MockHttpServletResponse response = new MockHttpServletResponse();
 
     @AfterEach

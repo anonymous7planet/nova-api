@@ -44,7 +44,7 @@ public class NovaSecurityConfigurer {
     private final ManagementPortRequestMatcher managementPortRequestMatcher;
 
     /**
-     * @param serviceFreePaths 서비스의 로그인 면제 경로(문서 목적). 서비스에서는 다른 경로와 같이 출처 검사를 받는다.
+     * @param serviceFreePaths 서비스의 로그인 면제 경로 (보통 비워 둔다). 로그인 면제는 게이트웨이 설정(nova.security.free-paths)에서 정하고, 서비스에서는 다른 경로와 같이 출처 검사를 받는다.
      */
     public HttpSecurity applyCommonConfig(HttpSecurity http, String[] serviceFreePaths) throws Exception {
         AuthorizationManager<RequestAuthorizationContext> trustedSource = trustedSourceAuthorization();
