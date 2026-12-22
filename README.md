@@ -23,7 +23,8 @@
 5. [인증 흐름](#5-인증-흐름)
 6. [설정](#6-설정)
 7. [새 서비스 추가하기](#7-새-서비스-추가하기)
-8. [문서와 규칙](#8-문서와-규칙)
+8. [코드 컨벤션: API 주소와 요청 검증](#8-코드-컨벤션-api-주소와-요청-검증)
+9. [문서와 규칙](#9-문서와-규칙)
 
 ---
 
@@ -340,7 +341,83 @@ openssl pkey -in jwt-private.pem -pubout -outform DER | base64 -w0 > public-key.
 
 ---
 
-## 8. 문서와 규칙
+## 8. 코드 컨벤션: API 주소와 요청 검증
+
+패키지·이름 규칙은 [nova-naming-convention.md](nova-naming-convention.md), 전체 작업 규칙은 [CLAUDE.md](CLAUDE.md)를 봅니다. 여기에는 API를 만들 때 매번 지켜야 하는 규칙만 모았습니다.
+
+### API 주소
+
+| 규칙 | 예 |
+|---|---|
+| 모양은 `/api/{서비스}/v{버전}/{자원}`. 게이트웨이가 `/api/{서비스}`를 떼고 서비스에는 `/v1/{자원}`으로 보냅니다 | `GET /api/system/v1/codes/enums` |
+| 자원은 소문자 복수 명사, 여러 단어는 `-` | `codes`, `login-histories` |
+| 동작은 HTTP 메서드로 나타냅니다 (GET 조회, POST 생성, PUT·PATCH 수정, DELETE 삭제) | `PATCH /v1/members/me` |
+| 메서드로 나타내기 어려운 동작만 맨 끝에 동사, POST | `POST /v1/admin/users/{userUuid}/sessions/logout` |
+| 관리자 API는 `/v1/admin/**` (`NovaAdminAccessInterceptor`가 권한 검사) | `GET /v1/admin/users/{userUuid}/sessions` |
+| 인증 동작은 예외로 동사 주소 | `/v1/login`, `/v1/token/refresh` |
+| 공개 여부를 주소에 넣지 않습니다(`/public/` 금지). 로그인 없이 쓰는 주소는 설정 저장소 `nova-gateway-server.yml`의 `nova.security.free-paths`에 등록 | |
+
+### 요청 검증
+
+요청 DTO에 Bean Validation 어노테이션을 붙이고, 컨트롤러에서 `@Valid`로 검사합니다. 실패하면 400(`COMMON-400-01`)과 함께 항목별 오류 목록(`error.violations`)이 요청 언어로 나갑니다.
+
+```java
+public record SignupRequest(
+        @NotBlank(message = "{violation.email.required}")
+        @Email(message = "{violation.email.format}")
+        @Size(max = 254, message = "{violation.email.size}")
+        String email,
+
+        @NotBlank(message = "{violation.password.required}")
+        @Password                       // nova-core 재사용 어노테이션 (기본 문구 포함)
+        String password,
+
+        @NotNull(message = "{violation.isTermsAgreed.required}")
+        @AgreedYes(message = "{violation.isTermsAgreed.must-agree}")
+        YesNoCode isTermsAgreed
+) {}
+```
+
+| 번호 | 규칙 | 이유 |
+|---|---|---|
+| 1 | 문자열에는 `@Size(max = …)`를 붙입니다. 한도는 DB 칸보다 작게 잡습니다 | 긴 값이 DB 오류(500) 대신 400이 됩니다 |
+| 2 | 경로 값(`@PathVariable`)과 헤더에도 `@Size` 등을 붙입니다 | 엉뚱한 값이 서비스 안쪽까지 들어가지 않습니다 |
+| 3 | 문구는 직접 쓰지 않고 키로 적습니다: `message = "{violation.<필드>.<규칙>}"` | 요청 언어(ko·en·ja·zh)로 나갑니다 |
+| 4 | 문구는 서비스의 `src/main/resources/i18n/errors_<언어>.properties` 4개(ko 포함)에 둡니다 | `{max}`, `{value}`처럼 어노테이션 값을 넣을 수 있습니다 |
+| 5 | 자주 쓰는 규칙은 nova-core 재사용 어노테이션을 씁니다 | 규칙과 문구가 한 곳에 모입니다 |
+| 6 | 재사용 어노테이션은 null을 통과시킵니다. 필수 여부는 `@NotBlank`·`@NotNull`을 함께 붙입니다 | 오류 문구가 겹치지 않습니다 |
+| 7 | 암호화해서 저장하는 칸은 평문보다 약 1.4배 + 40자 길게 잡습니다 | 예: `tb_user_privacy` 512자 |
+
+**키 규칙:** `violation.<필드>.<규칙>`. 규칙 이름은 `required`(필수), `format`(형식), `size`(길이), `min`·`max`(범위), `past`(과거 날짜), `mismatch`(불일치), `must-agree`(동의 필수)를 씁니다.
+
+```properties
+# services/nova-auth-service/src/main/resources/i18n/errors_ko.properties
+violation.email.required=이메일은 필수입니다.
+violation.email.size=이메일은 {max}자 이하로 입력해주세요.
+# errors_en.properties
+violation.email.size=Email must be {max} characters or fewer.
+```
+
+**재사용 어노테이션 (nova-core `core.validation`)**
+
+| 어노테이션 | 검사 | 기본 문구 키 |
+|---|---|---|
+| `@Password` | 8~25자, 대문자·소문자·숫자·특수문자 각각 포함 | `violation.password.format` |
+| `@PhoneNumber` | 010·011·016~019로 시작하는 10~11자리 숫자 | `violation.phoneNumber.format` |
+| `@AgreedYes` | `YesNoCode`가 Y | `violation.must-agree` (항목별 문구는 `message`) |
+
+**자동 검사 (각 서비스 테스트에 둡니다)**
+
+| 테스트 | 검사 도구 (nova-web) | 잡아내는 것 |
+|---|---|---|
+| `ValidationMessageTest` | `ValidationMessageVerifier` | 직접 쓴 문구, 4개 언어 파일 중 빠진 키 |
+| `SwaggerAnnotationTest` | `SwaggerAnnotationVerifier` | 컨트롤러의 `@Tag`·`@Operation`·`@Parameter` 누락 |
+
+새 서비스를 만들면 이 두 테스트도 함께 복사합니다.
+
+---
+
+## 9. 문서와 규칙
 
 | 문서 | 내용 |
 |---|---|
