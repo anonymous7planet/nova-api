@@ -8,6 +8,8 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
+
 /**
  * projectName : nova-api
  * packageName : com.nova.anonymousplanet.auth.service
@@ -19,6 +21,7 @@ import org.springframework.stereotype.Service;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-12-22      Jinhong Min      최초 생성
+ * 2026-12-23      Jinhong Min      잠금 풀기(unlock) 추가
  * ==============================================
  */
 @Slf4j
@@ -63,5 +66,10 @@ public class LoginAttemptService {
     /** 로그인 성공: 실패 횟수를 지운다 */
     public void recordSuccess(String emailHash) {
         redis.delete(FAILURE_KEY + emailHash);
+    }
+
+    /** 잠금과 실패 횟수를 모두 지운다. 이메일로 본인을 확인하고 비밀번호를 새로 정했을 때 부른다 */
+    public void unlock(String emailHash) {
+        redis.delete(List.of(LOCK_KEY + emailHash, FAILURE_KEY + emailHash));
     }
 }
