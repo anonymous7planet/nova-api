@@ -1,6 +1,7 @@
 package com.nova.anonymousplanet.auth.member.service;
 
 import com.nova.anonymousplanet.auth.exception.user.DuplicateEmailException;
+import com.nova.anonymousplanet.auth.exception.user.SignupQuotaFullException;
 import com.nova.anonymousplanet.auth.exception.verification.EmailNotVerifiedException;
 import com.nova.anonymousplanet.auth.member.configuration.MemberSignupProperties;
 import com.nova.anonymousplanet.auth.service.EmailVerificationService;
@@ -31,6 +32,7 @@ class SignupEmailServiceTest {
     private static final String HASH = "email-hash";
 
     private final UserAuthService userAuthService = mock(UserAuthService.class);
+    private final SignupLimitService limits = mock(SignupLimitService.class);
     private final EmailVerificationService verification = mock(EmailVerificationService.class);
     private final EmailEventProducer producer = mock(EmailEventProducer.class);
     private final EncryptionProvider encryption = mock(EncryptionProvider.class);
@@ -41,7 +43,7 @@ class SignupEmailServiceTest {
     }
 
     private SignupEmailService service(boolean required) {
-        return new SignupEmailService(userAuthService, verification, producer, encryption, new MemberSignupProperties(required));
+        return new SignupEmailService(userAuthService, limits, verification, producer, encryption, new MemberSignupProperties(required));
     }
 
     @Test
@@ -60,6 +62,16 @@ class SignupEmailServiceTest {
         doThrow(new DuplicateEmailException()).when(userAuthService).checkEmailAvailable(EMAIL);
 
         assertThatThrownBy(() -> service(true).requestCode(EMAIL)).isInstanceOf(DuplicateEmailException.class);
+
+        verifyNoInteractions(verification, producer);
+    }
+
+    @Test
+    @DisplayName("가입 자리가 없으면 메일을 보내지 않는다")
+    void closed() {
+        doThrow(new SignupQuotaFullException()).when(limits).checkOpen();
+
+        assertThatThrownBy(() -> service(true).requestCode(EMAIL)).isInstanceOf(SignupQuotaFullException.class);
 
         verifyNoInteractions(verification, producer);
     }

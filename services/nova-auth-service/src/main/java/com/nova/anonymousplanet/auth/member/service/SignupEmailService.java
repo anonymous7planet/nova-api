@@ -37,13 +37,15 @@ public class SignupEmailService {
     private static final VerificationPurposeCode PURPOSE = VerificationPurposeCode.SIGNUP;
 
     private final UserAuthService userAuthService;
+    private final SignupLimitService signupLimitService;
     private final EmailVerificationService emailVerificationService;
     private final EmailEventProducer emailEventProducer;
     private final EncryptionProvider encryptionProvider;
     private final MemberSignupProperties properties;
 
-    /** 인증번호 메일을 보낸다. 가입할 수 없는 이메일이면 메일을 보내지 않고 오류로 알린다 (409·403) */
+    /** 인증번호 메일을 보낸다. 가입할 수 없는 이메일이거나 가입 자리가 없으면 메일을 보내지 않고 오류로 알린다 (409·403) */
     public void requestCode(String email) {
+        signupLimitService.checkOpen();
         userAuthService.checkEmailAvailable(email);
         String code = emailVerificationService.issue(PURPOSE, hash(email));
         emailEventProducer.send(email, MemberEmail.VERIFY_CODE, Map.of("code", code));

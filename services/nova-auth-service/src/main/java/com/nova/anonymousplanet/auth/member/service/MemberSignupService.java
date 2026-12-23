@@ -17,6 +17,7 @@ import com.nova.anonymousplanet.sample.event.UserEvent;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
@@ -37,6 +38,7 @@ import java.util.Map;
  * ----------------------------------------------
  * 2026-12-15      Jinhong Min      최초 생성
  * 2026-12-23      Jinhong Min      가입 이메일 인증 확인 추가
+ * 2026-12-24      Jinhong Min      가입 인원 제한 추가
  * ==============================================
  */
 @Service
@@ -45,6 +47,7 @@ public class MemberSignupService {
 
     private final UserAuthService userAuthService;
     private final SignupEmailService signupEmailService;
+    private final SignupLimitService signupLimitService;
     private final UserProfileRepository userProfileRepository;
     private final UserIntroductionRepository userIntroductionRepository;
     private final UserHobbyRepository userHobbyRepository;
@@ -53,8 +56,9 @@ public class MemberSignupService {
     /**
      * 회원가입: 계정 → 프로필 → 자기소개·관심사 저장. 가입하면 바로 정상(NORMAL) 상태라 로그인할 수 있다.
      * 프로필 사진은 가입 뒤 별도 API로 올린다.
+     * READ_COMMITTED: 가입 인원을 셀 때 방금 끝난 다른 사람의 가입까지 보이게 한다 (SignupLimitService 참고).
      */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void signup(MemberSignupDto.SignupRequest request) {
         // 0. 이메일 인증 (설정을 켰을 때만)
         signupEmailService.checkVerified(request.email(), request.emailVerificationToken());
@@ -66,6 +70,9 @@ public class MemberSignupService {
 
         // 1. 계정 (중복 검사, 암호화 포함)
         UserEntity user = userAuthService.register(request.toRegisterCommand());
+
+        // 가입 자리 확인. 여기서부터 저장이 끝날 때까지 다른 가입은 기다리므로, 오래 걸리는 비밀번호 암호화(1번) 뒤에 둔다
+        signupLimitService.checkForSignup(request.gender());
 
         // 2. 예시 프로필
         userProfileRepository.save(UserProfileEntity.create(user, request.toProfileCommand()));

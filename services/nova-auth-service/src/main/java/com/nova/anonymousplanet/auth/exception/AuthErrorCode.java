@@ -138,6 +138,14 @@ public enum AuthErrorCode implements ErrorCode {
             "마지막 남은 관리자는 탈퇴할 수 없습니다. 다른 관리자를 먼저 만들어 주세요.",
             "관리자가 0명이 되는 탈퇴 시도",
             DisplayTypeCode.ALERT),
+    SIGNUP_QUOTA_FULL(HttpStatus.CONFLICT, "AUTH-409-05",
+            "가입 정원이 모두 찼습니다. 다음 모집을 기다려주세요.",
+            "성별 가입 정원 초과",
+            DisplayTypeCode.ALERT),
+    SIGNUP_DAILY_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "AUTH-409-06",
+            "오늘 가입할 수 있는 인원이 모두 찼습니다. 내일 다시 시도해주세요.",
+            "하루 가입자 수 초과",
+            DisplayTypeCode.ALERT),
 
     // --- [410] 탈퇴 ---
     USER_WITHDRAWN(HttpStatus.GONE, "AUTH-410-01",
