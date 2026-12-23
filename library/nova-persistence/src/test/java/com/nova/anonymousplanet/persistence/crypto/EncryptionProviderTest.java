@@ -123,7 +123,10 @@ class EncryptionProviderTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .message().contains("previous-keys[0]").doesNotContain("bad-previous");
         assertThatThrownBy(() -> new EncryptionProvider(new EncryptionProperties(KEY_A, " ", null)))
-                .isInstanceOf(IllegalArgumentException.class)
-                .message().contains("salt");
+                .isInstanceOf(IllegalStateException.class)
+                .message().contains("nova.secret.encryption.salt");
+        assertThatThrownBy(() -> new EncryptionProvider(new EncryptionProperties(KEY_A, "${NOVA_ENCRYPTION_SALT}", null)))
+                .isInstanceOf(IllegalStateException.class)
+                .message().contains("nova.secret.encryption.salt");
     }
 }

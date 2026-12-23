@@ -86,6 +86,13 @@ class NovaSecurityAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("게이트웨이 시크릿의 환경 변수가 없으면(${...} 그대로) 시작에 실패한다")
+    void failsWhenGatewaySecretVariableIsMissing() {
+        runner.withPropertyValues("nova.security.x-gateway-secret=${NOT_SET_SECRET}")
+                .run(context -> assertThat(context).hasFailed());
+    }
+
+    @Test
     @DisplayName("nova.security.allowed-ips 설정을 읽어 직접 호출 허용 IP로 쓴다")
     void allowedIpsFromProperties() {
         runner.withPropertyValues("nova.security.allowed-ips=127.0.0.1,192.168.0.0/16")

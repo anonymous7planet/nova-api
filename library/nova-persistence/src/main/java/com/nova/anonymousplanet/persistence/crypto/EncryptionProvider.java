@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.persistence.crypto;
 
+import com.nova.anonymousplanet.core.util.SecretUtils;
+
 import javax.crypto.AEADBadTagException;
 import javax.crypto.Cipher;
 import javax.crypto.SecretKey;
@@ -34,6 +36,7 @@ import java.util.List;
  * ----------------------------------------------
  * 2026-01-06      Jinhong Min      최초 생성 (auth-service)
  * 2026-12-09      Claude          nova-persistence 공통 빈으로 이동, 키 교체 지원
+ * 2026-12-23      Jinhong Min      salt 환경 변수가 없으면(${...} 그대로) 시작 실패
  * ==============================================
  */
 public class EncryptionProvider {
@@ -49,9 +52,8 @@ public class EncryptionProvider {
     private final byte[] hashSalt;
 
     public EncryptionProvider(EncryptionProperties properties) {
-        if (properties.salt() == null || properties.salt().isBlank()) {
-            throw new IllegalArgumentException("nova.secret.encryption.salt 설정이 필요합니다.");
-        }
+        // salt 가 잘못된 채 시작하면 그 값으로 해시가 저장되고, 나중에 고치면 기존 회원을 찾을 수 없다
+        String salt = SecretUtils.require(properties.salt(), "nova.secret.encryption.salt");
         this.currentKey = toKey(properties.key(), "nova.secret.encryption.key");
 
         List<SecretKey> keys = new ArrayList<>();
@@ -60,7 +62,7 @@ public class EncryptionProvider {
             keys.add(toKey(properties.previousKeys().get(i), "nova.secret.encryption.previous-keys[" + i + "]"));
         }
         this.decryptionKeys = List.copyOf(keys);
-        this.hashSalt = properties.salt().getBytes(StandardCharsets.UTF_8);
+        this.hashSalt = salt.getBytes(StandardCharsets.UTF_8);
     }
 
     /**

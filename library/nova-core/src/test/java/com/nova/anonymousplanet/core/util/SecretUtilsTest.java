@@ -35,10 +35,21 @@ class SecretUtilsTest {
                 .hasMessageContaining("nova.security.x-gateway-secret");
     }
 
+    @ParameterizedTest(name = "{0} → 실패")
+    @ValueSource(strings = {"${X_GATEWAY_SECRET}", "prefix-${NOT_SET}"})
+    @DisplayName("환경 변수가 없어 풀리지 않은 ${...} 글자는 시크릿으로 쓰지 않고 실패한다")
+    void requireFailsWhenPlaceholderIsNotResolved(String value) {
+        assertThatThrownBy(() -> SecretUtils.require(value, "nova.security.x-gateway-secret"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("nova.security.x-gateway-secret")
+                .message().doesNotContain(value);
+    }
+
     @Test
     @DisplayName("설정이 있으면 그대로 돌려준다")
     void requireReturnsValue() {
         assertThat(SecretUtils.require("s3cret", "key")).isEqualTo("s3cret");
+        assertThat(SecretUtils.require("pa$$w{o}rd", "key")).as("$ 나 { 가 따로 있는 값은 정상").isEqualTo("pa$$w{o}rd");
     }
 
     @Test

@@ -116,6 +116,16 @@ class NovaPersistenceAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("설정에 ${환경 변수}만 적혀 있고 환경 변수가 없으면 salt·키 모두 시작에 실패한다")
+    void encryptionFailsWhenEnvironmentVariableIsMissing() {
+        runner.withPropertyValues("nova.secret.encryption.key=" + TEST_KEY, "nova.secret.encryption.salt=${NOT_SET_SALT}")
+                .run(context -> assertThat(context).hasFailed()
+                        .getFailure().rootCause().hasMessageContaining("nova.secret.encryption.salt"));
+        runner.withPropertyValues("nova.secret.encryption.key=${NOT_SET_KEY}", "nova.secret.encryption.salt=test-salt")
+                .run(context -> assertThat(context).hasFailed()); // 키는 빈 등록 조건을 볼 때 Spring 이 먼저 막는다
+    }
+
+    @Test
     @DisplayName("imports 파일에 nova-persistence auto-configuration 3개가 모두 등록되어 있다")
     void registeredInImportsFile() {
         assertThat(ImportCandidates.load(AutoConfiguration.class, getClass().getClassLoader()))
