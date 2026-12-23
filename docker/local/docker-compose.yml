@@ -155,7 +155,7 @@ services:
 
   # --- [선택: cloud] Discovery Server (Eureka) → http://localhost:${DISCOVERY_SERVER_PORT} ---
   # 실행 전: ./gradlew :infra:nova-discovery-server:bootJar
-  # Eureka 대시보드·헬스체크 계정(admin/admin)은 discovery 코드(SecurityConfiguration)에 고정되어 있다.
+  # Eureka 대시보드 계정은 DISCOVERY_ADMIN_NAME·DISCOVERY_ADMIN_PASSWORD (.env, 항목이 없으면 docker 설정의 기본값). 헬스체크는 로그인이 필요 없다.
   discovery-server:
     logging: *default-logging
     build:
@@ -177,7 +177,7 @@ services:
       config-server:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://admin:admin@localhost:8761/nova/management/health > /dev/null || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8761/nova/management/health > /dev/null || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 10
