@@ -37,7 +37,7 @@
 | 파일 | 내용 | 키 |
 |---|---|---|
 | `errors_<언어>.properties` | 오류 응답 메시지 | `error.<오류 코드>`, `violation.<종류>` |
-| `messages_<언어>.properties` | 오류가 아닌 일반 메시지 (안내 문구, 알림 제목 등) | `msg.<영역>.<이름>` |
+| `messages_<언어>.properties` | 오류가 아닌 일반 메시지 (안내 문구, 알림 제목, 공통 코드 이름 등) | `msg.<영역>.<이름>`, `code.<종류>.<상수 이름>`(nova-system-service) |
 
 **찾는 순서**
 

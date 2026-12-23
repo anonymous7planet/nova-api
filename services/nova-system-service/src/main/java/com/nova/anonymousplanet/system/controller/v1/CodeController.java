@@ -28,6 +28,7 @@ import java.util.Map;
  * 2026-01-07      Jinhong Min      최초 생성
  * 2026-12-22      Jinhong Min      주소 정리: /v1/code/public/system·group → /v1/codes/enums·groups
  * 2026-12-22      Jinhong Min      경로 값 길이 제한(@Size) 추가 (코드 종류 이름 50자, 그룹 코드 20자)
+ * 2026-12-23      Jinhong Min      시스템 코드 이름을 요청 언어로 내보낸다는 설명 추가
  * ==============================================
  */
 @Tag(name = "공통 코드", description = "화면 선택 목록에 쓰는 코드 조회. 인증 없이 호출한다")
@@ -42,7 +43,7 @@ public class CodeController {
      * [1] 시스템 전체 Enum 코드 목록 조회
      * @return 각 카테고리별 Enum 코드 리스트 맵
      */
-    @Operation(summary = "시스템 코드 전체 조회", description = "서버에 정의된 코드(성별·언어 등) 전체를 종류별로 돌려준다.")
+    @Operation(summary = "시스템 코드 전체 조회", description = "서버에 정의된 코드(성별·언어 등) 전체를 종류별로 돌려준다. 이름은 Accept-Language 언어로 나간다.")
     @GetMapping("/enums")
     public ResponseEntity<NovaResponse<Map<String, CodeResponse.EnumCodeResponse<?>>>> getAllSystemCodes() {
         // 변수명: systemCodeMap (복수형 맵)
@@ -54,7 +55,7 @@ public class CodeController {
      * [2] 특정 시스템 Enum 코드 항목 조회
      * @param enumName 조회할 항목명 (예: gender, mbti)
      */
-    @Operation(summary = "시스템 코드 한 종류 조회", description = "이름으로 코드 한 종류만 돌려준다. 없는 이름이면 404.")
+    @Operation(summary = "시스템 코드 한 종류 조회", description = "이름으로 코드 한 종류만 돌려준다. 없는 이름이면 404. 이름은 Accept-Language 언어로 나간다.")
     @GetMapping("/enums/{enumName}")
     public ResponseEntity<NovaResponse<CodeResponse.EnumCodeResponse<?>>> getSpecificSystemCodes(
             @Parameter(description = "코드 종류 이름", example = "gender") @PathVariable @Size(max = 50) String enumName) {

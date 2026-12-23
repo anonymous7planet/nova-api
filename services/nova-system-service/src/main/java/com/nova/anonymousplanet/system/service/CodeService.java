@@ -25,6 +25,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.MessageSource;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,6 +44,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-01-09      Jinhong Min      최초 생성
+ * 2026-12-23      Jinhong Min      시스템 코드 이름 다국어 지원, 코드 트리 캐시를 언어별로 구분
  * ==============================================
  */
 @Slf4j
@@ -53,46 +56,69 @@ public class CodeService {
 
     private final ApplicationEventPublisher eventPublisher;
 
-    // 서버 기동 시점에 한 번만 생성되어 메모리에 상주 (가장 빠름)
-    private static final Map<String, CodeResponse.EnumCodeResponse<?>> SYSTEM_CODE_MAP = new ConcurrentHashMap<>();
+    private final MessageSource messageSource;
+
+    // 코드 종류 이름 → 한국어 제목과 Enum 목록. 이름은 요청마다 언어에 맞게 찾는다
+    private static final Map<String, SystemCodeGroup<?>> SYSTEM_CODE_MAP = new ConcurrentHashMap<>();
 
     @PostConstruct // 의존성 주입 후 자동 실행
     public void init() {
-        SYSTEM_CODE_MAP.put("bloodType", toResponseList("혈액형", BloodTypeCode.values()));
-        SYSTEM_CODE_MAP.put("bodyType", toResponseList("체형", BodyTypeCode.values()));
-        SYSTEM_CODE_MAP.put("educationLevel", toResponseList("교육수준", EducationLevelCode.values()));
-        SYSTEM_CODE_MAP.put("gender", toResponseList("성별", GenderCode.values()));
-        SYSTEM_CODE_MAP.put("hobby", toResponseList("관심사", HobbyCode.values()));
-        SYSTEM_CODE_MAP.put("incomeRange", toResponseList("연소득구간", IncomeRangeCode.values()));
-        SYSTEM_CODE_MAP.put("jobCategory", toResponseList("직업카테고리", JobCategoryCode.values()));
-        SYSTEM_CODE_MAP.put("language", toResponseList("언어", LanguageCode.values()));
-        SYSTEM_CODE_MAP.put("loginProvider", toResponseList("로그인방법", LoginProviderCode.values()));
-        SYSTEM_CODE_MAP.put("maritalStatus", toResponseList("결혼경험", MaritalStatusCode.values()));
-        SYSTEM_CODE_MAP.put("marriagePlan", toResponseList("희망결혼시기", MarriagePlanCode.values()));
-        SYSTEM_CODE_MAP.put("mbti", toResponseList("MBTI", MbtiCode.values()));
-        SYSTEM_CODE_MAP.put("religion", toResponseList("종교", ReligionCode.values()));
-        SYSTEM_CODE_MAP.put("serviceMode", toResponseList("서비스모드", ServiceModeCode.values()));
-        SYSTEM_CODE_MAP.put("siblingOrder", toResponseList("형제관계", SiblingOrderCode.values()));
-        SYSTEM_CODE_MAP.put("yesNo", toResponseList("Yes/No", YesNoCode.values()));
+        SYSTEM_CODE_MAP.put("bloodType", new SystemCodeGroup<>("혈액형", BloodTypeCode.values()));
+        SYSTEM_CODE_MAP.put("bodyType", new SystemCodeGroup<>("체형", BodyTypeCode.values()));
+        SYSTEM_CODE_MAP.put("educationLevel", new SystemCodeGroup<>("교육수준", EducationLevelCode.values()));
+        SYSTEM_CODE_MAP.put("gender", new SystemCodeGroup<>("성별", GenderCode.values()));
+        SYSTEM_CODE_MAP.put("hobby", new SystemCodeGroup<>("관심사", HobbyCode.values()));
+        SYSTEM_CODE_MAP.put("incomeRange", new SystemCodeGroup<>("연소득구간", IncomeRangeCode.values()));
+        SYSTEM_CODE_MAP.put("jobCategory", new SystemCodeGroup<>("직업카테고리", JobCategoryCode.values()));
+        SYSTEM_CODE_MAP.put("language", new SystemCodeGroup<>("언어", LanguageCode.values()));
+        SYSTEM_CODE_MAP.put("loginProvider", new SystemCodeGroup<>("로그인방법", LoginProviderCode.values()));
+        SYSTEM_CODE_MAP.put("maritalStatus", new SystemCodeGroup<>("결혼경험", MaritalStatusCode.values()));
+        SYSTEM_CODE_MAP.put("marriagePlan", new SystemCodeGroup<>("희망결혼시기", MarriagePlanCode.values()));
+        SYSTEM_CODE_MAP.put("mbti", new SystemCodeGroup<>("MBTI", MbtiCode.values()));
+        SYSTEM_CODE_MAP.put("religion", new SystemCodeGroup<>("종교", ReligionCode.values()));
+        SYSTEM_CODE_MAP.put("serviceMode", new SystemCodeGroup<>("서비스모드", ServiceModeCode.values()));
+        SYSTEM_CODE_MAP.put("siblingOrder", new SystemCodeGroup<>("형제관계", SiblingOrderCode.values()));
+        SYSTEM_CODE_MAP.put("yesNo", new SystemCodeGroup<>("Yes/No", YesNoCode.values()));
     }
 
     public Map<String, CodeResponse.EnumCodeResponse<?>> getAllSystemCodes() {
-        return SYSTEM_CODE_MAP;
+        Map<String, CodeResponse.EnumCodeResponse<?>> responses = new HashMap<>();
+        SYSTEM_CODE_MAP.forEach((enumName, group) -> responses.put(enumName, toResponse(enumName, group)));
+        return responses;
     }
 
     public CodeResponse.EnumCodeResponse<?> getSpecificSystemCode(String enumName) {
-        CodeResponse.EnumCodeResponse<?> response = SYSTEM_CODE_MAP.getOrDefault(enumName, null);
+        SystemCodeGroup<?> group = SYSTEM_CODE_MAP.get(enumName);
 
-        if (response == null) {
+        if (group == null) {
             // [Nova Principle] 존재하지 않는 코드 요청 시 즉각적인 예외 전파
             throw new NotFoundException(SystemErrorCode.CODE_NOT_FOUND).messageArgs(enumName);
         }
 
-        return response;
+        return toResponse(enumName, group);
     }
 
-    private <T> CodeResponse.EnumCodeResponse<T> toResponseList(String title, BaseEnum<T>[] enums) {
-        return CodeResponse.EnumCodeResponse.of(title, enums);
+    /**
+     * 코드 종류 하나를 현재 요청 언어로 만든다.
+     * 번역 파일(i18n/messages_<언어>.properties)의 키
+     * - 종류 이름: code.<종류>.title       예) code.gender.title
+     * - 코드 이름: code.<종류>.<상수 이름>  예) code.gender.MALE
+     */
+    private <T> CodeResponse.EnumCodeResponse<T> toResponse(String enumName, SystemCodeGroup<T> group) {
+        String keyPrefix = "code." + enumName + ".";
+        return CodeResponse.EnumCodeResponse.of(
+                translate(keyPrefix + "title", group.title()),
+                group.enums(),
+                baseEnum -> translate(keyPrefix + baseEnum.getName(), baseEnum.getDesc()));
+    }
+
+    /** 현재 요청 언어의 문구를 찾는다. 번역이 없으면 한국어 원본을 쓴다. */
+    private String translate(String key, String korean) {
+        return messageSource.getMessage(key, null, korean, LocaleContextHolder.getLocale());
+    }
+
+    /** 코드 종류 하나의 한국어 제목과 Enum 목록 */
+    private record SystemCodeGroup<T>(String title, BaseEnum<T>[] enums) {
     }
 
 
@@ -103,7 +129,7 @@ public class CodeService {
      * (children 필드에 의해 하위 트리까지 JPA가 로드합니다.)
      */
     @Transactional(readOnly = true)
-    @Cacheable(value = "commonCodeTree", key = "#groupCode")
+    @Cacheable(value = "commonCodeTree", key = "#groupCode + '_' + #lang")
     public List<CommonCodeResponse> getCodeTree(String groupCode, String lang) {
         List<CommonCodeEntity> entities = commonCodeRepository.findRootCodesByGroupCode(groupCode);
 
