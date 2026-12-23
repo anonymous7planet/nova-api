@@ -74,7 +74,7 @@ public class MemberSignupService {
                 .toList());
 
         // 4. 가입 완료 알림. 축하 메일은 이 이벤트를 받은 알림 서비스가 보낸다.
-        //    Kafka 발행은 DB 저장이 확정된 뒤 UserEventProducer가 한다.
+        //    UserEventProducer가 회원과 같은 트랜잭션으로 Outbox에 저장하고, 저장이 확정된 뒤 Kafka로 보내진다.
         eventPublisher.publishEvent(new UserEvent.Registered(user.getUuid(), request.email(), LocalDateTime.now()));
     }
 

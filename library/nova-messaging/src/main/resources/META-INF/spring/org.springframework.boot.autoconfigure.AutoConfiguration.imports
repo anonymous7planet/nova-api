@@ -1,2 +1,3 @@
 com.nova.anonymousplanet.messaging.configuration.NovaKafkaAutoConfiguration
 com.nova.anonymousplanet.messaging.configuration.NovaKafkaIdempotencyAutoConfiguration
+com.nova.anonymousplanet.messaging.configuration.NovaKafkaOutboxAutoConfiguration
