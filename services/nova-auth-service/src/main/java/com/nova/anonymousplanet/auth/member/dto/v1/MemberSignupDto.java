@@ -42,6 +42,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * 2026-12-22      Jinhong Min      문자열 길이 제한(@Size) 추가 (긴 값이 DB 오류 500 대신 400이 되도록)
  * 2026-12-22      Jinhong Min      검증 문구를 메시지 키({violation.*})로 변경 (4개 언어)
  * 2026-12-22      Jinhong Min      재사용 검증 어노테이션(@Password, @PhoneNumber, @AgreedYes)으로 변경
+ * 2026-12-23      Jinhong Min      이메일 인증 확인증(emailVerificationToken) 추가
  * ==============================================
  */
 public record MemberSignupDto() {
@@ -249,7 +250,11 @@ public record MemberSignupDto() {
             // 기본 정보
             @Schema(hidden = true)
             @Size(max = 10, message = "{violation.loginProvider.size}")
-            String loginProvider   // 지금은 쓰지 않음 (선택, 예전 형식 호환용). 이메일·비밀번호 가입은 서버가 LOCAL로 저장한다
+            String loginProvider,   // 지금은 쓰지 않음 (선택, 예전 형식 호환용). 이메일·비밀번호 가입은 서버가 LOCAL로 저장한다
+
+            @Schema(description = "이메일 인증 확인증. POST /v1/signup/email/verify 의 응답 값. 서버가 이메일 인증을 켰을 때만 필수", example = "q3Zk0c7m...")
+            @Size(max = 100, message = "{violation.emailVerificationToken.size}")
+            String emailVerificationToken
     ) {
         /**
          * 비밀번호와 비밀번호 확인이 같은지 검사한다. 요청 검증(@Valid) 때 자동으로 실행되고, 다르면 400이다.

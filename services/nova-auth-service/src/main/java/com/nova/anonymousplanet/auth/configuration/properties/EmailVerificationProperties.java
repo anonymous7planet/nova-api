@@ -27,13 +27,16 @@ public record EmailVerificationProperties(
         /* 다시 요청할 수 있을 때까지 기다리는 시간 */
         @DefaultValue("60s") Duration resendInterval,
         /* 이메일 하나가 24시간 동안 요청할 수 있는 횟수 (메일 발송 비용과 메일 폭탄 방지) */
-        @DefaultValue("5") int dailyLimit
+        @DefaultValue("5") int dailyLimit,
+        /* 인증을 마친 뒤 받는 확인증의 유효 시간. 가입 화면을 다 채울 만큼 길게 둔다 */
+        @DefaultValue("1h") Duration ticketExpiration
 ) {
     public EmailVerificationProperties {
         if (maxAttempts < 1 || dailyLimit < 1) {
             throw new IllegalArgumentException("nova.auth.email-verification 의 횟수 값은 1 이상이어야 합니다.");
         }
-        if (expiration.isNegative() || expiration.isZero() || resendInterval.isNegative() || resendInterval.isZero()) {
+        if (expiration.isNegative() || expiration.isZero() || resendInterval.isNegative() || resendInterval.isZero()
+                || ticketExpiration.isNegative() || ticketExpiration.isZero()) {
             throw new IllegalArgumentException("nova.auth.email-verification 의 시간 값은 0보다 커야 합니다.");
         }
     }

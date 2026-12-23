@@ -50,6 +50,7 @@ public class MemberSignupController {
     @Operation(summary = "회원가입",
             description = "계정과 예시 프로필(자기소개·관심사 포함)을 만들고, 로그인과 같은 토큰을 돌려준다. 가입하면 바로 이용할 수 있다. "
                     + "이용약관·개인정보 수집 동의는 Y여야 한다. 같은 이메일·본인인증 값(CI)·닉네임이 있으면 409. "
+                    + "서버가 이메일 인증을 켰으면 emailVerificationToken 이 필요하다 (없거나 틀리면 400 AUTH-400-10). "
                     + "기기 ID는 X-Device-Id 헤더로 보낸다. 인증 없이 호출한다.")
     @PostMapping("/signup")
     public ResponseEntity<NovaResponse<UserAuthDto.LoginResponse>> signup(

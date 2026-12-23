@@ -36,6 +36,7 @@ import java.util.Map;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-12-15      Jinhong Min      최초 생성
+ * 2026-12-23      Jinhong Min      가입 이메일 인증 확인 추가
  * ==============================================
  */
 @Service
@@ -43,6 +44,7 @@ import java.util.Map;
 public class MemberSignupService {
 
     private final UserAuthService userAuthService;
+    private final SignupEmailService signupEmailService;
     private final UserProfileRepository userProfileRepository;
     private final UserIntroductionRepository userIntroductionRepository;
     private final UserHobbyRepository userHobbyRepository;
@@ -54,7 +56,10 @@ public class MemberSignupService {
      */
     @Transactional
     public void signup(MemberSignupDto.SignupRequest request) {
-        // 0. 닉네임 중복 (계정을 만들기 전에 검사해 불필요한 암호화를 하지 않는다)
+        // 0. 이메일 인증 (설정을 켰을 때만)
+        signupEmailService.checkVerified(request.email(), request.emailVerificationToken());
+
+        // 닉네임 중복 (계정을 만들기 전에 검사해 불필요한 암호화를 하지 않는다)
         if (userProfileRepository.existsByNickname(request.nickname())) {
             throw new DuplicateNicknameException();
         }
@@ -76,6 +81,9 @@ public class MemberSignupService {
         // 4. 가입 완료 알림. 축하 메일은 이 이벤트를 받은 알림 서비스가 보낸다.
         //    UserEventProducer가 회원과 같은 트랜잭션으로 Outbox에 저장하고, 저장이 확정된 뒤 Kafka로 보내진다.
         eventPublisher.publishEvent(new UserEvent.Registered(user.getUuid(), request.email(), LocalDateTime.now()));
+
+        // 5. 확인증 버리기. 앞에서 실패하면 남겨 두어, 고쳐서 다시 가입할 때 인증을 또 받지 않게 한다
+        signupEmailService.complete(request.email());
     }
 
     /**

@@ -20,7 +20,7 @@ import java.util.List;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-12-15      Jinhong Min      최초 생성
- * 2026-12-23      Jinhong Min      비밀번호 찾기 경로 추가
+ * 2026-12-23      Jinhong Min      비밀번호 찾기·가입 이메일 인증 경로 추가
  * ==============================================
  */
 @ConfigurationProperties(prefix = "nova.gateway.rate-limit")
@@ -35,7 +35,8 @@ public record NovaGatewayRateLimitProperties(
      */
     public record Auth(
             @DefaultValue({"/api/auth/v1/login", "/api/auth/v1/login/admin", "/api/auth/v1/signup",
-                    "/api/auth/v1/password/reset", "/api/auth/v1/password/reset/code"}) List<String> paths,
+                    "/api/auth/v1/password/reset", "/api/auth/v1/password/reset/code",
+                    "/api/auth/v1/signup/email/code", "/api/auth/v1/signup/email/verify"}) List<String> paths,
             @DefaultValue("10") int requests,
             @DefaultValue("60") int seconds
     ) {

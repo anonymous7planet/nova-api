@@ -84,6 +84,20 @@ public class UserAuthService {
     }
 
     /**
+     * 이 이메일로 가입할 수 있는지 미리 검사한다. 쓰고 있는 이메일이면 409(AUTH-409-01), 탈퇴한 이메일이면 재가입 정책을 따른다(403).
+     * 가입할 때 {@link #register}가 다시 검사하므로, 여기서는 아무것도 바꾸지 않는다.
+     */
+    @Transactional(readOnly = true)
+    public void checkEmailAvailable(String email) {
+        userRepository.findByEmailHash(encryptionProvider.hashForSearch(email)).ifPresent(user -> {
+            if (isActiveAccount(user)) {
+                throw new DuplicateEmailException();
+            }
+            rejoinPolicy.checkCanRejoin(user);
+        });
+    }
+
+    /**
      * 이메일·비밀번호 계정 만들기(로그인 제공자 LOCAL): 중복 검사 → 비밀번호·개인정보 암호화 → 저장.
      * 가입 API는 이 메서드를 부르고, 프로필 같은 서비스별 항목은 부르는 쪽이 같은 트랜잭션에서 저장한다. (예: MemberSignupService)
      */
