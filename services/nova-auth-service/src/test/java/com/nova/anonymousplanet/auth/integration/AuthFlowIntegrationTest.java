@@ -906,6 +906,17 @@ class AuthFlowIntegrationTest {
 
         Result mine = asUser("GET", "/v1/admin/users/" + adminUuid + "/sessions", null, adminId, adminUuid, Map.of("X-User-Role", "ROLE_ADMIN"));
         assertThat(mine.status()).as("관리자 API 접근").isEqualTo(200);
+
+        // 슈퍼관리자가 매니저를 추가하면, 매니저는 받은 초기 비밀번호로 로그인하지만 다른 관리자를 추가할 수는 없다
+        Map<String, String> newManager = Map.of("loginId", "Planet02", "name", "김매니저", "role", "ROLE_MANAGER");
+        Result created = asUser("POST", "/v1/admin/accounts", newManager, adminId, adminUuid, Map.of("X-User-Role", "ROLE_ADMIN"));
+        assertThat(created.status()).isEqualTo(200);
+        String initialPassword = created.body().path("data").path("initialPassword").asString("");
+        assertThat(post("/v1/login/admin", Map.of("loginId", "planet02", "password", initialPassword), Map.of("X-Device-Id", "manager-pc")).status()).isEqualTo(200);
+        assertThat(asUser("POST", "/v1/admin/accounts", newManager, adminId, adminUuid, Map.of("X-User-Role", "ROLE_ADMIN")).code())
+                .as("같은 아이디").isEqualTo("AUTH-409-07");
+        assertThat(asUser("POST", "/v1/admin/accounts", newManager, adminId, adminUuid, Map.of("X-User-Role", "ROLE_MANAGER")).status())
+                .as("매니저는 추가 불가").isEqualTo(403);
     }
 
     @Test

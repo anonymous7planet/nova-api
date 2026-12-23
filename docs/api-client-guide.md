@@ -152,6 +152,7 @@
 | 메서드 | 주소 | 내용 |
 |---|---|---|
 | POST | `/api/auth/v1/login/admin` | 관리자 로그인 (인증 없이). 본문 `{loginId, password}`, 응답 `{loginId, name, tokenInfo}`. `X-Device-Id`는 일반 로그인과 같음 |
+| POST | `/api/auth/v1/admin/accounts` | 관리자 계정 추가 (ADMIN만). 본문 `{loginId(선택), name, role}`, 응답 `{userUuid, loginId, name, role, initialPassword}` |
 | POST | `/api/auth/v1/admin/me/withdraw` | 관리자 본인 탈퇴 (관리자 토큰 필요). `{password, reason(선택)}` |
 | GET | `/api/auth/v1/admin/signup-limit` | 가입 인원 제한과 지금 인원 `{maxMale, maxFemale, maxOther, maxDaily, currentMale, currentFemale, currentOther, todayCount}` |
 | PUT | `/api/auth/v1/admin/signup-limit` | 가입 인원 제한 변경 `{maxMale, maxFemale, maxOther, maxDaily}`. 응답은 조회와 같음 |
@@ -160,6 +161,8 @@
 - 정원은 탈퇴한 회원만 빼고 세고(정지 포함), 하루 가입자 수는 그날 가입하고 탈퇴한 사람도 셉니다. 지금 인원보다 작게 줄여도 기존 회원은 그대로입니다.
 - 일반 로그인(`/v1/login`)은 일반 회원만, 관리자 로그인은 관리자 권한(SYSTEM·ADMIN·MANAGER) 계정만 받습니다. 다른 쪽 계정이면 비밀번호가 맞아도 `AUTH-400-03`입니다(계정 종류를 알려 주지 않음).
 - 관리자 아이디(`loginId`)는 이메일이 아닙니다. 영문으로 시작하는 영문·숫자 4~20자이고 대소문자를 구분하지 않습니다. 형식이 틀리면 400입니다. 5번 틀리면 그 아이디가 잠깁니다(423).
+- 관리자 계정은 ADMIN(슈퍼관리자)만 추가할 수 있습니다. MANAGER가 부르면 403입니다. `role`은 `ROLE_ADMIN`, `ROLE_MANAGER`만 됩니다. `loginId`를 보내지 않으면 서버가 만들고, 이미 쓰는 아이디면 409 `AUTH-409-07`입니다.
+- `initialPassword`(초기 비밀번호)는 **추가 응답에서 한 번만** 볼 수 있습니다. 화면에 바로 보여 주고 저장하지 마세요. 새 관리자는 로그인한 뒤 `PUT /api/auth/v1/members/me/password`로 바꿉니다.
 - 마지막 남은 ADMIN은 탈퇴할 수 없습니다: 409 `AUTH-409-04`.
 - 첫 관리자 계정은 서버가 켜질 때 환경 변수 `NOVA_ADMIN_LOGIN_ID`, `NOVA_ADMIN_PASSWORD`로 한 번만 만들어집니다. 비밀번호는 가입 규칙과 같습니다. 값은 저장소에 넣지 말고 실행 환경(IntelliJ 실행 설정, `.env`)에만 두세요.
 - 이메일로 만든 예전 관리자가 한 명뿐이면, `NOVA_ADMIN_LOGIN_ID`를 넣고 서버를 켤 때 그 계정에 아이디가 붙습니다(비밀번호는 그대로). 아이디 없는 관리자가 여러 명이면 붙이지 않고 경고 로그를 남기므로 `tb_user.login_id`를 직접 넣습니다.
@@ -238,6 +241,7 @@ await api.put('/api/auth/v1/members/me/profile-images', form); // Content-Type �
 | `AUTH-400-03` | 이메일 또는 비밀번호가 틀림 (없는 이메일도 같은 응답) | 같은 문구로 안내. 어느 쪽이 틀렸는지 알려 주지 않기 |
 | `AUTH-423-01` (423) | 비밀번호를 15분 안에 5번 틀려 15분 동안 잠김. 잠긴 동안은 맞는 비밀번호도 거부 | "15분 뒤 다시 시도" 안내. 자동으로 다시 보내지 않기 |
 | `AUTH-409-04` (409) | 마지막 남은 관리자의 탈퇴 시도 | 다른 관리자를 먼저 만들라고 안내 |
+| `AUTH-409-07` (409) | 이미 쓰는 관리자 아이디 | 다른 아이디를 입력하라고 안내 |
 | `COMMON-429-00` | 요청이 너무 많음 (로그인·관리자 로그인·가입·가입 이메일 인증·비밀번호 찾기는 IP마다 1분에 10번, 그 밖은 사용자마다 1초에 20번) | 응답 헤더 `Retry-After`(초)만큼 기다린 뒤 재시도. 바로 반복해서 다시 보내지 않기 |
 | `GATEWAY-503-02` | 서비스가 불안정해 잠시 끊어 둔 상태 (기본 10초) | 안내 문구를 보여 주고, 10초쯤 뒤 다시 시도 |
 | `COMMON-504-00` | 서비스가 10초 안에 응답하지 않음. **서버에서는 처리가 끝났을 수 있음** | 저장·가입 같은 요청은 자동으로 다시 보내지 말고 결과부터 확인 |

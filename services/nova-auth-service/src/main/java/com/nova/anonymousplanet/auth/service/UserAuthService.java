@@ -6,6 +6,12 @@ import com.nova.anonymousplanet.auth.dto.v1.command.UserAuthCommand;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.auth.LoginFailedException;
 import com.nova.anonymousplanet.auth.dto.v1.AccountDto;
+import com.nova.anonymousplanet.auth.dto.v1.AdminAccountDto;
+import com.nova.anonymousplanet.auth.exception.user.DuplicateLoginIdException;
+import com.nova.anonymousplanet.core.exception.category.ForbiddenException;
+import com.nova.anonymousplanet.core.constant.error.CommonErrorCode;
+import com.nova.anonymousplanet.security.context.UserInfo;
+import java.security.SecureRandom;
 import com.nova.anonymousplanet.auth.exception.token.NotFoundTokenException;
 import com.nova.anonymousplanet.auth.exception.user.CurrentPasswordMismatchException;
 import com.nova.anonymousplanet.auth.exception.user.DuplicateEmailException;
@@ -232,6 +238,8 @@ public class UserAuthService {
         return new UserAuthDto.AdminLoginResponse(loginId, decryptName(user), token);
     }
 
+    private static final SecureRandom LOGIN_ID_RANDOM = new SecureRandom();
+
     /** 일반 로그인이 받는 권한 */
     static final Set<UserRoleCode> USER_ROLES = EnumSet.of(UserRoleCode.USER);
     /** 관리자 로그인이 받는 권한 */
@@ -373,14 +381,56 @@ public class UserAuthService {
             return;
         }
 
+        UserEntity admin = newAdmin(loginId, "관리자", password, UserRoleCode.ADMIN);
+        userRepository.save(admin);
+        log.info("첫 관리자 계정을 만들었습니다 userUuid={}", admin.getUuid());
+    }
+
+    private UserEntity newAdmin(String loginId, String name, String password, UserRoleCode role) {
         String uuid = UUID.randomUUID().toString();
         String noContact = UserEntity.noContact(uuid);
-        UserEntity admin = UserEntity.createAdminUser(uuid, loginId, passwordEncoder.encode(password), UserRoleCode.ADMIN);
+        UserEntity admin = UserEntity.createAdminUser(uuid, loginId, passwordEncoder.encode(password), role);
         admin.registerPrivacy(new UserAuthCommand.UserPrivacyCommand(
                 encryptionProvider.encrypt(noContact), encryptionProvider.encrypt(noContact), null,
-                encryptionProvider.encrypt("관리자"), encryptionProvider.encrypt("-"), encryptionProvider.encrypt("-")));
-        userRepository.save(admin);
-        log.info("첫 관리자 계정을 만들었습니다 userUuid={}", uuid);
+                encryptionProvider.encrypt(name), encryptionProvider.encrypt("-"), encryptionProvider.encrypt("-")));
+        return admin;
+    }
+
+    /**
+     * 관리자 계정 추가. ADMIN(슈퍼관리자)만 할 수 있고 MANAGER 는 403 이다.
+     * 초기 비밀번호는 서버가 만들어 응답으로 한 번만 돌려준다 (인코딩해서 저장하므로 다시 볼 수 없다. 로그에도 남기지 않는다).
+     *
+     * @param creator 추가하는 관리자 (게이트웨이가 인증한 사용자 정보)
+     */
+    @Transactional
+    public AdminAccountDto.CreateResponse createAdmin(UserInfo creator, AdminAccountDto.CreateRequest request) {
+        if (creator == null || creator.userRole() != UserRoleCode.ADMIN) {
+            throw new ForbiddenException(CommonErrorCode.AUTH_FORBIDDEN);
+        }
+        String loginId = request.loginId() != null ? normalizeLoginId(request.loginId()) : generateLoginId();
+        if (userRepository.existsByLoginId(loginId)) {
+            throw new DuplicateLoginIdException();
+        }
+
+        String initialPassword = InitialPasswordGenerator.generate();
+        String name = request.name().trim();
+        UserEntity admin = newAdmin(loginId, name, initialPassword, request.role());
+        try {
+            userRepository.saveAndFlush(admin);
+        } catch (DataIntegrityViolationException e) {
+            throw new DuplicateLoginIdException(); // 같은 아이디를 동시에 추가함
+        }
+        log.info("관리자 계정 추가 userUuid={}, role={}, creatorUuid={}", admin.getUuid(), request.role(), creator.userUuid());
+        return new AdminAccountDto.CreateResponse(admin.getUuid(), loginId, name, request.role(), initialPassword);
+    }
+
+    /** 겹치지 않는 아이디 (admin + 숫자 8자리) */
+    private String generateLoginId() {
+        String loginId;
+        do {
+            loginId = "admin" + (10_000_000 + LOGIN_ID_RANDOM.nextInt(90_000_000));
+        } while (userRepository.existsByLoginId(loginId));
+        return loginId;
     }
 
     /** 아이디가 있는 관리자가 하나라도 있으면 할 일이 없고, 아이디 없는 관리자가 여러 명이면 누구 것인지 알 수 없어 붙이지 않는다 */
