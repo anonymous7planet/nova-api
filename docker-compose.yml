@@ -162,8 +162,8 @@ services:
       config-server:
         condition: service_healthy
     healthcheck:
-      # 계정(admin/admin)은 discovery 코드(SecurityConfiguration)에 고정되어 있음
-      test: ["CMD-SHELL", "wget -qO- http://admin:admin@localhost:8761/nova/management/health > /dev/null || exit 1"]
+      # 헬스체크 주소만 로그인 없이 열려 있다. 접속 계정은 DISCOVERY_ADMIN_NAME·DISCOVERY_ADMIN_PASSWORD
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8761/nova/management/health > /dev/null || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 10

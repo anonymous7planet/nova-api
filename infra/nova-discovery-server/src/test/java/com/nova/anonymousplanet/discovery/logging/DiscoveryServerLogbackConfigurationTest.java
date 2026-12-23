@@ -127,6 +127,8 @@ class DiscoveryServerLogbackConfigurationTest {
             environment.setProperty("spring.profiles.active", String.join(",", profiles));
             environment.setActiveProfiles(profiles);
         }
+        // 같은 JVM 에서 서버를 띄운 테스트가 먼저 돌면 "이미 초기화됨" 표시가 남아 설정을 건너뛴다
+        loggingSystem.cleanUp();
         loggerContext.getStatusManager().clear();
         loggingSystem.beforeInitialize();
         loggingSystem.initialize(new LoggingInitializationContext(environment), "classpath:logback-spring.xml", null);

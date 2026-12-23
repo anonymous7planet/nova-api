@@ -300,7 +300,7 @@ scrape_configs:
 | `JWT_ACCESS_PUBLIC_KEY` | `nova.auth.jwt.access-token.public-key` | 게이트웨이 | access token 검증용 RSA 공개키. 위 개인키와 짝 |
 | `JWT_REFRESH_SECRET` | `nova.auth.jwt.refresh-token.secret` | auth | refresh token 서명 키 |
 | `DB_PASSWORD` | `nova.datasource.password` | DB를 쓰는 서비스 | 서비스별 DB 계정 비밀번호 |
-| `DISCOVERY_ADMIN_PASSWORD` | `nova.discovery.user.password` | 모든 앱 | Eureka 접속 비밀번호 |
+| `DISCOVERY_ADMIN_PASSWORD` | `nova.discovery.user.password` | 모든 앱 | Eureka 접속 비밀번호. discovery 서버의 계정도 이 값으로 만들어진다 (아이디는 `DISCOVERY_ADMIN_NAME`, 기본 `admin`) |
 | `NOVA_ENCRYPTION_KEY`, `NOVA_ENCRYPTION_SALT` | `nova.secret.encryption.*` | 서비스 | 개인정보 암호화 키. ⚠️ 바꾸면 기존 암호화 데이터를 못 읽습니다 |
 | `MAIL_PASSWORD` | `nova.notification.email.password` | notification | 메일 계정 비밀번호 |
 | `JASYPT_ENCRYPTOR_PASSWORD` | `jasypt.encryptor.password` | 모든 앱 | 설정의 `ENC(...)` 값 복호화 비밀번호 |
