@@ -236,4 +236,22 @@ class JwtTokenProviderTest {
         mac.init(new SecretKeySpec(REFRESH_SECRET.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
         return content + "." + encoder.encodeToString(mac.doFinal(content.getBytes(StandardCharsets.UTF_8)));
     }
+
+    @org.junit.jupiter.params.ParameterizedTest(name = "{0}")
+    @org.junit.jupiter.params.provider.ValueSource(strings = {
+            "nova.auth.jwt.access-token.private-key", "nova.auth.jwt.refresh-token.secret"})
+    @DisplayName("JWT 키의 환경 변수가 없으면(${...} 그대로) 그 글자를 키로 쓰지 않고 시작에 실패한다")
+    void failsWhenKeyVariableIsMissing(String property) {
+        new org.springframework.boot.test.context.runner.ApplicationContextRunner()
+                .withConfiguration(org.springframework.boot.autoconfigure.AutoConfigurations.of(
+                        org.springframework.boot.autoconfigure.context.PropertyPlaceholderAutoConfiguration.class))
+                .withUserConfiguration(JwtTokenProvider.class)
+                .withPropertyValues(
+                        "nova.auth.jwt.access-token.private-key=unused", "nova.auth.jwt.refresh-token.secret=unused",
+                        "nova.auth.jwt.access-token.expiration=15m", "nova.auth.jwt.refresh-token.expiration=14d",
+                        "nova.auth.jwt.issuer=nova", "nova.auth.jwt.audience=nova")
+                .withPropertyValues(property + "=${NOT_SET_JWT_KEY}")
+                .run(context -> org.assertj.core.api.Assertions.assertThat(context.getStartupFailure())
+                        .rootCause().hasMessageContaining("NOT_SET_JWT_KEY"));
+    }
 }

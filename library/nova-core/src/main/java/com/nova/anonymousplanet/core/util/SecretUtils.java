@@ -21,6 +21,7 @@ import java.security.MessageDigest;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-12-12      Jinhong Min      최초 생성
+ * 2026-12-23      Jinhong Min      require: 환경 변수가 없어 풀리지 않은 ${...} 글자도 거부
  * ==============================================
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
@@ -28,14 +29,16 @@ public final class SecretUtils {
 
     /**
      * 시크릿 설정이 있는지 확인한다.
+     * 설정에 ${ENV_NAME} 으로 적었는데 환경 변수가 없으면, @ConfigurationProperties 에는 그 글자가 그대로 들어온다.
+     * 공개된 글자가 시크릿으로 쓰이지 않도록 이것도 "없음"으로 본다.
      *
      * @param value       설정 값
      * @param propertyKey 설정 키 (오류 메시지용, 예: nova.security.x-gateway-secret)
      * @return 설정 값
-     * @throws IllegalStateException 값이 비어 있으면
+     * @throws IllegalStateException 값이 비어 있거나 풀리지 않은 ${...} 이면
      */
     public static String require(String value, String propertyKey) {
-        if (value == null || value.isBlank()) {
+        if (value == null || value.isBlank() || value.contains("${")) {
             throw new IllegalStateException("[" + propertyKey + "] 설정이 없습니다. "
                     + "설정 저장소(nova-api-config) 또는 환경 변수에 값을 넣어 주세요. 보안상 기본값은 두지 않습니다.");
         }
