@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
  * fileName : InitialAdminInitializer
  * author : Jinhong Min
  * date : 2026-12-22
- * description : 서버가 켜질 때 관리자(ADMIN)가 한 명도 없으면 설정한 첫 관리자 계정을 만든다. 이미 있거나 설정이 없으면 아무것도 하지 않는다
+ * description : 서버가 켜질 때 관리자(ADMIN)가 한 명도 없으면 설정한 첫 관리자 계정을 만든다. 아이디 없는 예전 관리자에게는 아이디를 붙인다. 설정이 없으면 아무것도 하지 않는다
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
@@ -33,9 +33,9 @@ public class InitialAdminInitializer implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         if (!properties.isConfigured()) {
-            log.debug("첫 관리자 설정(NOVA_ADMIN_EMAIL·NOVA_ADMIN_PASSWORD)이 없어 건너뜀");
+            log.debug("첫 관리자 설정(NOVA_ADMIN_LOGIN_ID)이 없어 건너뜀");
             return;
         }
-        userAuthService.createInitialAdminIfAbsent(properties.email().trim(), properties.password());
+        userAuthService.prepareInitialAdmin(properties.loginId().trim(), properties.password());
     }
 }

@@ -72,11 +72,15 @@ class UserAuthServiceTest {
         lenient().when(user.getPassword()).thenReturn("encoded");
         lenient().when(user.getRole()).thenReturn(UserRoleCode.USER);
         lenient().when(user.getStatus()).thenReturn(UserStatusCode.NORMAL);
-        when(encryptionProvider.hashForSearch(EMAIL)).thenReturn(EMAIL_HASH);
+        lenient().when(encryptionProvider.hashForSearch(EMAIL)).thenReturn(EMAIL_HASH);
     }
 
     private static UserAuthDto.LoginRequest request() {
         return new UserAuthDto.LoginRequest(EMAIL, PASSWORD, null);
+    }
+
+    private static UserAuthDto.AdminLoginRequest adminRequest() {
+        return new UserAuthDto.AdminLoginRequest("Planet01", PASSWORD);
     }
 
     private static TokenDto.IssueResponse token() {
@@ -223,22 +227,40 @@ class UserAuthServiceTest {
     @DisplayName("관리자 로그인은 관리자 권한(SYSTEM·ADMIN·MANAGER) 계정을 받는다")
     void adminLoginAcceptsAdmins(UserRoleCode role) {
         when(user.getRole()).thenReturn(role);
-        when(userRepository.findByEmailHash(EMAIL_HASH)).thenReturn(Optional.of(user));
+        when(userRepository.findByLoginId("planet01")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches(PASSWORD, "encoded")).thenReturn(true);
-        when(tokenService.Issue(any())).thenReturn(token());
-        when(loginProfileProvider.getIfAvailable()).thenReturn(null);
+        TokenDto.IssueResponse token = token();
+        when(tokenService.Issue(any())).thenReturn(token);
 
-        assertEquals(EMAIL, userAuthService.loginAdmin(request(), DEVICE_ID).email());
+        UserAuthDto.AdminLoginResponse response = userAuthService.loginAdmin(adminRequest(), DEVICE_ID);
+
+        assertEquals("planet01", response.loginId(), "대문자로 보내도 소문자로 찾는다");
+        assertSame(token, response.tokenInfo());
+        verify(user).updateLastLogin();
+        verify(loginAttemptService).recordSuccess("admin:planet01");
+        verify(userRepository, never()).findByEmailHash(any());
     }
 
     @Test
     @DisplayName("관리자 로그인은 일반 회원(USER)을 받지 않는다")
     void adminLoginRejectsUser() {
-        when(userRepository.findByEmailHash(EMAIL_HASH)).thenReturn(Optional.of(user));
+        when(userRepository.findByLoginId("planet01")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches(PASSWORD, "encoded")).thenReturn(true);
 
-        assertThrows(LoginFailedException.class, () -> userAuthService.loginAdmin(request(), DEVICE_ID));
+        assertThrows(LoginFailedException.class, () -> userAuthService.loginAdmin(adminRequest(), DEVICE_ID));
         verify(tokenService, never()).Issue(any());
+    }
+
+    @Test
+    @DisplayName("없는 관리자 아이디도 가짜 해시와 비교하고, 실패는 소문자 아이디 기준으로 센다")
+    void adminLoginUnknownId() {
+        when(userRepository.findByLoginId("planet01")).thenReturn(Optional.empty());
+        when(passwordEncoder.encode(any())).thenReturn("dummy-hash");
+
+        assertThrows(LoginFailedException.class, () -> userAuthService.loginAdmin(adminRequest(), DEVICE_ID));
+
+        verify(passwordEncoder).matches(PASSWORD, "dummy-hash");
+        verify(loginAttemptService).recordFailure("admin:planet01");
     }
 
     @Test

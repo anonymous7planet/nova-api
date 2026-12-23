@@ -65,13 +65,13 @@ public class UserAuthController {
 
     /** 관리자 로그인 (관리자 권한 계정만) */
     @Operation(summary = "관리자 로그인",
-            description = "관리자 화면용 로그인. 관리자 권한(SYSTEM·ADMIN·MANAGER) 계정만 받고, 일반 회원은 이메일·비밀번호가 맞아도 400(AUTH-400-03)이다. "
-                    + "응답·잠금(5번 실패 시 423)은 일반 로그인과 같다. 기기 ID는 X-Device-Id 헤더로 보낸다. 인증 없이 호출한다.")
+            description = "관리자 화면용 로그인. 이메일이 아니라 관리자 아이디로 로그인한다. 관리자 권한(SYSTEM·ADMIN·MANAGER) 계정만 받는다. "
+                    + "잠금(5번 실패 시 423)은 일반 로그인과 같다. 기기 ID는 X-Device-Id 헤더로 보낸다. 인증 없이 호출한다.")
     @PostMapping("/login/admin")
-    public ResponseEntity<NovaResponse<UserAuthDto.LoginResponse>> loginAdmin(
+    public ResponseEntity<NovaResponse<UserAuthDto.AdminLoginResponse>> loginAdmin(
             @Parameter(description = "기기 ID. 앱이 만들어 보관하는 값 (최대 128자)", example = "admin-pc-1")
             @RequestHeader("X-Device-Id") @NotBlank @Size(max = 128) String deviceId,
-            @RequestBody @Valid NovaRequest<UserAuthDto.LoginRequest> request) {
+            @RequestBody @Valid NovaRequest<UserAuthDto.AdminLoginRequest> request) {
         return ResponseEntity.ok(NovaResponse.success(userAuthService.loginAdmin(request.body(), deviceId.trim())));
     }
 

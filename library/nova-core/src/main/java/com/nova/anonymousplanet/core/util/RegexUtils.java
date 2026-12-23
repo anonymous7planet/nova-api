@@ -40,9 +40,11 @@ public final class RegexUtils {
     private static final Pattern NICKNAME_PATTERN =
         Pattern.compile("^[가-힣a-zA-Z0-9]{2,12}$");
 
-    /** 관리자 ID (영문+숫자 4~20자) */
+    /** 관리자 아이디 (영문으로 시작, 영문·숫자 4~20자). 대문자는 받아서 소문자로 바꿔 저장·조회한다 */
+    public static final String ADMIN_ID_REGEX = "^[a-zA-Z][a-zA-Z0-9]{3,19}$";
+
     private static final Pattern ADMIN_ID_PATTERN =
-        Pattern.compile("^[a-zA-Z0-9]{4,20}$");
+        Pattern.compile(ADMIN_ID_REGEX);
 
     private static final Pattern PASSWORD_PATTERN =
         Pattern.compile(PASSWORD_REGEX);

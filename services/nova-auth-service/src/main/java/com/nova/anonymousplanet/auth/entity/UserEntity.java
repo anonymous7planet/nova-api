@@ -49,6 +49,9 @@ public class UserEntity extends BaseEntity implements Serializable {
     @Column(name = "user_uuid", nullable = false, unique = true, updatable = false, length = 40, comment = "외부 노출용 고유 식별값")
     private String uuid;
 
+    @Column(name = "login_id", unique = true, length = 20, comment = "관리자 로그인 아이디 (소문자, 일반 회원은 NULL)")
+    private String loginId;
+
     @Column(name = "email_hash", nullable = false, unique = true, length = 100, comment = "이메일 해시 (검색/중복체크용)")
     private String emailHash;
 
@@ -179,18 +182,19 @@ public class UserEntity extends BaseEntity implements Serializable {
 
     /**
      * [관리자용] 시스템 관리자에 의한 강제 계정 생성. 본인인증을 하지 않으므로 CI는 비워 둔다.
+     * 아이디로 로그인하므로 이메일·휴대폰이 없다. 중복 금지 칸이라 계정마다 다른 값(admin:{uuid})을 넣는다.
      */
     public static UserEntity createAdminUser(
             String uuid,
-            String emailHash,
-            String phoneNumberHash,
+            String loginId,
             String encodedPassword,
             UserRoleCode role
     ) {
         return UserEntity.builder()
                 .uuid(uuid)
-                .emailHash(emailHash)
-                .phoneNumberHash(phoneNumberHash)
+                .loginId(loginId)
+                .emailHash(noContact(uuid))
+                .phoneNumberHash(noContact(uuid))
                 .password(encodedPassword)
                 .loginProvider(LoginProviderCode.LOCAL)
                 .role(role)
@@ -204,6 +208,16 @@ public class UserEntity extends BaseEntity implements Serializable {
                 .build();
     }
 
+
+    /** 이메일·휴대폰이 없는 관리자의 중복 금지 칸에 넣는 값 */
+    public static String noContact(String uuid) {
+        return "admin:" + uuid;
+    }
+
+    /** 아이디 없이 만든 예전 관리자에게 로그인 아이디를 붙인다 */
+    public void assignLoginId(String loginId) {
+        this.loginId = loginId;
+    }
 
     @PrePersist
     public void prePersist() {

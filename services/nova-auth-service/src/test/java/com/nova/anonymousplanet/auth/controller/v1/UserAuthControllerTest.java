@@ -75,16 +75,31 @@ class UserAuthControllerTest {
         verify(userAuthService).login(new UserAuthDto.LoginRequest("user@example.com", "pw", null), "device-1");
     }
 
+    @org.junit.jupiter.params.ParameterizedTest(name = "[{0}]")
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"", "abc", "1planet", "admin@nova.test", "plánet01", "planet01 ", "a12345678901234567890"})
+    @DisplayName("관리자 아이디 형식이 틀리면 400 (비슷한 글자로 잠금을 피할 수 없게 한다)")
+    void loginAdminInvalidId(String loginId) throws Exception {
+        mockMvc.perform(post("/v1/login/admin")
+                        .header("X-Device-Id", "admin-pc")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"body\": {\"loginId\": \"" + loginId + "\", \"password\": \"pw\"}}"))
+                .andExpect(status().isBadRequest());
+
+        verify(userAuthService, never()).loginAdmin(any(), any());
+    }
+
     @Test
     @DisplayName("관리자 로그인은 /v1/login/admin 으로 받고 관리자용 로그인(loginAdmin)으로 처리한다")
     void loginAdmin() throws Exception {
         mockMvc.perform(post("/v1/login/admin")
                         .header("X-Device-Id", " admin-pc ")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(LOGIN_BODY))
+                        .content("""
+                                {"body": {"loginId": "planet01", "password": "pw"}}
+                                """))
                 .andExpect(status().isOk());
 
-        verify(userAuthService).loginAdmin(new UserAuthDto.LoginRequest("user@example.com", "pw", null), "admin-pc");
+        verify(userAuthService).loginAdmin(new UserAuthDto.AdminLoginRequest("planet01", "pw"), "admin-pc");
         verify(userAuthService, org.mockito.Mockito.never()).login(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
     }
 

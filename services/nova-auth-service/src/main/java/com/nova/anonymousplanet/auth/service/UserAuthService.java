@@ -25,6 +25,7 @@ import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.transaction.annotation.Transactional;
 import com.nova.anonymousplanet.core.constant.GenderCode;
+import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -214,15 +215,21 @@ public class UserAuthService {
      */
     @Transactional // 마지막 로그인 일시 갱신(쓰기) + privacy·profile 연관 엔티티 조회
     public UserAuthDto.LoginResponse login(UserAuthDto.LoginRequest request, String deviceId) {
-        return login(request, deviceId, USER_ROLES);
+        String emailHash = encryptionProvider.hashForSearch(request.email());
+        UserEntity user = authenticate(emailHash, () -> userRepository.findByEmailHash(emailHash), request.password(), USER_ROLES);
+        return issueLogin(user, request.email(), deviceId);
     }
 
     /**
-     * 관리자 로그인. 일반 로그인과 같고, 관리자 권한(SYSTEM·ADMIN·MANAGER) 계정만 받는다.
+     * 관리자 로그인. 이메일이 아니라 관리자 아이디(대소문자 구분 없음)로 찾고, 관리자 권한(SYSTEM·ADMIN·MANAGER) 계정만 받는다.
+     * 비밀번호 확인·잠금은 일반 로그인과 같다.
      */
     @Transactional
-    public UserAuthDto.LoginResponse loginAdmin(UserAuthDto.LoginRequest request, String deviceId) {
-        return login(request, deviceId, ADMIN_ROLES);
+    public UserAuthDto.AdminLoginResponse loginAdmin(UserAuthDto.AdminLoginRequest request, String deviceId) {
+        String loginId = normalizeLoginId(request.loginId());
+        UserEntity user = authenticate(adminAttemptKey(loginId), () -> userRepository.findByLoginId(loginId), request.password(), ADMIN_ROLES);
+        TokenDto.IssueResponse token = issueToken(user, deviceId);
+        return new UserAuthDto.AdminLoginResponse(loginId, decryptName(user), token);
     }
 
     /** 일반 로그인이 받는 권한 */
@@ -230,22 +237,26 @@ public class UserAuthService {
     /** 관리자 로그인이 받는 권한 */
     static final Set<UserRoleCode> ADMIN_ROLES = EnumSet.of(UserRoleCode.SYSTEM, UserRoleCode.ADMIN, UserRoleCode.MANAGER);
 
-    private UserAuthDto.LoginResponse login(UserAuthDto.LoginRequest request, String deviceId, Set<UserRoleCode> allowedRoles) {
-        String emailHash = encryptionProvider.hashForSearch(request.email());
-        // 1. 잠긴 이메일이면 비밀번호를 비교하지 않는다 (없는 이메일도 똑같이 잠긴다)
-        loginAttemptService.checkNotLocked(emailHash);
+    /**
+     * 계정 찾기 + 비밀번호·상태·권한 확인 (일반·관리자 로그인 공통)
+     *
+     * @param attemptKey 실패 횟수를 세는 기준 (일반: 이메일 해시, 관리자: 아이디)
+     */
+    private UserEntity authenticate(String attemptKey, Supplier<Optional<UserEntity>> finder, String password, Set<UserRoleCode> allowedRoles) {
+        // 1. 잠긴 계정이면 비밀번호를 비교하지 않는다 (없는 계정도 똑같이 잠긴다)
+        loginAttemptService.checkNotLocked(attemptKey);
 
         // 2. 없는 이메일·비밀번호 없는 계정(소셜)도 가짜 해시와 비교해 응답 시간을 맞춘다 (응답 속도로 가입 여부를 알 수 없게)
-        Optional<UserEntity> found = userRepository.findByEmailHash(emailHash);
+        Optional<UserEntity> found = finder.get();
         String encodedPassword = found.map(UserEntity::getPassword).orElse(null);
-        boolean matches = passwordEncoder.matches(request.password(), encodedPassword != null ? encodedPassword : dummyPasswordHash());
+        boolean matches = passwordEncoder.matches(password, encodedPassword != null ? encodedPassword : dummyPasswordHash());
         if (found.isEmpty() || encodedPassword == null || !matches) {
-            boolean locked = loginAttemptService.recordFailure(emailHash);
+            boolean locked = loginAttemptService.recordFailure(attemptKey);
             throw new LoginFailedException()
                     .logContext("reason", found.isEmpty() ? "회원 없음" : "패스워드 불일치")
                     .logContext("locked", locked);
         }
-        loginAttemptService.recordSuccess(emailHash);
+        loginAttemptService.recordSuccess(attemptKey);
         UserEntity user = found.get();
 
         // 비밀번호까지 맞은 경우에만 탈퇴했다고 알려 준다 (틀리면 위에서 LOGIN_FAILED 라 가입 여부가 드러나지 않는다)
@@ -264,8 +275,7 @@ public class UserAuthService {
                     .logContext("reason", "이 로그인에서 받지 않는 권한")
                     .logContext("role", user.getRole());
         }
-
-        return issueLogin(user, request.email(), deviceId);
+        return user;
     }
 
     /**
@@ -293,13 +303,13 @@ public class UserAuthService {
     @Transactional
     public UserAuthDto.LoginResponse changePassword(Long userId, AccountDto.PasswordChangeRequest request, String deviceId) {
         UserEntity user = findUser(userId);
-        loginAttemptService.checkNotLocked(user.getEmailHash());
+        loginAttemptService.checkNotLocked(attemptKey(user));
 
         if (user.getPassword() == null || !passwordEncoder.matches(request.currentPassword(), user.getPassword())) {
-            loginAttemptService.recordFailure(user.getEmailHash());
+            loginAttemptService.recordFailure(attemptKey(user));
             throw new CurrentPasswordMismatchException();
         }
-        loginAttemptService.recordSuccess(user.getEmailHash());
+        loginAttemptService.recordSuccess(attemptKey(user));
         if (passwordEncoder.matches(request.newPassword(), user.getPassword())) {
             throw new SameAsOldPasswordException();
         }
@@ -307,7 +317,7 @@ public class UserAuthService {
         user.changePassword(passwordEncoder.encode(request.newPassword()));
         // 다른 기기(비밀번호를 알아낸 사람일 수도 있다)는 모두 로그아웃하고, 지금 기기는 새 토큰으로 로그인을 이어 간다
         tokenService.logoutAll(user.getUuid());
-        return issueLogin(user, encryptionProvider.decrypt(user.getPrivacy().getEmail()), deviceId);
+        return issueLogin(user, decryptEmail(user), deviceId);
     }
 
     /**
@@ -318,12 +328,12 @@ public class UserAuthService {
     @Transactional
     public void withdraw(Long userId, AccountDto.WithdrawRequest request) {
         UserEntity user = findUser(userId);
-        loginAttemptService.checkNotLocked(user.getEmailHash());
+        loginAttemptService.checkNotLocked(attemptKey(user));
         if (user.getPassword() == null || !passwordEncoder.matches(request.password(), user.getPassword())) {
-            loginAttemptService.recordFailure(user.getEmailHash());
+            loginAttemptService.recordFailure(attemptKey(user));
             throw new CurrentPasswordMismatchException();
         }
-        loginAttemptService.recordSuccess(user.getEmailHash());
+        loginAttemptService.recordSuccess(attemptKey(user));
 
         // 관리자가 0명이 되면 관리자 화면에 아무도 들어갈 수 없다
         if (user.getRole() == UserRoleCode.ADMIN && userRepository.countByRoleAndStatusNot(UserRoleCode.ADMIN, UserStatusCode.WITHDRAWN) <= 1) {
@@ -336,36 +346,59 @@ public class UserAuthService {
     }
 
     /**
-     * 첫 관리자 만들기 (서버 시작 때 InitialAdminInitializer 가 부른다).
-     * ADMIN 이 이미 있거나, 같은 이메일 계정이 있으면 만들지 않는다. 비밀번호는 가입과 같은 규칙이어야 한다 (아니면 시작 실패).
-     * 관리자도 개인정보(암호화한 이메일 등)를 남겨 비밀번호 변경·내 계정 보기가 일반 회원과 똑같이 동작하게 한다.
-     *
-     * @return 만들었으면 true
+     * 첫 관리자 준비 (서버 시작 때 InitialAdminInitializer 가 부른다).
+     * - ADMIN 이 한 명도 없으면 만든다. 비밀번호는 가입과 같은 규칙이어야 한다 (아니면 시작 실패).
+     * - 아이디 없이 만든 예전 관리자가 한 명뿐이면 그 계정에 아이디를 붙인다. 비밀번호는 바꾸지 않는다.
+     * 관리자도 개인정보 줄을 남겨 비밀번호 변경·내 계정 보기가 일반 회원과 똑같이 동작하게 한다.
      */
     @Transactional
-    public boolean createInitialAdminIfAbsent(String email, String password) {
+    public void prepareInitialAdmin(String configuredLoginId, String password) {
+        if (!RegexUtils.isAdminId(configuredLoginId)) {
+            throw new IllegalStateException("첫 관리자 설정이 잘못되었습니다: 아이디는 영문으로 시작하고 영문·숫자 4~20자여야 합니다.");
+        }
+        String loginId = normalizeLoginId(configuredLoginId);
         if (userRepository.existsByRole(UserRoleCode.ADMIN)) {
-            log.debug("관리자가 이미 있어 첫 관리자를 만들지 않음");
-            return false;
+            assignLoginIdToOnlyAdmin(loginId);
+            return;
         }
-        if (!RegexUtils.isEmailFormat(email) || !RegexUtils.isValidPassword(password)) {
-            throw new IllegalStateException("첫 관리자 설정이 잘못되었습니다: 이메일 형식이거나, 비밀번호가 가입 규칙(8~25자, 영문 대소문자·숫자·특수문자)에 맞아야 합니다.");
+        if (password == null || password.isBlank()) {
+            log.warn("첫 관리자 비밀번호(NOVA_ADMIN_PASSWORD)가 없어 만들지 않음");
+            return;
         }
-        String emailHash = encryptionProvider.hashForSearch(email);
-        if (userRepository.existsByEmailHash(emailHash)) {
-            log.warn("첫 관리자 이메일과 같은 계정이 이미 있어 만들지 않음");
-            return false;
+        if (!RegexUtils.isValidPassword(password)) {
+            throw new IllegalStateException("첫 관리자 설정이 잘못되었습니다: 비밀번호가 가입 규칙(8~25자, 영문 대소문자·숫자·특수문자)에 맞아야 합니다.");
+        }
+        if (userRepository.existsByLoginId(loginId)) {
+            log.warn("첫 관리자와 같은 아이디의 계정이 이미 있어 만들지 않음");
+            return;
         }
 
         String uuid = UUID.randomUUID().toString();
-        String noPhone = "admin:" + uuid; // 관리자는 휴대폰이 없다. 중복 금지 칸이라 계정마다 다른 값을 넣는다
-        UserEntity admin = UserEntity.createAdminUser(uuid, emailHash, noPhone, passwordEncoder.encode(password), UserRoleCode.ADMIN);
+        String noContact = UserEntity.noContact(uuid);
+        UserEntity admin = UserEntity.createAdminUser(uuid, loginId, passwordEncoder.encode(password), UserRoleCode.ADMIN);
         admin.registerPrivacy(new UserAuthCommand.UserPrivacyCommand(
-                encryptionProvider.encrypt(email), encryptionProvider.encrypt(noPhone), null,
+                encryptionProvider.encrypt(noContact), encryptionProvider.encrypt(noContact), null,
                 encryptionProvider.encrypt("관리자"), encryptionProvider.encrypt("-"), encryptionProvider.encrypt("-")));
         userRepository.save(admin);
         log.info("첫 관리자 계정을 만들었습니다 userUuid={}", uuid);
-        return true;
+    }
+
+    /** 아이디가 있는 관리자가 하나라도 있으면 할 일이 없고, 아이디 없는 관리자가 여러 명이면 누구 것인지 알 수 없어 붙이지 않는다 */
+    private void assignLoginIdToOnlyAdmin(String loginId) {
+        List<UserEntity> admins = userRepository.findAllByRoleAndStatusNot(UserRoleCode.ADMIN, UserStatusCode.WITHDRAWN);
+        if (admins.isEmpty() || admins.stream().anyMatch(admin -> admin.getLoginId() != null)) {
+            return;
+        }
+        if (admins.size() > 1) {
+            log.warn("아이디 없는 관리자가 {}명이라 자동으로 붙이지 않음. tb_user.login_id 를 직접 넣어야 로그인할 수 있다", admins.size());
+            return;
+        }
+        if (userRepository.existsByLoginId(loginId)) {
+            log.warn("같은 아이디의 계정이 이미 있어 관리자에게 아이디를 붙이지 않음");
+            return;
+        }
+        admins.getFirst().assignLoginId(loginId);
+        log.info("기존 관리자에게 로그인 아이디를 붙였습니다 userUuid={}", admins.getFirst().getUuid());
     }
 
     /**
@@ -395,7 +428,7 @@ public class UserAuthService {
         var privacy = user.getPrivacy();
         return new AccountDto.AccountResponse(
                 user.getUuid(),
-                encryptionProvider.decrypt(privacy.getEmail()),
+                decryptEmail(user),
                 encryptionProvider.decrypt(privacy.getName()),
                 encryptionProvider.decrypt(privacy.getPhoneNumber()),
                 encryptionProvider.decrypt(privacy.getCity()),
@@ -419,17 +452,43 @@ public class UserAuthService {
 
     /** 토큰 발급 + 마지막 로그인 일시 갱신 + 응답 만들기 (로그인·가입 직후 로그인 공통) */
     private UserAuthDto.LoginResponse issueLogin(UserEntity user, String email, String deviceId) {
-        TokenDto.IssueResponse token = tokenService.Issue(new TokenDto.IssueRequest(user.getId(), user.getUuid(), deviceId, user.getRole(), user.getStatus()));
-
-        // 토큰 발급까지 성공한 로그인만 기록한다. (변경 감지로 트랜잭션 종료 시 UPDATE)
-        user.updateLastLogin();
-
-        // 이메일은 이메일 해시로 찾은 회원이므로 요청 값과 같다. 이름은 암호화되어 저장되어 있어 복호화한다.
-        String name = user.getPrivacy() != null ? encryptionProvider.decrypt(user.getPrivacy().getName()) : null;
+        TokenDto.IssueResponse token = issueToken(user, deviceId);
+        String name = decryptName(user);
         // 성별은 예시 프로필에 있다. 제공하는 쪽(auth.member)이 없으면 비운다.
         LoginProfileProvider profileProvider = loginProfileProvider.getIfAvailable();
         GenderCode gender = profileProvider != null ? profileProvider.findGender(user.getId()) : null;
 
         return new UserAuthDto.LoginResponse(email, name, gender, token);
+    }
+
+    private TokenDto.IssueResponse issueToken(UserEntity user, String deviceId) {
+        TokenDto.IssueResponse token = tokenService.Issue(new TokenDto.IssueRequest(user.getId(), user.getUuid(), deviceId, user.getRole(), user.getStatus()));
+        // 토큰 발급까지 성공한 로그인만 기록한다. (변경 감지로 트랜잭션 종료 시 UPDATE)
+        user.updateLastLogin();
+        return token;
+    }
+
+    /** 이름은 암호화되어 저장되어 있어 복호화한다. 개인정보가 없으면 null */
+    private String decryptName(UserEntity user) {
+        return user.getPrivacy() != null ? encryptionProvider.decrypt(user.getPrivacy().getName()) : null;
+    }
+
+    /** 이메일이 없는 관리자(아이디 로그인)는 저장용 대체 값 대신 null */
+    private String decryptEmail(UserEntity user) {
+        String email = encryptionProvider.decrypt(user.getPrivacy().getEmail());
+        return UserEntity.noContact(user.getUuid()).equals(email) ? null : email;
+    }
+
+    /** 로그인 실패 횟수를 세는 기준. 로그인할 때와 같아야 비밀번호 변경·탈퇴의 실패도 함께 센다 */
+    private static String attemptKey(UserEntity user) {
+        return user.getLoginId() != null ? adminAttemptKey(user.getLoginId()) : user.getEmailHash();
+    }
+
+    private static String adminAttemptKey(String loginId) {
+        return "admin:" + loginId;
+    }
+
+    private static String normalizeLoginId(String loginId) {
+        return loginId.toLowerCase(Locale.ROOT);
     }
 }

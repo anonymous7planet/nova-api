@@ -6,6 +6,7 @@ import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -37,4 +38,12 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
     long countByRoleAndStatusNot(UserRoleCode role, UserStatusCode status);
 
     boolean existsByRole(UserRoleCode role);
+
+    /** 관리자 로그인 아이디(소문자)로 찾기 */
+    Optional<UserEntity> findByLoginId(String loginId);
+
+    boolean existsByLoginId(String loginId);
+
+    /** 해당 권한의 계정 중 그 상태가 아닌 것 (예: 탈퇴하지 않은 ADMIN) */
+    List<UserEntity> findAllByRoleAndStatusNot(UserRoleCode role, UserStatusCode status);
 }

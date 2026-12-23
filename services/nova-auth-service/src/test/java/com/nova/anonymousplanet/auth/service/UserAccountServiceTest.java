@@ -178,7 +178,7 @@ class UserAccountServiceTest {
     }
 
     private UserEntity admin(UserRoleCode role) {
-        UserEntity admin = UserEntity.createAdminUser("admin-uuid", "admin-hash", "admin:phone", "encoded-admin", role);
+        UserEntity admin = UserEntity.createAdminUser("admin-uuid", "planet01", "encoded-admin", role);
         when(userRepository.findById(9L)).thenReturn(Optional.of(admin));
         when(passwordEncoder.matches("Password1!", "encoded-admin")).thenReturn(true);
         return admin;
@@ -195,6 +195,19 @@ class UserAccountServiceTest {
 
         assertThat(admin.getStatus()).isEqualTo(UserStatusCode.NORMAL);
         verify(tokenService, never()).logoutAll(any());
+    }
+
+    @Test
+    @DisplayName("관리자의 비밀번호 실패는 로그인과 같은 아이디 기준으로 센다")
+    void adminFailureUsesLoginId() {
+        UserEntity admin = UserEntity.createAdminUser("admin-uuid", "planet01", "encoded-admin", UserRoleCode.ADMIN);
+        when(userRepository.findById(9L)).thenReturn(Optional.of(admin));
+
+        assertThatThrownBy(() -> service.changePassword(9L, request("Wrong1234!", "NewPassword1!"), "pc"))
+                .isInstanceOf(CurrentPasswordMismatchException.class);
+
+        verify(loginAttemptService).checkNotLocked("admin:planet01");
+        verify(loginAttemptService).recordFailure("admin:planet01");
     }
 
     @Test
