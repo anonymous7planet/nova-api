@@ -4,6 +4,7 @@ import com.nova.anonymousplanet.auth.dto.v1.command.UserAuthCommand;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.user.DuplicateEmailException;
 import com.nova.anonymousplanet.auth.exception.user.DuplicateNicknameException;
+import com.nova.anonymousplanet.auth.exception.verification.EmailNotVerifiedException;
 import com.nova.anonymousplanet.auth.member.dto.v1.MemberSignupDto;
 import com.nova.anonymousplanet.auth.member.entity.UserHobbyEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserIntroductionEntity;
@@ -44,6 +45,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -54,6 +56,7 @@ import static org.mockito.Mockito.when;
 class MemberSignupServiceTest {
 
     @Mock private UserAuthService userAuthService;
+    @Mock private SignupEmailService signupEmailService;
     @Mock private UserProfileRepository userProfileRepository;
     @Mock private UserIntroductionRepository userIntroductionRepository;
     @Mock private UserHobbyRepository userHobbyRepository;
@@ -75,7 +78,7 @@ class MemberSignupServiceTest {
                 List.of(HobbyCode.TRAVEL, HobbyCode.MOVIE, HobbyCode.TRAVEL),
                 List.of(new MemberSignupDto.IntroductionRequest("  주말에는  ", "  산책해요  "),
                         new MemberSignupDto.IntroductionRequest("취미", "영화 보기")),
-                yes, yes, yes, yes, null);
+                yes, yes, yes, yes, null, "ticket");
     }
 
     @Test
@@ -131,6 +134,28 @@ class MemberSignupServiceTest {
     }
 
     @Test
+    @DisplayName("이메일 인증을 확인하고, 가입이 끝나면 확인증을 버린다")
+    void checksEmailVerification() {
+        UserEntity user = mock(UserEntity.class);
+        when(userAuthService.register(any())).thenReturn(user);
+
+        memberSignupService.signup(request());
+
+        verify(signupEmailService).checkVerified("user@example.com", "ticket");
+        verify(signupEmailService).complete("user@example.com");
+    }
+
+    @Test
+    @DisplayName("이메일 인증을 하지 않았으면 계정을 만들지 않는다")
+    void emailNotVerified() {
+        doThrow(new EmailNotVerifiedException()).when(signupEmailService).checkVerified("user@example.com", "ticket");
+
+        assertThatThrownBy(() -> memberSignupService.signup(request())).isInstanceOf(EmailNotVerifiedException.class);
+
+        verify(userAuthService, never()).register(any());
+    }
+
+    @Test
     @DisplayName("닉네임이 이미 있으면 409이고, 계정도 만들지 않는다")
     void duplicateNickname() {
         when(userProfileRepository.existsByNickname("별빛여행자")).thenReturn(true);
@@ -138,6 +163,7 @@ class MemberSignupServiceTest {
         assertThatThrownBy(() -> memberSignupService.signup(request())).isInstanceOf(DuplicateNicknameException.class);
 
         verify(userAuthService, never()).register(any());
+        verify(signupEmailService, never()).complete(any()); // 확인증은 남아 다시 가입할 때 쓴다
         verify(userProfileRepository, never()).save(any());
         verify(eventPublisher, never()).publishEvent(any(Object.class));
     }

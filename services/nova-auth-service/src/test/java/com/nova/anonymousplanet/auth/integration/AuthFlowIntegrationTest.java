@@ -3,7 +3,14 @@ package com.nova.anonymousplanet.auth.integration;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.auth.member.image.TestImages;
+import com.nova.anonymousplanet.auth.exception.verification.EmailNotVerifiedException;
+import com.nova.anonymousplanet.auth.member.configuration.MemberSignupProperties;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
+import com.nova.anonymousplanet.auth.member.service.SignupEmailService;
+import com.nova.anonymousplanet.auth.service.EmailVerificationService;
+import com.nova.anonymousplanet.auth.service.UserAuthService;
+import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
+import com.nova.anonymousplanet.sample.email.MemberEmail;
 import com.nova.anonymousplanet.auth.messaging.AuthEmail;
 import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
@@ -60,6 +67,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
@@ -665,6 +673,42 @@ class AuthFlowIntegrationTest {
         assertThat(refresh(oldRefresh).status()).as("예전 토큰").isEqualTo(401);
         assertThat(login(email, "phone").code()).as("예전 비밀번호").isEqualTo("AUTH-400-03");
         assertThat(post("/v1/login", Map.of("email", email, "password", "NewPass1234!@"), Map.of("X-Device-Id", "phone")).status()).isEqualTo(200);
+    }
+
+    @Autowired
+    UserAuthService userAuthService;
+
+    @Autowired
+    EmailVerificationService emailVerificationService;
+
+    @Autowired
+    EncryptionProvider encryptionProvider;
+
+    @Test
+    @DisplayName("가입 이메일 인증: 메일의 번호로 확인증을 받고, 그 이메일에만 쓸 수 있다. 가입한 이메일로는 번호를 받을 수 없다")
+    void verifiesSignupEmail() throws Exception {
+        String email = "verify@example.com";
+        assertThat(post("/v1/signup/email/code", Map.of("email", email), Map.of()).status()).isEqualTo(200);
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Map<String, Object>> variables = ArgumentCaptor.forClass(Map.class);
+        verify(emailEventProducer).send(eq(email), eq(MemberEmail.VERIFY_CODE), variables.capture());
+        String code = variables.getValue().get("code").toString();
+
+        Result verified = post("/v1/signup/email/verify", Map.of("email", email, "code", code), Map.of());
+        assertThat(verified.status()).as("확인 응답: %s", verified.body()).isEqualTo(200);
+        String ticket = verified.body().path("data").path("emailVerificationToken").asString();
+        assertThat(ticket).isNotBlank();
+
+        // 이 서버는 기본값(꺼짐)으로 떠 있으므로, 켠 상태의 검사는 진짜 Redis 에 연결한 서비스를 따로 만들어 확인한다
+        SignupEmailService required = new SignupEmailService(userAuthService, emailVerificationService, emailEventProducer,
+                encryptionProvider, new MemberSignupProperties(true));
+        required.checkVerified(email, ticket);
+        assertThatThrownBy(() -> required.checkVerified("other@example.com", ticket)).isInstanceOf(EmailNotVerifiedException.class);
+        required.complete(email);
+        assertThatThrownBy(() -> required.checkVerified(email, ticket)).isInstanceOf(EmailNotVerifiedException.class);
+
+        signupAndActivate(email, "01011110061", "ci-verify");
+        assertThat(post("/v1/signup/email/code", Map.of("email", email), Map.of()).code()).as("이미 가입한 이메일").isEqualTo("AUTH-409-01");
     }
 
     @Test

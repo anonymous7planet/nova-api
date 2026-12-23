@@ -24,6 +24,7 @@ import lombok.RequiredArgsConstructor;
 public enum VerificationPurposeCode implements BaseEnum<String> {
 
     PASSWORD_RESET("PASSWORD_RESET", "비밀번호 찾기"),
+    SIGNUP("SIGNUP", "가입 이메일 인증"),
     ;
 
     private final String code;

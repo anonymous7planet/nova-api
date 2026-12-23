@@ -281,4 +281,20 @@ class UserAuthServiceTest {
 
         assertDoesNotThrow(() -> userAuthService.existsEmail(EMAIL));
     }
+
+    @Test
+    @DisplayName("가입 가능 검사: 없는 이메일은 통과, 쓰고 있는 이메일은 409, 탈퇴한 이메일은 재가입 정책을 따른다")
+    void checkEmailAvailable() {
+        when(userRepository.findByEmailHash(EMAIL_HASH)).thenReturn(Optional.empty());
+        assertDoesNotThrow(() -> userAuthService.checkEmailAvailable(EMAIL));
+
+        when(userRepository.findByEmailHash(EMAIL_HASH)).thenReturn(Optional.of(user));
+        when(user.getStatus()).thenReturn(UserStatusCode.SUSPENDED);
+        assertThrows(DuplicateEmailException.class, () -> userAuthService.checkEmailAvailable(EMAIL));
+        verify(rejoinPolicy, never()).checkCanRejoin(any());
+
+        when(user.getStatus()).thenReturn(UserStatusCode.WITHDRAWN);
+        assertDoesNotThrow(() -> userAuthService.checkEmailAvailable(EMAIL));
+        verify(rejoinPolicy).checkCanRejoin(user);
+    }
 }

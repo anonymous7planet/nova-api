@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Duration;
+import java.util.Base64;
 
 /**
  * projectName : nova-api
@@ -89,6 +90,31 @@ public class EmailVerificationService {
         if (!Boolean.TRUE.equals(redis.delete(key(purpose, "code", emailHash)))) {
             throw new ExpiredVerificationCodeException();
         }
+    }
+
+    /**
+     * 인증번호를 확인하고 버린 뒤, 이 이메일을 인증했다는 확인증을 준다. 나중 요청(가입 등)에서 {@link #isValidTicket}으로 검사한다.
+     */
+    public String confirm(VerificationPurposeCode purpose, String emailHash, String code) {
+        verify(purpose, emailHash, code);
+        consume(purpose, emailHash);
+
+        byte[] random = new byte[32];
+        secureRandom.nextBytes(random);
+        String ticket = Base64.getUrlEncoder().withoutPadding().encodeToString(random);
+        redis.opsForValue().set(key(purpose, "ticket", emailHash), ticket, properties.ticketExpiration());
+        return ticket;
+    }
+
+    /** 이 이메일로 받은 확인증이 맞는지. 다른 이메일의 확인증이거나 만료됐으면 false */
+    public boolean isValidTicket(VerificationPurposeCode purpose, String emailHash, String ticket) {
+        String saved = ticket == null ? null : redis.opsForValue().get(key(purpose, "ticket", emailHash));
+        return saved != null && MessageDigest.isEqual(saved.getBytes(StandardCharsets.UTF_8), ticket.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** 다 쓴 확인증을 버린다 */
+    public void removeTicket(VerificationPurposeCode purpose, String emailHash) {
+        redis.delete(key(purpose, "ticket", emailHash));
     }
 
     /** 인증번호 유효 시간 (메일 안내용) */

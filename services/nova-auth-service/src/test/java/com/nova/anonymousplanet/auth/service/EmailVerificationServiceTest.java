@@ -15,6 +15,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 import static com.nova.anonymousplanet.auth.constant.VerificationPurposeCode.PASSWORD_RESET;
+import static com.nova.anonymousplanet.auth.constant.VerificationPurposeCode.SIGNUP;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -36,7 +37,7 @@ class EmailVerificationServiceTest {
     @SuppressWarnings("unchecked")
     private final ValueOperations<String, String> values = mock(ValueOperations.class);
     private final EmailVerificationService service = new EmailVerificationService(redis,
-            new EmailVerificationProperties(Duration.ofMinutes(5), 5, Duration.ofSeconds(60), 5));
+            new EmailVerificationProperties(Duration.ofMinutes(5), 5, Duration.ofSeconds(60), 5, Duration.ofHours(1)));
 
     @BeforeEach
     void setUp() {
@@ -163,11 +164,40 @@ class EmailVerificationServiceTest {
     }
 
     @Test
+    @DisplayName("번호를 확인하면 1시간짜리 확인증을 주고 번호는 버린다. 확인증은 그 이메일·그 용도에만 맞는다")
+    void confirmGivesTicket() {
+        String code = service.issue(SIGNUP, HASH);
+
+        String ticket = service.confirm(SIGNUP, HASH, code);
+
+        assertThat(ttl).containsEntry("auth:verify:SIGNUP:ticket:" + HASH, Duration.ofHours(1));
+        assertThat(service.isValidTicket(SIGNUP, HASH, ticket)).isTrue();
+        assertThat(service.isValidTicket(SIGNUP, "other-hash", ticket)).as("다른 이메일").isFalse();
+        assertThat(service.isValidTicket(PASSWORD_RESET, HASH, ticket)).as("다른 용도").isFalse();
+        assertThat(service.isValidTicket(SIGNUP, HASH, ticket + "x")).as("틀린 값").isFalse();
+        assertThat(service.isValidTicket(SIGNUP, HASH, null)).as("없음").isFalse();
+        assertThatThrownBy(() -> service.confirm(SIGNUP, HASH, code)).as("쓴 번호").isInstanceOf(ExpiredVerificationCodeException.class);
+
+        service.removeTicket(SIGNUP, HASH);
+        assertThat(service.isValidTicket(SIGNUP, HASH, ticket)).as("버린 확인증").isFalse();
+    }
+
+    @Test
+    @DisplayName("번호가 틀리면 확인증을 주지 않는다")
+    void wrongCodeGivesNoTicket() {
+        String code = service.issue(SIGNUP, HASH);
+
+        assertThatThrownBy(() -> service.confirm(SIGNUP, HASH, wrong(code))).isInstanceOf(InvalidVerificationCodeException.class);
+
+        assertThat(store).doesNotContainKey("auth:verify:SIGNUP:ticket:" + HASH);
+    }
+
+    @Test
     @DisplayName("설정 값이 0 이하면 시작할 때 실패한다")
     void invalidProperties() {
-        assertThatThrownBy(() -> new EmailVerificationProperties(Duration.ZERO, 5, Duration.ofSeconds(60), 5))
+        assertThatThrownBy(() -> new EmailVerificationProperties(Duration.ZERO, 5, Duration.ofSeconds(60), 5, Duration.ofHours(1)))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new EmailVerificationProperties(Duration.ofMinutes(5), 0, Duration.ofSeconds(60), 5))
+        assertThatThrownBy(() -> new EmailVerificationProperties(Duration.ofMinutes(5), 0, Duration.ofSeconds(60), 5, Duration.ofHours(1)))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 }

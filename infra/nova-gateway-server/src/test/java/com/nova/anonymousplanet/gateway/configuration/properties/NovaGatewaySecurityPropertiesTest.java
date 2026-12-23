@@ -25,6 +25,8 @@ class NovaGatewaySecurityPropertiesTest {
     /** 설정 저장소(nova-gateway-server.yml)의 공개 주소와 같은 값 */
     static final List<String> CONFIG_FREE_PATHS = List.of(
             "/api/auth/v1/signup",
+            "/api/auth/v1/signup/email/code",
+            "/api/auth/v1/signup/email/verify",
             "/api/auth/v1/login",
             "/api/auth/v1/login/admin",
             "/api/auth/v1/password/reset",
@@ -48,6 +50,8 @@ class NovaGatewaySecurityPropertiesTest {
     @DisplayName("설정에 적은 로그인·가입·비밀번호 찾기·재발급·현재 기기 로그아웃·공통 코드는 인증 없이 통과한다")
     void configuredPathsArePublic() {
         assertTrue(isFree("/api/auth/v1/signup"));
+        assertTrue(isFree("/api/auth/v1/signup/email/code"));
+        assertTrue(isFree("/api/auth/v1/signup/email/verify"));
         assertTrue(isFree("/api/auth/v1/login"));
         assertTrue(isFree("/api/auth/v1/login/admin"));
         assertTrue(isFree("/api/auth/v1/password/reset"));

@@ -62,6 +62,10 @@ public enum AuthErrorCode implements ErrorCode {
             "JPEG 또는 PNG 사진만 올릴 수 있습니다.",
             "프로필 사진 형식 오류 (JPEG·PNG 아님, 깨진 파일, 너무 큰 그림)",
             DisplayTypeCode.ALERT),
+    EMAIL_NOT_VERIFIED(HttpStatus.BAD_REQUEST, "AUTH-400-10",
+            "이메일 인증을 먼저 완료해주세요.",
+            "가입 이메일 인증 확인증이 없거나 만료됨, 다른 이메일의 확인증",
+            DisplayTypeCode.ALERT),
 
     // --- [401] 토큰 인증 ---
     TOKEN_INVALID(HttpStatus.UNAUTHORIZED, "AUTH-401-01",
