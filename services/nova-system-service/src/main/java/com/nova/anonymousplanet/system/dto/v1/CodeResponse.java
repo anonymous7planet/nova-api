@@ -5,6 +5,7 @@ import com.nova.anonymousplanet.core.constant.BaseEnum;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Function;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 
@@ -25,6 +26,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-01-07      Jinhong Min      최초 생성
+ * 2026-12-23      Jinhong Min      시스템 코드 이름을 요청 언어로 내보내도록 변경
  * ==============================================
  */
 public record CodeResponse() {
@@ -51,13 +53,19 @@ public record CodeResponse() {
 
     @Schema(description = "시스템 코드 한 종류")
     public record EnumCodeResponse<T>(
-            @Schema(description = "코드 종류 이름", example = "성별")
+            @Schema(description = "요청 언어로 된 코드 종류 이름", example = "성별")
             String title,
             @Schema(description = "코드 목록")
             List<EnumCode<T>> codes
     ) {
-        public static <T> EnumCodeResponse<T> of(String title, BaseEnum<T>[] enums) {
-            return new EnumCodeResponse<>(title, Arrays.stream(enums).map(EnumCode::of).toList());
+        /**
+         * @param title        요청 언어로 된 코드 종류 이름
+         * @param descResolver 코드 하나의 이름을 요청 언어로 찾는 함수
+         */
+        public static <T> EnumCodeResponse<T> of(String title, BaseEnum<T>[] enums, Function<BaseEnum<T>, String> descResolver) {
+            return new EnumCodeResponse<>(title, Arrays.stream(enums)
+                    .map(baseEnum -> EnumCode.of(baseEnum, descResolver.apply(baseEnum)))
+                    .toList());
         }
 
     }
@@ -69,11 +77,11 @@ public record CodeResponse() {
             String name,
             @Schema(description = "코드 값. 요청·응답에서는 이 값을 쓴다", example = "M")
             T code,
-            @Schema(description = "화면에 보여 줄 설명", example = "남성")
+            @Schema(description = "화면에 보여 줄 이름. 요청 언어로 나간다", example = "남성")
             String desc
     ) {
-        public static <T> EnumCode<T> of(BaseEnum<T> baseEnum) {
-            return new EnumCode<>(baseEnum.getName(), baseEnum.getCode(), baseEnum.getDesc());
+        public static <T> EnumCode<T> of(BaseEnum<T> baseEnum, String desc) {
+            return new EnumCode<>(baseEnum.getName(), baseEnum.getCode(), desc);
         }
     }
 }
