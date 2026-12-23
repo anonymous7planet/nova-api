@@ -92,6 +92,16 @@
 
 토큰 발급만 실패하면 가입은 된 상태이므로, 로그인 API로 다시 로그인하면 됩니다.
 
+#### 가입 인원 제한
+
+| 메서드 | 주소 | 응답 `data` |
+|---|---|---|
+| GET | `/api/auth/v1/signup/availability` (로그인 없이) | `{maleAvailable, femaleAvailable, otherAvailable, dailyAvailable}` |
+
+- 가입 화면을 열 때 먼저 조회해, `false`인 성별은 "마감"으로 안내하세요. `dailyAvailable`이 `false`면 오늘은 아무도 가입할 수 없습니다.
+- 조회한 뒤에 자리가 찰 수 있어 가입할 때 서버가 다시 검사합니다. 정원이 찼으면 409 `AUTH-409-05`, 오늘 가입자 수가 찼으면 409 `AUTH-409-06`입니다.
+- 하루는 한국 시간 0시에 다시 셉니다. 제한은 관리자가 정하며, 처음에는 제한이 없습니다.
+
 #### 가입 이메일 인증
 
 | 메서드 | 주소 | 본문 | 응답 `data` |
@@ -104,7 +114,7 @@
 3. 가입 요청 본문에 `emailVerificationToken`을 함께 보냅니다. 인증한 이메일과 가입 이메일이 같아야 합니다.
 
 - 서버 설정 `nova.auth.signup.email-verification-required`가 `true`일 때만 확인증이 필수입니다(기본 `false`). 없거나 만료됐거나 다른 이메일의 것이면 `AUTH-400-10`이고, 처음부터 다시 인증합니다.
-- 이미 가입한 이메일이면 `AUTH-409-01`, 탈퇴 후 다시 가입할 수 없는 이메일이면 `AUTH-403-01`이고 메일을 보내지 않습니다.
+- 이미 가입한 이메일이면 `AUTH-409-01`, 탈퇴 후 다시 가입할 수 없는 이메일이면 `AUTH-403-01`, 가입 자리가 없으면 `AUTH-409-05`·`AUTH-409-06`이고 메일을 보내지 않습니다.
 - 번호 오류와 요청 횟수 제한은 아래 "비밀번호 찾기"와 같습니다(`AUTH-400-04`, `AUTH-400-05`, `AUTH-429-01`).
 - 가입이 다른 이유(닉네임 중복 등)로 실패하면 확인증은 그대로 남아 있어, 고쳐서 다시 보내면 됩니다.
 
@@ -143,7 +153,11 @@
 |---|---|---|
 | POST | `/api/auth/v1/login/admin` | 관리자 로그인 (인증 없이). 본문·응답·`X-Device-Id`는 일반 로그인과 같음 |
 | POST | `/api/auth/v1/admin/me/withdraw` | 관리자 본인 탈퇴 (관리자 토큰 필요). `{password, reason(선택)}` |
+| GET | `/api/auth/v1/admin/signup-limit` | 가입 인원 제한과 지금 인원 `{maxMale, maxFemale, maxOther, maxDaily, currentMale, currentFemale, currentOther, todayCount}` |
+| PUT | `/api/auth/v1/admin/signup-limit` | 가입 인원 제한 변경 `{maxMale, maxFemale, maxOther, maxDaily}`. 응답은 조회와 같음 |
 
+- 가입 인원 제한은 **통째로 바뀝니다.** 보내지 않거나 `null`인 항목은 제한이 없어지고, `0`이면 가입을 받지 않습니다. 성별 "기타"(`maxOther`)도 함께 정하세요. 비우면 기타를 골라 정원을 피할 수 있습니다.
+- 정원은 탈퇴한 회원만 빼고 세고(정지 포함), 하루 가입자 수는 그날 가입하고 탈퇴한 사람도 셉니다. 지금 인원보다 작게 줄여도 기존 회원은 그대로입니다.
 - 일반 로그인(`/v1/login`)은 일반 회원만, 관리자 로그인은 관리자 권한(SYSTEM·ADMIN·MANAGER) 계정만 받습니다. 다른 쪽 계정이면 비밀번호가 맞아도 `AUTH-400-03`입니다(계정 종류를 알려 주지 않음).
 - 마지막 남은 ADMIN은 탈퇴할 수 없습니다: 409 `AUTH-409-04`.
 - 첫 관리자 계정은 서버가 켜질 때 환경 변수 `NOVA_ADMIN_EMAIL`, `NOVA_ADMIN_PASSWORD`로 한 번만 만들어집니다(ADMIN이 이미 있으면 무시). 비밀번호는 가입 규칙과 같습니다. 값은 저장소에 넣지 말고 실행 환경(IntelliJ 실행 설정, `.env`)에만 두세요.

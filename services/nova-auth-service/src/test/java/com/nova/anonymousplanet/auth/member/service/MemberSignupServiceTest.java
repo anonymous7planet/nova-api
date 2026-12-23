@@ -4,6 +4,7 @@ import com.nova.anonymousplanet.auth.dto.v1.command.UserAuthCommand;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.user.DuplicateEmailException;
 import com.nova.anonymousplanet.auth.exception.user.DuplicateNicknameException;
+import com.nova.anonymousplanet.auth.exception.user.SignupQuotaFullException;
 import com.nova.anonymousplanet.auth.exception.verification.EmailNotVerifiedException;
 import com.nova.anonymousplanet.auth.member.dto.v1.MemberSignupDto;
 import com.nova.anonymousplanet.auth.member.entity.UserHobbyEntity;
@@ -57,6 +58,7 @@ class MemberSignupServiceTest {
 
     @Mock private UserAuthService userAuthService;
     @Mock private SignupEmailService signupEmailService;
+    @Mock private SignupLimitService signupLimitService;
     @Mock private UserProfileRepository userProfileRepository;
     @Mock private UserIntroductionRepository userIntroductionRepository;
     @Mock private UserHobbyRepository userHobbyRepository;
@@ -143,6 +145,19 @@ class MemberSignupServiceTest {
 
         verify(signupEmailService).checkVerified("user@example.com", "ticket");
         verify(signupEmailService).complete("user@example.com");
+    }
+
+    @Test
+    @DisplayName("가입 자리가 없으면 프로필을 저장하지 않고, 가입 이벤트도 알리지 않으며, 이메일 확인증은 남긴다")
+    void quotaFull() {
+        when(userAuthService.register(any())).thenReturn(mock(UserEntity.class));
+        doThrow(new SignupQuotaFullException()).when(signupLimitService).checkForSignup(GenderCode.values()[0]);
+
+        assertThatThrownBy(() -> memberSignupService.signup(request())).isInstanceOf(SignupQuotaFullException.class);
+
+        verify(userProfileRepository, never()).save(any());
+        verify(eventPublisher, never()).publishEvent(any(Object.class));
+        verify(signupEmailService, never()).complete(any());
     }
 
     @Test

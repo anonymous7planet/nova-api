@@ -7,6 +7,7 @@ import com.nova.anonymousplanet.auth.exception.verification.EmailNotVerifiedExce
 import com.nova.anonymousplanet.auth.member.configuration.MemberSignupProperties;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.auth.member.service.SignupEmailService;
+import com.nova.anonymousplanet.auth.member.service.SignupLimitService;
 import com.nova.anonymousplanet.auth.service.EmailVerificationService;
 import com.nova.anonymousplanet.auth.service.UserAuthService;
 import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
@@ -682,6 +683,9 @@ class AuthFlowIntegrationTest {
     EmailVerificationService emailVerificationService;
 
     @Autowired
+    SignupLimitService signupLimitService;
+
+    @Autowired
     EncryptionProvider encryptionProvider;
 
     @Test
@@ -700,7 +704,7 @@ class AuthFlowIntegrationTest {
         assertThat(ticket).isNotBlank();
 
         // 이 서버는 기본값(꺼짐)으로 떠 있으므로, 켠 상태의 검사는 진짜 Redis 에 연결한 서비스를 따로 만들어 확인한다
-        SignupEmailService required = new SignupEmailService(userAuthService, emailVerificationService, emailEventProducer,
+        SignupEmailService required = new SignupEmailService(userAuthService, signupLimitService, emailVerificationService, emailEventProducer,
                 encryptionProvider, new MemberSignupProperties(true));
         required.checkVerified(email, ticket);
         assertThatThrownBy(() -> required.checkVerified("other@example.com", ticket)).isInstanceOf(EmailNotVerifiedException.class);
@@ -709,6 +713,67 @@ class AuthFlowIntegrationTest {
 
         signupAndActivate(email, "01011110061", "ci-verify");
         assertThat(post("/v1/signup/email/code", Map.of("email", email), Map.of()).code()).as("이미 가입한 이메일").isEqualTo("AUTH-409-01");
+    }
+
+    @Test
+    @DisplayName("가입 인원 제한: 남은 한 자리에 여럿이 동시에 가입해도 한 명만 되고, 탈퇴하면 자리가 난다")
+    void signupQuotaIsNotExceededByConcurrentSignups() throws Exception {
+        Map<String, String> admin = Map.of("X-User-Role", "ROLE_ADMIN");
+        try {
+            Result before = asUser("GET", "/v1/admin/signup-limit", null, 1L, "admin", admin);
+            assertThat(before.status()).as("조회 응답: %s", before.body()).isEqualTo(200);
+            assertThat(before.body().path("data").path("maxMale").isNumber()).as("처음에는 제한 없음").isFalse();
+            long males = before.body().path("data").path("currentMale").asLong();
+
+            Map<String, Object> limit = Map.of("maxMale", males + 1, "maxOther", 0);
+            assertThat(asUser("PUT", "/v1/admin/signup-limit", limit, 1L, "admin", Map.of("X-User-Role", "ROLE_USER")).status())
+                    .as("일반 회원은 바꿀 수 없음").isEqualTo(403);
+            assertThat(asUser("PUT", "/v1/admin/signup-limit", limit, 1L, "admin", admin).status()).isEqualTo(200);
+
+            int people = 5;
+            List<Result> results = new java.util.ArrayList<>();
+            try (var pool = java.util.concurrent.Executors.newFixedThreadPool(people)) {
+                List<java.util.concurrent.Callable<Result>> signups = new java.util.ArrayList<>();
+                for (int i = 0; i < people; i++) {
+                    String no = String.valueOf(i);
+                    signups.add(() -> signup("quota" + no + "@example.com", "0101111007" + no, "ci-quota-" + no));
+                }
+                for (var future : pool.invokeAll(signups)) {
+                    results.add(future.get());
+                }
+            }
+            assertThat(results).filteredOn(result -> result.status() == 200).as("가입 성공").hasSize(1);
+            assertThat(results).filteredOn(result -> result.status() != 200).extracting(Result::code).containsOnly("AUTH-409-05");
+            assertThat(jdbc.queryForObject("select count(*) from tb_user_privacy p join tb_user u on u.user_id = p.user_id"
+                    + " left join tb_user_profile f on f.user_id = u.user_id where f.user_id is null and u.role_code = 'ROLE_USER'", Integer.class))
+                    .as("거절된 가입은 계정도 남지 않음").isZero();
+
+            Result availability = asUser("GET", "/v1/signup/availability", null, 1L, "admin", Map.of());
+            assertThat(availability.body().path("data").path("maleAvailable").asBoolean(true)).isFalse();
+            assertThat(availability.body().path("data").path("femaleAvailable").asBoolean(false)).isTrue();
+
+            jdbc.update("update tb_user set status_code = 'WITHDRAWN' where user_id = (select user_id from tb_user_profile order by user_id desc limit 1)");
+            signupAndActivate("quota-next@example.com", "01011110079", "ci-quota-next");
+        } finally {
+            jdbc.update("update tb_signup_limit set max_male = null, max_female = null, max_other = null, max_daily = null");
+        }
+    }
+
+    @Test
+    @DisplayName("가입 인원 제한: 오늘 가입한 사람 수가 하루 제한에 닿으면 AUTH-409-06 (탈퇴한 사람도 셈)")
+    void dailySignupLimit() throws Exception {
+        signupAndActivate("daily1@example.com", "01011110081", "ci-daily-1");
+        long today = signupLimitService.getLimit().todayCount();
+        assertThat(today).isPositive();
+        try {
+            jdbc.update("update tb_signup_limit set max_daily = ?", today);
+            assertThat(signup("daily2@example.com", "01011110082", "ci-daily-2").code()).isEqualTo("AUTH-409-06");
+
+            jdbc.update("update tb_user set status_code = 'WITHDRAWN' where user_id = (select user_id from tb_user_profile order by user_id desc limit 1)");
+            assertThat(signup("daily2@example.com", "01011110082", "ci-daily-2").code()).as("탈퇴해도 자리가 나지 않음").isEqualTo("AUTH-409-06");
+        } finally {
+            jdbc.update("update tb_signup_limit set max_daily = null");
+        }
     }
 
     @Test

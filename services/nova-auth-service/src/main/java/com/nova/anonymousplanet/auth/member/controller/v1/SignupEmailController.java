@@ -37,7 +37,7 @@ public class SignupEmailController {
 
     @Operation(summary = "가입 인증번호 요청",
             description = "가입할 이메일로 숫자 6자리 인증번호를 보낸다 (5분 유효). 이미 가입한 이메일이면 메일을 보내지 않고 409(AUTH-409-01), "
-                    + "탈퇴 후 재가입할 수 없는 이메일이면 403(AUTH-403-01). 60초 안에 다시 요청하거나 하루 5번을 넘으면 429(AUTH-429-01).")
+                    + "탈퇴 후 재가입할 수 없는 이메일이면 403(AUTH-403-01), 가입 자리가 없으면 409(AUTH-409-05·06). 60초 안에 다시 요청하거나 하루 5번을 넘으면 429(AUTH-429-01).")
     @PostMapping("/code")
     public ResponseEntity<NovaResponse<Void>> requestCode(@RequestBody @Valid NovaRequest<SignupEmailDto.CodeRequest> request) {
         signupEmailService.requestCode(request.body().email());
