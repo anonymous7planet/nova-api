@@ -11,7 +11,8 @@
 | 토픽 | `NovaTopic` | 토픽 이름 규칙: `nova.{서비스}.{이벤트}.v1` |
 | | `EmailTopic` | 메일 토픽 (`SEND_REQUESTED`) |
 | 이벤트 내용 | `schema/email/EmailSendEvent` 등 | 서비스끼리 주고받는 payload 정의 |
-| 발행 | `NovaEventPublisher` | `publish(topic, payload)`. 성공·실패를 로그로 남김 |
+| 발행 | `OutboxEventPublisher` | `publish(event)`. 업무 데이터와 함께 DB에 저장한 뒤 보냄. **잃어버리면 안 되는 이벤트**에 사용 ([Outbox](#발행-보장-outbox)) |
+| | `NovaEventPublisher` | `publish(topic, payload)`. 바로 보내고 성공·실패를 로그로 남김. Kafka가 꺼져 있으면 이벤트가 사라짐 |
 | | `EmailEventProducer` | 메일 발송 요청. `send(email, MemberEmail.WELCOME, 값)` ([사용법](../../docs/email-template-guide.md)) |
 | 메일 종류 | `EmailTemplate`, `EventEmail` | 보낼 수 있는 메일과 템플릿 파일 위치 |
 | 구독 | `EventProcessHandler` | 구독 로직을 감싸 시작·성공·실패 로그를 남기고, 실패하면 예외를 다시 던짐 (그래야 재시도·DLT가 동작) |
@@ -25,6 +26,7 @@
 |---|---|---|
 | `NovaKafkaAutoConfiguration` | spring-kafka가 있을 때 (Boot 기본 Kafka 설정보다 먼저) | `producerFactory`, `kafkaTemplate`, `consumerFactory`, `messageConverter`, `kafkaListenerContainerFactory`, `novaKafkaErrorHandler`(재시도·DLT), `novaDeadLetterKafkaTemplate`(DLT 전용), `NovaEventPublisher`, `EmailEventProducer`, `EventProcessHandler` |
 | `NovaKafkaIdempotencyAutoConfiguration` | DB(`DataSource`)와 트랜잭션 관리자가 있을 때 | `ProcessedEventStore`, `IdempotentEventExecutor`, `ProcessedEventMaintenance` (중복 처리 방지) |
+| `NovaKafkaOutboxAutoConfiguration` | `nova.kafka.outbox.enabled=true`이고 DB가 있을 때 | `OutboxEventPublisher`, `OutboxRelay`, `JdbcOutboxStore`, `OutboxMessageSender` (Outbox) |
 
 - **발행**: 값을 JSON으로 직렬화합니다(Boot 기본 `JsonMapper`, `JacksonJsonSerializer`).
 - **구독**: 값을 문자열로 읽고, `@KafkaListener` 파라미터 타입에 맞게 JSON을 변환합니다.
@@ -71,6 +73,27 @@ Kafka는 메시지를 잃지 않으려고 같은 메시지를 다시 보낼 수 
   - local·docker: `initialize-schema: true`로 자동 생성
   - dev·staging·prod: [`processed-event.sql`](src/main/resources/nova/messaging/processed-event.sql)을 배포 전에 실행
 
+## 발행 보장 (Outbox)
+
+DB 저장이 끝난 뒤 Kafka로 바로 보내면, 그 순간 Kafka가 꺼져 있을 때 이벤트가 사라집니다. Outbox는 "보낼 편지함"입니다. 편지를 먼저 DB에 넣어 두고, 따로 도는 작업이 보내질 때까지 다시 시도합니다.
+
+1. `OutboxEventPublisher.publish(event)`가 업무 데이터와 **같은 트랜잭션**으로 `tb_outbox_event`에 저장합니다. 업무가 취소되면 이벤트도 취소됩니다.
+2. `OutboxRelay`가 1초마다 꺼내서 Kafka로 보냅니다.
+3. Kafka가 저장했다고 응답하면 표에서 지웁니다. 실패하면 1초 → 2초 → 4초… 간격을 늘리며(상한 5분) 성공할 때까지 다시 보냅니다.
+
+- 트랜잭션 밖에서 `publish`를 부르면 오류가 납니다.
+- 서버가 여러 대여도 같은 이벤트를 동시에 꺼내지 않습니다(`FOR UPDATE SKIP LOCKED`, MySQL 8 이상).
+- 보낸 직후 표에서 지우기 전에 서버가 꺼지면 같은 이벤트를 한 번 더 보냅니다. `eventId`가 같으므로 받는 쪽의 "중복 처리 방지"가 거릅니다.
+- 저장한 순서대로 보내지만, 실패해서 다시 보내는 이벤트는 뒤의 이벤트보다 늦을 수 있습니다.
+- `attempts`가 계속 커지는 행은 보낼 수 없는 이벤트입니다. 오류 로그에서 원인을 찾습니다.
+- 이벤트를 만든 요청의 `traceparent`도 함께 저장해 로그의 `traceId`가 이어집니다.
+
+### 켜는 방법
+
+1. 서비스 DB에 [`outbox-event.sql`](src/main/resources/nova/messaging/outbox-event.sql)과 같은 표를 만듭니다. Flyway를 쓰면 다음 번호의 SQL 파일로 추가합니다(예: auth의 `V4__add_outbox_event.sql`). 표가 없으면 서비스가 시작되지 않습니다.
+2. 서비스 설정에 `nova.kafka.outbox.enabled: true`를 넣습니다.
+3. 이벤트에 개인정보가 있으면 `OutboxPayloadProtector` 빈을 등록해 암호화합니다(예: auth의 `EncryptedOutboxPayloadProtector`). 등록하지 않으면 원문으로 저장됩니다.
+
 ## 설정
 
 | 키 | 기본값 | 설명 |
@@ -84,11 +107,18 @@ Kafka는 메시지를 잃지 않으려고 같은 메시지를 다시 보낼 수 
 | `nova.kafka.idempotency.enabled` | `true` | 중복 처리 방지 사용 여부 |
 | `nova.kafka.idempotency.retention` | `7d` | 처리 기록 보관 기간 (하루에 한 번 정리). Kafka 메시지 보관 기간보다 짧지 않게 둔다 |
 | `nova.kafka.idempotency.initialize-schema` | `false` | 시작할 때 표를 자동으로 만들지 여부 |
+| `nova.kafka.outbox.enabled` | `false` | Outbox 사용 여부 |
+| `nova.kafka.outbox.poll-interval` | `1s` | 편지함을 확인하는 간격 |
+| `nova.kafka.outbox.batch-size` | `100` | 한 번 확인할 때 보내는 최대 건수 |
+| `nova.kafka.outbox.max-retry-interval` | `5m` | 다시 보내는 간격의 상한 |
 
 ## 사용 예
 
 ```java
-// 발행
+// 발행 (잃어버리면 안 되는 이벤트. @Transactional 안에서)
+outboxEventPublisher.publish(NovaEvent.of(UserTopic.REGISTERED, registered));
+
+// 발행 (바로 보내기)
 novaEventPublisher.publish(UserTopic.REGISTERED.getTopic(), NovaEvent.of(UserTopic.REGISTERED, registered));
 
 // 구독
@@ -99,14 +129,12 @@ public void onUserRegistered(NovaEvent<UserEvent.Registered> event) {
 }
 ```
 
-## 앞으로 추가할 것
-
-DB 저장과 발행을 함께 보장하는 Outbox 패턴
-
 ## 테스트
 
 - `NovaKafkaAutoConfigurationTest`: 빈 등록과 설정 적용
 - `KafkaRetryAndDltIntegrationTest`: 테스트용 Kafka를 띄워 재시도·DLT를 실제로 확인
 - `KafkaIdempotencyIntegrationTest`: 테스트용 Kafka와 메모리 DB로 중복·재시도를 실제로 확인
 - `NovaKafkaIdempotencyAutoConfigurationTest`: DB 유무, 표 준비, 동시 처리, 오래된 기록 삭제
+- `NovaKafkaOutboxAutoConfigurationTest`: Outbox 저장·취소, 재시도, 동시 처리, 내용 보호
+- `KafkaOutboxIntegrationTest`: 테스트용 Kafka로 Outbox 전송과 추적 번호를 실제로 확인
 - `NovaEventTest`: 이벤트 JSON 변환

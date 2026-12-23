@@ -11,8 +11,10 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-jackson'   // Boot 4: Jackson 3 자동 설정 모듈(순서 지정용)
     implementation 'org.slf4j:slf4j-api'
 
-    // 중복 처리 방지(tb_processed_event). DB를 쓰는 서비스에서만 켜지므로 강제로 넣지 않는다
+    // 중복 처리 방지(tb_processed_event)와 Outbox(tb_outbox_event). DB를 쓰는 서비스에서만 켜지므로 강제로 넣지 않는다
     compileOnly 'org.springframework:spring-jdbc'
+    // Outbox에 추적 번호를 함께 저장. 추적을 쓰는 서비스에서만 켜진다
+    compileOnly 'io.micrometer:micrometer-tracing'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.springframework.kafka:spring-kafka-test'

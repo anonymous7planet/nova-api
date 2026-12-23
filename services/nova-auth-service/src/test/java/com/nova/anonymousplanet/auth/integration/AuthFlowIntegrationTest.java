@@ -1,14 +1,13 @@
 package com.nova.anonymousplanet.auth.integration;
 
-import com.nova.anonymousplanet.messaging.event.NovaEvent;
-import com.nova.anonymousplanet.messaging.producer.NovaEventPublisher;
-import com.nova.anonymousplanet.sample.event.UserEvent;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.auth.member.image.TestImages;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
+import com.nova.anonymousplanet.messaging.producer.outbox.OutboxMessage;
+import com.nova.anonymousplanet.messaging.producer.outbox.OutboxMessageSender;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -52,12 +51,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.verify;
@@ -66,7 +67,7 @@ import static org.mockito.Mockito.verify;
  * 인증 서비스 통합 테스트: 실제 서비스를 진짜 MySQL·Redis 와 함께 띄우고 HTTP 로 호출한다.
  * - Docker 가 꺼져 있으면 건너뛴다. CI 에서는 DockerInCiTest 가 Docker 유무를 확인한다.
  * - 이미지 버전은 docker/local/docker-compose.yml 과 맞춘다.
- * - 키·비밀번호는 모두 테스트 전용 값이다. Kafka 는 띄우지 않고, 발행기(NovaEventPublisher)를 가짜로 바꿔 보낸 내용만 확인한다.
+ * - 키·비밀번호는 모두 테스트 전용 값이다. Kafka 는 띄우지 않고, Outbox의 전송기(OutboxMessageSender)를 가짜로 바꿔 보낸 내용만 확인한다.
  */
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest(
@@ -121,7 +122,7 @@ class AuthFlowIntegrationTest {
     UserProfileRepository userProfileRepository;
 
     @MockitoBean
-    NovaEventPublisher novaEventPublisher;
+    OutboxMessageSender outboxMessageSender;
 
     @DynamicPropertySource
     static void testKeys(DynamicPropertyRegistry properties) throws NoSuchAlgorithmException {
@@ -495,29 +496,35 @@ class AuthFlowIntegrationTest {
     }
 
     @Test
-    @DisplayName("가입이 DB에 저장된 뒤 가입 이벤트를 한 번 보내고, 중복 가입이면 보내지 않는다")
-    void publishesRegisteredEvent() throws Exception {
-        record Sent(UserEvent.Registered payload, Integer savedUsers) {
-        }
-        BlockingQueue<Sent> sent = new LinkedBlockingQueue<>();
+    @DisplayName("Kafka 전송이 실패해도 가입은 되고, 이벤트는 암호화된 채 남아 있다가 다시 보내진다. 중복 가입이면 보내지 않는다")
+    void registeredEventSurvivesSendFailure() throws Exception {
+        AtomicInteger failures = new AtomicInteger();
+        BlockingQueue<Integer> savedUsers = new LinkedBlockingQueue<>();
+        List<String> storedPayloads = new CopyOnWriteArrayList<>();
         doAnswer(invocation -> {
-            NovaEvent<?> event = invocation.getArgument(1);
-            UserEvent.Registered payload = (UserEvent.Registered) event.payload();
-            // 발행하는 순간 다른 DB 연결에서도 회원이 보여야 저장이 확정된 것이다
-            sent.add(new Sent(payload, jdbc.queryForObject(
-                    "select count(*) from tb_user where user_uuid = ?", Integer.class, payload.userUuid())));
+            OutboxMessage message = invocation.getArgument(0);
+            if (!message.payload().contains("event@example.com")) {
+                return null; // 다른 테스트의 가입 이벤트
+            }
+            if (failures.getAndIncrement() == 0) {
+                storedPayloads.add(jdbc.queryForObject("select payload from tb_outbox_event where id = ?", String.class, message.id()));
+                throw new IllegalStateException("Kafka 꺼짐");
+            }
+            // 보내는 순간 다른 DB 연결에서도 회원이 보여야 저장이 확정된 것이다
+            String uuid = JSON.readTree(message.payload()).path("payload").path("userUuid").asString();
+            assertThat(message.topic()).isEqualTo("nova.user.registration.v1");
+            savedUsers.add(jdbc.queryForObject("select count(*) from tb_user where user_uuid = ?", Integer.class, uuid));
             return null;
-        }).when(novaEventPublisher).publish(eq("nova.user.registration.v1"), any());
+        }).when(outboxMessageSender).send(any());
 
         assertThat(signup("event@example.com", "01011110007", "ci-event").status()).isEqualTo(200);
 
-        Sent first = sent.poll(5, TimeUnit.SECONDS);
-        assertThat(first).isNotNull();
-        assertThat(first.payload().email()).isEqualTo("event@example.com");
-        assertThat(first.savedUsers()).isEqualTo(1);
+        assertThat(savedUsers.poll(15, TimeUnit.SECONDS)).isEqualTo(1);
+        assertThat(failures).hasValue(2);
+        assertThat(storedPayloads).hasSize(1).noneMatch(payload -> payload.contains("event@example.com"));
 
         assertThat(signup("event@example.com", "01011110008", "ci-event-2").status()).isEqualTo(409);
-        assertThat(sent.poll(1, TimeUnit.SECONDS)).isNull();
+        assertThat(savedUsers.poll(2, TimeUnit.SECONDS)).isNull();
     }
 
     @Test
@@ -530,7 +537,7 @@ class AuthFlowIntegrationTest {
         assertThat(post("/v1/signup", body, Map.of("X-Device-Id", "d")).status()).isGreaterThanOrEqualTo(400);
 
         assertThat(jdbc.queryForObject("select count(*) from tb_user", Integer.class)).isEqualTo(before);
-        verify(novaEventPublisher, after(500).never()).publish(any(), any());
+        verify(outboxMessageSender, after(2000).never()).send(argThat(message -> message.payload().contains("rollback@example.com")));
         assertThat(signup("rollback@example.com", "01011110010", "ci-rollback").status()).as("같은 정보로 다시 가입할 수 있다").isEqualTo(200);
     }
 

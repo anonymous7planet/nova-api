@@ -2,14 +2,12 @@ package com.nova.anonymousplanet.auth.member.messaging.producer;
 
 import com.nova.anonymousplanet.sample.topic.UserTopic;
 import com.nova.anonymousplanet.messaging.event.NovaEvent;
-import com.nova.anonymousplanet.messaging.producer.NovaEventPublisher;
+import com.nova.anonymousplanet.messaging.producer.outbox.OutboxEventPublisher;
 import com.nova.anonymousplanet.sample.event.UserEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.scheduling.annotation.Async;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.event.TransactionPhase;
-import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
  * projectName : nova-api
@@ -22,6 +20,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-03-18      Jinhong Min      최초 생성
+ * 2026-12-23      Jinhong Min      Kafka로 바로 보내지 않고 Outbox에 저장
  * ==============================================
  */
 @Slf4j
@@ -29,20 +28,17 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @RequiredArgsConstructor
 public class UserEventProducer {
 
-    private final NovaEventPublisher novaEventPublisher;
+    private final OutboxEventPublisher outboxEventPublisher;
 
     /**
      * 회원가입 이벤트 발행
-     * - AFTER_COMMIT: 가입이 DB에 확정된 뒤에만 보낸다. 가입이 취소되면 보내지 않는다.
-     * - @Async: Kafka가 느리거나 꺼져 있어도 가입 응답은 기다리지 않는다.
-     * - 발행에 실패하면 로그만 남고 다시 보내지 않는다. 가입은 이미 끝났으므로 그대로 성공이다.
+     * - 가입과 같은 트랜잭션에서 Outbox(tb_outbox_event)에 저장한다. 가입이 취소되면 이벤트도 함께 취소된다.
+     * - 실제 전송은 OutboxRelay가 1초마다 한다. Kafka가 꺼져 있어도 가입은 성공하고, 이벤트는 보내질 때까지 남는다.
+     * - 트랜잭션 밖에서 부르면 조용히 넘어가지 않고 오류가 나도록 @TransactionalEventListener 대신 @EventListener를 쓴다.
      */
-    @Async
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @EventListener
     public void publishRegistration(UserEvent.Registered payload) {
-        NovaEvent<UserEvent.Registered> event = NovaEvent.of(UserTopic.REGISTERED, payload);
-        // userUuid를 Key로 사용하여 순서 보장
-        novaEventPublisher.publish(event.topic(), event);
-        log.info("[Producer] 가입 이벤트 발행 요청: {}", payload.userUuid());
+        outboxEventPublisher.publish(NovaEvent.of(UserTopic.REGISTERED, payload));
+        log.info("[Producer] 가입 이벤트 저장: {}", payload.userUuid());
     }
 }
