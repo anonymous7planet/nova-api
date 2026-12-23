@@ -77,6 +77,15 @@ class EmailTemplateRendererTest {
         assertThat(renderer.render("member/welcome", variables).subject()).isEqualTo("새 환영 메일");
     }
 
+    @Test
+    @DisplayName("비밀번호 찾기 메일(auth 서비스의 AuthEmail)은 기본 템플릿에 번호와 유효 시간을 채운다")
+    void passwordResetCodeTemplate() {
+        RenderedEmail email = renderer.render("auth/password-reset-code", Map.of("code", "012345", "expireMinutes", 7));
+
+        assertThat(email.subject()).isEqualTo("비밀번호 찾기 인증번호");
+        assertThat(email.html()).contains("012345").contains("<span>7</span>분");
+    }
+
     @ParameterizedTest
     @EnumSource(MemberEmail.class)
     @DisplayName("회원 메일은 모두 기본 템플릿이 있고, 필수 값만으로 만들어진다")

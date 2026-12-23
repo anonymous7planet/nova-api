@@ -27,6 +27,7 @@ emailEventProducer.send(
 | `MemberEmail.VERIFY_CODE` | `member/verify-code.html` | `code` |
 | `MemberEmail.PASSWORD_RESET` | `member/password-reset.html` | `resetUrl` |
 | `MemberEmail.WITHDRAW` | `member/withdraw.html` | - |
+| `AuthEmail.PASSWORD_RESET_CODE` (auth 서비스) | `auth/password-reset-code.html` | `code`, `expireMinutes` |
 | `EventEmail.EVENT_1` ~ `EVENT_3` | `event/event-1.html` ~ `event-3.html` | - |
 
 - 회원 메일은 기본 템플릿이 프로젝트에 들어 있습니다.

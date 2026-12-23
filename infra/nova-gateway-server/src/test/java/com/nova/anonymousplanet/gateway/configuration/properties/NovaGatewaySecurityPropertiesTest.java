@@ -27,6 +27,8 @@ class NovaGatewaySecurityPropertiesTest {
             "/api/auth/v1/signup",
             "/api/auth/v1/login",
             "/api/auth/v1/login/admin",
+            "/api/auth/v1/password/reset",
+            "/api/auth/v1/password/reset/code",
             "/api/auth/v1/token/refresh",
             "/api/auth/v1/logout",
             "/api/system/v1/codes/**"
@@ -43,11 +45,13 @@ class NovaGatewaySecurityPropertiesTest {
     }
 
     @Test
-    @DisplayName("설정에 적은 로그인·가입·재발급·현재 기기 로그아웃·공통 코드는 인증 없이 통과한다")
+    @DisplayName("설정에 적은 로그인·가입·비밀번호 찾기·재발급·현재 기기 로그아웃·공통 코드는 인증 없이 통과한다")
     void configuredPathsArePublic() {
         assertTrue(isFree("/api/auth/v1/signup"));
         assertTrue(isFree("/api/auth/v1/login"));
         assertTrue(isFree("/api/auth/v1/login/admin"));
+        assertTrue(isFree("/api/auth/v1/password/reset"));
+        assertTrue(isFree("/api/auth/v1/password/reset/code"));
         assertTrue(isFree("/api/auth/v1/token/refresh"));
         assertTrue(isFree("/api/auth/v1/logout"));
         assertTrue(isFree("/api/system/v1/codes/enums"));

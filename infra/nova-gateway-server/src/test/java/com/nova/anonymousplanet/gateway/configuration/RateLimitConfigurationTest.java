@@ -37,7 +37,8 @@ class RateLimitConfigurationTest {
         runner.run(context -> {
             NovaGatewayRateLimitProperties properties = context.getBean(NovaGatewayRateLimitProperties.class);
             assertThat(properties.enabled()).isTrue();
-            assertThat(properties.auth().paths()).containsExactly("/api/auth/v1/login", "/api/auth/v1/login/admin", "/api/auth/v1/signup");
+            assertThat(properties.auth().paths()).containsExactly("/api/auth/v1/login", "/api/auth/v1/login/admin", "/api/auth/v1/signup",
+                    "/api/auth/v1/password/reset", "/api/auth/v1/password/reset/code");
             assertThat(properties.auth().requests()).isEqualTo(10);
             assertThat(properties.auth().seconds()).isEqualTo(60);
             assertThat(properties.api().requests()).isEqualTo(20);

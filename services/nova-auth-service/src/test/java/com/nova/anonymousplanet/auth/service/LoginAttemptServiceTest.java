@@ -70,6 +70,14 @@ class LoginAttemptServiceTest {
     }
 
     @Test
+    @DisplayName("잠금을 풀면 잠금과 실패 횟수를 모두 지운다")
+    void unlock() {
+        service.unlock(HASH);
+
+        verify(redis).delete(java.util.List.of(LOCK_KEY, FAILURE_KEY));
+    }
+
+    @Test
     @DisplayName("첫 실패에만 횟수의 유효 시간(15분)을 건다")
     void firstFailureSetsWindow() {
         when(values.increment(FAILURE_KEY)).thenReturn(1L);

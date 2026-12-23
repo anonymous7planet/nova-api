@@ -4,14 +4,17 @@ import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.auth.member.image.TestImages;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
+import com.nova.anonymousplanet.auth.messaging.AuthEmail;
 import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
+import com.nova.anonymousplanet.messaging.producer.EmailEventProducer;
 import com.nova.anonymousplanet.messaging.producer.outbox.OutboxMessage;
 import com.nova.anonymousplanet.messaging.producer.outbox.OutboxMessageSender;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -59,8 +62,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 /**
@@ -123,6 +128,9 @@ class AuthFlowIntegrationTest {
 
     @MockitoBean
     OutboxMessageSender outboxMessageSender;
+
+    @MockitoBean
+    EmailEventProducer emailEventProducer;
 
     @DynamicPropertySource
     static void testKeys(DynamicPropertyRegistry properties) throws NoSuchAlgorithmException {
@@ -628,6 +636,49 @@ class AuthFlowIntegrationTest {
 
         Result mine = asUser("GET", "/v1/members/me", null, userId, uuid, Map.of());
         assertThat(mine.body().path("data").path("nickname").asString()).isEqualTo(body.get("nickname"));
+    }
+
+    @Test
+    @DisplayName("비밀번호 찾기: 잠긴 계정도 메일의 번호로 새 비밀번호를 정하면 풀리고, 예전 토큰은 끊기며, 번호는 한 번만 쓸 수 있다")
+    void resetPassword() throws Exception {
+        String email = "forgot@example.com";
+        signupAndActivate(email, "01011110060", "ci-forgot");
+        String oldRefresh = login(email, "phone").token().path("refreshToken").asString();
+        for (int i = 0; i < 5; i++) {
+            post("/v1/login", Map.of("email", email, "password", "Wrong1234!@"), Map.of("X-Device-Id", "phone"));
+        }
+        assertThat(login(email, "phone").status()).as("잠김").isEqualTo(423);
+
+        assertThat(post("/v1/password/reset/code", Map.of("email", email), Map.of()).status()).isEqualTo(200);
+        assertThat(post("/v1/password/reset/code", Map.of("email", email), Map.of()).code()).as("60초 안에 다시 요청").isEqualTo("AUTH-429-01");
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Map<String, Object>> variables = ArgumentCaptor.forClass(Map.class);
+        verify(emailEventProducer).send(eq(email), eq(AuthEmail.PASSWORD_RESET_CODE), variables.capture());
+        String code = variables.getValue().get("code").toString();
+
+        String wrongCode = code.equals("000000") ? "000001" : "000000";
+        assertThat(resetPassword(email, wrongCode, "NewPass1234!@").code()).isEqualTo("AUTH-400-04");
+        assertThat(resetPassword(email, code, PASSWORD).code()).as("예전 비밀번호").isEqualTo("AUTH-400-07");
+        assertThat(resetPassword(email, code, "NewPass1234!@").status()).isEqualTo(200);
+        assertThat(resetPassword(email, code, "Another1234!@").code()).as("쓴 번호").isEqualTo("AUTH-400-05");
+
+        assertThat(refresh(oldRefresh).status()).as("예전 토큰").isEqualTo(401);
+        assertThat(login(email, "phone").code()).as("예전 비밀번호").isEqualTo("AUTH-400-03");
+        assertThat(post("/v1/login", Map.of("email", email, "password", "NewPass1234!@"), Map.of("X-Device-Id", "phone")).status()).isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("비밀번호 찾기: 없는 이메일과 관리자도 같은 200 이지만 메일은 보내지 않는다")
+    void resetPasswordDoesNotRevealAccount() throws Exception {
+        assertThat(post("/v1/password/reset/code", Map.of("email", "nobody@example.com"), Map.of()).status()).isEqualTo(200);
+        assertThat(post("/v1/password/reset/code", Map.of("email", ADMIN_EMAIL), Map.of()).status()).isEqualTo(200);
+
+        verify(emailEventProducer, never()).send(any(), any(), any());
+    }
+
+    private Result resetPassword(String email, String code, String newPassword) throws Exception {
+        return post("/v1/password/reset", Map.of("email", email, "code", code,
+                "newPassword", newPassword, "newPasswordConfirm", newPassword), Map.of());
     }
 
     @Test
