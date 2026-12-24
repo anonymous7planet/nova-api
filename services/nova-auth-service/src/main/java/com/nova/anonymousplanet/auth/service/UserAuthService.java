@@ -367,8 +367,8 @@ public class UserAuthService {
         }
         loginAttemptService.recordSuccess(attemptKey(user));
 
-        // 관리자가 0명이 되면 관리자 화면에 아무도 들어갈 수 없다
-        if (user.getRole() == UserRoleCode.ADMIN && userRepository.countByRoleAndStatusNot(UserRoleCode.ADMIN, UserStatusCode.WITHDRAWN) <= 1) {
+        // 로그인할 수 있는 관리자가 0명이 되면 관리자 화면에 아무도 들어갈 수 없다 (사용 중지한 관리자는 세지 않는다)
+        if (user.getRole() == UserRoleCode.ADMIN && userRepository.countByRoleAndStatusAndLoginIdIsNotNull(UserRoleCode.ADMIN, UserStatusCode.NORMAL) <= 1) {
             throw new LastAdminWithdrawException();
         }
 
@@ -470,7 +470,7 @@ public class UserAuthService {
         return new AdminAccountDto.PasswordResetResponse(loginId, initialPassword);
     }
 
-    private static void requireSuperAdmin(UserInfo operator) {
+    static void requireSuperAdmin(UserInfo operator) {
         if (operator == null || operator.userRole() != UserRoleCode.ADMIN) {
             throw new ForbiddenException(CommonErrorCode.AUTH_FORBIDDEN);
         }
@@ -590,7 +590,7 @@ public class UserAuthService {
         return "admin:" + loginId;
     }
 
-    private static String normalizeLoginId(String loginId) {
+    static String normalizeLoginId(String loginId) {
         return loginId.toLowerCase(Locale.ROOT);
     }
 }

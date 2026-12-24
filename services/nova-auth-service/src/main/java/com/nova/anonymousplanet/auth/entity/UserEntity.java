@@ -213,6 +213,18 @@ public class UserEntity extends BaseEntity implements Serializable {
     }
 
 
+    /** 이용 정지. 로그인 세션 삭제는 부르는 쪽이 함께 한다 */
+    public void suspend() {
+        this.status = UserStatusCode.SUSPENDED;
+        this.isActive = YesNoCode.NO;
+    }
+
+    /** 이용 정지 해제 */
+    public void resume() {
+        this.status = UserStatusCode.NORMAL;
+        this.isActive = YesNoCode.YES;
+    }
+
     /** 이메일·휴대폰이 없는 관리자의 중복 금지 칸에 넣는 값 */
     public static String noContact(String uuid) {
         return "admin:" + uuid;

@@ -3,9 +3,11 @@ package com.nova.anonymousplanet.auth.repository;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -34,8 +36,12 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
 
     Optional<UserEntity> findByPhoneNumberHash(String phoneNumberHash);
 
-    /** 해당 권한·상태의 계정 수 (예: 탈퇴하지 않은 ADMIN 수) */
-    long countByRoleAndStatusNot(UserRoleCode role, UserStatusCode status);
+    /** 아이디가 있는 해당 권한·상태의 계정 수 (예: 로그인할 수 있는 ADMIN 수) */
+    long countByRoleAndStatusAndLoginIdIsNotNull(UserRoleCode role, UserStatusCode status);
+
+    /** 관리자 목록 (먼저 만든 순서). 이름을 읽어야 하므로 개인정보를 함께 가져온다 */
+    @EntityGraph(attributePaths = "privacy")
+    List<UserEntity> findAllByRoleInAndStatusNotOrderById(Collection<UserRoleCode> roles, UserStatusCode status);
 
     boolean existsByRole(UserRoleCode role);
 

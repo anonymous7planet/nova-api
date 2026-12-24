@@ -1,6 +1,7 @@
 package com.nova.anonymousplanet.auth.dto.v1;
 
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
+import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.core.util.RegexUtils;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.AssertTrue;
@@ -8,6 +9,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+
+import java.time.LocalDateTime;
 
 /**
  * projectName : nova-api
@@ -81,5 +84,26 @@ public final class AdminAccountDto {
         public String toString() {
             return "PasswordResetResponse[loginId=" + loginId + ", initialPassword=****]";
         }
+    }
+
+    @Schema(description = "관리자 목록의 한 줄")
+    public record AccountResponse(
+            @Schema(description = "관리자 UUID", example = "7f1c2f0e-6c1b-4f0e-9a51-2d6c1f0b8a11")
+            String userUuid,
+            @Schema(description = "관리자 아이디. 아이디를 아직 붙이지 않은 예전 관리자는 null", example = "planet02")
+            String loginId,
+            @Schema(description = "이름", example = "김매니저")
+            String name,
+            @Schema(description = "권한 코드", example = "ROLE_MANAGER")
+            UserRoleCode role,
+            @Schema(description = "상태 코드 (NORMAL: 사용 중, SUSPENDED: 사용 중지)", example = "NORMAL")
+            UserStatusCode status,
+            @Schema(description = "초기 비밀번호를 아직 바꾸지 않았는지", example = "false")
+            boolean passwordChangeRequired,
+            @Schema(description = "마지막 로그인 일시. 로그인한 적이 없으면 null", example = "2026-12-24T10:00:00")
+            LocalDateTime lastLoginAt,
+            @Schema(description = "만든 일시", example = "2026-12-24T09:00:00")
+            LocalDateTime createdAt
+    ) {
     }
 }
