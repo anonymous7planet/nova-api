@@ -933,6 +933,30 @@ class AuthFlowIntegrationTest {
                 .as("같은 아이디").isEqualTo("AUTH-409-07");
         assertThat(asUser("POST", "/v1/admin/accounts", newManager, adminId, adminUuid, Map.of("X-User-Role", "ROLE_MANAGER")).status())
                 .as("매니저는 추가 불가").isEqualTo(403);
+
+        // 사용 중지하면 로그인이 막히고 세션이 끊기며, 다시 사용하면 쓰던 비밀번호로 로그인된다
+        Map<String, String> asAdmin = Map.of("X-User-Role", "ROLE_ADMIN");
+        String resetPassword = reset.body().path("data").path("initialPassword").asString("");
+        Result managerLogin = post("/v1/login/admin/password", Map.of("loginId", "planet02", "currentPassword", resetPassword,
+                "newPassword", newPassword, "newPasswordConfirm", newPassword), managerPc);
+        assertThat(managerLogin.status()).isEqualTo(200);
+        assertThat(asUser("POST", "/v1/admin/accounts/planet02/suspend", null, adminId, adminUuid, asAdmin).status()).isEqualTo(200);
+        assertThat(refresh(managerLogin.token().path("refreshToken").asString()).status()).as("열려 있던 세션").isEqualTo(401);
+        assertThat(post("/v1/login/admin", Map.of("loginId", "planet02", "password", newPassword), managerPc).code()).isEqualTo("AUTH-400-03");
+
+        Result accounts = asUser("GET", "/v1/admin/accounts", null, adminId, adminUuid, asAdmin);
+        assertThat(accounts.status()).isEqualTo(200);
+        // 다른 테스트가 만든 관리자도 목록에 있을 수 있으므로 개수 대신 아이디·uuid 로 찾아 본다
+        Map<String, JsonNode> byUuid = new java.util.HashMap<>();
+        accounts.body().path("data").forEach(account -> byUuid.put(account.path("userUuid").asString(), account));
+        assertThat(byUuid).as("탈퇴한 관리자는 뺀다").containsKey(adminUuid).doesNotContainKeys("admin1", "admin2");
+        assertThat(byUuid.get(adminUuid).path("loginId").asString()).isEqualTo("planet01");
+        JsonNode manager = byUuid.get(created.body().path("data").path("userUuid").asString());
+        assertThat(manager.path("name").asString()).isEqualTo("김매니저");
+        assertThat(manager.path("status").asString()).isEqualTo("SUSPENDED");
+
+        assertThat(asUser("POST", "/v1/admin/accounts/planet02/resume", null, adminId, adminUuid, asAdmin).status()).isEqualTo(200);
+        assertThat(post("/v1/login/admin", Map.of("loginId", "planet02", "password", newPassword), managerPc).status()).isEqualTo(200);
     }
 
     @Test

@@ -188,7 +188,7 @@ class UserAccountServiceTest {
     @DisplayName("탈퇴: 마지막 남은 ADMIN 은 409(AUTH-409-04)이고 탈퇴하지 않는다")
     void lastAdminCannotWithdraw() {
         UserEntity admin = admin(UserRoleCode.ADMIN);
-        when(userRepository.countByRoleAndStatusNot(UserRoleCode.ADMIN, UserStatusCode.WITHDRAWN)).thenReturn(1L);
+        when(userRepository.countByRoleAndStatusAndLoginIdIsNotNull(UserRoleCode.ADMIN, UserStatusCode.NORMAL)).thenReturn(1L);
 
         assertThatThrownBy(() -> service.withdraw(9L, new AccountDto.WithdrawRequest("Password1!", null)))
                 .isInstanceOf(com.nova.anonymousplanet.auth.exception.user.LastAdminWithdrawException.class);
@@ -216,7 +216,7 @@ class UserAccountServiceTest {
         when(clock.instant()).thenReturn(java.time.Instant.parse("2026-12-22T03:00:00Z"));
         when(clock.getZone()).thenReturn(java.time.ZoneOffset.UTC);
         UserEntity admin = admin(UserRoleCode.ADMIN);
-        when(userRepository.countByRoleAndStatusNot(UserRoleCode.ADMIN, UserStatusCode.WITHDRAWN)).thenReturn(2L);
+        when(userRepository.countByRoleAndStatusAndLoginIdIsNotNull(UserRoleCode.ADMIN, UserStatusCode.NORMAL)).thenReturn(2L);
 
         service.withdraw(9L, new AccountDto.WithdrawRequest("Password1!", null));
         assertThat(admin.getStatus()).isEqualTo(UserStatusCode.WITHDRAWN);
@@ -224,7 +224,7 @@ class UserAccountServiceTest {
         UserEntity manager = admin(UserRoleCode.MANAGER);
         service.withdraw(9L, new AccountDto.WithdrawRequest("Password1!", null));
         assertThat(manager.getStatus()).isEqualTo(UserStatusCode.WITHDRAWN);
-        verify(userRepository, org.mockito.Mockito.times(1)).countByRoleAndStatusNot(any(), any());
+        verify(userRepository, org.mockito.Mockito.times(1)).countByRoleAndStatusAndLoginIdIsNotNull(any(), any());
     }
 
     @Test
