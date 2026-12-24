@@ -64,6 +64,10 @@ public class UserEntity extends BaseEntity implements Serializable {
     @Column(name = "password", length = 300, comment = "비밀번호 (BCrypt 암호화, 소셜로그인시 null 가능)")
     private String password;
 
+    @Builder.Default
+    @Column(name = "password_change_required_yn", nullable = false, length = 1, comment = "비밀번호 변경 필요 여부 (초기 비밀번호 사용 중)")
+    private YesNoCode passwordChangeRequired = YesNoCode.NO;
+
     @Column(name = "login_provider", nullable = false, length = 10, comment = "로그인 제공자 (LOCAL, KAKAO, APPLE 등)")
     private LoginProviderCode loginProvider; // 소셜 로그인 확장을 위해 추가
 
@@ -250,6 +254,17 @@ public class UserEntity extends BaseEntity implements Serializable {
      */
     public void changePassword(String encodedPassword) {
         this.password = encodedPassword;
+        this.passwordChangeRequired = YesNoCode.NO;
+    }
+
+    /** 자동으로 만든 초기 비밀번호를 넣는다. 본인이 바꾸기 전에는 로그인할 수 없다 */
+    public void assignInitialPassword(String encodedPassword) {
+        this.password = encodedPassword;
+        this.passwordChangeRequired = YesNoCode.YES;
+    }
+
+    public boolean isPasswordChangeNeeded() {
+        return this.passwordChangeRequired == YesNoCode.YES;
     }
 
     /**

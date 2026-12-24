@@ -73,6 +73,7 @@ class InitialAdminTest {
         assertThat(admin.getLoginProvider()).isEqualTo(LoginProviderCode.LOCAL);
         assertThat(admin.getLoginId()).isEqualTo("planet01");
         assertThat(admin.getPassword()).isEqualTo("encoded");
+        assertThat(admin.isPasswordChangeNeeded()).as("직접 정한 비밀번호라 바꾸지 않아도 된다").isFalse();
         assertThat(admin.getEmailHash()).isEqualTo("admin:" + admin.getUuid());
         assertThat(admin.getPhoneNumberHash()).isEqualTo("admin:" + admin.getUuid());
         assertThat(admin.getCiHash()).isNull();

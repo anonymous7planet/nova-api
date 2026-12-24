@@ -227,6 +227,7 @@ class UserAuthServiceTest {
     @DisplayName("관리자 로그인은 관리자 권한(SYSTEM·ADMIN·MANAGER) 계정을 받는다")
     void adminLoginAcceptsAdmins(UserRoleCode role) {
         when(user.getRole()).thenReturn(role);
+        when(user.getLoginId()).thenReturn("planet01");
         when(userRepository.findByLoginId("planet01")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches(PASSWORD, "encoded")).thenReturn(true);
         TokenDto.IssueResponse token = token();

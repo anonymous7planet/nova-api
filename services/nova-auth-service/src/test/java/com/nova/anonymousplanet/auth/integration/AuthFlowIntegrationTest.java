@@ -332,7 +332,7 @@ class AuthFlowIntegrationTest {
         // V3 가 추가하는 칸·제약을 지워 V3 이전 모양으로 만든다 (LIKE 는 지금 모양을 복사하므로)
         existingJdbc.execute("alter table tb_user_profile drop index uk_user_profile_nickname, drop column nickname, drop column body_type,"
                 + " drop column income_range, drop column marital_status, drop column has_children, drop column marriage_plan, drop column sibling_order");
-        existingJdbc.execute("alter table tb_user drop index uk_user_login_id, drop column login_id"); // V6 가 추가하는 칸
+        existingJdbc.execute("alter table tb_user drop index uk_user_login_id, drop column login_id, drop column password_change_required_yn"); // V6·V7 이 추가하는 칸
         existingJdbc.update("insert into tb_user (email_hash, phone_number_hash, user_uuid, active_yn, location_agreed_yn, marketing_agreed_yn,"
                 + " privacy_agreed_yn, terms_agreed_yn, login_provider, report_count, role_code, status_code)"
                 + " values ('old-email', 'old-phone', 'old-uuid', 'Y', 'Y', 'N', 'Y', 'Y', 'LOCAL', 0, 'USER', 'NORMAL')");
@@ -908,12 +908,27 @@ class AuthFlowIntegrationTest {
         Result mine = asUser("GET", "/v1/admin/users/" + adminUuid + "/sessions", null, adminId, adminUuid, Map.of("X-User-Role", "ROLE_ADMIN"));
         assertThat(mine.status()).as("관리자 API 접근").isEqualTo(200);
 
-        // 슈퍼관리자가 매니저를 추가하면, 매니저는 받은 초기 비밀번호로 로그인하지만 다른 관리자를 추가할 수는 없다
+        // 슈퍼관리자가 매니저를 추가하면, 매니저는 받은 초기 비밀번호를 바꿔야 로그인되고, 다른 관리자를 추가할 수는 없다
         Map<String, String> newManager = Map.of("loginId", "Planet02", "name", "김매니저", "role", "ROLE_MANAGER");
         Result created = asUser("POST", "/v1/admin/accounts", newManager, adminId, adminUuid, Map.of("X-User-Role", "ROLE_ADMIN"));
         assertThat(created.status()).isEqualTo(200);
         String initialPassword = created.body().path("data").path("initialPassword").asString("");
-        assertThat(post("/v1/login/admin", Map.of("loginId", "planet02", "password", initialPassword), Map.of("X-Device-Id", "manager-pc")).status()).isEqualTo(200);
+        Map<String, String> managerPc = Map.of("X-Device-Id", "manager-pc");
+        String newPassword = "Manager1234!";
+        assertThat(post("/v1/login/admin", Map.of("loginId", "planet02", "password", initialPassword), managerPc).code())
+                .as("초기 비밀번호로는 로그인 불가").isEqualTo("AUTH-403-05");
+        Result changed = post("/v1/login/admin/password", Map.of("loginId", "planet02", "currentPassword", initialPassword,
+                "newPassword", newPassword, "newPasswordConfirm", newPassword), managerPc);
+        assertThat(changed.status()).as("비밀번호 변경 후 로그인: %s", changed.code()).isEqualTo(200);
+        assertThat(changed.token().isMissingNode()).isFalse();
+        assertThat(post("/v1/login/admin", Map.of("loginId", "planet02", "password", newPassword), managerPc).status()).isEqualTo(200);
+
+        // 초기화하면 바꾼 비밀번호는 못 쓰고, 새 초기 비밀번호도 다시 바꿔야 한다
+        Result reset = asUser("POST", "/v1/admin/accounts/planet02/password/reset", Map.of(), adminId, adminUuid, Map.of("X-User-Role", "ROLE_ADMIN"));
+        assertThat(reset.status()).isEqualTo(200);
+        assertThat(post("/v1/login/admin", Map.of("loginId", "planet02", "password", newPassword), managerPc).code()).isEqualTo("AUTH-400-03");
+        assertThat(post("/v1/login/admin", Map.of("loginId", "planet02", "password", reset.body().path("data").path("initialPassword").asString("")), managerPc).code())
+                .isEqualTo("AUTH-403-05");
         assertThat(asUser("POST", "/v1/admin/accounts", newManager, adminId, adminUuid, Map.of("X-User-Role", "ROLE_ADMIN")).code())
                 .as("같은 아이디").isEqualTo("AUTH-409-07");
         assertThat(asUser("POST", "/v1/admin/accounts", newManager, adminId, adminUuid, Map.of("X-User-Role", "ROLE_MANAGER")).status())

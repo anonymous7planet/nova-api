@@ -66,6 +66,7 @@ public class UserAuthController {
     /** 관리자 로그인 (관리자 권한 계정만) */
     @Operation(summary = "관리자 로그인",
             description = "관리자 화면용 로그인. 이메일이 아니라 관리자 아이디로 로그인한다. 관리자 권한(SYSTEM·ADMIN·MANAGER) 계정만 받는다. "
+                    + "초기 비밀번호를 쓰는 중이면 403(AUTH-403-05)이며, /login/admin/password 로 바꾸면서 로그인한다. "
                     + "잠금(5번 실패 시 423)은 일반 로그인과 같다. 기기 ID는 X-Device-Id 헤더로 보낸다. 인증 없이 호출한다.")
     @PostMapping("/login/admin")
     public ResponseEntity<NovaResponse<UserAuthDto.AdminLoginResponse>> loginAdmin(
@@ -73,6 +74,18 @@ public class UserAuthController {
             @RequestHeader("X-Device-Id") @NotBlank @Size(max = 128) String deviceId,
             @RequestBody @Valid NovaRequest<UserAuthDto.AdminLoginRequest> request) {
         return ResponseEntity.ok(NovaResponse.success(userAuthService.loginAdmin(request.body(), deviceId.trim())));
+    }
+
+    /** 관리자 비밀번호 변경 후 로그인 (초기 비밀번호를 받은 관리자) */
+    @Operation(summary = "관리자 비밀번호 변경 후 로그인",
+            description = "관리자 로그인이 403(AUTH-403-05)일 때 부른다. 초기 비밀번호를 새 비밀번호로 바꾸고 바로 로그인한다. 지금 비밀번호가 틀리면 400(AUTH-400-03), "
+                    + "새 비밀번호가 지금과 같으면 400(AUTH-400-07). 잠금(5번 실패 시 423)은 관리자 로그인과 함께 센다. 인증 없이 호출한다.")
+    @PostMapping("/login/admin/password")
+    public ResponseEntity<NovaResponse<UserAuthDto.AdminLoginResponse>> changeAdminPassword(
+            @Parameter(description = "기기 ID. 앱이 만들어 보관하는 값 (최대 128자)", example = "admin-pc-1")
+            @RequestHeader("X-Device-Id") @NotBlank @Size(max = 128) String deviceId,
+            @RequestBody @Valid NovaRequest<UserAuthDto.AdminPasswordChangeRequest> request) {
+        return ResponseEntity.ok(NovaResponse.success(userAuthService.changeAdminPasswordAndLogin(request.body(), deviceId.trim())));
     }
 
     /**

@@ -74,6 +74,7 @@ class AdminCreateTest {
         assertThat(saved.getValue().getLoginId()).isEqualTo("planet02");
         assertThat(saved.getValue().getRole()).isEqualTo(UserRoleCode.MANAGER);
         assertThat(saved.getValue().getPassword()).isEqualTo("encoded:" + response.initialPassword());
+        assertThat(saved.getValue().isPasswordChangeNeeded()).as("처음 로그인할 때 바꿔야 한다").isTrue();
         assertThat(saved.getValue().getPrivacy().getName()).isEqualTo("enc:김매니저");
         assertThat(response.loginId()).isEqualTo("planet02");
         assertThat(RegexUtils.isValidPassword(response.initialPassword())).isTrue();

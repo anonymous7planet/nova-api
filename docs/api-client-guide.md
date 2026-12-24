@@ -153,6 +153,8 @@
 |---|---|---|
 | POST | `/api/auth/v1/login/admin` | 관리자 로그인 (인증 없이). 본문 `{loginId, password}`, 응답 `{loginId, name, tokenInfo}`. `X-Device-Id`는 일반 로그인과 같음 |
 | POST | `/api/auth/v1/admin/accounts` | 관리자 계정 추가 (ADMIN만). 본문 `{loginId(선택), name, role}`, 응답 `{userUuid, loginId, name, role, initialPassword}` |
+| POST | `/api/auth/v1/login/admin/password` | 초기 비밀번호를 바꾸고 로그인 (인증 없이). 본문 `{loginId, currentPassword, newPassword, newPasswordConfirm}` + `X-Device-Id` 헤더. 응답은 관리자 로그인과 같음 |
+| POST | `/api/auth/v1/admin/accounts/{loginId}/password/reset` | 다른 관리자의 비밀번호 초기화 (ADMIN만). 본문 없음, 응답 `{loginId, initialPassword}` |
 | POST | `/api/auth/v1/admin/me/withdraw` | 관리자 본인 탈퇴 (관리자 토큰 필요). `{password, reason(선택)}` |
 | GET | `/api/auth/v1/admin/signup-limit` | 가입 인원 제한과 지금 인원 `{maxMale, maxFemale, maxOther, maxDaily, currentMale, currentFemale, currentOther, todayCount}` |
 | PUT | `/api/auth/v1/admin/signup-limit` | 가입 인원 제한 변경 `{maxMale, maxFemale, maxOther, maxDaily}`. 응답은 조회와 같음 |
@@ -162,7 +164,9 @@
 - 일반 로그인(`/v1/login`)은 일반 회원만, 관리자 로그인은 관리자 권한(SYSTEM·ADMIN·MANAGER) 계정만 받습니다. 다른 쪽 계정이면 비밀번호가 맞아도 `AUTH-400-03`입니다(계정 종류를 알려 주지 않음).
 - 관리자 아이디(`loginId`)는 이메일이 아닙니다. 영문으로 시작하는 영문·숫자 4~20자이고 대소문자를 구분하지 않습니다. 형식이 틀리면 400입니다. 5번 틀리면 그 아이디가 잠깁니다(423).
 - 관리자 계정은 ADMIN(슈퍼관리자)만 추가할 수 있습니다. MANAGER가 부르면 403입니다. `role`은 `ROLE_ADMIN`, `ROLE_MANAGER`만 됩니다. `loginId`를 보내지 않으면 서버가 만들고, 이미 쓰는 아이디면 409 `AUTH-409-07`입니다.
-- `initialPassword`(초기 비밀번호)는 **추가 응답에서 한 번만** 볼 수 있습니다. 화면에 바로 보여 주고 저장하지 마세요. 새 관리자는 로그인한 뒤 `PUT /api/auth/v1/members/me/password`로 바꿉니다.
+- `initialPassword`(초기 비밀번호)는 **추가·초기화 응답에서 한 번만** 볼 수 있습니다. 화면에 바로 보여 주고 저장하지 마세요.
+- 초기 비밀번호로 관리자 로그인을 하면 토큰 없이 403 `AUTH-403-05`입니다. 새 비밀번호 입력 화면을 띄우고 `POST /api/auth/v1/login/admin/password`를 부르면 비밀번호가 바뀌면서 로그인됩니다. 지금 비밀번호가 틀리면 `AUTH-400-03`, 새 비밀번호가 지금과 같으면 `AUTH-400-07`입니다.
+- 비밀번호를 초기화하면 그 관리자는 모든 기기에서 로그아웃되고 로그인 잠금이 풀립니다. MANAGER가 부르거나 본인 아이디면 403, 없는 아이디면 404 `AUTH-404-01`입니다. 본인 비밀번호는 `PUT /api/auth/v1/members/me/password`로 바꿉니다.
 - 마지막 남은 ADMIN은 탈퇴할 수 없습니다: 409 `AUTH-409-04`.
 - 첫 관리자 계정은 서버가 켜질 때 환경 변수 `NOVA_ADMIN_LOGIN_ID`, `NOVA_ADMIN_PASSWORD`로 한 번만 만들어집니다. 비밀번호는 가입 규칙과 같습니다. 값은 저장소에 넣지 말고 실행 환경(IntelliJ 실행 설정, `.env`)에만 두세요.
 - 이메일로 만든 예전 관리자가 한 명뿐이면, `NOVA_ADMIN_LOGIN_ID`를 넣고 서버를 켤 때 그 계정에 아이디가 붙습니다(비밀번호는 그대로). 아이디 없는 관리자가 여러 명이면 붙이지 않고 경고 로그를 남기므로 `tb_user.login_id`를 직접 넣습니다.
@@ -237,6 +241,7 @@ await api.put('/api/auth/v1/members/me/profile-images', form); // Content-Type �
 | `GATEWAY-401-02`, `GATEWAY-401-03` | 토큰이 잘못됐거나 없음 | 로그인 화면으로 |
 | `AUTH-401-03` ~ `AUTH-401-06` | 재발급 실패 (세션 만료, 다른 기기 등) | 저장된 토큰을 지우고 로그인 화면으로 |
 | `GATEWAY-403-04`, `AUTH-403-04` | 이용 정지 회원 | 안내 후 로그아웃 |
+| `AUTH-403-05` (403) | 초기 비밀번호를 쓰는 관리자의 로그인 | 새 비밀번호 입력 화면으로 이동 |
 | `AUTH-410-01` (410) | 탈퇴한 회원 (비밀번호가 맞을 때만) | 탈퇴 안내. 저장된 토큰 지우기 |
 | `AUTH-400-03` | 이메일 또는 비밀번호가 틀림 (없는 이메일도 같은 응답) | 같은 문구로 안내. 어느 쪽이 틀렸는지 알려 주지 않기 |
 | `AUTH-423-01` (423) | 비밀번호를 15분 안에 5번 틀려 15분 동안 잠김. 잠긴 동안은 맞는 비밀번호도 거부 | "15분 뒤 다시 시도" 안내. 자동으로 다시 보내지 않기 |

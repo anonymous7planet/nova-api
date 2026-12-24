@@ -110,6 +110,10 @@ public enum AuthErrorCode implements ErrorCode {
             "이용이 정지된 회원입니다.",
             "정지 회원의 로그인/재발급 시도",
             DisplayTypeCode.ALERT),
+    PASSWORD_CHANGE_REQUIRED(HttpStatus.FORBIDDEN, "AUTH-403-05",
+            "새 비밀번호를 정해야 로그인할 수 있습니다.",
+            "초기 비밀번호를 바꾸지 않은 관리자의 로그인",
+            DisplayTypeCode.ALERT),
 
     // --- [404] 리소스 없음 ---
     USER_NOT_FOUND(HttpStatus.NOT_FOUND, "AUTH-404-01",
