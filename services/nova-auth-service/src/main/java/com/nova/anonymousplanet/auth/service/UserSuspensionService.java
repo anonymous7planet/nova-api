@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.service;
 
+import com.nova.anonymousplanet.auth.activity.AdminActivityContext;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.auth.repository.UserRepository;
@@ -40,6 +41,7 @@ public class UserSuspensionService {
     @Transactional
     public void suspend(UserInfo operator, String userUuid, String reason) {
         UserEntity user = findMember(operator, userUuid);
+        AdminActivityContext.change("상태", user.getStatus().getDesc(), UserStatusCode.SUSPENDED.getDesc());
         user.suspend(reason.trim(), LocalDateTime.now(clock));
         tokenService.logoutAll(user.getUuid());
         log.info("회원 이용 정지 userUuid={}, operatorUuid={}", user.getUuid(), operator.userUuid());
@@ -52,6 +54,7 @@ public class UserSuspensionService {
         if (user.getStatus() != UserStatusCode.SUSPENDED) {
             return;
         }
+        AdminActivityContext.change("상태", user.getStatus().getDesc(), UserStatusCode.NORMAL.getDesc());
         user.resume();
         log.info("회원 이용 정지 해제 userUuid={}, operatorUuid={}", user.getUuid(), operator.userUuid());
     }

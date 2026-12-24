@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.member.dto.v1;
 
+import com.nova.anonymousplanet.auth.activity.ActivityReason;
 import com.nova.anonymousplanet.core.constant.GenderCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
@@ -46,7 +47,7 @@ public record AdminMemberDto() {
             @Size(max = 200, message = "{violation.suspendReason.size}")
             @Schema(description = "정지 사유 (최대 200자). 관리자 화면에만 보이고 회원에게는 보이지 않는다", example = "욕설 신고 3회 접수", requiredMode = Schema.RequiredMode.REQUIRED)
             String reason
-    ) {
+    ) implements ActivityReason {
     }
 
     @Schema(description = "회원 목록의 한 줄")

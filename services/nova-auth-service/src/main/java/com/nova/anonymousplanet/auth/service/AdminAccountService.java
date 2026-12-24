@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.service;
 
+import com.nova.anonymousplanet.auth.activity.AdminActivityContext;
 import com.nova.anonymousplanet.auth.dto.v1.AdminAccountDto;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
@@ -54,6 +55,7 @@ public class AdminAccountService {
     @Transactional
     public void suspend(UserInfo operator, String loginId) {
         UserEntity target = findOther(operator, loginId);
+        AdminActivityContext.change("상태", target.getStatus().getDesc(), UserStatusCode.SUSPENDED.getDesc());
         target.suspend(null, LocalDateTime.now());
         tokenService.logoutAll(target.getUuid());
         log.info("관리자 사용 중지 userUuid={}, operatorUuid={}", target.getUuid(), operator.userUuid());
@@ -67,6 +69,7 @@ public class AdminAccountService {
             return;
         }
         adminAccountLimitService.checkSeat(target.getRole());
+        AdminActivityContext.change("상태", target.getStatus().getDesc(), UserStatusCode.NORMAL.getDesc());
         target.resume();
         log.info("관리자 다시 사용 userUuid={}, operatorUuid={}", target.getUuid(), operator.userUuid());
     }

@@ -1038,6 +1038,58 @@ class AuthFlowIntegrationTest {
         }
     }
 
+    @Test
+    @DisplayName("관리자 활동 기록: 성공·거절·로그인 실패가 남고, ADMIN 만 조건으로 찾고 내려받으며, 오래된 기록만 지워진다")
+    void adminActivityLog() throws Exception {
+        String path = "/v1/admin/activity-logs";
+        assertThat(asAdmin("POST", "/v1/admin/accounts", Map.of("loginId", "actlog01", "name", "매니저", "role", "ROLE_MANAGER")).status()).isEqualTo(200);
+        assertThat(asAdmin("POST", "/v1/admin/accounts/actlog01/suspend", null).status()).isEqualTo(200);
+        assertThat(asManager("POST", "/v1/admin/accounts/actlog01/resume", null).status()).isEqualTo(403);
+        assertThat(post("/v1/login/admin", Map.of("loginId", "nobody99", "password", PASSWORD), Map.of("X-Device-Id", "d")).status()).isEqualTo(400);
+
+        JsonNode logs = waitForLogs(path + "?target=actlog01", 3);
+        assertThat(logs.get(0).path("action").asString()).isEqualTo("ADMIN_RESUME");
+        assertThat(logs.get(0).path("success").asBoolean()).isFalse();
+        assertThat(logs.get(0).path("errorCode").asString()).startsWith("COMMON-403");
+        assertThat(logs.get(1).path("action").asString()).isEqualTo("ADMIN_SUSPEND");
+        assertThat(logs.get(1).path("changes").get(0).path("after").asString()).isEqualTo("이용 정지");
+        assertThat(logs.get(2).path("action").asString()).isEqualTo("ADMIN_CREATE");
+        assertThat(waitForLogs(path + "?loginId=nobody99&action=ADMIN_LOGIN", 1).get(0).path("userUuid").isNull()).isTrue();
+
+        assertThat(asManager("GET", path, null).status()).as("매니저는 볼 수 없음").isEqualTo(403);
+        assertThat(asManager("GET", path + "/export", null).status()).isEqualTo(403);
+        HttpRequest export = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path + "/export?target=actlog01"))
+                .header("X-Gateway-Secret", GATEWAY_SECRET).header("X-User-Id", "9002").header("X-User-Uuid", "test-admin").header("X-User-Role", "ROLE_ADMIN").GET().build();
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            HttpResponse<String> csv = client.send(export, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            assertThat(csv.statusCode()).isEqualTo(200);
+            assertThat(csv.headers().firstValue("Content-Type").orElse("")).startsWith("text/csv");
+            assertThat(csv.body().lines()).hasSize(4);
+        }
+
+        jdbc.update("insert into tb_admin_activity_log (occurred_at, action, action_name, target, http_method, path, http_status)"
+                + " values (date_sub(now(6), interval 366 day), 'OLD', '예전', 'old-log', 'GET', '/old', 200), (date_sub(now(6), interval 364 day), 'OLD', '예전', 'old-log', 'GET', '/old', 200)");
+        activityCleaner.deleteExpired();
+        assertThat(jdbc.queryForObject("select count(*) from tb_admin_activity_log where target = 'old-log'", Integer.class)).isEqualTo(1);
+    }
+
+    @Autowired
+    com.nova.anonymousplanet.auth.service.AdminActivityCleaner activityCleaner;
+
+    /** 기록은 응답을 보낸 뒤에 저장되므로 잠깐 기다린다 */
+    private JsonNode waitForLogs(String path, int count) throws Exception {
+        JsonNode logs = null;
+        for (int i = 0; i < 50; i++) {
+            logs = asAdmin("GET", path, null).body().path("data").path("content");
+            if (logs.size() >= count) {
+                break;
+            }
+            Thread.sleep(100);
+        }
+        assertThat(logs.size()).isEqualTo(count);
+        return logs;
+    }
+
     private List<String> memberUuids(String query) throws Exception {
         Result result = asManager("GET", "/v1/admin/members" + query, null);
         assertThat(result.status()).as("목록 응답: %s", result.body()).isEqualTo(200);

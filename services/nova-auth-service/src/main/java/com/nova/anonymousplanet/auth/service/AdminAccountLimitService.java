@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.service;
 
+import com.nova.anonymousplanet.auth.activity.AdminActivityContext;
 import com.nova.anonymousplanet.auth.dto.v1.AdminAccountDto;
 import com.nova.anonymousplanet.auth.entity.AdminAccountLimitEntity;
 import com.nova.anonymousplanet.auth.exception.user.AdminAccountLimitException;
@@ -59,6 +60,8 @@ public class AdminAccountLimitService {
     public AdminAccountDto.LimitResponse updateLimit(UserInfo operator, AdminAccountDto.LimitUpdateRequest request) {
         UserAuthService.requireSuperAdmin(operator);
         AdminAccountLimitEntity limit = findForUpdate();
+        AdminActivityContext.limitChange("ADMIN 최대 인원", limit.getMaxAdmin(), request.maxAdmin());
+        AdminActivityContext.limitChange("MANAGER 최대 인원", limit.getMaxManager(), request.maxManager());
         limit.change(request.maxAdmin(), request.maxManager());
         log.info("관리자 인원 제한 변경 operatorUuid={}, admin={}, manager={}", operator.userUuid(), request.maxAdmin(), request.maxManager());
         return toResponse(limit);

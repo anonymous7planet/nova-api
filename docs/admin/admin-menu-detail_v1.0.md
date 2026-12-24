@@ -40,7 +40,7 @@
   | 포인트 정책 변경 | O | O | X | X |
   | 문항/매트릭스 편집 | O | O | X | X |
   | 시스템 설정(버전/인증) | O | X | X | X |
-  | 로그(감사) 조회 | O | O | O | O |
+  | 로그(감사) 조회 | O | X | X | X |
     - `△(제한)` : 일부 기능(예: 제안/임시저장)은 가능하나 최종확정 권한 없음.
 
 ---
@@ -219,6 +219,7 @@
     3. **User Activity Log**
         - 필드: log_id, user_id, action_type(LOGIN, MATCH_REQUEST, MESSAGE_SEND, SURVEY_SUBMIT, PAYMENT), metadata, timestamp
 - **조회/필터**
+    - 관리자 활동 로그는 최고관리자(SuperAdmin, 서버 권한 `ADMIN`)만 조회 가능. 수정·삭제 기능은 두지 않음
     - 기간, 관리자ID, action_type, 대상ID로 필터 가능
     - 다운로드(CSV), 보존기간 설정(예: 1년 기본 보존, GDPR/로컬 규제 고려)
 - **보안**

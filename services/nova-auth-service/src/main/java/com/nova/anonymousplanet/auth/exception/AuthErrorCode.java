@@ -66,6 +66,10 @@ public enum AuthErrorCode implements ErrorCode {
             "이메일 인증을 먼저 완료해주세요.",
             "가입 이메일 인증 확인증이 없거나 만료됨, 다른 이메일의 확인증",
             DisplayTypeCode.ALERT),
+    ACTIVITY_EXPORT_TOO_LARGE(HttpStatus.BAD_REQUEST, "AUTH-400-11",
+            "한 번에 10,000건까지 받을 수 있습니다. 기간을 줄여주세요.",
+            "관리자 활동 기록 다운로드 건수 초과",
+            DisplayTypeCode.ALERT),
 
     // --- [401] 토큰 인증 ---
     TOKEN_INVALID(HttpStatus.UNAUTHORIZED, "AUTH-401-01",

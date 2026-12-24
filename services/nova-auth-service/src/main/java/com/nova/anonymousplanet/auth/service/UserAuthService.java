@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.service;
 
+import com.nova.anonymousplanet.auth.activity.AdminActivityContext;
 import com.nova.anonymousplanet.auth.dto.v1.UserAuthDto;
 import com.nova.anonymousplanet.auth.dto.v1.TokenDto;
 import com.nova.anonymousplanet.auth.dto.v1.command.UserAuthCommand;
@@ -380,6 +381,7 @@ public class UserAuthService {
             throw new LastAdminWithdrawException();
         }
 
+        AdminActivityContext.change("상태", user.getStatus().getDesc(), UserStatusCode.WITHDRAWN.getDesc());
         user.withdraw(LocalDateTime.now(clock));
         tokenService.logoutAll(user.getUuid());
         log.info("회원 탈퇴 userUuid={}, reason={}", user.getUuid(), request.reason());
@@ -454,6 +456,7 @@ public class UserAuthService {
         } catch (DataIntegrityViolationException e) {
             throw new DuplicateLoginIdException(); // 같은 아이디를 동시에 추가함
         }
+        AdminActivityContext.change("권한", null, request.role().getCode());
         log.info("관리자 계정 추가 userUuid={}, role={}, creatorUuid={}", admin.getUuid(), request.role(), creator.userUuid());
         return new AdminAccountDto.CreateResponse(admin.getUuid(), loginId, name, request.role(), initialPassword);
     }
