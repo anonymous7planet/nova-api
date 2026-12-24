@@ -146,6 +146,10 @@ public enum AuthErrorCode implements ErrorCode {
             "오늘 가입할 수 있는 인원이 모두 찼습니다. 내일 다시 시도해주세요.",
             "하루 가입자 수 초과",
             DisplayTypeCode.ALERT),
+    DUPLICATE_LOGIN_ID(HttpStatus.CONFLICT, "AUTH-409-07",
+            "이미 사용 중인 아이디입니다.",
+            "관리자 아이디 중복",
+            DisplayTypeCode.ALERT),
 
     // --- [410] 탈퇴 ---
     USER_WITHDRAWN(HttpStatus.GONE, "AUTH-410-01",

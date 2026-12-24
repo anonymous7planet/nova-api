@@ -19,6 +19,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -56,13 +58,12 @@ class InitialAdminTest {
     private UserAuthService service;
 
     @Test
-    @DisplayName("관리자가 없으면 ADMIN 계정을 만든다: 비밀번호 인코딩, 개인정보 암호화, 휴대폰 칸은 계정마다 다른 값")
+    @DisplayName("관리자가 없으면 ADMIN 계정을 만든다: 아이디는 소문자, 비밀번호 인코딩, 이메일·휴대폰 칸은 계정마다 다른 값")
     void creates() {
-        when(encryptionProvider.hashForSearch("admin@nova.test")).thenReturn("hash-admin");
         when(encryptionProvider.encrypt(any())).thenAnswer(i -> "enc:" + i.getArgument(0));
         when(passwordEncoder.encode("Admin1234!")).thenReturn("encoded");
 
-        assertThat(service.createInitialAdminIfAbsent("admin@nova.test", "Admin1234!")).isTrue();
+        service.prepareInitialAdmin("Planet01", "Admin1234!");
 
         ArgumentCaptor<UserEntity> saved = ArgumentCaptor.forClass(UserEntity.class);
         verify(userRepository).save(saved.capture());
@@ -70,60 +71,110 @@ class InitialAdminTest {
         assertThat(admin.getRole()).isEqualTo(UserRoleCode.ADMIN);
         assertThat(admin.getStatus()).isEqualTo(UserStatusCode.NORMAL);
         assertThat(admin.getLoginProvider()).isEqualTo(LoginProviderCode.LOCAL);
+        assertThat(admin.getLoginId()).isEqualTo("planet01");
         assertThat(admin.getPassword()).isEqualTo("encoded");
-        assertThat(admin.getEmailHash()).isEqualTo("hash-admin");
+        assertThat(admin.getEmailHash()).isEqualTo("admin:" + admin.getUuid());
         assertThat(admin.getPhoneNumberHash()).isEqualTo("admin:" + admin.getUuid());
         assertThat(admin.getCiHash()).isNull();
-        assertThat(admin.getPrivacy().getEmail()).isEqualTo("enc:admin@nova.test");
         assertThat(admin.getPrivacy().getName()).isEqualTo("enc:관리자");
     }
 
-    @Test
-    @DisplayName("ADMIN 이 이미 있으면 만들지 않는다 (다시 시작해도 한 번만)")
-    void skipsWhenAdminExists() {
-        when(userRepository.existsByRole(UserRoleCode.ADMIN)).thenReturn(true);
+    private static UserEntity admin(String loginId) {
+        return UserEntity.createAdminUser("uuid-" + loginId, loginId, "encoded-old", UserRoleCode.ADMIN);
+    }
 
-        assertThat(service.createInitialAdminIfAbsent("admin@nova.test", "Admin1234!")).isFalse();
+    private void existing(UserEntity... admins) {
+        when(userRepository.existsByRole(UserRoleCode.ADMIN)).thenReturn(true);
+        when(userRepository.findAllByRoleAndStatusNot(UserRoleCode.ADMIN, UserStatusCode.WITHDRAWN)).thenReturn(List.of(admins));
+    }
+
+    @Test
+    @DisplayName("아이디 없는 관리자가 한 명뿐이면 아이디를 붙이고 비밀번호는 그대로 둔다 (비밀번호 설정이 없어도 된다)")
+    void assignsToOnlyAdmin() {
+        UserEntity legacy = admin(null);
+        existing(legacy);
+
+        service.prepareInitialAdmin("Planet01", null);
+
+        assertThat(legacy.getLoginId()).isEqualTo("planet01");
+        assertThat(legacy.getPassword()).isEqualTo("encoded-old");
         verify(userRepository, never()).save(any());
     }
 
     @Test
-    @DisplayName("같은 이메일 계정이 있으면 만들지 않는다")
-    void skipsWhenEmailUsed() {
-        when(encryptionProvider.hashForSearch("admin@nova.test")).thenReturn("hash-admin");
-        when(userRepository.existsByEmailHash("hash-admin")).thenReturn(true);
+    @DisplayName("아이디를 가진 관리자가 이미 있으면 아무것도 바꾸지 않는다 (다시 시작해도 한 번만)")
+    void skipsWhenAdminHasLoginId() {
+        UserEntity current = admin("master01");
+        UserEntity legacy = admin(null);
+        existing(current, legacy);
 
-        assertThat(service.createInitialAdminIfAbsent("admin@nova.test", "Admin1234!")).isFalse();
+        service.prepareInitialAdmin("planet01", "Admin1234!");
+
+        assertThat(current.getLoginId()).isEqualTo("master01");
+        assertThat(legacy.getLoginId()).isNull();
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("아이디 없는 관리자가 여러 명이면 누구에게도 붙이지 않는다")
+    void skipsWhenManyLegacyAdmins() {
+        UserEntity first = admin(null);
+        UserEntity second = admin(null);
+        existing(first, second);
+
+        service.prepareInitialAdmin("planet01", "Admin1234!");
+
+        assertThat(first.getLoginId()).isNull();
+        assertThat(second.getLoginId()).isNull();
+    }
+
+    @Test
+    @DisplayName("같은 아이디를 다른 계정이 쓰고 있으면 만들지도 붙이지도 않는다")
+    void skipsWhenLoginIdUsed() {
+        when(userRepository.existsByLoginId("planet01")).thenReturn(true);
+        service.prepareInitialAdmin("planet01", "Admin1234!");
+        verify(userRepository, never()).save(any());
+
+        UserEntity legacy = admin(null);
+        existing(legacy);
+        service.prepareInitialAdmin("planet01", "Admin1234!");
+        assertThat(legacy.getLoginId()).isNull();
+    }
+
+    @Test
+    @DisplayName("관리자가 없는데 비밀번호 설정이 없으면 만들지 않는다")
+    void skipsWithoutPassword() {
+        service.prepareInitialAdmin("planet01", " ");
         verify(userRepository, never()).save(any());
     }
 
     @ParameterizedTest(name = "{0} / {1}")
-    @CsvSource({"not-an-email, Admin1234!", "admin@nova.test, short", "admin@nova.test, password1234"})
-    @DisplayName("이메일 형식이 아니거나 비밀번호가 가입 규칙에 맞지 않으면 서버 시작을 멈춘다 (예외 메시지에 비밀번호가 없다)")
-    void rejectsInvalid(String email, String password) {
-        assertThatThrownBy(() -> service.createInitialAdminIfAbsent(email, password))
+    @CsvSource({"admin@nova.test, Admin1234!", "abc, Admin1234!", "1planet, Admin1234!", "planet01, short", "planet01, password1234"})
+    @DisplayName("아이디 형식이나 비밀번호 규칙이 틀리면 서버 시작을 멈춘다 (예외 메시지에 비밀번호가 없다)")
+    void rejectsInvalid(String loginId, String password) {
+        assertThatThrownBy(() -> service.prepareInitialAdmin(loginId, password))
                 .isInstanceOf(IllegalStateException.class)
                 .message().doesNotContain(password);
         verify(userRepository, never()).save(any());
     }
 
     @Test
-    @DisplayName("시작 실행기: 설정이 없으면 건너뛰고, 있으면 이메일 앞뒤 공백을 지워 넘긴다")
+    @DisplayName("시작 실행기: 아이디가 없으면 건너뛰고, 있으면 앞뒤 공백을 지워 넘긴다")
     void initializer() throws Exception {
         UserAuthService userAuthService = mock(UserAuthService.class);
 
         new InitialAdminInitializer(new InitialAdminProperties(null, "Admin1234!"), userAuthService).run(null);
         new InitialAdminInitializer(new InitialAdminProperties(" ", " "), userAuthService).run(null);
-        verify(userAuthService, never()).createInitialAdminIfAbsent(any(), any());
+        verify(userAuthService, never()).prepareInitialAdmin(any(), any());
 
-        new InitialAdminInitializer(new InitialAdminProperties(" admin@nova.test ", "Admin1234!"), userAuthService).run(null);
-        verify(userAuthService).createInitialAdminIfAbsent("admin@nova.test", "Admin1234!");
+        new InitialAdminInitializer(new InitialAdminProperties(" planet01 ", "Admin1234!"), userAuthService).run(null);
+        verify(userAuthService).prepareInitialAdmin("planet01", "Admin1234!");
     }
 
     @Test
     @DisplayName("설정 값을 문자열로 찍어도 비밀번호는 가린다")
     void propertiesHidePassword() {
-        assertThat(new InitialAdminProperties("admin@nova.test", "Admin1234!").toString())
-                .contains("admin@nova.test").doesNotContain("Admin1234!");
+        assertThat(new InitialAdminProperties("planet01", "Admin1234!").toString())
+                .contains("planet01").doesNotContain("Admin1234!");
     }
 }

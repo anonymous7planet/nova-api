@@ -151,12 +151,12 @@ class AuthFlowIntegrationTest {
         properties.add("nova.secret.encryption.salt", () -> "test-salt-0123456789");
         properties.add("nova.storage.profile-image.dir", () -> IMAGE_DIR.toString());
         properties.add("nova.auth.withdrawal.rejoin-after", () -> "30d"); // 재가입 허용 흐름까지 확인 (기본은 막기)
-        properties.add("nova.auth.initial-admin.email", () -> ADMIN_EMAIL);
+        properties.add("nova.auth.initial-admin.login-id", () -> ADMIN_LOGIN_ID);
         properties.add("nova.auth.initial-admin.password", () -> ADMIN_PASSWORD);
     }
 
     /** 서버 시작 때 만들어지는 첫 관리자 */
-    static final String ADMIN_EMAIL = "first-admin@nova.test";
+    static final String ADMIN_LOGIN_ID = "planet01";
     static final String ADMIN_PASSWORD = "Admin1234!@";
 
     /** 프로필 사진 저장 폴더 (테스트마다 새 임시 폴더) */
@@ -332,6 +332,7 @@ class AuthFlowIntegrationTest {
         // V3 가 추가하는 칸·제약을 지워 V3 이전 모양으로 만든다 (LIKE 는 지금 모양을 복사하므로)
         existingJdbc.execute("alter table tb_user_profile drop index uk_user_profile_nickname, drop column nickname, drop column body_type,"
                 + " drop column income_range, drop column marital_status, drop column has_children, drop column marriage_plan, drop column sibling_order");
+        existingJdbc.execute("alter table tb_user drop index uk_user_login_id, drop column login_id"); // V6 가 추가하는 칸
         existingJdbc.update("insert into tb_user (email_hash, phone_number_hash, user_uuid, active_yn, location_agreed_yn, marketing_agreed_yn,"
                 + " privacy_agreed_yn, terms_agreed_yn, login_provider, report_count, role_code, status_code)"
                 + " values ('old-email', 'old-phone', 'old-uuid', 'Y', 'Y', 'N', 'Y', 'Y', 'LOCAL', 0, 'USER', 'NORMAL')");
@@ -481,7 +482,7 @@ class AuthFlowIntegrationTest {
     @DisplayName("관리자는 CI 없이 여러 명 만들 수 있고, 같은 CI로 두 번 가입하는 것은 막는다")
     void ciIsOptionalButUnique() throws Exception {
         for (String name : List.of("admin1", "admin2")) {
-            userRepository.save(UserEntity.createAdminUser(name, name + "-email", name + "-phone", "encoded", UserRoleCode.ADMIN));
+            userRepository.save(UserEntity.createAdminUser(name, name, "encoded", UserRoleCode.ADMIN));
         }
         assertThat(jdbc.queryForObject("select count(*) from tb_user where ci_hash is null and user_uuid in ('admin1', 'admin2')", Integer.class)).isEqualTo(2);
 
@@ -777,10 +778,12 @@ class AuthFlowIntegrationTest {
     }
 
     @Test
-    @DisplayName("비밀번호 찾기: 없는 이메일과 관리자도 같은 200 이지만 메일은 보내지 않는다")
+    @DisplayName("비밀번호 찾기: 없는 이메일과 (이메일로 가입한) 관리자도 같은 200 이지만 메일은 보내지 않는다")
     void resetPasswordDoesNotRevealAccount() throws Exception {
         assertThat(post("/v1/password/reset/code", Map.of("email", "nobody@example.com"), Map.of()).status()).isEqualTo(200);
-        assertThat(post("/v1/password/reset/code", Map.of("email", ADMIN_EMAIL), Map.of()).status()).isEqualTo(200);
+        signupAndActivate("manager@example.com", "01011110059", "ci-manager");
+        jdbc.update("update tb_user set role_code = 'ROLE_MANAGER' where user_id = (select user_id from tb_user_profile order by user_id desc limit 1)");
+        assertThat(post("/v1/password/reset/code", Map.of("email", "manager@example.com"), Map.of()).status()).isEqualTo(200);
 
         verify(emailEventProducer, never()).send(any(), any(), any());
     }
@@ -886,14 +889,14 @@ class AuthFlowIntegrationTest {
         assertThat(jdbc.queryForObject("select count(*) from tb_user where " + first + " and password <> ?", Integer.class, ADMIN_PASSWORD))
                 .as("첫 관리자 한 명, 비밀번호는 인코딩해서 저장").isEqualTo(1);
 
-        Map<String, String> credentials = Map.of("email", ADMIN_EMAIL, "password", ADMIN_PASSWORD);
-        Result adminLogin = post("/v1/login/admin", credentials, Map.of("X-Device-Id", "admin-pc"));
+        Result adminLogin = post("/v1/login/admin", Map.of("loginId", "PLANET01", "password", ADMIN_PASSWORD), Map.of("X-Device-Id", "admin-pc"));
         assertThat(adminLogin.status()).as("관리자 로그인 응답: %s", adminLogin.body()).isEqualTo(200);
-        assertThat(post("/v1/login", credentials, Map.of("X-Device-Id", "admin-pc")).code()).as("일반 로그인은 거부").isEqualTo("AUTH-400-03");
+        assertThat(post("/v1/login/admin", Map.of("loginId", "nobody01", "password", ADMIN_PASSWORD), Map.of("X-Device-Id", "admin-pc")).code())
+                .as("없는 아이디").isEqualTo("AUTH-400-03");
 
         signupAndActivate("plain@example.com", "01011110058", "ci-plain");
-        assertThat(post("/v1/login/admin", Map.of("email", "plain@example.com", "password", PASSWORD), Map.of("X-Device-Id", "phone")).code())
-                .as("일반 회원은 관리자 로그인 불가").isEqualTo("AUTH-400-03");
+        assertThat(post("/v1/login/admin", Map.of("loginId", "plain@example.com", "password", PASSWORD), Map.of("X-Device-Id", "phone")).status())
+                .as("이메일로는 관리자 로그인 불가").isEqualTo(400);
 
         Long adminId = jdbc.queryForObject("select user_id from tb_user where " + first, Long.class);
         String adminUuid = jdbc.queryForObject("select user_uuid from tb_user where user_id = ?", String.class, adminId);
@@ -904,6 +907,17 @@ class AuthFlowIntegrationTest {
 
         Result mine = asUser("GET", "/v1/admin/users/" + adminUuid + "/sessions", null, adminId, adminUuid, Map.of("X-User-Role", "ROLE_ADMIN"));
         assertThat(mine.status()).as("관리자 API 접근").isEqualTo(200);
+
+        // 슈퍼관리자가 매니저를 추가하면, 매니저는 받은 초기 비밀번호로 로그인하지만 다른 관리자를 추가할 수는 없다
+        Map<String, String> newManager = Map.of("loginId", "Planet02", "name", "김매니저", "role", "ROLE_MANAGER");
+        Result created = asUser("POST", "/v1/admin/accounts", newManager, adminId, adminUuid, Map.of("X-User-Role", "ROLE_ADMIN"));
+        assertThat(created.status()).isEqualTo(200);
+        String initialPassword = created.body().path("data").path("initialPassword").asString("");
+        assertThat(post("/v1/login/admin", Map.of("loginId", "planet02", "password", initialPassword), Map.of("X-Device-Id", "manager-pc")).status()).isEqualTo(200);
+        assertThat(asUser("POST", "/v1/admin/accounts", newManager, adminId, adminUuid, Map.of("X-User-Role", "ROLE_ADMIN")).code())
+                .as("같은 아이디").isEqualTo("AUTH-409-07");
+        assertThat(asUser("POST", "/v1/admin/accounts", newManager, adminId, adminUuid, Map.of("X-User-Role", "ROLE_MANAGER")).status())
+                .as("매니저는 추가 불가").isEqualTo(403);
     }
 
     @Test

@@ -57,8 +57,11 @@ class UserEntityTest {
     @Test
     @DisplayName("관리자 계정은 본인인증 없이(CI 없음) LOCAL로 만든다")
     void adminHasNoCi() {
-        UserEntity admin = UserEntity.createAdminUser("uuid", "email", "phone", "encoded", UserRoleCode.ADMIN);
+        UserEntity admin = UserEntity.createAdminUser("uuid", "planet01", "encoded", UserRoleCode.ADMIN);
 
+        assertEquals("planet01", admin.getLoginId());
+        assertEquals("admin:uuid", admin.getEmailHash());
+        assertEquals("admin:uuid", admin.getPhoneNumberHash());
         assertNull(admin.getCiHash());
         assertEquals(LoginProviderCode.LOCAL, admin.getLoginProvider());
         assertEquals(UserStatusCode.NORMAL, admin.getStatus());

@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.dto.v1;
 
+import com.nova.anonymousplanet.core.util.RegexUtils;
 import com.nova.anonymousplanet.core.constant.*;
 import jakarta.validation.constraints.*;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -42,6 +43,32 @@ public record UserAuthDto() {
 
         @Schema(hidden = true)
         String deviceId   // 지금은 쓰지 않음: 기기 ID는 X-Device-Id 헤더로 받는다 (UserAuthController)
+    ) {
+    }
+
+    /** 관리자 로그인. 아이디는 이메일이 아니라 일반 아이디이고, 대소문자를 구분하지 않는다 */
+    @Schema(description = "관리자 로그인 요청")
+    public record AdminLoginRequest(
+        @NotBlank(message = "{violation.loginId.required}")
+        @Pattern(regexp = RegexUtils.ADMIN_ID_REGEX, message = "{violation.loginId.format}")
+        @Schema(description = "관리자 아이디 (영문으로 시작, 영문·숫자 4~20자, 대소문자 구분 없음)", example = "planet01", requiredMode = Schema.RequiredMode.REQUIRED)
+        String loginId,
+
+        @NotBlank(message = "{violation.password.required}")
+        @Schema(description = "비밀번호", example = "Password1!", requiredMode = Schema.RequiredMode.REQUIRED)
+        @Size(max = 72, message = "{violation.password.size}")
+        String password
+    ) {
+    }
+
+    @Schema(description = "관리자 로그인 응답")
+    public record AdminLoginResponse(
+        @Schema(description = "관리자 아이디", example = "planet01")
+        String loginId,
+        @Schema(description = "이름", example = "관리자")
+        String name,
+        @Schema(description = "발급한 토큰 정보")
+        TokenDto.IssueResponse tokenInfo
     ) {
     }
 
