@@ -52,6 +52,7 @@ class AdminAccountServiceTest {
 
     @Mock private UserRepository userRepository;
     @Mock private TokenService tokenService;
+    @Mock private AdminAccountLimitService adminAccountLimitService;
     @Mock private EncryptionProvider encryptionProvider;
 
     @InjectMocks
@@ -96,6 +97,20 @@ class AdminAccountServiceTest {
         assertThat(manager.getStatus()).isEqualTo(UserStatusCode.NORMAL);
         assertThat(manager.getIsActive()).isEqualTo(YesNoCode.YES);
         assertThat(manager.getPassword()).isEqualTo("encoded");
+    }
+
+    @Test
+    @DisplayName("다시 사용: 자리가 없으면 409이고 중지 상태로 남는다. 이미 사용 중이면 자리를 확인하지 않는다")
+    void resumeNeedsSeat() {
+        service.resume(SUPER, "planet02");
+        verifyNoInteractions(adminAccountLimitService);
+
+        service.suspend(SUPER, "planet02");
+        org.mockito.Mockito.doThrow(new com.nova.anonymousplanet.auth.exception.user.AdminAccountLimitException())
+                .when(adminAccountLimitService).checkSeat(UserRoleCode.MANAGER);
+        assertThatThrownBy(() -> service.resume(SUPER, "planet02"))
+                .isInstanceOf(com.nova.anonymousplanet.auth.exception.user.AdminAccountLimitException.class);
+        assertThat(manager.getStatus()).isEqualTo(UserStatusCode.SUSPENDED);
     }
 
     @Test

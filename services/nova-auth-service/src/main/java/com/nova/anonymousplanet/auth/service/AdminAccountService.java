@@ -12,6 +12,7 @@ import com.nova.anonymousplanet.security.context.UserInfo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
@@ -37,6 +38,7 @@ public class AdminAccountService {
 
     private final UserRepository userRepository;
     private final TokenService tokenService;
+    private final AdminAccountLimitService adminAccountLimitService;
     private final EncryptionProvider encryptionProvider;
 
     /** 탈퇴하지 않은 관리자 전체. 관리자는 수가 적어 페이지를 나누지 않는다 */
@@ -57,10 +59,14 @@ public class AdminAccountService {
         log.info("관리자 사용 중지 userUuid={}, operatorUuid={}", target.getUuid(), operator.userUuid());
     }
 
-    /** 다시 사용: 비밀번호는 쓰던 그대로다 */
-    @Transactional
+    /** 다시 사용: 비밀번호는 쓰던 그대로다. 사용 중지한 동안 자리가 찼으면 409. 중지한 계정이 아니면 아무것도 바꾸지 않는다 */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void resume(UserInfo operator, String loginId) {
         UserEntity target = findOther(operator, loginId);
+        if (target.getStatus() != UserStatusCode.SUSPENDED) {
+            return;
+        }
+        adminAccountLimitService.checkSeat(target.getRole());
         target.resume();
         log.info("관리자 다시 사용 userUuid={}, operatorUuid={}", target.getUuid(), operator.userUuid());
     }

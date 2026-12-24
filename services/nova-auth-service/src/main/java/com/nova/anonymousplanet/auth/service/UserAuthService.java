@@ -31,6 +31,7 @@ import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.core.constant.LoginProviderCode;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import com.nova.anonymousplanet.core.constant.GenderCode;
 import java.util.function.Supplier;
@@ -64,6 +65,7 @@ public class UserAuthService {
     private final TokenService tokenService;
     private final LoginAttemptService loginAttemptService;
     private final RejoinPolicy rejoinPolicy;
+    private final AdminAccountLimitService adminAccountLimitService;
     private final Clock clock;
 
     private final PasswordEncoder passwordEncoder;
@@ -430,11 +432,14 @@ public class UserAuthService {
      * 관리자 계정 추가. ADMIN(슈퍼관리자)만 할 수 있고 MANAGER 는 403 이다.
      * 초기 비밀번호는 서버가 만들어 응답으로 한 번만 돌려준다 (인코딩해서 저장하므로 다시 볼 수 없다. 로그에도 남기지 않는다).
      *
+     * READ_COMMITTED: 인원을 셀 때 방금 끝난 다른 추가까지 보이게 한다 (AdminAccountLimitService 참고).
+     *
      * @param creator 추가하는 관리자 (게이트웨이가 인증한 사용자 정보)
      */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public AdminAccountDto.CreateResponse createAdmin(UserInfo creator, AdminAccountDto.CreateRequest request) {
         requireSuperAdmin(creator);
+        adminAccountLimitService.checkSeat(request.role());
         String loginId = request.loginId() != null ? normalizeLoginId(request.loginId()) : generateLoginId();
         if (userRepository.existsByLoginId(loginId)) {
             throw new DuplicateLoginIdException();
