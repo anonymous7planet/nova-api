@@ -33,7 +33,7 @@ public final class SecurityConstants {
             "/nova/management/health/**"
     );
 
-    // 관리 엔드포인트 전체(busrefresh·metrics 등). 공개 경로에 넣지 않는다 → 게이트웨이에서는 ADMIN 만 허용
+    // 관리 엔드포인트 전체(busrefresh·metrics 등). 공개 경로에 넣지 않는다 → 게이트웨이에서는 최고관리자(SYSTEM)만 허용
     public static final String MANAGEMENT_PATH_PATTERN = "/nova/management/**";
 
     // [2] Swagger 및 API 문서 관련 경로

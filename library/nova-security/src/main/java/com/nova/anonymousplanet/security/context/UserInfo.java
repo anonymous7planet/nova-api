@@ -24,12 +24,19 @@ public record UserInfo(
         String ipAddress
 ) {
 
-    public boolean isSystem() {
+    /** 최고관리자 */
+    public boolean isSuperAdmin() {
         return userRole == UserRoleCode.SYSTEM;
     }
 
-    public boolean isAdmin() {
-        return userRole == UserRoleCode.ADMIN || userRole == UserRoleCode.MANAGER;
+    /** 관리자 이상 (최고관리자·관리자) */
+    public boolean isAdminOrAbove() {
+        return isSuperAdmin() || userRole == UserRoleCode.ADMIN;
+    }
+
+    /** 매니저 이상 (최고관리자·관리자·매니저). 분석가는 들어가지 않는다 */
+    public boolean isManagerOrAbove() {
+        return isAdminOrAbove() || userRole == UserRoleCode.MANAGER;
     }
 
     public boolean isUser() {

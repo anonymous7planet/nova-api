@@ -338,10 +338,21 @@ class AuthFlowIntegrationTest {
                 + " privacy_agreed_yn, terms_agreed_yn, login_provider, report_count, role_code, status_code)"
                 + " values ('old-email', 'old-phone', 'old-uuid', 'Y', 'Y', 'N', 'Y', 'Y', 'LOCAL', 0, 'USER', 'NORMAL')");
 
-        Flyway.configure().dataSource(existing).baselineOnMigrate(true).load().migrate();
+        existingJdbc.update("insert into tb_user (email_hash, phone_number_hash, user_uuid, active_yn, location_agreed_yn, marketing_agreed_yn,"
+                + " privacy_agreed_yn, terms_agreed_yn, login_provider, report_count, role_code, status_code)"
+                + " values ('admin-email', 'admin-phone', 'admin-uuid', 'Y', 'Y', 'N', 'Y', 'Y', 'LOCAL', 0, 'ROLE_ADMIN', 'NORMAL')");
+
+        // V11 직전에 관리자 인원 제한을 정해 둔 서버
+        Flyway.configure().dataSource(existing).baselineOnMigrate(true).target("10").load().migrate();
+        existingJdbc.update("update tb_admin_account_limit set max_admin = 15, max_manager = 5");
+        Flyway.configure().dataSource(existing).load().migrate();
+
+        assertThat(existingJdbc.queryForObject("select role_code from tb_user where user_uuid = 'admin-uuid'", String.class)).isEqualTo("ROLE_SYSTEM");
+        assertThat(existingJdbc.queryForMap("select max_system, max_admin, max_manager, max_analyst from tb_admin_account_limit"))
+                .containsExactlyInAnyOrderEntriesOf(Map.of("max_system", 10, "max_admin", 20, "max_manager", 5, "max_analyst", 10));
 
         assertThat(existingJdbc.queryForObject("select type from flyway_schema_history where version = '1'", String.class)).isEqualTo("BASELINE");
-        assertThat(existingJdbc.queryForObject("select count(*) from tb_user", Integer.class)).isEqualTo(1);
+        assertThat(existingJdbc.queryForObject("select count(*) from tb_user", Integer.class)).isEqualTo(2);
     }
 
     @BeforeEach
@@ -884,8 +895,8 @@ class AuthFlowIntegrationTest {
     @Test
     @DisplayName("서버가 켜질 때 첫 관리자가 만들어지고, 관리자 로그인만 되며, 마지막 관리자는 탈퇴할 수 없다")
     void initialAdmin() throws Exception {
-        // 다른 테스트가 같은 DB에 만든 관리자(admin1, admin2)는 이 테스트에서 빼고 본다
-        String first = "role_code = 'ROLE_ADMIN' and user_uuid not in ('admin1', 'admin2')";
+        // 다른 테스트가 같은 DB에 만든 관리자(admin1, admin2)는 목록에서 빠지게 한다
+        String first = "role_code = 'ROLE_SYSTEM' and login_id = 'planet01'";
         jdbc.update("update tb_user set status_code = 'WITHDRAWN' where user_uuid in ('admin1', 'admin2')");
         assertThat(jdbc.queryForObject("select count(*) from tb_user where " + first + " and password <> ?", Integer.class, ADMIN_PASSWORD))
                 .as("첫 관리자 한 명, 비밀번호는 인코딩해서 저장").isEqualTo(1);
@@ -902,16 +913,16 @@ class AuthFlowIntegrationTest {
         Long adminId = jdbc.queryForObject("select user_id from tb_user where " + first, Long.class);
         String adminUuid = jdbc.queryForObject("select user_uuid from tb_user where user_id = ?", String.class, adminId);
         Result withdraw = asUser("POST", "/v1/admin/me/withdraw", Map.of("password", ADMIN_PASSWORD), adminId, adminUuid,
-                Map.of("X-User-Role", "ROLE_ADMIN"));
+                Map.of("X-User-Role", "ROLE_SYSTEM"));
         assertThat(withdraw.status()).as("마지막 관리자 탈퇴: %s", withdraw.body()).isEqualTo(409);
         assertThat(withdraw.code()).isEqualTo("AUTH-409-04");
 
-        Result mine = asUser("GET", "/v1/admin/users/" + adminUuid + "/sessions", null, adminId, adminUuid, Map.of("X-User-Role", "ROLE_ADMIN"));
+        Result mine = asUser("GET", "/v1/admin/users/" + adminUuid + "/sessions", null, adminId, adminUuid, Map.of("X-User-Role", "ROLE_SYSTEM"));
         assertThat(mine.status()).as("관리자 API 접근").isEqualTo(200);
 
         // 슈퍼관리자가 매니저를 추가하면, 매니저는 받은 초기 비밀번호를 바꿔야 로그인되고, 다른 관리자를 추가할 수는 없다
         Map<String, String> newManager = Map.of("loginId", "Planet02", "name", "김매니저", "role", "ROLE_MANAGER");
-        Result created = asUser("POST", "/v1/admin/accounts", newManager, adminId, adminUuid, Map.of("X-User-Role", "ROLE_ADMIN"));
+        Result created = asUser("POST", "/v1/admin/accounts", newManager, adminId, adminUuid, Map.of("X-User-Role", "ROLE_SYSTEM"));
         assertThat(created.status()).isEqualTo(200);
         String initialPassword = created.body().path("data").path("initialPassword").asString("");
         Map<String, String> managerPc = Map.of("X-Device-Id", "manager-pc");
@@ -925,18 +936,18 @@ class AuthFlowIntegrationTest {
         assertThat(post("/v1/login/admin", Map.of("loginId", "planet02", "password", newPassword), managerPc).status()).isEqualTo(200);
 
         // 초기화하면 바꾼 비밀번호는 못 쓰고, 새 초기 비밀번호도 다시 바꿔야 한다
-        Result reset = asUser("POST", "/v1/admin/accounts/planet02/password/reset", Map.of(), adminId, adminUuid, Map.of("X-User-Role", "ROLE_ADMIN"));
+        Result reset = asUser("POST", "/v1/admin/accounts/planet02/password/reset", Map.of(), adminId, adminUuid, Map.of("X-User-Role", "ROLE_SYSTEM"));
         assertThat(reset.status()).isEqualTo(200);
         assertThat(post("/v1/login/admin", Map.of("loginId", "planet02", "password", newPassword), managerPc).code()).isEqualTo("AUTH-400-03");
         assertThat(post("/v1/login/admin", Map.of("loginId", "planet02", "password", reset.body().path("data").path("initialPassword").asString("")), managerPc).code())
                 .isEqualTo("AUTH-403-05");
-        assertThat(asUser("POST", "/v1/admin/accounts", newManager, adminId, adminUuid, Map.of("X-User-Role", "ROLE_ADMIN")).code())
+        assertThat(asUser("POST", "/v1/admin/accounts", newManager, adminId, adminUuid, Map.of("X-User-Role", "ROLE_SYSTEM")).code())
                 .as("같은 아이디").isEqualTo("AUTH-409-07");
         assertThat(asUser("POST", "/v1/admin/accounts", newManager, adminId, adminUuid, Map.of("X-User-Role", "ROLE_MANAGER")).status())
                 .as("매니저는 추가 불가").isEqualTo(403);
 
         // 사용 중지하면 로그인이 막히고 세션이 끊기며, 다시 사용하면 쓰던 비밀번호로 로그인된다
-        Map<String, String> asAdmin = Map.of("X-User-Role", "ROLE_ADMIN");
+        Map<String, String> asAdmin = Map.of("X-User-Role", "ROLE_SYSTEM");
         String resetPassword = reset.body().path("data").path("initialPassword").asString("");
         Result managerLogin = post("/v1/login/admin/password", Map.of("loginId", "planet02", "currentPassword", resetPassword,
                 "newPassword", newPassword, "newPasswordConfirm", newPassword), managerPc);
@@ -1010,13 +1021,13 @@ class AuthFlowIntegrationTest {
         String path = "/v1/admin/account-limit";
         try {
             assertThat(asManager("GET", path, null).status()).as("매니저는 볼 수 없음").isEqualTo(403);
-            int current = asAdmin("GET", path, null).body().path("data").path("currentManager").asInt(-1);
-            assertThat(asAdmin("PUT", path, Map.of("maxManager", current + 1)).body().path("data").path("maxManager").asInt(-1)).isEqualTo(current + 1);
+            int current = asSuper("GET", path, null).body().path("data").path("currentManager").asInt(-1);
+            assertThat(asSuper("PUT", path, Map.of("maxSystem", 10, "maxManager", current + 1)).body().path("data").path("maxManager").asInt(-1)).isEqualTo(current + 1);
 
             List<java.util.concurrent.Callable<Result>> adds = new java.util.ArrayList<>();
             for (int i = 1; i <= 4; i++) {
                 Map<String, String> body = Map.of("loginId", "limit0" + i, "name", "매니저", "role", "ROLE_MANAGER");
-                adds.add(() -> asAdmin("POST", "/v1/admin/accounts", body));
+                adds.add(() -> asSuper("POST", "/v1/admin/accounts", body));
             }
             List<Result> results = new java.util.ArrayList<>();
             try (var pool = java.util.concurrent.Executors.newFixedThreadPool(4)) {
@@ -1029,21 +1040,21 @@ class AuthFlowIntegrationTest {
 
             String first = results.stream().filter(result -> result.status() == 200).findFirst().orElseThrow()
                     .body().path("data").path("loginId").asString();
-            assertThat(asAdmin("POST", "/v1/admin/accounts/" + first + "/suspend", null).status()).isEqualTo(200);
-            assertThat(asAdmin("POST", "/v1/admin/accounts", Map.of("loginId", "limit09", "name", "매니저", "role", "ROLE_MANAGER")).status())
+            assertThat(asSuper("POST", "/v1/admin/accounts/" + first + "/suspend", null).status()).isEqualTo(200);
+            assertThat(asSuper("POST", "/v1/admin/accounts", Map.of("loginId", "limit09", "name", "매니저", "role", "ROLE_MANAGER")).status())
                     .as("중지하면 자리가 남").isEqualTo(200);
-            assertThat(asAdmin("POST", "/v1/admin/accounts/" + first + "/resume", null).code()).isEqualTo("AUTH-409-08");
+            assertThat(asSuper("POST", "/v1/admin/accounts/" + first + "/resume", null).code()).isEqualTo("AUTH-409-08");
         } finally {
-            jdbc.update("update tb_admin_account_limit set max_admin = null, max_manager = null");
+            jdbc.update("update tb_admin_account_limit set max_system = 10, max_admin = 20, max_manager = 30, max_analyst = 10");
         }
     }
 
     @Test
-    @DisplayName("관리자 활동 기록: 성공·거절·로그인 실패가 남고, ADMIN 만 조건으로 찾고 내려받으며, 오래된 기록만 지워진다")
+    @DisplayName("관리자 활동 기록: 성공·거절·로그인 실패가 남고, 최고관리자만 조건으로 찾고 내려받으며, 오래된 기록만 지워진다")
     void adminActivityLog() throws Exception {
         String path = "/v1/admin/activity-logs";
-        assertThat(asAdmin("POST", "/v1/admin/accounts", Map.of("loginId", "actlog01", "name", "매니저", "role", "ROLE_MANAGER")).status()).isEqualTo(200);
-        assertThat(asAdmin("POST", "/v1/admin/accounts/actlog01/suspend", null).status()).isEqualTo(200);
+        assertThat(asSuper("POST", "/v1/admin/accounts", Map.of("loginId", "actlog01", "name", "매니저", "role", "ROLE_MANAGER")).status()).isEqualTo(200);
+        assertThat(asSuper("POST", "/v1/admin/accounts/actlog01/suspend", null).status()).isEqualTo(200);
         assertThat(asManager("POST", "/v1/admin/accounts/actlog01/resume", null).status()).isEqualTo(403);
         assertThat(post("/v1/login/admin", Map.of("loginId", "nobody99", "password", PASSWORD), Map.of("X-Device-Id", "d")).status()).isEqualTo(400);
 
@@ -1057,9 +1068,10 @@ class AuthFlowIntegrationTest {
         assertThat(waitForLogs(path + "?loginId=nobody99&action=ADMIN_LOGIN", 1).get(0).path("userUuid").isNull()).isTrue();
 
         assertThat(asManager("GET", path, null).status()).as("매니저는 볼 수 없음").isEqualTo(403);
+        assertThat(asAdmin("GET", path, null).status()).as("관리자도 볼 수 없음").isEqualTo(403);
         assertThat(asManager("GET", path + "/export", null).status()).isEqualTo(403);
         HttpRequest export = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path + "/export?target=actlog01"))
-                .header("X-Gateway-Secret", GATEWAY_SECRET).header("X-User-Id", "9002").header("X-User-Uuid", "test-admin").header("X-User-Role", "ROLE_ADMIN").GET().build();
+                .header("X-Gateway-Secret", GATEWAY_SECRET).header("X-User-Id", "9002").header("X-User-Uuid", "test-admin").header("X-User-Role", "ROLE_SYSTEM").GET().build();
         try (HttpClient client = HttpClient.newHttpClient()) {
             HttpResponse<String> csv = client.send(export, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             assertThat(csv.statusCode()).isEqualTo(200);
@@ -1080,7 +1092,7 @@ class AuthFlowIntegrationTest {
     private JsonNode waitForLogs(String path, int count) throws Exception {
         JsonNode logs = null;
         for (int i = 0; i < 50; i++) {
-            logs = asAdmin("GET", path, null).body().path("data").path("content");
+            logs = asSuper("GET", path, null).body().path("data").path("content");
             if (logs.size() >= count) {
                 break;
             }
@@ -1104,6 +1116,71 @@ class AuthFlowIntegrationTest {
 
     private Result asAdmin(String method, String path, Object body) throws Exception {
         return asUser(method, path, body, 9_002L, "test-admin", Map.of("X-User-Role", "ROLE_ADMIN"));
+    }
+
+    private Result asSuper(String method, String path, Object body) throws Exception {
+        return asUser(method, path, body, 9_003L, "test-super", Map.of("X-User-Role", "ROLE_SYSTEM"));
+    }
+
+    @Test
+    @DisplayName("관리자 권한 변경·삭제: 바뀌면 세션이 끊기고 새 권한으로 로그인되며, 서로를 동시에 내려도 최고관리자 한 명은 남는다")
+    void adminRoleChangeAndDelete() throws Exception {
+        Map<String, String> pc = Map.of("X-Device-Id", "role-pc");
+        String accounts = "/v1/admin/accounts/";
+        Result login = newAdminLogin("rolea01", "ROLE_MANAGER", pc);
+        assertThat(asAdmin("PUT", accounts + "rolea01/role", Map.of("role", "ROLE_SYSTEM")).status()).as("관리자는 바꿀 수 없음").isEqualTo(403);
+        assertThat(asSuper("PUT", accounts + "rolea01/role", Map.of("role", "ROLE_SYSTEM")).status()).isEqualTo(200);
+        assertThat(refresh(login.token().path("refreshToken").asString()).status()).as("열려 있던 세션").isEqualTo(401);
+        assertThat(roleOf("rolea01")).isEqualTo("ROLE_SYSTEM");
+        assertThat(post("/v1/login/admin", Map.of("loginId", "rolea01", "password", PASSWORD), pc).status()).isEqualTo(200);
+        newAdminLogin("roleb01", "ROLE_SYSTEM", pc);
+
+        String others = "role_code = 'ROLE_SYSTEM' and status_code = 'NORMAL' and login_id not in ('rolea01', 'roleb01')";
+        List<Long> paused = jdbc.queryForList("select user_id from tb_user where " + others, Long.class);
+        try {
+            paused.forEach(id -> jdbc.update("update tb_user set status_code = 'SUSPENDED' where user_id = ?", id));
+            Map<String, String> role = Map.of("X-User-Role", "ROLE_SYSTEM");
+            List<java.util.concurrent.Callable<Result>> demotions = List.of(
+                    () -> asUser("PUT", accounts + "roleb01/role", Map.of("role", "ROLE_MANAGER"), 1L, uuidOf("rolea01"), role),
+                    () -> asUser("PUT", accounts + "rolea01/role", Map.of("role", "ROLE_MANAGER"), 2L, uuidOf("roleb01"), role));
+            List<Result> results = new java.util.ArrayList<>();
+            try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+                for (var done : pool.invokeAll(demotions)) {
+                    results.add(done.get());
+                }
+            }
+            assertThat(results).extracting(Result::status).containsExactlyInAnyOrder(200, 409);
+            assertThat(results).filteredOn(result -> result.status() == 409).extracting(Result::code).containsExactly("AUTH-409-04");
+            assertThat(List.of(roleOf("rolea01"), roleOf("roleb01"))).containsExactlyInAnyOrder("ROLE_SYSTEM", "ROLE_MANAGER");
+        } finally {
+            paused.forEach(id -> jdbc.update("update tb_user set status_code = 'NORMAL' where user_id = ?", id));
+        }
+
+        for (String loginId : List.of("rolea01", "roleb01")) {
+            assertThat(asSuper("DELETE", accounts + loginId, null).status()).isEqualTo(200);
+            assertThat(asSuper("DELETE", accounts + loginId, null).code()).isEqualTo("AUTH-404-01");
+        }
+        assertThat(post("/v1/login/admin", Map.of("loginId", "rolea01", "password", PASSWORD), pc).status()).as("삭제한 관리자").isEqualTo(410);
+        assertThat(asSuper("POST", "/v1/admin/accounts", Map.of("loginId", "rolea01", "name", "새관리자", "role", "ROLE_ADMIN")).code())
+                .as("아이디는 다시 쓸 수 없음").isEqualTo("AUTH-409-07");
+    }
+
+    /** 관리자를 추가하고 초기 비밀번호를 PASSWORD 로 바꿔 로그인한다 */
+    private Result newAdminLogin(String loginId, String role, Map<String, String> device) throws Exception {
+        Result created = asSuper("POST", "/v1/admin/accounts", Map.of("loginId", loginId, "name", "관리자", "role", role));
+        assertThat(created.status()).isEqualTo(200);
+        Result login = post("/v1/login/admin/password", Map.of("loginId", loginId, "currentPassword", created.body().path("data").path("initialPassword").asString(""),
+                "newPassword", PASSWORD, "newPasswordConfirm", PASSWORD), device);
+        assertThat(login.status()).as("초기 비밀번호 변경: %s", login.code()).isEqualTo(200);
+        return login;
+    }
+
+    private String roleOf(String loginId) {
+        return jdbc.queryForObject("select role_code from tb_user where login_id = ?", String.class, loginId);
+    }
+
+    private String uuidOf(String loginId) {
+        return jdbc.queryForObject("select user_uuid from tb_user where login_id = ?", String.class, loginId);
     }
 
     @Test

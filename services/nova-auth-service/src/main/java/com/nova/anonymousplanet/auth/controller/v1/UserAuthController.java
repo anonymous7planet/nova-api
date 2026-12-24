@@ -67,7 +67,7 @@ public class UserAuthController {
 
     /** 관리자 로그인 (관리자 권한 계정만) */
     @Operation(summary = "관리자 로그인",
-            description = "관리자 화면용 로그인. 이메일이 아니라 관리자 아이디로 로그인한다. 관리자 권한(SYSTEM·ADMIN·MANAGER) 계정만 받는다. "
+            description = "관리자 화면용 로그인. 이메일이 아니라 관리자 아이디로 로그인한다. 관리자 권한(SYSTEM·ADMIN·MANAGER·ANALYST) 계정만 받는다. "
                     + "초기 비밀번호를 쓰는 중이면 403(AUTH-403-05)이며, /login/admin/password 로 바꾸면서 로그인한다. "
                     + "잠금(5번 실패 시 423)은 일반 로그인과 같다. 기기 ID는 X-Device-Id 헤더로 보낸다. 인증 없이 호출한다.")
     @AdminActivity(code = "ADMIN_LOGIN", name = "관리자 로그인")

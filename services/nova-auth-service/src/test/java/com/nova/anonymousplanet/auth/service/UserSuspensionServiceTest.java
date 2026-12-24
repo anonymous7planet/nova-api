@@ -67,7 +67,7 @@ class UserSuspensionServiceTest {
     @Test
     @DisplayName("정지하면 사유·일시를 남기고 모든 기기를 로그아웃하며, 해제하면 지우고 정상으로 돌린다")
     void suspendAndResume() {
-        service.suspend(ADMIN, "member", " 욕설 신고 ");
+        service.suspend(operator(UserRoleCode.SYSTEM), "member", " 욕설 신고 ");
 
         assertThat(member.getStatus()).isEqualTo(UserStatusCode.SUSPENDED);
         assertThat(member.getIsActive()).isEqualTo(YesNoCode.NO);
@@ -85,11 +85,12 @@ class UserSuspensionServiceTest {
     }
 
     @Test
-    @DisplayName("ADMIN 이 아니면 403이고 조회도 하지 않는다")
+    @DisplayName("매니저·분석가는 403이고 조회도 하지 않는다")
     void onlySuperAdmin() {
         UserInfo manager = operator(UserRoleCode.MANAGER);
         assertThatThrownBy(() -> service.suspend(manager, "member", "사유")).isInstanceOf(ForbiddenException.class);
         assertThatThrownBy(() -> service.resume(manager, "member")).isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> service.suspend(operator(UserRoleCode.ANALYST), "member", "사유")).isInstanceOf(ForbiddenException.class);
         assertThatThrownBy(() -> service.suspend(null, "member", "사유")).isInstanceOf(ForbiddenException.class);
         verifyNoInteractions(tokenService);
         verify(userRepository, never()).findByUuid(any());

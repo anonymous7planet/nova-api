@@ -2,7 +2,10 @@ package com.nova.anonymousplanet.auth.service;
 
 import com.nova.anonymousplanet.auth.dto.v1.AdminSessionDto;
 import com.nova.anonymousplanet.auth.dto.v1.RefreshTokenStoreDto;
+import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.auth.service.jwt.JwtRefreshTokenStore;
+import com.nova.anonymousplanet.core.constant.UserRoleCode;
+import com.nova.anonymousplanet.security.context.UserInfo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -34,11 +37,13 @@ import java.util.List;
 public class AdminSessionService {
 
     private final JwtRefreshTokenStore tokenStore;
+    private final UserRepository userRepository;
 
     /**
      * 회원의 로그인된 기기 목록 (최근 사용 순)
      */
-    public List<AdminSessionDto.SessionResponse> getSessions(String userUuid) {
+    public List<AdminSessionDto.SessionResponse> getSessions(UserInfo operator, String userUuid) {
+        checkTarget(operator, userUuid);
         return tokenStore.getAll(new RefreshTokenStoreDto.GetRequest(userUuid, null)).stream()
                 .sorted(Comparator.comparing(
                         (RefreshTokenStoreDto.GetResponse session) -> session.issuedAt() != null ? session.issuedAt() : 0L)
@@ -50,16 +55,25 @@ public class AdminSessionService {
     /**
      * 회원의 모든 기기 강제 로그아웃
      */
-    public void forceLogoutAll(String adminUuid, String userUuid, String reason) {
+    public void forceLogoutAll(UserInfo operator, String userUuid, String reason) {
+        checkTarget(operator, userUuid);
         tokenStore.deleteAll(new RefreshTokenStoreDto.DeleteRequest(userUuid, null));
-        log.info("[관리자 강제 로그아웃] 전체 기기 admin={}, target={}, reason={}", adminUuid, userUuid, reason);
+        log.info("[관리자 강제 로그아웃] 전체 기기 admin={}, target={}, reason={}", operator.userUuid(), userUuid, reason);
     }
 
     /**
      * 회원의 특정 기기 강제 로그아웃
      */
-    public void forceLogoutDevice(String adminUuid, String userUuid, String deviceId, String reason) {
+    public void forceLogoutDevice(UserInfo operator, String userUuid, String deviceId, String reason) {
+        checkTarget(operator, userUuid);
         tokenStore.delete(new RefreshTokenStoreDto.DeleteRequest(userUuid, deviceId));
-        log.info("[관리자 강제 로그아웃] 기기 admin={}, target={}, deviceId={}, reason={}", adminUuid, userUuid, deviceId, reason);
+        log.info("[관리자 강제 로그아웃] 기기 admin={}, target={}, deviceId={}, reason={}", operator.userUuid(), userUuid, deviceId, reason);
+    }
+
+    /** 관리자 계정의 세션은 최고관리자만 다룬다. 아래 권한이 위 권한을 로그아웃시키지 못하게 한다 */
+    private void checkTarget(UserInfo operator, String userUuid) {
+        if (userRepository.findByUuid(userUuid).filter(user -> user.getRole() != UserRoleCode.USER).isPresent()) {
+            AdminPermissions.requireSuperAdmin(operator);
+        }
     }
 }

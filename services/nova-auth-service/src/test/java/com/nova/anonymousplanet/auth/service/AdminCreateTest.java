@@ -69,7 +69,7 @@ class AdminCreateTest {
         org.mockito.Mockito.doThrow(new com.nova.anonymousplanet.auth.exception.user.AdminAccountLimitException())
                 .when(adminAccountLimitService).checkSeat(UserRoleCode.MANAGER);
 
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.createAdmin(creator(UserRoleCode.ADMIN), request("planet02")))
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.createAdmin(creator(UserRoleCode.SYSTEM), request("planet02")))
                 .isInstanceOf(com.nova.anonymousplanet.auth.exception.user.AdminAccountLimitException.class);
         org.mockito.Mockito.verifyNoInteractions(userRepository);
     }
@@ -80,7 +80,7 @@ class AdminCreateTest {
         when(passwordEncoder.encode(any())).thenAnswer(i -> "encoded:" + i.getArgument(0));
         when(encryptionProvider.encrypt(any())).thenAnswer(i -> "enc:" + i.getArgument(0));
 
-        AdminAccountDto.CreateResponse response = service.createAdmin(creator(UserRoleCode.ADMIN), request("Planet02"));
+        AdminAccountDto.CreateResponse response = service.createAdmin(creator(UserRoleCode.SYSTEM), request("Planet02"));
 
         ArgumentCaptor<UserEntity> saved = ArgumentCaptor.forClass(UserEntity.class);
         verify(userRepository).saveAndFlush(saved.capture());
@@ -99,15 +99,15 @@ class AdminCreateTest {
     void generatesLoginId() {
         when(userRepository.existsByLoginId(any())).thenReturn(true, false);
 
-        String loginId = service.createAdmin(creator(UserRoleCode.ADMIN), request(null)).loginId();
+        String loginId = service.createAdmin(creator(UserRoleCode.SYSTEM), request(null)).loginId();
 
         assertThat(loginId).startsWith("admin");
         assertThat(RegexUtils.isAdminId(loginId)).isTrue();
     }
 
     @ParameterizedTest(name = "{0}")
-    @EnumSource(value = UserRoleCode.class, names = "ADMIN", mode = EnumSource.Mode.EXCLUDE)
-    @DisplayName("ADMIN 이 아니면 403이고 만들지 않는다")
+    @EnumSource(value = UserRoleCode.class, names = "SYSTEM", mode = EnumSource.Mode.EXCLUDE)
+    @DisplayName("최고관리자가 아니면 403이고 만들지 않는다")
     void onlyAdmin(UserRoleCode role) {
         assertThatThrownBy(() -> service.createAdmin(creator(role), request("planet02"))).isInstanceOf(ForbiddenException.class);
         assertThatThrownBy(() -> service.createAdmin(null, request("planet02"))).isInstanceOf(ForbiddenException.class);
@@ -118,10 +118,10 @@ class AdminCreateTest {
     @DisplayName("이미 쓰는 아이디면 409(AUTH-409-07). 동시에 추가해 DB에서 겹쳐도 같다")
     void duplicateLoginId() {
         when(userRepository.existsByLoginId("planet02")).thenReturn(true, false);
-        assertThatThrownBy(() -> service.createAdmin(creator(UserRoleCode.ADMIN), request("planet02"))).isInstanceOf(DuplicateLoginIdException.class);
+        assertThatThrownBy(() -> service.createAdmin(creator(UserRoleCode.SYSTEM), request("planet02"))).isInstanceOf(DuplicateLoginIdException.class);
 
         when(userRepository.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("uk_user_login_id"));
-        assertThatThrownBy(() -> service.createAdmin(creator(UserRoleCode.ADMIN), request("planet02"))).isInstanceOf(DuplicateLoginIdException.class);
+        assertThatThrownBy(() -> service.createAdmin(creator(UserRoleCode.SYSTEM), request("planet02"))).isInstanceOf(DuplicateLoginIdException.class);
     }
 
     @RepeatedTest(200)

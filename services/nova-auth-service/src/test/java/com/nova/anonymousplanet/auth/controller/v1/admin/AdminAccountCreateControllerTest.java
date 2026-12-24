@@ -52,7 +52,7 @@ class AdminAccountCreateControllerTest {
     @Test
     @DisplayName("POST /v1/admin/accounts: 로그인한 관리자 정보와 요청을 넘기고, 응답은 저장하지 않게 한다 (아이디는 선택)")
     void create() throws Exception {
-        UserInfo admin = new UserInfo(1L, "admin-uuid", UserRoleCode.ADMIN, UserStatusCode.NORMAL, "127.0.0.1");
+        UserInfo admin = new UserInfo(1L, "admin-uuid", UserRoleCode.SYSTEM, UserStatusCode.NORMAL, "127.0.0.1");
         UserContext.setUserInfo(admin);
 
         mockMvc.perform(post("/v1/admin/accounts").contentType(MediaType.APPLICATION_JSON)
@@ -69,7 +69,7 @@ class AdminAccountCreateControllerTest {
             "{\"loginId\": \"planet02\", \"role\": \"ROLE_MANAGER\"}",
             "{\"loginId\": \"planet02\", \"name\": \"이름\"}",
             "{\"loginId\": \"planet02\", \"name\": \"이름\", \"role\": \"ROLE_USER\"}",
-            "{\"loginId\": \"planet02\", \"name\": \"이름\", \"role\": \"ROLE_SYSTEM\"}"})
+            "{\"loginId\": \"planet02\", \"name\": \"이름\", \"role\": \"ROLE_USER\"}"})
     @DisplayName("아이디 형식이 틀리거나, 이름·권한이 없거나, 관리자 권한이 아니면 400")
     void invalid(String body) throws Exception {
         mockMvc.perform(post("/v1/admin/accounts").contentType(MediaType.APPLICATION_JSON).content("{\"body\": " + body + "}"))

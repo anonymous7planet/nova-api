@@ -44,7 +44,7 @@ class AdminAccountLimitControllerTest {
     private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new AdminAccountLimitController(service))
             .setControllerAdvice(new RestExceptionHandler())
             .build();
-    private final UserInfo admin = new UserInfo(1L, "admin", UserRoleCode.ADMIN, UserStatusCode.NORMAL, "127.0.0.1");
+    private final UserInfo admin = new UserInfo(1L, "admin", UserRoleCode.SYSTEM, UserStatusCode.NORMAL, "127.0.0.1");
 
     @BeforeEach
     void login() {
@@ -59,23 +59,25 @@ class AdminAccountLimitControllerTest {
     @Test
     @DisplayName("조회와 변경: 로그인한 관리자를 넘기고, 보내지 않은 항목은 null(제한 없음)이다")
     void getAndUpdate() throws Exception {
-        when(service.getLimit(admin)).thenReturn(new AdminAccountDto.LimitResponse(2, null, 1, 3));
+        when(service.getLimit(admin)).thenReturn(new AdminAccountDto.LimitResponse(10, 2, null, 5, 1, 1, 3, 0));
         mockMvc.perform(get("/v1/admin/account-limit"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.maxAdmin").value(2))
                 .andExpect(jsonPath("$.data.currentManager").value(3));
 
-        update("{\"maxAdmin\":1}").andExpect(status().isOk());
-        verify(service).updateLimit(admin, new AdminAccountDto.LimitUpdateRequest(1, null));
-        update("{\"maxManager\":0}").andExpect(status().isOk());
-        verify(service).updateLimit(admin, new AdminAccountDto.LimitUpdateRequest(null, 0));
+        update("{\"maxSystem\":1,\"maxAdmin\":0}").andExpect(status().isOk());
+        verify(service).updateLimit(admin, new AdminAccountDto.LimitUpdateRequest(1, 0, null, null));
+        update("{\"maxSystem\":10,\"maxAnalyst\":0}").andExpect(status().isOk());
+        verify(service).updateLimit(admin, new AdminAccountDto.LimitUpdateRequest(10, null, null, 0));
     }
 
     @Test
-    @DisplayName("ADMIN 0명, MANAGER 음수는 400")
+    @DisplayName("최고관리자는 1~10명만 되고 비울 수 없으며, 나머지는 음수면 400")
     void invalid() throws Exception {
-        update("{\"maxAdmin\":0}").andExpect(status().isBadRequest());
-        update("{\"maxManager\":-1}").andExpect(status().isBadRequest());
+        for (String body : new String[]{"{}", "{\"maxSystem\":null}", "{\"maxSystem\":0}", "{\"maxSystem\":11}",
+                "{\"maxSystem\":1,\"maxAdmin\":-1}", "{\"maxSystem\":1,\"maxManager\":-1}", "{\"maxSystem\":1,\"maxAnalyst\":-1}"}) {
+            update(body).andExpect(status().isBadRequest());
+        }
         verifyNoInteractions(service);
     }
 

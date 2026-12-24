@@ -83,7 +83,7 @@ class NovaSecurityFilterTest {
         assertThat(seen.get().userId()).isEqualTo(7L);
         assertThat(seen.get().userRole()).isEqualTo(UserRoleCode.MANAGER);
         assertThat(seen.get().userStatus()).isEqualTo(UserStatusCode.NORMAL);
-        assertThat(seen.get().isAdmin()).isTrue();
+        assertThat(seen.get().isManagerOrAbove()).isTrue();
         assertThat(UserContext.getUserInfo()).isNull();
     }
 

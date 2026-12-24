@@ -8,6 +8,7 @@ import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 
@@ -43,13 +44,13 @@ public final class AdminAccountDto {
             String name,
 
             @NotNull(message = "{violation.adminRole.required}")
-            @Schema(description = "권한 코드 (ROLE_ADMIN: 관리자를 추가할 수 있음, ROLE_MANAGER: 추가할 수 없음)", example = "ROLE_MANAGER", requiredMode = Schema.RequiredMode.REQUIRED)
+            @Schema(description = "권한 코드 (ROLE_SYSTEM: 최고관리자, ROLE_ADMIN: 관리자, ROLE_MANAGER: 매니저, ROLE_ANALYST: 분석가)", example = "ROLE_MANAGER", requiredMode = Schema.RequiredMode.REQUIRED)
             UserRoleCode role
     ) {
         @AssertTrue(message = "{violation.adminRole.invalid}")
         @Schema(hidden = true)
         public boolean isAdminRole() {
-            return role == null || role == UserRoleCode.ADMIN || role == UserRoleCode.MANAGER;
+            return role != UserRoleCode.USER; // null 은 @NotNull 이 막는다
         }
     }
 
@@ -108,28 +109,59 @@ public final class AdminAccountDto {
     ) {
     }
 
-    @Schema(description = "관리자 인원 제한 변경 요청. 보내지 않거나 null 인 항목은 제한이 없어진다")
+    @Schema(description = "관리자 권한 변경 요청")
+    public record RoleUpdateRequest(
+            @NotNull(message = "{violation.adminRole.required}")
+            @Schema(description = "새 권한 코드 (ROLE_SYSTEM, ROLE_ADMIN, ROLE_MANAGER, ROLE_ANALYST)", example = "ROLE_ADMIN", requiredMode = Schema.RequiredMode.REQUIRED)
+            UserRoleCode role
+    ) {
+        @AssertTrue(message = "{violation.adminRole.invalid}")
+        @Schema(hidden = true)
+        public boolean isAdminRole() {
+            return role != UserRoleCode.USER;
+        }
+    }
+
+    @Schema(description = "관리자 인원 제한 변경 요청. 최고관리자는 1~10명이고, 나머지는 보내지 않거나 null 이면 제한이 없어진다")
     public record LimitUpdateRequest(
-            @Min(value = 1, message = "{violation.maxAdmin.min}")
-            @Schema(description = "ADMIN 최대 인원, 1 이상 (null: 제한 없음)", example = "2")
+            @NotNull(message = "{violation.maxSystem.range}")
+            @Min(value = 1, message = "{violation.maxSystem.range}")
+            @Max(value = 10, message = "{violation.maxSystem.range}")
+            @Schema(description = "최고관리자 최대 인원, 1~10", example = "10", requiredMode = Schema.RequiredMode.REQUIRED)
+            Integer maxSystem,
+
+            @Min(value = 0, message = "{violation.maxAdmin.min}")
+            @Schema(description = "관리자 최대 인원, 0 이상 (null: 제한 없음)", example = "20")
             Integer maxAdmin,
 
             @Min(value = 0, message = "{violation.maxManager.min}")
-            @Schema(description = "MANAGER 최대 인원, 0 이상 (null: 제한 없음)", example = "10")
-            Integer maxManager
+            @Schema(description = "매니저 최대 인원, 0 이상 (null: 제한 없음)", example = "30")
+            Integer maxManager,
+
+            @Min(value = 0, message = "{violation.maxAnalyst.min}")
+            @Schema(description = "분석가 최대 인원, 0 이상 (null: 제한 없음)", example = "10")
+            Integer maxAnalyst
     ) {
     }
 
     @Schema(description = "관리자 인원 제한과 지금 인원")
     public record LimitResponse(
-            @Schema(description = "ADMIN 최대 인원 (null: 제한 없음)", example = "2")
+            @Schema(description = "최고관리자 최대 인원", example = "10")
+            Integer maxSystem,
+            @Schema(description = "관리자 최대 인원 (null: 제한 없음)", example = "20")
             Integer maxAdmin,
-            @Schema(description = "MANAGER 최대 인원 (null: 제한 없음)", example = "10")
+            @Schema(description = "매니저 최대 인원 (null: 제한 없음)", example = "30")
             Integer maxManager,
-            @Schema(description = "지금 ADMIN 수 (탈퇴·사용 중지 제외)", example = "1")
+            @Schema(description = "분석가 최대 인원 (null: 제한 없음)", example = "10")
+            Integer maxAnalyst,
+            @Schema(description = "지금 최고관리자 수 (탈퇴·사용 중지 제외)", example = "1")
+            long currentSystem,
+            @Schema(description = "지금 관리자 수 (탈퇴·사용 중지 제외)", example = "2")
             long currentAdmin,
-            @Schema(description = "지금 MANAGER 수 (탈퇴·사용 중지 제외)", example = "3")
-            long currentManager
+            @Schema(description = "지금 매니저 수 (탈퇴·사용 중지 제외)", example = "3")
+            long currentManager,
+            @Schema(description = "지금 분석가 수 (탈퇴·사용 중지 제외)", example = "0")
+            long currentAnalyst
     ) {
     }
 }

@@ -140,7 +140,8 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
 4. `NovaFeignInterceptor`가 서비스 간 Feign 호출에도 같은 헤더를 전파합니다.
 5. `/v1/admin/**`는 `NovaAdminAccessInterceptor`가 검사합니다.
    - 사용자 정보가 없으면 401입니다.
-   - ADMIN·MANAGER가 아니면 403입니다.
+   - 매니저 이상(SYSTEM·ADMIN·MANAGER)이 아니면 403입니다. 권한은 최고관리자 `SYSTEM` > 관리자 `ADMIN` > 매니저 `MANAGER` > 분석가 `ANALYST` 4단계입니다.
+   - 더 높은 권한이 필요한 기능은 서비스에서 `AdminPermissions`(auth)로 검사합니다. 관리자 계정·활동 기록은 최고관리자만 씁니다.
 
 - 로그인 없이 쓰는 업무 API 주소(로그인·가입·공통 코드 등)는 설정 저장소 `nova-gateway-server.yml`의 `nova.security.free-paths`에서만 관리합니다. 게이트웨이 주소 기준(`/api/{서비스}/v1/...`)으로 적습니다.
   - 헬스체크·Swagger·파비콘만 코드(`SecurityConstants.SYSTEM_FREE_PATH_PATTERNS`)에서 허용합니다.
@@ -150,7 +151,7 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
   - 허용 주소는 설정 저장소 `nova-gateway-server*.yml`의 `nova.cors.allowed-origins`에 적습니다. 공통은 빈 목록(같은 주소만)이고, local·docker·dev는 프론트 개발 서버 `http://localhost:3000`을 허용합니다.
   - 모든 사이트(`*`)는 시작 실패입니다(`NovaCorsProperties`). 쿠키 허용(`nova.cors.allow-credentials`)은 refresh token을 쿠키로 바꿀 때만 켭니다.
 - 관리 엔드포인트는 게이트웨이·서비스 모두 **관리 전용 포트**(`management.server.port`, 일반 포트 + 10000)에서만 열립니다. 이 포트로 온 요청은 검사 없이 허용하므로(`ManagementPortRequestMatcher`, `ManagementPortExchangeMatcher`) 내부망에만 열고 외부에 열지 않습니다. Prometheus는 이 포트의 `/nova/management/prometheus`를 수집합니다.
-- 관리 경로(`/nova/management/**`, 관리 포트를 쓰지 않을 때): 헬스체크만 공개입니다. 게이트웨이 자신의 관리 경로는 ADMIN만 호출할 수 있고, 게이트웨이를 거쳐 서비스의 관리 경로로 가는 요청은 `ServiceManagementBlockFilter`가 막습니다. 새 라우트를 추가하면 경로를 바꾼 뒤 이 필터를 붙입니다.
+- 관리 경로(`/nova/management/**`, 관리 포트를 쓰지 않을 때): 헬스체크만 공개입니다. 게이트웨이 자신의 관리 경로는 최고관리자(SYSTEM)만 호출할 수 있고, 게이트웨이를 거쳐 서비스의 관리 경로로 가는 요청은 `ServiceManagementBlockFilter`가 막습니다. 새 라우트를 추가하면 경로를 바꾼 뒤 이 필터를 붙입니다.
 - 게이트웨이 시크릿은 게이트웨이와 설정 저장소 `application.yml`에서 반드시 일치해야 합니다.
 - 시크릿 설정(`nova.security.x-gateway-secret`, `nova.security.client-header-value`)에는 **기본값을 두지 않습니다.** 없으면 `SecretUtils.require`로 시작 단계에서 실패시키고, 비교는 `SecretUtils.matches`(고정 시간 비교)로 합니다.
 

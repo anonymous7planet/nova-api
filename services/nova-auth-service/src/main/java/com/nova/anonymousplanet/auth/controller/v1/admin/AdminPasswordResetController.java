@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
  * fileName : AdminPasswordResetController
  * author : Jinhong Min
  * date : 2026-12-24
- * description : 관리자 비밀번호 초기화 API. ADMIN(슈퍼관리자)만 쓸 수 있다 (UserAuthService 가 검사)
+ * description : 관리자 비밀번호 초기화 API. 최고관리자(SYSTEM)만 쓸 수 있다 (UserAuthService 가 검사)
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
@@ -40,7 +40,7 @@ public class AdminPasswordResetController {
     private final UserAuthService userAuthService;
 
     @Operation(summary = "관리자 비밀번호 초기화",
-            description = "ADMIN 이 다른 관리자의 비밀번호를 새 초기 비밀번호로 바꾼다 (MANAGER 와 본인 계정은 403). 초기 비밀번호는 이 응답에서만 한 번 보여 준다. "
+            description = "최고관리자가 다른 관리자의 비밀번호를 새 초기 비밀번호로 바꾼다 (다른 권한과 본인 계정은 403). 초기 비밀번호는 이 응답에서만 한 번 보여 준다. "
                     + "그 관리자는 모든 기기에서 로그아웃되고 로그인 잠금이 풀리며, 다음 로그인 때 비밀번호를 바꿔야 한다. 없는 아이디면 404(AUTH-404-01).")
     @AdminActivity(code = "ADMIN_PASSWORD_RESET", name = "관리자 비밀번호 초기화")
     @PostMapping("/reset")

@@ -58,6 +58,7 @@ class UserAccountServiceTest {
 
     @Mock private UserRepository userRepository;
     @Mock private TokenService tokenService;
+    @Mock private AdminAccountLimitService adminAccountLimitService;
     @Mock private LoginAttemptService loginAttemptService;
     @Mock private RejoinPolicy rejoinPolicy;
     @Mock private java.time.Clock clock;
@@ -185,10 +186,10 @@ class UserAccountServiceTest {
     }
 
     @Test
-    @DisplayName("탈퇴: 마지막 남은 ADMIN 은 409(AUTH-409-04)이고 탈퇴하지 않는다")
+    @DisplayName("탈퇴: 마지막 남은 최고관리자는 409(AUTH-409-04)이고 탈퇴하지 않는다")
     void lastAdminCannotWithdraw() {
-        UserEntity admin = admin(UserRoleCode.ADMIN);
-        when(userRepository.countByRoleAndStatusAndLoginIdIsNotNull(UserRoleCode.ADMIN, UserStatusCode.NORMAL)).thenReturn(1L);
+        UserEntity admin = admin(UserRoleCode.SYSTEM);
+        org.mockito.Mockito.doThrow(new com.nova.anonymousplanet.auth.exception.user.LastAdminWithdrawException()).when(adminAccountLimitService).checkNotLastSuperAdmin();
 
         assertThatThrownBy(() -> service.withdraw(9L, new AccountDto.WithdrawRequest("Password1!", null)))
                 .isInstanceOf(com.nova.anonymousplanet.auth.exception.user.LastAdminWithdrawException.class);
@@ -200,7 +201,7 @@ class UserAccountServiceTest {
     @Test
     @DisplayName("관리자의 비밀번호 실패는 로그인과 같은 아이디 기준으로 센다")
     void adminFailureUsesLoginId() {
-        UserEntity admin = UserEntity.createAdminUser("admin-uuid", "planet01", "encoded-admin", UserRoleCode.ADMIN);
+        UserEntity admin = UserEntity.createAdminUser("admin-uuid", "planet01", "encoded-admin", UserRoleCode.SYSTEM);
         when(userRepository.findById(9L)).thenReturn(Optional.of(admin));
 
         assertThatThrownBy(() -> service.changePassword(9L, request("Wrong1234!", "NewPassword1!"), "pc"))
@@ -211,12 +212,11 @@ class UserAccountServiceTest {
     }
 
     @Test
-    @DisplayName("탈퇴: ADMIN 이 둘 이상이면 탈퇴할 수 있고, MANAGER 는 개수를 보지 않는다")
+    @DisplayName("탈퇴: 최고관리자가 둘 이상이면 탈퇴할 수 있고, MANAGER 는 개수를 보지 않는다")
     void adminCanWithdrawWhenOthersExist() {
         when(clock.instant()).thenReturn(java.time.Instant.parse("2026-12-22T03:00:00Z"));
         when(clock.getZone()).thenReturn(java.time.ZoneOffset.UTC);
-        UserEntity admin = admin(UserRoleCode.ADMIN);
-        when(userRepository.countByRoleAndStatusAndLoginIdIsNotNull(UserRoleCode.ADMIN, UserStatusCode.NORMAL)).thenReturn(2L);
+        UserEntity admin = admin(UserRoleCode.SYSTEM);
 
         service.withdraw(9L, new AccountDto.WithdrawRequest("Password1!", null));
         assertThat(admin.getStatus()).isEqualTo(UserStatusCode.WITHDRAWN);
@@ -224,7 +224,7 @@ class UserAccountServiceTest {
         UserEntity manager = admin(UserRoleCode.MANAGER);
         service.withdraw(9L, new AccountDto.WithdrawRequest("Password1!", null));
         assertThat(manager.getStatus()).isEqualTo(UserStatusCode.WITHDRAWN);
-        verify(userRepository, org.mockito.Mockito.times(1)).countByRoleAndStatusAndLoginIdIsNotNull(any(), any());
+        verify(adminAccountLimitService, org.mockito.Mockito.times(1)).checkNotLastSuperAdmin();
     }
 
     @Test

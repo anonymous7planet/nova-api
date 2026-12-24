@@ -52,7 +52,7 @@ class AdminAccountControllerTest {
     @Test
     @DisplayName("POST /v1/admin/me/withdraw: 로그인한 관리자 본인을 탈퇴시킨다")
     void withdraw() throws Exception {
-        UserContext.setUserInfo(new UserInfo(1L, "admin-uuid", UserRoleCode.ADMIN, UserStatusCode.NORMAL, "127.0.0.1"));
+        UserContext.setUserInfo(new UserInfo(1L, "admin-uuid", UserRoleCode.SYSTEM, UserStatusCode.NORMAL, "127.0.0.1"));
 
         mockMvc.perform(post("/v1/admin/me/withdraw")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -65,7 +65,7 @@ class AdminAccountControllerTest {
     @Test
     @DisplayName("비밀번호가 없으면 400이고 탈퇴하지 않는다")
     void requiresPassword() throws Exception {
-        UserContext.setUserInfo(new UserInfo(1L, "admin-uuid", UserRoleCode.ADMIN, UserStatusCode.NORMAL, "127.0.0.1"));
+        UserContext.setUserInfo(new UserInfo(1L, "admin-uuid", UserRoleCode.SYSTEM, UserStatusCode.NORMAL, "127.0.0.1"));
 
         mockMvc.perform(post("/v1/admin/me/withdraw")
                         .contentType(MediaType.APPLICATION_JSON)

@@ -76,7 +76,7 @@ flowchart LR
   - 설정 저장소 `nova-gateway-server.yml`의 `nova.security.free-paths`: 가입·로그인·재발급·현재 기기 로그아웃(`/api/auth/v1/...`), 공통 코드(`/api/system/v1/codes/**`)
   - Swagger·헬스체크(`/nova/management/health`)는 코드에서 허용
 - **관리 경로(게이트웨이):**
-  - 게이트웨이 자신의 `/nova/management/**`(busrefresh·metrics 등)는 **ADMIN 토큰**이 있어야 합니다. 일반 회원은 403(`GATEWAY-403-03`)입니다. `free-paths`에 넣어도 열리지 않습니다.
+  - 게이트웨이 자신의 `/nova/management/**`(busrefresh·metrics 등)는 **최고관리자(`ROLE_SYSTEM`) 토큰**이 있어야 합니다. 다른 권한은 403(`GATEWAY-403-03`)입니다. `free-paths`에 넣어도 열리지 않습니다.
   - 게이트웨이를 거쳐 **서비스의** 관리 경로로 가는 요청(예: `/api/auth/nova/management/env`)은 `ServiceManagementBlockFilter`가 404로 막습니다. 서비스 관리 경로는 내부망·Eureka에서만 씁니다.
 
 ## 3. 서비스 필터 순서

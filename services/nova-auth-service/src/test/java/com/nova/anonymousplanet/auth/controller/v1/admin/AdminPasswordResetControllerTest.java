@@ -48,7 +48,7 @@ class AdminPasswordResetControllerTest {
     @Test
     @DisplayName("POST /v1/admin/accounts/{loginId}/password/reset: 로그인한 관리자와 아이디를 넘기고, 응답은 저장하지 않게 한다")
     void reset() throws Exception {
-        UserInfo admin = new UserInfo(1L, "admin-uuid", UserRoleCode.ADMIN, UserStatusCode.NORMAL, "127.0.0.1");
+        UserInfo admin = new UserInfo(1L, "admin-uuid", UserRoleCode.SYSTEM, UserStatusCode.NORMAL, "127.0.0.1");
         UserContext.setUserInfo(admin);
 
         mockMvc.perform(post("/v1/admin/accounts/planet02/password/reset"))

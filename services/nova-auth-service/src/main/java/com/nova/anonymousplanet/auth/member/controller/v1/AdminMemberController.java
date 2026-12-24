@@ -38,7 +38,7 @@ import java.util.List;
  * fileName : AdminMemberController
  * author : Jinhong Min
  * date : 2026-12-24
- * description : 관리자 회원 관리 API. 조회는 ADMIN·MANAGER, 정지·해제는 ADMIN 만 할 수 있다 (UserSuspensionService 가 검사)
+ * description : 관리자 회원 관리 API. 조회는 매니저 이상, 정지·해제는 관리자 이상(SYSTEM·ADMIN)만 할 수 있다 (UserSuspensionService 가 검사)
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
@@ -98,7 +98,7 @@ public class AdminMemberController {
     }
 
     @Operation(summary = "회원 정지",
-            description = "로그인을 막고 모든 기기에서 바로 로그아웃시킨다. ADMIN 만 할 수 있다 (MANAGER 는 403). 없거나 탈퇴한 회원이면 404(AUTH-404-01).")
+            description = "로그인을 막고 모든 기기에서 바로 로그아웃시킨다. 관리자 이상(SYSTEM·ADMIN)만 할 수 있다 (매니저는 403). 없거나 탈퇴한 회원이면 404(AUTH-404-01).")
     @AdminActivity(code = "MEMBER_SUSPEND", name = "회원 정지")
     @PostMapping("/{userUuid}/suspend")
     public ResponseEntity<NovaResponse<Void>> suspend(
@@ -109,7 +109,7 @@ public class AdminMemberController {
     }
 
     @Operation(summary = "회원 정지 해제",
-            description = "쓰던 비밀번호로 다시 로그인할 수 있다. 정지 중이 아니면 아무것도 바뀌지 않는다. ADMIN 만 할 수 있다 (MANAGER 는 403).")
+            description = "쓰던 비밀번호로 다시 로그인할 수 있다. 정지 중이 아니면 아무것도 바뀌지 않는다. 관리자 이상(SYSTEM·ADMIN)만 할 수 있다 (매니저는 403).")
     @AdminActivity(code = "MEMBER_RESUME", name = "회원 정지 해제")
     @PostMapping("/{userUuid}/resume")
     public ResponseEntity<NovaResponse<Void>> resume(

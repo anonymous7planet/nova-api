@@ -45,7 +45,7 @@ class AdminAccountManageControllerTest {
     private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new AdminAccountManageController(service))
             .setControllerAdvice(new RestExceptionHandler())
             .build();
-    private final UserInfo admin = new UserInfo(1L, "admin-uuid", UserRoleCode.ADMIN, UserStatusCode.NORMAL, "127.0.0.1");
+    private final UserInfo admin = new UserInfo(1L, "admin-uuid", UserRoleCode.SYSTEM, UserStatusCode.NORMAL, "127.0.0.1");
 
     @BeforeEach
     void login() {
@@ -82,5 +82,31 @@ class AdminAccountManageControllerTest {
         mockMvc.perform(post("/v1/admin/accounts/ab/suspend")).andExpect(status().isBadRequest());
         mockMvc.perform(post("/v1/admin/accounts/ab/resume")).andExpect(status().isBadRequest());
         verify(service, never()).suspend(any(), org.mockito.ArgumentMatchers.eq("ab"));
+    }
+
+    @Test
+    @DisplayName("PUT role: 새 권한을 넘기고, 권한이 없거나 일반 회원 권한이면 400")
+    void changeRole() throws Exception {
+        role("planet02", "{\"role\":\"ROLE_ANALYST\"}").andExpect(status().isOk());
+        verify(service).changeRole(admin, "planet02", UserRoleCode.ANALYST);
+
+        role("planet02", "{}").andExpect(status().isBadRequest());
+        role("planet02", "{\"role\":\"ROLE_USER\"}").andExpect(status().isBadRequest());
+        role("ab", "{\"role\":\"ROLE_ADMIN\"}").andExpect(status().isBadRequest());
+        org.mockito.Mockito.verifyNoMoreInteractions(service);
+    }
+
+    private org.springframework.test.web.servlet.ResultActions role(String loginId, String body) throws Exception {
+        return mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/v1/admin/accounts/" + loginId + "/role")
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON).content("{\"body\":" + body + "}"));
+    }
+
+    @Test
+    @DisplayName("DELETE: 로그인한 관리자와 아이디를 넘긴다. 아이디 형식이 틀리면 400")
+    void deleteAccount() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/v1/admin/accounts/planet02")).andExpect(status().isOk());
+        verify(service).delete(admin, "planet02");
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/v1/admin/accounts/ab")).andExpect(status().isBadRequest());
+        org.mockito.Mockito.verifyNoMoreInteractions(service);
     }
 }

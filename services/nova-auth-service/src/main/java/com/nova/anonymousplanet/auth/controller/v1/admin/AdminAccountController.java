@@ -40,7 +40,7 @@ public class AdminAccountController {
 
     @Operation(summary = "관리자 탈퇴",
             description = "비밀번호를 다시 확인하고 관리자 본인 계정을 탈퇴한다 (데이터는 남기고 상태만 탈퇴, 모든 기기 로그아웃). "
-                    + "비밀번호가 틀리면 400(AUTH-400-06). 마지막 남은 ADMIN 이면 409(AUTH-409-04).")
+                    + "비밀번호가 틀리면 400(AUTH-400-06). 마지막 남은 최고관리자면 409(AUTH-409-04).")
     @AdminActivity(code = "ADMIN_WITHDRAW", name = "관리자 본인 탈퇴")
     @PostMapping("/withdraw")
     public ResponseEntity<NovaResponse<Void>> withdraw(

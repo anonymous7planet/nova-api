@@ -130,7 +130,7 @@ class AdminPasswordTest {
     void reset() {
         manager.changePassword("encoded:Forgotten1!");
 
-        AdminAccountDto.PasswordResetResponse response = service.resetAdminPassword(operator(UserRoleCode.ADMIN, "super-uuid"), "PLANET02");
+        AdminAccountDto.PasswordResetResponse response = service.resetAdminPassword(operator(UserRoleCode.SYSTEM, "super-uuid"), "PLANET02");
 
         assertThat(response.loginId()).isEqualTo("planet02");
         assertThat(RegexUtils.isValidPassword(response.initialPassword())).isTrue();
@@ -146,10 +146,10 @@ class AdminPasswordTest {
     void resetRejected() {
         assertThatThrownBy(() -> service.resetAdminPassword(operator(UserRoleCode.MANAGER, "other"), "planet02")).isInstanceOf(ForbiddenException.class);
         assertThatThrownBy(() -> service.resetAdminPassword(null, "planet02")).isInstanceOf(ForbiddenException.class);
-        assertThatThrownBy(() -> service.resetAdminPassword(operator(UserRoleCode.ADMIN, "manager-uuid"), "planet02")).isInstanceOf(ForbiddenException.class);
-        assertThatThrownBy(() -> service.resetAdminPassword(operator(UserRoleCode.ADMIN, "super-uuid"), "nobody01")).isInstanceOf(UserNotFoundException.class);
+        assertThatThrownBy(() -> service.resetAdminPassword(operator(UserRoleCode.SYSTEM, "manager-uuid"), "planet02")).isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> service.resetAdminPassword(operator(UserRoleCode.SYSTEM, "super-uuid"), "nobody01")).isInstanceOf(UserNotFoundException.class);
         manager.withdraw(LocalDateTime.of(2026, 12, 24, 0, 0));
-        assertThatThrownBy(() -> service.resetAdminPassword(operator(UserRoleCode.ADMIN, "super-uuid"), "planet02")).isInstanceOf(UserNotFoundException.class);
+        assertThatThrownBy(() -> service.resetAdminPassword(operator(UserRoleCode.SYSTEM, "super-uuid"), "planet02")).isInstanceOf(UserNotFoundException.class);
 
         assertThat(manager.getPassword()).isEqualTo("encoded:" + INITIAL);
         verify(tokenService, never()).logoutAll(any());
