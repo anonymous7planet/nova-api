@@ -159,6 +159,11 @@
 | POST | `/api/auth/v1/admin/accounts/{loginId}/suspend` | 다른 관리자 사용 중지 (ADMIN만). 본문 없음 |
 | POST | `/api/auth/v1/admin/accounts/{loginId}/resume` | 다른 관리자 다시 사용 (ADMIN만). 본문 없음 |
 | POST | `/api/auth/v1/admin/me/withdraw` | 관리자 본인 탈퇴 (관리자 토큰 필요). `{password, reason(선택)}` |
+| GET | `/api/auth/v1/admin/members` | 회원 목록. 조건(모두 선택) `nickname, status, gender, serviceMode, joinedFrom, joinedTo, page(0부터), size(기본 20, 최대 100)` |
+| POST | `/api/auth/v1/admin/members/search` | 이메일·휴대폰으로 회원 찾기. 본문 `{contact}`, 응답은 목록 한 줄의 배열 |
+| GET | `/api/auth/v1/admin/members/{userUuid}` | 회원 상세 `{summary, suspendedReason, suspendedAt, withdrawnAt, info, images}` |
+| POST | `/api/auth/v1/admin/members/{userUuid}/suspend` | 회원 정지 (ADMIN만). 본문 `{reason}` |
+| POST | `/api/auth/v1/admin/members/{userUuid}/resume` | 회원 정지 해제 (ADMIN만). 본문 없음 |
 | GET | `/api/auth/v1/admin/signup-limit` | 가입 인원 제한과 지금 인원 `{maxMale, maxFemale, maxOther, maxDaily, currentMale, currentFemale, currentOther, todayCount}` |
 | PUT | `/api/auth/v1/admin/signup-limit` | 가입 인원 제한 변경 `{maxMale, maxFemale, maxOther, maxDaily}`. 응답은 조회와 같음 |
 
@@ -172,6 +177,10 @@
 - 비밀번호를 초기화하면 그 관리자는 모든 기기에서 로그아웃되고 로그인 잠금이 풀립니다. MANAGER가 부르거나 본인 아이디면 403, 없는 아이디면 404 `AUTH-404-01`입니다. 본인 비밀번호는 `PUT /api/auth/v1/members/me/password`로 바꿉니다.
 - 관리자 목록은 탈퇴한 관리자를 빼고 먼저 만든 순서로 한 번에 줍니다. `status`는 `NORMAL`(사용 중), `SUSPENDED`(사용 중지)입니다.
 - 사용 중지하면 그 관리자는 모든 기기에서 바로 로그아웃되고, 다시 로그인하면 비밀번호가 맞아도 `AUTH-400-03`입니다. 다시 사용으로 풀면 쓰던 비밀번호로 로그인합니다. 본인 아이디면 403, 없는 아이디면 404 `AUTH-404-01`입니다.
+- 회원 목록은 최근 가입 순이고 한 줄은 `{userUuid, nickname, name, status, serviceMode, gender, birthDate, joinedAt, lastLoginAt, reportCount}`입니다. `joinedFrom`·`joinedTo`는 `2026-12-24` 모양이고 그날을 포함합니다. 닉네임은 일부만 보내도 됩니다.
+- 이메일·휴대폰은 주소에 넣지 말고 `/members/search`의 본문으로 보내세요(주소는 접속 로그에 남음). 전체가 정확히 같아야 하고, 없으면 빈 배열입니다. 실명으로는 찾을 수 없습니다.
+- 회원의 실명·이메일·휴대폰은 `홍*동`처럼 가린 값입니다. 상세의 `info`는 내 정보(`/members/me`)와 모양이 같습니다. 탈퇴 후 같은 정보로 다시 가입한 예전 계정은 이메일·휴대폰이 `null`입니다.
+- 회원을 정지하면 모든 기기에서 바로 로그아웃되고, 로그인하면 비밀번호가 맞을 때만 403 `AUTH-403-04`입니다. 해제하면 쓰던 비밀번호로 로그인합니다. MANAGER는 조회만 할 수 있습니다(정지·해제는 403). 없거나 탈퇴한 회원은 404 `AUTH-404-01`입니다.
 - 로그인할 수 있는 마지막 ADMIN은 탈퇴할 수 없습니다(사용 중지한 ADMIN은 세지 않음): 409 `AUTH-409-04`.
 - 첫 관리자 계정은 서버가 켜질 때 환경 변수 `NOVA_ADMIN_LOGIN_ID`, `NOVA_ADMIN_PASSWORD`로 한 번만 만들어집니다. 비밀번호는 가입 규칙과 같습니다. 값은 저장소에 넣지 말고 실행 환경(IntelliJ 실행 설정, `.env`)에만 두세요.
 - 이메일로 만든 예전 관리자가 한 명뿐이면, `NOVA_ADMIN_LOGIN_ID`를 넣고 서버를 켤 때 그 계정에 아이디가 붙습니다(비밀번호는 그대로). 아이디 없는 관리자가 여러 명이면 붙이지 않고 경고 로그를 남기므로 `tb_user.login_id`를 직접 넣습니다.

@@ -14,6 +14,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -51,7 +52,7 @@ public class AdminAccountService {
     @Transactional
     public void suspend(UserInfo operator, String loginId) {
         UserEntity target = findOther(operator, loginId);
-        target.suspend();
+        target.suspend(null, LocalDateTime.now());
         tokenService.logoutAll(target.getUuid());
         log.info("관리자 사용 중지 userUuid={}, operatorUuid={}", target.getUuid(), operator.userUuid());
     }

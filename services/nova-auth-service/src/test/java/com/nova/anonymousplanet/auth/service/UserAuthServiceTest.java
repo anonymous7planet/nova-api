@@ -277,9 +277,34 @@ class UserAuthServiceTest {
     }
 
     @Test
-    @DisplayName("로그인이 허용되지 않는 상태(정지)면 LOGIN_FAILED이고 토큰을 발급하지 않는다")
-    void loginNotAllowedStatus() {
+    @DisplayName("정지 회원: 비밀번호가 맞을 때만 정지라고 알려 주고(403), 틀리면 LOGIN_FAILED. 토큰은 발급하지 않는다")
+    void loginSuspended() {
         when(user.getStatus()).thenReturn(UserStatusCode.SUSPENDED);
+        when(user.getRole()).thenReturn(UserRoleCode.USER);
+        when(userRepository.findByEmailHash(EMAIL_HASH)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches(PASSWORD, "encoded")).thenReturn(true, false);
+
+        assertThrows(com.nova.anonymousplanet.auth.exception.user.UserSuspendedException.class, () -> userAuthService.login(request(), DEVICE_ID));
+        assertThrows(LoginFailedException.class, () -> userAuthService.login(request(), DEVICE_ID));
+        verify(tokenService, never()).Issue(any());
+    }
+
+    @Test
+    @DisplayName("정지한 관리자 계정이 일반 로그인에 오면 정지라고 알려 주지 않는다 (LOGIN_FAILED)")
+    void loginSuspendedAdmin() {
+        when(user.getStatus()).thenReturn(UserStatusCode.SUSPENDED);
+        when(user.getRole()).thenReturn(UserRoleCode.MANAGER);
+        when(userRepository.findByEmailHash(EMAIL_HASH)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches(PASSWORD, "encoded")).thenReturn(true);
+
+        assertThrows(LoginFailedException.class, () -> userAuthService.login(request(), DEVICE_ID));
+        verify(tokenService, never()).Issue(any());
+    }
+
+    @Test
+    @DisplayName("로그인이 허용되지 않는 상태(승인 대기)면 LOGIN_FAILED이고 토큰을 발급하지 않는다")
+    void loginNotAllowedStatus() {
+        when(user.getStatus()).thenReturn(UserStatusCode.PENDING);
         when(userRepository.findByEmailHash(EMAIL_HASH)).thenReturn(Optional.of(user));
         when(passwordEncoder.matches(PASSWORD, "encoded")).thenReturn(true);
 

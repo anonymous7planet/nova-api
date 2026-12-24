@@ -36,6 +36,8 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
 
     Optional<UserEntity> findByPhoneNumberHash(String phoneNumberHash);
 
+    Optional<UserEntity> findByUuid(String uuid);
+
     /** 아이디가 있는 해당 권한·상태의 계정 수 (예: 로그인할 수 있는 ADMIN 수) */
     long countByRoleAndStatusAndLoginIdIsNotNull(UserRoleCode role, UserStatusCode status);
 

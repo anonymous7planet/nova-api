@@ -1,0 +1,77 @@
+package com.nova.anonymousplanet.auth.member.dto.v1;
+
+import com.nova.anonymousplanet.core.constant.GenderCode;
+import com.nova.anonymousplanet.core.constant.UserStatusCode;
+import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+
+/**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.auth.member.dto.v1
+ * fileName : AdminMemberDto
+ * author : Jinhong Min
+ * date : 2026-12-24
+ * description : 관리자 회원 관리 요청·응답. 실명·이메일·휴대폰은 항상 가려서 내보낸다
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-12-24      Jinhong Min      최초 생성
+ * ==============================================
+ */
+public record AdminMemberDto() {
+
+    /** 목록 조건. null 이면 그 조건을 쓰지 않는다 */
+    public record SearchQuery(String nickname, UserStatusCode status, GenderCode gender, ServiceModeCode serviceMode,
+                              LocalDate joinedFrom, LocalDate joinedTo) {
+    }
+
+    @Schema(description = "이메일·휴대폰으로 회원 찾기 요청")
+    public record ContactSearchRequest(
+            @NotBlank(message = "{violation.contact.required}")
+            @Size(max = 100, message = "{violation.contact.size}")
+            @Schema(description = "이메일 또는 휴대폰 번호 전체 (일부만으로는 찾을 수 없다)", example = "user@example.com", requiredMode = Schema.RequiredMode.REQUIRED)
+            String contact
+    ) {
+    }
+
+    @Schema(description = "회원 정지 요청")
+    public record SuspendRequest(
+            @NotBlank(message = "{violation.suspendReason.required}")
+            @Size(max = 200, message = "{violation.suspendReason.size}")
+            @Schema(description = "정지 사유 (최대 200자). 관리자 화면에만 보이고 회원에게는 보이지 않는다", example = "욕설 신고 3회 접수", requiredMode = Schema.RequiredMode.REQUIRED)
+            String reason
+    ) {
+    }
+
+    @Schema(description = "회원 목록의 한 줄")
+    public record MemberSummary(
+            @Schema(description = "회원 UUID", example = "0f8fad5b-d9cb-469f-a165-70867728950e") String userUuid,
+            @Schema(description = "닉네임", example = "별빛여행자") String nickname,
+            @Schema(description = "가린 이름", example = "홍*동") String name,
+            @Schema(description = "상태 코드 (PENDING, NORMAL, SUSPENDED, WITHDRAWN)", example = "NORMAL") UserStatusCode status,
+            @Schema(description = "이용 모드 코드", example = "FRIEND") ServiceModeCode serviceMode,
+            @Schema(description = "성별 코드", example = "M") GenderCode gender,
+            @Schema(description = "생년월일", example = "1990-01-01") LocalDate birthDate,
+            @Schema(description = "가입 일시", example = "2026-12-24T09:00:00") LocalDateTime joinedAt,
+            @Schema(description = "마지막 로그인 일시 (1시간 단위로 갱신)", example = "2026-12-24T10:00:00") LocalDateTime lastLoginAt,
+            @Schema(description = "누적 신고 횟수", example = "0") Integer reportCount
+    ) {
+    }
+
+    @Schema(description = "회원 상세")
+    public record MemberDetail(
+            @Schema(description = "목록과 같은 기본 정보") MemberSummary summary,
+            @Schema(description = "정지 사유. 정지 중일 때만 있다", example = "욕설 신고 3회 접수") String suspendedReason,
+            @Schema(description = "정지 일시. 정지 중일 때만 있다", example = "2026-12-24T11:00:00") LocalDateTime suspendedAt,
+            @Schema(description = "탈퇴 일시. 탈퇴한 회원만 있다", example = "2026-12-24T12:00:00") LocalDateTime withdrawnAt,
+            @Schema(description = "계정·프로필·관심사·자기소개. account 의 이름·이메일·휴대폰은 가린 값이다") MemberProfileDto.MyInfoResponse info,
+            @Schema(description = "프로필 사진 (노출 순서)") List<ProfileImageDto.ImageResponse> images
+    ) {
+    }
+}

@@ -79,6 +79,12 @@ public class UserEntity extends BaseEntity implements Serializable {
     @Column(name = "status_code", nullable = false, length = 10, comment = "계정 상태 (정상, 대기, 정지 등)")
     private UserStatusCode status;
 
+    @Column(name = "suspended_reason", length = 200, comment = "이용 정지 사유 (정지 중일 때만)")
+    private String suspendedReason;
+
+    @Column(name = "suspended_at", comment = "이용 정지 일시 (정지 중일 때만)")
+    private LocalDateTime suspendedAt;
+
     @Column(name = "active_yn", nullable = false, length = 1, comment = "계정 활성화 여부")
     private YesNoCode isActive;
 
@@ -213,16 +219,20 @@ public class UserEntity extends BaseEntity implements Serializable {
     }
 
 
-    /** 이용 정지. 로그인 세션 삭제는 부르는 쪽이 함께 한다 */
-    public void suspend() {
+    /** 이용 정지. 로그인 세션 삭제는 부르는 쪽이 함께 한다. 사유는 회원만 필수이고 관리자는 null 이다 */
+    public void suspend(String reason, LocalDateTime now) {
         this.status = UserStatusCode.SUSPENDED;
         this.isActive = YesNoCode.NO;
+        this.suspendedReason = reason;
+        this.suspendedAt = now;
     }
 
     /** 이용 정지 해제 */
     public void resume() {
         this.status = UserStatusCode.NORMAL;
         this.isActive = YesNoCode.YES;
+        this.suspendedReason = null;
+        this.suspendedAt = null;
     }
 
     /** 이메일·휴대폰이 없는 관리자의 중복 금지 칸에 넣는 값 */
@@ -301,13 +311,22 @@ public class UserEntity extends BaseEntity implements Serializable {
      * 중복 금지 칸이라 회원마다 다른 값(released:{uuid})으로 바꾸고, CI는 비운다. 신고 횟수 같은 나머지 기록은 남는다.
      */
     public void releaseIdentity() {
-        String released = "released:" + this.uuid;
+        String released = releasedValue();
         this.emailHash = released;
         this.phoneNumberHash = released;
         this.ciHash = null;
         if (this.privacy != null) {
             this.privacy.releaseIdentity(released);
         }
+    }
+
+    private String releasedValue() {
+        return "released:" + this.uuid;
+    }
+
+    /** 이메일·휴대폰을 풀어 준 탈퇴 계정인지. true 면 개인정보의 이메일·휴대폰이 암호문이 아니라 복호화할 수 없다 */
+    public boolean isIdentityReleased() {
+        return releasedValue().equals(this.emailHash);
     }
 
     /**
