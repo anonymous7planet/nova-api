@@ -1075,11 +1075,11 @@ class AuthFlowIntegrationTest {
     @Test
     @DisplayName("회원 소개: 동시에 불러도 같은 이성 3명이 나오고, 소개된 회원의 프로필만 보이며, 차단하면 서로 사라진다")
     void recommendations() throws Exception {
-        Long meId = signupForMatch("match-me", "01011110201", "F");
-        Long bestId = signupForMatch("match-best-1", "01011110202", "M");
-        signupForMatch("match-best-2", "01011110203", "M");
-        signupForMatch("match-best-3", "01011110204", "M");
-        Long sameGenderId = signupForMatch("match-same-gender", "01011110205", "F");
+        Long meId = signupForMatch("match-me", "01011110301", "F");
+        Long bestId = signupForMatch("match-best-1", "01011110302", "M");
+        signupForMatch("match-best-2", "01011110303", "M");
+        signupForMatch("match-best-3", "01011110304", "M");
+        Long sameGenderId = signupForMatch("match-same-gender", "01011110305", "F");
         String me = uuidOf(meId);
         String sameGender = uuidOf(sameGenderId);
         Map<String, String> asMember = Map.of("X-User-Role", "ROLE_USER");
