@@ -1017,6 +1017,44 @@ class AuthFlowIntegrationTest {
         assertThat(jdbc.queryForObject("select suspended_reason from tb_user where user_id = ?", String.class, userId)).isNull();
     }
 
+    /** 이미지와 음성 파일을 붙여 신고한다 */
+    private Result report(String targetUuid, Long userId, String userUuid) throws Exception {
+        String boundary = "nova-" + UUID.randomUUID();
+        ByteArrayOutputStream body = new ByteArrayOutputStream();
+        for (var field : Map.of("reportedUserUuid", targetUuid, "reasonCode", "ABUSE", "description", "욕설 & <b>\n둘째 줄").entrySet()) {
+            body.writeBytes(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + field.getKey() + "\"\r\n\r\n"
+                    + field.getValue() + "\r\n").getBytes(StandardCharsets.UTF_8));
+        }
+        body.writeBytes(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"files\"; filename=\"대화.png\"\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+        body.writeBytes(TestImages.png(20, 10));
+        body.writeBytes(("\r\n--" + boundary + "\r\nContent-Disposition: form-data; name=\"files\"; filename=\"녹음 & 1.mp3\"\r\n\r\nsound\r\n--"
+                + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/v1/reports"))
+                .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                .header("X-Gateway-Secret", GATEWAY_SECRET)
+                .header("X-User-Id", userId.toString())
+                .header("X-User-Uuid", userUuid)
+                .header("X-User-Role", "ROLE_USER")
+                .POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray()))
+                .build();
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            return new Result(response.statusCode(), JSON.readTree(response.body()));
+        }
+    }
+
+    private HttpResponse<byte[]> getReportFile(String path) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
+                .header("X-Gateway-Secret", GATEWAY_SECRET)
+                .header("X-User-Id", "9001")
+                .header("X-User-Uuid", "test-manager")
+                .header("X-User-Role", "ROLE_MANAGER")
+                .build();
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            return client.send(request, HttpResponse.BodyHandlers.ofByteArray());
+        }
+    }
+
     @Test
     @DisplayName("회원 신고: 동시에 신고해도 한 건만 접수되고, 매니저가 처리하면 다시 신고할 수 있으며, 처리해도 정지되지 않는다")
     void reports() throws Exception {
@@ -1025,13 +1063,12 @@ class AuthFlowIntegrationTest {
         String reporterUuid = jdbc.queryForObject("select user_uuid from tb_user where user_id = ?", String.class, reporterId);
         signupAndActivate("reported@example.com", "01011110102", "ci-reported");
         String targetUuid = jdbc.queryForObject("select user_uuid from tb_user where user_id = (select max(user_id) from tb_user_profile)", String.class);
-        Map<String, Object> body = Map.of("reportedUserUuid", targetUuid, "reasonCode", "ABUSE", "description", "욕설 & <b>\n둘째 줄");
         Map<String, String> asMember = Map.of("X-User-Role", "ROLE_USER");
 
         List<Integer> statuses;
         try (var pool = java.util.concurrent.Executors.newFixedThreadPool(5)) {
             var calls = java.util.stream.IntStream.range(0, 5)
-                    .mapToObj(i -> pool.submit(() -> asUser("POST", "/v1/reports", body, reporterId, reporterUuid, asMember).status())).toList();
+                    .mapToObj(i -> pool.submit(() -> report(targetUuid, reporterId, reporterUuid).status())).toList();
             statuses = new java.util.ArrayList<>();
             for (var call : calls) {
                 statuses.add(call.get());
@@ -1052,13 +1089,22 @@ class AuthFlowIntegrationTest {
         String path = "/v1/admin/reports/" + row.path("reportId").asLong();
         assertThat(asManager("GET", path, null).body().path("data").path("description").asString()).isEqualTo("욕설 & <b>\n둘째 줄");
         assertThat(asUser("GET", path, null, reporterId, reporterUuid, asMember).status()).as("회원은 볼 수 없다").isEqualTo(403);
+        JsonNode reportFiles = asManager("GET", path, null).body().path("data").path("files");
+        assertThat(jdbc.queryForObject("select count(*) from tb_user_report_file", Integer.class)).as("거절된 신고의 파일은 남지 않는다").isEqualTo(2);
+        assertThat(reportFiles.get(0).path("image").asBoolean()).isTrue();
+        assertThat(reportFiles.get(1).path("image").asBoolean()).isFalse();
+        assertThat(reportFiles.get(1).path("fileName").asString()).isEqualTo("녹음 & 1.mp3");
+        String fileUrl = reportFiles.get(1).path("url").asString().substring("/api/auth".length());
+        assertThat(asUser("GET", fileUrl, null, reporterId, reporterUuid, asMember).status()).as("회원은 파일도 볼 수 없다").isEqualTo(403);
+        assertThat(getReportFile(fileUrl).body()).isEqualTo("sound".getBytes(StandardCharsets.UTF_8));
+        assertThat(getReportFile(path + "/files/999999").statusCode()).isEqualTo(404);
         Result handled = asManager("POST", path + "/handle", Map.of("accepted", true, "memo", "확인함"));
         assertThat(handled.status()).as("처리 응답: %s", handled.body()).isEqualTo(200);
         assertThat(handled.body().path("data").path("summary").path("status").asString()).isEqualTo("ACCEPTED");
         assertThat(asManager("POST", path + "/handle", Map.of("accepted", false, "memo", "다시")).code()).isEqualTo("AUTH-409-10");
         assertThat(login("reported@example.com", "phone").status()).as("정지되지 않는다").isEqualTo(200);
 
-        assertThat(asUser("POST", "/v1/reports", body, reporterId, reporterUuid, asMember).status()).as("처리 뒤 다시 신고").isEqualTo(200);
+        assertThat(report(targetUuid, reporterId, reporterUuid).status()).as("처리 뒤 다시 신고").isEqualTo(200);
         assertThat(jdbc.queryForObject("select report_count from tb_user where user_uuid = ?", Integer.class, targetUuid)).isEqualTo(2);
     }
 

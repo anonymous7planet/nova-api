@@ -2,6 +2,7 @@ package com.nova.anonymousplanet.auth.member.dto.v1;
 
 import com.nova.anonymousplanet.auth.member.constant.ReportReasonCode;
 import com.nova.anonymousplanet.auth.member.constant.ReportStatusCode;
+import com.nova.anonymousplanet.auth.member.entity.UserReportFileEntity;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.security.activity.ActivityReason;
 import com.nova.anonymousplanet.security.xss.PlainTextSerializer;
@@ -12,6 +13,7 @@ import jakarta.validation.constraints.Size;
 import tools.jackson.databind.annotation.JsonSerialize;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * projectName : nova-api
@@ -28,7 +30,7 @@ import java.time.LocalDateTime;
  */
 public record ReportDto() {
 
-    @Schema(description = "회원 신고 요청")
+    @Schema(description = "회원 신고 요청 (multipart/form-data 의 항목). 증거 파일은 files 로 따로 보낸다")
     public record CreateRequest(
             @Schema(description = "신고할 회원의 uuid", example = "0f8fad5b-d9cb-469f-a165-70867728950e")
             @NotBlank(message = "{violation.report.target.required}")
@@ -86,8 +88,29 @@ public record ReportDto() {
             @Schema(description = "신고 내용. HTML 이 아닌 일반 글자이므로 글자로만 보여 준다", example = "채팅에서 계속 욕설을 합니다.") String description,
             @JsonSerialize(using = PlainTextSerializer.class)
             @Schema(description = "처리 메모. 글자로만 보여 준다. 처리 전이면 null", example = "채팅 내용 확인, 정지 요청함") String handledMemo,
-            @Schema(description = "처리한 관리자 아이디. 처리 전이거나 아이디가 없는 관리자면 null", example = "manager01") String handledByLoginId
+            @Schema(description = "처리한 관리자 아이디. 처리 전이거나 아이디가 없는 관리자면 null", example = "manager01") String handledByLoginId,
+            @Schema(description = "증거 파일 (올린 순서)") List<FileResponse> files
     ) {
+    }
+
+    @Schema(description = "신고 증거 파일")
+    public record FileResponse(
+            @Schema(description = "파일 번호", example = "1") Long fileId,
+            @JsonSerialize(using = PlainTextSerializer.class)
+            @Schema(description = "회원이 올린 파일 이름. 내려받을 때 쓰고, 화면에는 글자로만 보여 준다", example = "대화내용.png") String fileName,
+            @Schema(description = "화면에 이미지로 보여 줄 수 있는지. false 면 내려받기만 한다", example = "true") boolean image,
+            @Schema(description = "파일 크기 (바이트)", example = "204800") Long size,
+            @Schema(description = "파일 주소. 로그인 토큰을 함께 보내야 한다 (img 태그 대신 fetch 로 받아 표시)",
+                    example = "/api/auth/v1/admin/reports/1/files/1") String url
+    ) {
+        public static FileResponse from(UserReportFileEntity file) {
+            return new FileResponse(file.getId(), file.getOriginalName(), file.isImage(), file.getFileSize(),
+                    "/api/auth/v1/admin/reports/" + file.getReportId() + "/files/" + file.getId());
+        }
+    }
+
+    /** 내려보낼 파일 */
+    public record FileContent(String fileName, String contentType, byte[] content) {
     }
 
     @Schema(description = "신고에 나오는 회원")

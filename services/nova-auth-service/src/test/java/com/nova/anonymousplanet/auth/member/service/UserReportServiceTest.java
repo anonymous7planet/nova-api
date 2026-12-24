@@ -26,6 +26,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -56,10 +57,12 @@ class UserReportServiceTest {
 
     private final UserReportRepository reports = mock(UserReportRepository.class);
     private final UserRepository users = mock(UserRepository.class);
-    private final UserReportService service = new UserReportService(reports, users, CLOCK);
+    private final UserReportFileService files = mock(UserReportFileService.class);
+    private final UserReportService service = new UserReportService(reports, users, files, CLOCK);
 
     @BeforeEach
     void setUp() {
+        when(reports.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
         user(1L, "me", UserRoleCode.USER, UserStatusCode.NORMAL);
         user(2L, "target", UserRoleCode.USER, UserStatusCode.NORMAL);
     }
@@ -81,7 +84,7 @@ class UserReportServiceTest {
     @Test
     @DisplayName("신고하면 접수 상태로 저장하고 상대의 누적 신고 횟수를 늘린다")
     void report() {
-        service.report(1L, request("target", ReportReasonCode.OTHER, "  이상한 행동  "));
+        service.report(1L, request("target", ReportReasonCode.OTHER, "  이상한 행동  "), List.of());
         ArgumentCaptor<UserReportEntity> saved = ArgumentCaptor.forClass(UserReportEntity.class);
         verify(reports).saveAndFlush(saved.capture());
         assertThat(saved.getValue()).satisfies(report -> {
@@ -89,14 +92,16 @@ class UserReportServiceTest {
             assertThat(report.getDescription()).isEqualTo("이상한 행동");
             assertThat(report.getOpenKey()).isEqualTo("1:2");
         });
+        verify(files).check(List.of());
+        verify(files).save(any(), any());
         verify(reports).increaseReportCount(2L);
     }
 
     @Test
     @DisplayName("본인 신고와, 기타 사유인데 내용이 없는 신고는 400")
     void invalidReport() {
-        assertError(() -> service.report(1L, request("me", ReportReasonCode.SPAM, null)), AuthErrorCode.SELF_REPORT);
-        assertError(() -> service.report(1L, request("target", ReportReasonCode.OTHER, " ")), AuthErrorCode.REPORT_DESCRIPTION_REQUIRED);
+        assertError(() -> service.report(1L, request("me", ReportReasonCode.SPAM, null), List.of()), AuthErrorCode.SELF_REPORT);
+        assertError(() -> service.report(1L, request("target", ReportReasonCode.OTHER, " "), List.of()), AuthErrorCode.REPORT_DESCRIPTION_REQUIRED);
         verify(reports, never()).saveAndFlush(any());
     }
 
@@ -105,15 +110,23 @@ class UserReportServiceTest {
     @DisplayName("탈퇴한 회원과 관리자 계정, 없는 회원은 404")
     void targetNotFound(UserRoleCode role, UserStatusCode status) {
         user(3L, "other", role, status);
-        assertError(() -> service.report(1L, request("other", ReportReasonCode.SPAM, null)), AuthErrorCode.USER_NOT_FOUND);
-        assertError(() -> service.report(1L, request("none", ReportReasonCode.SPAM, null)), AuthErrorCode.USER_NOT_FOUND);
+        assertError(() -> service.report(1L, request("other", ReportReasonCode.SPAM, null), List.of()), AuthErrorCode.USER_NOT_FOUND);
+        assertError(() -> service.report(1L, request("none", ReportReasonCode.SPAM, null), List.of()), AuthErrorCode.USER_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("첨부 파일이 잘못되면 신고도 저장하지 않는다")
+    void invalidFile() {
+        when(files.check(any())).thenThrow(new com.nova.anonymousplanet.core.exception.category.BadRequestException(AuthErrorCode.REPORT_FILE_COUNT));
+        assertError(() -> service.report(1L, request("target", ReportReasonCode.SPAM, null), List.of()), AuthErrorCode.REPORT_FILE_COUNT);
+        verify(reports, never()).saveAndFlush(any());
     }
 
     @Test
     @DisplayName("관리자 계정은 신고할 수 없다")
     void adminCannotReport() {
         user(4L, "admin", UserRoleCode.ADMIN, UserStatusCode.NORMAL);
-        assertThatThrownBy(() -> service.report(4L, request("target", ReportReasonCode.SPAM, null)))
+        assertThatThrownBy(() -> service.report(4L, request("target", ReportReasonCode.SPAM, null), List.of()))
                 .isInstanceOf(com.nova.anonymousplanet.core.exception.category.ForbiddenException.class);
     }
 
@@ -121,9 +134,9 @@ class UserReportServiceTest {
     @DisplayName("처리 전 신고가 있거나 동시에 먼저 저장되면 409 이고 횟수를 늘리지 않는다")
     void duplicate() {
         when(reports.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("dup"));
-        assertError(() -> service.report(1L, request("target", ReportReasonCode.SPAM, null)), AuthErrorCode.REPORT_ALREADY_RECEIVED);
+        assertError(() -> service.report(1L, request("target", ReportReasonCode.SPAM, null), List.of()), AuthErrorCode.REPORT_ALREADY_RECEIVED);
         when(reports.existsByOpenKey("1:2")).thenReturn(true);
-        assertError(() -> service.report(1L, request("target", ReportReasonCode.SPAM, null)), AuthErrorCode.REPORT_ALREADY_RECEIVED);
+        assertError(() -> service.report(1L, request("target", ReportReasonCode.SPAM, null), List.of()), AuthErrorCode.REPORT_ALREADY_RECEIVED);
         verify(reports, never()).increaseReportCount(any());
     }
 
