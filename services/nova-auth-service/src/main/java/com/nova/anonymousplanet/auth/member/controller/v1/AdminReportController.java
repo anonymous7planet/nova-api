@@ -59,7 +59,7 @@ public class AdminReportController {
     @AdminActivity(code = "REPORT_LIST", name = "신고 목록 조회")
     @GetMapping
     public ResponseEntity<NovaResponse<NovaPagingResponse<ReportDto.ReportSummary>>> getReports(
-            @Parameter(description = "처리 상태 (RECEIVED, ACCEPTED, REJECTED)", example = "RECEIVED") @RequestParam(required = false) ReportStatusCode status,
+            @Parameter(description = "처리 상태 (RECEIVED, REVIEWED, ACCEPTED, REJECTED)", example = "RECEIVED") @RequestParam(required = false) ReportStatusCode status,
             @Parameter(description = "사유 (SPAM, ABUSE, THREAT, SEXUAL_HARASSMENT, FAKE_PROFILE, OTHER)", example = "ABUSE")
             @RequestParam(required = false) ReportReasonCode reasonCode,
             @Parameter(description = "신고당한 회원 uuid", example = "0f8fad5b-d9cb-469f-a165-70867728950e")
@@ -99,14 +99,27 @@ public class AdminReportController {
                 .body(file.content());
     }
 
-    @Operation(summary = "신고 처리",
-            description = "인정하거나 기각하고 메모를 남긴다. 회원을 정지하지는 않으므로 필요하면 회원 정지(관리자 이상)를 따로 부른다. "
-                    + "이미 처리한 신고면 409(AUTH-409-10), 없는 번호면 404(AUTH-404-03). 매니저 이상.")
-    @AdminActivity(code = "REPORT_HANDLE", name = "신고 처리")
+    @Operation(summary = "신고 1차 검토",
+            description = "위반이면 위반 항목과 판단 근거를 적어 2차 확인으로 넘기고, 아니면 이유를 적어 기각한다(기각은 여기서 끝난다). "
+                    + "위반 항목이 없으면 400(AUTH-400-17), OTHER 인데 점수가 없으면 400(AUTH-400-18), 같은 사건 번호가 잘못되면 400(AUTH-400-19). "
+                    + "이미 검토했으면 409(AUTH-409-10), 없는 번호면 404(AUTH-404-03). 매니저 이상.")
+    @AdminActivity(code = "REPORT_HANDLE", name = "신고 1차 검토")
     @PostMapping("/{reportId}/handle")
     public ResponseEntity<NovaResponse<ReportDto.ReportDetail>> handle(
             @Parameter(description = "신고 번호", example = "1") @PathVariable Long reportId,
             @RequestBody @Valid NovaRequest<ReportDto.HandleRequest> request) {
         return ResponseEntity.ok(NovaResponse.success(userReportService.handle(UserContext.getUserInfo(), reportId, request.body())));
+    }
+
+    @Operation(summary = "신고 2차 확인",
+            description = "1차 검토한 사람이 아닌 관리자 이상(SYSTEM·ADMIN)만 할 수 있다(본인이면 403 AUTH-403-07). "
+                    + "확정하면 점수를 더하고 합계에 따라 경고하거나 정지한다. 돌려보내면 다시 접수 상태가 된다. "
+                    + "1차 검토 전이면 409(AUTH-409-11), 이미 끝났으면 409(AUTH-409-10), 없는 번호면 404(AUTH-404-03).")
+    @AdminActivity(code = "REPORT_CONFIRM", name = "신고 2차 확인")
+    @PostMapping("/{reportId}/confirm")
+    public ResponseEntity<NovaResponse<ReportDto.ReportDetail>> confirm(
+            @Parameter(description = "신고 번호", example = "1") @PathVariable Long reportId,
+            @RequestBody @Valid NovaRequest<ReportDto.ConfirmRequest> request) {
+        return ResponseEntity.ok(NovaResponse.success(userReportService.confirm(UserContext.getUserInfo(), reportId, request.body())));
     }
 }

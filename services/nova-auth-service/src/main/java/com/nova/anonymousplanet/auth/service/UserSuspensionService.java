@@ -5,11 +5,13 @@ import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
+import com.nova.anonymousplanet.core.constant.YesNoCode;
 import com.nova.anonymousplanet.security.activity.AdminActivityContext;
 import com.nova.anonymousplanet.security.context.UserInfo;
 import com.nova.anonymousplanet.security.permission.AdminPermissions;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -58,6 +60,16 @@ public class UserSuspensionService {
         AdminActivityContext.change("상태", user.getStatus().getDesc(), UserStatusCode.NORMAL.getDesc());
         user.resume();
         log.info("회원 이용 정지 해제 userUuid={}, operatorUuid={}", user.getUuid(), operator.userUuid());
+    }
+
+    /** 기간이 끝난 정지를 매시간 푼다. 그 전에 로그인하면 로그인할 때 바로 풀린다 */
+    @Scheduled(cron = "0 10 * * * *")
+    @Transactional
+    public void releaseExpired() {
+        int released = userRepository.releaseExpiredSuspensions(UserStatusCode.SUSPENDED, UserStatusCode.NORMAL, YesNoCode.YES, LocalDateTime.now(clock));
+        if (released > 0) {
+            log.info("기간이 끝난 이용 정지 해제 count={}", released);
+        }
     }
 
     /** 없거나 탈퇴한 회원, 관리자 계정은 404 */

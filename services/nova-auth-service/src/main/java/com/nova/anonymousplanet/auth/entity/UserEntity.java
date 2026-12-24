@@ -88,6 +88,9 @@ public class UserEntity extends BaseEntity implements Serializable {
     @Column(name = "suspended_at", comment = "이용 정지 일시 (정지 중일 때만)")
     private LocalDateTime suspendedAt;
 
+    @Column(name = "suspended_until", comment = "이용 정지가 끝나는 일시 (NULL 이면 관리자가 풀 때까지)")
+    private LocalDateTime suspendedUntil;
+
     @Column(name = "active_yn", nullable = false, length = 1, comment = "계정 활성화 여부")
     private YesNoCode isActive;
 
@@ -228,6 +231,17 @@ public class UserEntity extends BaseEntity implements Serializable {
         this.isActive = YesNoCode.NO;
         this.suspendedReason = reason;
         this.suspendedAt = now;
+        this.suspendedUntil = null;
+    }
+
+    /** 기간이 있는 이용 정지. until 이 지나면 로그인할 때 또는 매시간 자동으로 풀린다 */
+    public void suspendUntil(String reason, LocalDateTime now, LocalDateTime until) {
+        suspend(reason, now);
+        this.suspendedUntil = until;
+    }
+
+    public boolean isSuspensionExpired(LocalDateTime now) {
+        return status == UserStatusCode.SUSPENDED && suspendedUntil != null && !suspendedUntil.isAfter(now);
     }
 
     /** 이용 정지 해제 */
@@ -236,6 +250,7 @@ public class UserEntity extends BaseEntity implements Serializable {
         this.isActive = YesNoCode.YES;
         this.suspendedReason = null;
         this.suspendedAt = null;
+        this.suspendedUntil = null;
     }
 
     /** 이메일·휴대폰이 없는 관리자의 중복 금지 칸에 넣는 값 */

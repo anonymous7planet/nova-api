@@ -53,12 +53,14 @@ import static org.mockito.Mockito.when;
 class UserReportServiceTest {
 
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-24T10:00:00Z"), ZoneOffset.UTC);
+    private static final UserInfo ADMIN = new UserInfo(8L, "admin", UserRoleCode.ADMIN, UserStatusCode.NORMAL, "10.0.0.1");
     private static final UserInfo MANAGER = new UserInfo(9L, "manager", UserRoleCode.MANAGER, UserStatusCode.NORMAL, "10.0.0.1");
 
     private final UserReportRepository reports = mock(UserReportRepository.class);
     private final UserRepository users = mock(UserRepository.class);
     private final UserReportFileService files = mock(UserReportFileService.class);
-    private final UserReportService service = new UserReportService(reports, users, files, CLOCK);
+    private final UserSanctionService sanctions = mock(UserSanctionService.class);
+    private final UserReportService service = new UserReportService(reports, users, files, sanctions, CLOCK);
 
     @BeforeEach
     void setUp() {
@@ -140,29 +142,124 @@ class UserReportServiceTest {
         verify(reports, never()).increaseReportCount(any());
     }
 
-    @ParameterizedTest
-    @CsvSource({"true, ACCEPTED", "false, REJECTED"})
-    @DisplayName("매니저가 처리하면 결과·메모·처리한 사람이 남고, 다시 처리하면 409")
-    void handle(boolean accepted, ReportStatusCode expected) {
-        UserReportEntity report = UserReportEntity.create(1L, 2L, ReportReasonCode.ABUSE, null);
+    private UserReportEntity received(ReportReasonCode reason) {
+        UserReportEntity report = UserReportEntity.create(1L, 2L, reason, null);
+        org.springframework.test.util.ReflectionTestUtils.setField(report, "id", 5L);
         when(reports.findForHandling(5L)).thenReturn(Optional.of(report));
-        when(reports.findRow(5L)).thenReturn(Optional.of(new UserReportRepository.Row(5L, expected, ReportReasonCode.ABUSE, null, null, null, "확인함", "manager01",
-                "target", "상대", UserStatusCode.NORMAL, 1, "me", "나", UserStatusCode.NORMAL, 0)));
-        ReportDto.HandleRequest request = new ReportDto.HandleRequest(accepted, " 확인함 ");
+        when(reports.findRow(5L)).thenReturn(Optional.of(new UserReportRepository.Row(5L, ReportStatusCode.RECEIVED, reason, null, null, null, "확인함", "manager01",
+                "target", "상대", UserStatusCode.NORMAL, 1, "me", "나", UserStatusCode.NORMAL, 0, 2L, null, null, null, null, null, null)));
+        return report;
+    }
 
-        assertThat(service.handle(MANAGER, 5L, request).handledByLoginId()).isEqualTo("manager01");
-        assertThat(report.getStatus()).isEqualTo(expected);
+    private static ReportDto.HandleRequest accept(ReportReasonCode violation, Integer points, Long sameIncident) {
+        return new ReportDto.HandleRequest(true, " 확인함 ", violation, points, sameIncident);
+    }
+
+    @Test
+    @DisplayName("1차 기각: 이유와 검토한 사람을 남기고 끝나며, 다시 신고할 수 있다")
+    void reject() {
+        UserReportEntity report = received(ReportReasonCode.ABUSE);
+        service.handle(MANAGER, 5L, new ReportDto.HandleRequest(false, " 확인함 ", null, null, null));
+        assertThat(report.getStatus()).isEqualTo(ReportStatusCode.REJECTED);
         assertThat(report.getHandledMemo()).isEqualTo("확인함");
         assertThat(report.getHandledBy()).isEqualTo(9L);
         assertThat(report.getHandledAt()).isEqualTo(LocalDateTime.of(2026, 12, 24, 10, 0));
-        assertThat(report.getOpenKey()).as("다시 신고할 수 있다").isNull();
-        assertError(() -> service.handle(MANAGER, 5L, request), AuthErrorCode.REPORT_ALREADY_HANDLED);
+        assertThat(report.getOpenKey()).isNull();
+        assertError(() -> service.handle(MANAGER, 5L, accept(ReportReasonCode.ABUSE, null, null)), AuthErrorCode.REPORT_ALREADY_HANDLED);
+        assertError(() -> service.confirm(ADMIN, 5L, new ReportDto.ConfirmRequest(true, "확인")), AuthErrorCode.REPORT_ALREADY_HANDLED);
+        verify(sanctions, never()).apply(any());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"SPAM, , 1", "ABUSE, 3, 1", "FAKE_PROFILE, , 2", "THREAT, , 3", "SEXUAL_HARASSMENT, , 3", "OTHER, 2, 2"})
+    @DisplayName("1차 인정: 신고 사유가 아니라 검토자가 정한 위반 항목으로 점수를 정하고, 아직 제재하지 않는다")
+    void review(ReportReasonCode violation, Integer points, int expected) {
+        UserReportEntity report = received(ReportReasonCode.SPAM);
+        service.handle(MANAGER, 5L, accept(violation, points, null));
+        assertThat(report.getStatus()).isEqualTo(ReportStatusCode.REVIEWED);
+        assertThat(report.getViolationCode()).isEqualTo(violation);
+        assertThat(report.getViolationPoints()).isEqualTo(expected);
+        assertThat(report.getOpenKey()).as("끝날 때까지 다시 신고할 수 없다").isNotNull();
+        verify(sanctions, never()).apply(any());
+        assertError(() -> service.handle(MANAGER, 5L, accept(violation, points, null)), AuthErrorCode.REPORT_ALREADY_HANDLED);
+    }
+
+    @Test
+    @DisplayName("1차 인정에는 위반 항목이 필요하고, 기타 위반은 점수도 필요하다")
+    void reviewRequires() {
+        UserReportEntity report = received(ReportReasonCode.SPAM);
+        assertError(() -> service.handle(MANAGER, 5L, accept(null, null, null)), AuthErrorCode.REPORT_VIOLATION_REQUIRED);
+        assertError(() -> service.handle(MANAGER, 5L, accept(ReportReasonCode.OTHER, null, null)), AuthErrorCode.REPORT_POINTS_REQUIRED);
+        assertThat(report.getStatus()).isEqualTo(ReportStatusCode.RECEIVED);
+    }
+
+    @Test
+    @DisplayName("같은 사건: 같은 회원의 확정된 신고만 묶을 수 있고, 확정해도 점수를 더하지 않는다")
+    void sameIncident() {
+        UserReportEntity report = received(ReportReasonCode.SPAM);
+        UserReportEntity open = UserReportEntity.create(3L, 2L, ReportReasonCode.SPAM, null);
+        UserReportEntity otherMember = confirmed(UserReportEntity.create(3L, 7L, ReportReasonCode.SPAM, null), null);
+        UserReportEntity linked = confirmed(UserReportEntity.create(3L, 2L, ReportReasonCode.SPAM, null), 1L);
+        UserReportEntity valid = confirmed(UserReportEntity.create(3L, 2L, ReportReasonCode.SPAM, null), null);
+        for (UserReportEntity invalid : List.of(open, otherMember, linked)) {
+            when(reports.findById(4L)).thenReturn(Optional.of(invalid));
+            assertError(() -> service.handle(MANAGER, 5L, accept(ReportReasonCode.SPAM, null, 4L)), AuthErrorCode.SAME_INCIDENT_INVALID);
+        }
+        when(reports.findById(4L)).thenReturn(Optional.of(valid));
+        service.handle(MANAGER, 5L, accept(ReportReasonCode.SPAM, null, 4L));
+        service.confirm(ADMIN, 5L, new ReportDto.ConfirmRequest(true, "확인"));
+        assertThat(report.getStatus()).isEqualTo(ReportStatusCode.ACCEPTED);
+        assertThat(report.getViolationPoints()).isZero();
+        verify(sanctions, never()).apply(any());
+    }
+
+    private static UserReportEntity confirmed(UserReportEntity report, Long sameIncident) {
+        report.review(ReportReasonCode.SPAM, 1, sameIncident, "근거", 9L, LocalDateTime.now(CLOCK));
+        report.confirm(true, "확인", 8L, LocalDateTime.now(CLOCK));
+        return report;
+    }
+
+    @Test
+    @DisplayName("2차 확인: 1차 검토한 사람과 매니저는 할 수 없고, 다른 관리자가 확정하면 제재한다")
+    void confirm() {
+        UserReportEntity report = received(ReportReasonCode.ABUSE);
+        ReportDto.ConfirmRequest approve = new ReportDto.ConfirmRequest(true, " 증거 확인 ");
+        assertError(() -> service.confirm(ADMIN, 5L, approve), AuthErrorCode.REPORT_NOT_REVIEWED);
+        UserInfo sameAdmin = new UserInfo(9L, "admin2", UserRoleCode.SYSTEM, UserStatusCode.NORMAL, "10.0.0.1");
+        service.handle(sameAdmin, 5L, accept(ReportReasonCode.ABUSE, null, null));
+        assertError(() -> service.confirm(sameAdmin, 5L, approve), AuthErrorCode.REPORT_SAME_REVIEWER);
+        assertThatThrownBy(() -> service.confirm(MANAGER, 5L, approve))
+                .isInstanceOf(com.nova.anonymousplanet.core.exception.category.ForbiddenException.class);
+        verify(sanctions, never()).apply(any());
+
+        service.confirm(ADMIN, 5L, approve);
+        assertThat(report.getStatus()).isEqualTo(ReportStatusCode.ACCEPTED);
+        assertThat(report.getConfirmedMemo()).isEqualTo("증거 확인");
+        assertThat(report.getConfirmedBy()).isEqualTo(8L);
+        assertThat(report.getOpenKey()).isNull();
+        verify(sanctions).apply(report);
+    }
+
+    @Test
+    @DisplayName("2차에서 돌려보내면 이유가 남고 1차 검토를 다시 한다")
+    void sendBack() {
+        UserReportEntity report = received(ReportReasonCode.ABUSE);
+        service.handle(MANAGER, 5L, accept(ReportReasonCode.ABUSE, null, null));
+        service.confirm(ADMIN, 5L, new ReportDto.ConfirmRequest(false, "증거 부족"));
+        assertThat(report.getStatus()).isEqualTo(ReportStatusCode.RECEIVED);
+        assertThat(report.getConfirmedMemo()).isEqualTo("증거 부족");
+        assertThat(report.getOpenKey()).isNotNull();
+        verify(sanctions, never()).apply(any());
+
+        service.handle(MANAGER, 5L, accept(ReportReasonCode.SPAM, null, null));
+        assertThat(report.getStatus()).isEqualTo(ReportStatusCode.REVIEWED);
+        assertThat(report.getConfirmedMemo()).isNull();
     }
 
     @Test
     @DisplayName("없는 신고는 404")
     void notFound() {
         assertError(() -> service.getReport(9L), AuthErrorCode.REPORT_NOT_FOUND);
-        assertError(() -> service.handle(MANAGER, 9L, new ReportDto.HandleRequest(true, "메모")), AuthErrorCode.REPORT_NOT_FOUND);
+        assertError(() -> service.handle(MANAGER, 9L, accept(ReportReasonCode.SPAM, null, null)), AuthErrorCode.REPORT_NOT_FOUND);
     }
 }

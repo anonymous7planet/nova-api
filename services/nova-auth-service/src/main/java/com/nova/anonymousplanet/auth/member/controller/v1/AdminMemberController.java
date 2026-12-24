@@ -2,6 +2,7 @@ package com.nova.anonymousplanet.auth.member.controller.v1;
 
 import com.nova.anonymousplanet.auth.member.dto.v1.AdminMemberDto;
 import com.nova.anonymousplanet.auth.member.service.AdminMemberService;
+import com.nova.anonymousplanet.auth.member.service.UserSanctionService;
 import com.nova.anonymousplanet.auth.service.UserSuspensionService;
 import com.nova.anonymousplanet.core.constant.GenderCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
@@ -53,6 +54,7 @@ public class AdminMemberController {
 
     private final AdminMemberService adminMemberService;
     private final UserSuspensionService userSuspensionService;
+    private final UserSanctionService userSanctionService;
 
     @Operation(summary = "회원 목록 조회",
             description = "최근 가입 순. 조건은 모두 선택이고 함께 쓰면 모두 맞는 회원만 나온다. 이메일·휴대폰으로는 회원 찾기(/search)를 쓴다.")
@@ -109,11 +111,12 @@ public class AdminMemberController {
     }
 
     @Operation(summary = "회원 정지 해제",
-            description = "쓰던 비밀번호로 다시 로그인할 수 있다. 정지 중이 아니면 아무것도 바뀌지 않는다. 관리자 이상(SYSTEM·ADMIN)만 할 수 있다 (매니저는 403).")
+            description = "쓰던 비밀번호로 다시 로그인할 수 있다. 정지 중이 아니면 아무것도 바뀌지 않는다. 영구 정지한 회원은 최고관리자만 풀 수 있다. 관리자 이상(SYSTEM·ADMIN)만 할 수 있다 (매니저는 403).")
     @AdminActivity(code = "MEMBER_RESUME", name = "회원 정지 해제")
     @PostMapping("/{userUuid}/resume")
     public ResponseEntity<NovaResponse<Void>> resume(
             @Parameter(description = "회원 uuid", example = "0f8fad5b-d9cb-469f-a165-70867728950e") @PathVariable @Size(max = 40) String userUuid) {
+        userSanctionService.checkResumable(UserContext.getUserInfo(), userUuid);
         userSuspensionService.resume(UserContext.getUserInfo(), userUuid);
         return ResponseEntity.ok(NovaResponse.success());
     }

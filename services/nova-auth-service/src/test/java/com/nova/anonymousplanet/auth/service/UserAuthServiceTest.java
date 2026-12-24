@@ -290,6 +290,28 @@ class UserAuthServiceTest {
     }
 
     @Test
+    @DisplayName("기간 정지: 끝나기 전에는 종료일과 사유를 알려 주고(AUTH-403-06), 끝났으면 풀고 로그인한다")
+    void loginAfterSuspensionEnds() {
+        java.time.LocalDateTime until = java.time.LocalDateTime.of(2027, 1, 9, 10, 0);
+        UserEntity member = UserEntity.builder().id(10L).uuid("user-uuid").password("encoded").role(UserRoleCode.USER)
+                .privacy(mock(UserPrivacyEntity.class)).build();
+        member.suspendUntil("욕설·비속어", until.minusDays(15), until);
+        when(userRepository.findByEmailHash(EMAIL_HASH)).thenReturn(Optional.of(member));
+        when(passwordEncoder.matches(PASSWORD, "encoded")).thenReturn(true);
+        when(clock.getZone()).thenReturn(java.time.ZoneOffset.UTC);
+        when(clock.instant()).thenReturn(until.minusSeconds(1).toInstant(java.time.ZoneOffset.UTC), until.toInstant(java.time.ZoneOffset.UTC));
+
+        var suspended = assertThrows(com.nova.anonymousplanet.auth.exception.user.UserSuspendedException.class, () -> userAuthService.login(request(), DEVICE_ID));
+        assertEquals("AUTH-403-06", suspended.getErrorCode().getCode());
+        assertEquals("2027-01-09 10:00까지 이용이 정지된 회원입니다. 사유: 욕설·비속어", suspended.getUserMessage());
+
+        when(tokenService.Issue(any())).thenReturn(token());
+        userAuthService.login(request(), DEVICE_ID);
+        assertEquals(UserStatusCode.NORMAL, member.getStatus());
+        org.junit.jupiter.api.Assertions.assertNull(member.getSuspendedUntil());
+    }
+
+    @Test
     @DisplayName("정지한 관리자 계정이 일반 로그인에 오면 정지라고 알려 주지 않는다 (LOGIN_FAILED)")
     void loginSuspendedAdmin() {
         when(user.getStatus()).thenReturn(UserStatusCode.SUSPENDED);

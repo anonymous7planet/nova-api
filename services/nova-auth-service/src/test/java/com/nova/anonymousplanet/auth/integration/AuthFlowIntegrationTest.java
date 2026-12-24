@@ -335,7 +335,7 @@ class AuthFlowIntegrationTest {
         existingJdbc.execute("alter table tb_user_profile drop index uk_user_profile_nickname, drop column nickname, drop column body_type,"
                 + " drop column income_range, drop column marital_status, drop column has_children, drop column marriage_plan, drop column sibling_order");
         existingJdbc.execute("alter table tb_user drop index uk_user_login_id, drop column login_id, drop column password_change_required_yn,"
-                + " drop column suspended_reason, drop column suspended_at, drop index idx_user_created_at"); // V6·V7·V8 이 추가하는 칸, V13 이 추가하는 인덱스
+                + " drop column suspended_reason, drop column suspended_at, drop column suspended_until, drop index idx_user_created_at"); // V6·V7·V8·V17 이 추가하는 칸, V13 이 추가하는 인덱스
         existingJdbc.update("insert into tb_user (email_hash, phone_number_hash, user_uuid, active_yn, location_agreed_yn, marketing_agreed_yn,"
                 + " privacy_agreed_yn, terms_agreed_yn, login_provider, report_count, role_code, status_code)"
                 + " values ('old-email', 'old-phone', 'old-uuid', 'Y', 'Y', 'N', 'Y', 'Y', 'LOCAL', 0, 'USER', 'NORMAL')");
@@ -1056,7 +1056,7 @@ class AuthFlowIntegrationTest {
     }
 
     @Test
-    @DisplayName("회원 신고: 동시에 신고해도 한 건만 접수되고, 매니저가 처리하면 다시 신고할 수 있으며, 처리해도 정지되지 않는다")
+    @DisplayName("회원 신고: 동시에 신고해도 한 건만 접수되고, 매니저 검토와 다른 관리자의 확정을 거쳐 점수에 따라 경고·정지되며, 취소하거나 기간이 끝나면 다시 로그인된다")
     void reports() throws Exception {
         signupAndActivate("reporter@example.com", "01011110101", "ci-reporter");
         Long reporterId = jdbc.queryForObject("select max(user_id) from tb_user_profile", Long.class);
@@ -1098,14 +1098,67 @@ class AuthFlowIntegrationTest {
         assertThat(asUser("GET", fileUrl, null, reporterId, reporterUuid, asMember).status()).as("회원은 파일도 볼 수 없다").isEqualTo(403);
         assertThat(getReportFile(fileUrl).body()).isEqualTo("sound".getBytes(StandardCharsets.UTF_8));
         assertThat(getReportFile(path + "/files/999999").statusCode()).isEqualTo(404);
-        Result handled = asManager("POST", path + "/handle", Map.of("accepted", true, "memo", "확인함"));
+        Result handled = asManager("POST", path + "/handle", Map.of("accepted", true, "memo", "확인함", "violationCode", "ABUSE"));
         assertThat(handled.status()).as("처리 응답: %s", handled.body()).isEqualTo(200);
-        assertThat(handled.body().path("data").path("summary").path("status").asString()).isEqualTo("ACCEPTED");
+        assertThat(handled.body().path("data").path("summary").path("status").asString()).isEqualTo("REVIEWED");
         assertThat(asManager("POST", path + "/handle", Map.of("accepted", false, "memo", "다시")).code()).isEqualTo("AUTH-409-10");
-        assertThat(login("reported@example.com", "phone").status()).as("정지되지 않는다").isEqualTo(200);
+        assertThat(asManager("POST", path + "/confirm", Map.of("approved", true, "memo", "확정")).status()).as("매니저는 확정 불가").isEqualTo(403);
+        Result confirmed = asAdmin("POST", path + "/confirm", Map.of("approved", true, "memo", "확정"));
+        assertThat(confirmed.status()).as("확정 응답: %s", confirmed.body()).isEqualTo(200);
+        assertThat(confirmed.body().path("data").path("summary").path("status").asString()).isEqualTo("ACCEPTED");
+        assertThat(confirmed.body().path("data").path("sanction").path("type").asString()).isEqualTo("WARNING");
+        assertThat(confirmed.body().path("data").path("currentPoints").asInt()).isEqualTo(1);
+        assertThat(login("reported@example.com", "phone").status()).as("경고는 정지되지 않는다").isEqualTo(200);
 
         assertThat(report(targetUuid, reporterId, reporterUuid).status()).as("처리 뒤 다시 신고").isEqualTo(200);
         assertThat(jdbc.queryForObject("select report_count from tb_user where user_uuid = ?", Integer.class, targetUuid)).isEqualTo(2);
+
+        // 위협(3점)이 확정되면 합계 4점으로 15일 정지, 취소하면 바로 풀린다
+        JsonNode sanction = confirmThreat(targetUuid);
+        assertThat(sanction.path("type").asString()).isEqualTo("SUSPENSION");
+        assertThat(sanction.path("totalPoints").asInt()).isEqualTo(4);
+        Result blocked = login("reported@example.com", "phone");
+        assertThat(blocked.code()).isEqualTo("AUTH-403-06");
+        assertThat(blocked.body().toString()).contains("까지 이용이 정지된 회원입니다. 사유: 위협");
+        String cancelPath = "/v1/admin/sanctions/" + sanction.path("sanctionId").asLong() + "/cancel";
+        Result cancelled = asAdmin("POST", cancelPath, Map.of("reason", "잘못 판단함"));
+        assertThat(cancelled.status()).as("취소 응답: %s", cancelled.body()).isEqualTo(200);
+        assertThat(asAdmin("POST", cancelPath, Map.of("reason", "다시")).code()).isEqualTo("AUTH-409-12");
+        assertThat(login("reported@example.com", "phone").status()).as("취소 뒤").isEqualTo(200);
+
+        // 기간이 끝나면 로그인할 때 풀린다
+        assertThat(report(targetUuid, reporterId, reporterUuid).status()).isEqualTo(200);
+        assertThat(confirmThreat(targetUuid).path("totalPoints").asInt()).as("취소한 점수는 세지 않는다").isEqualTo(4);
+        assertThat(login("reported@example.com", "phone").code()).isEqualTo("AUTH-403-06");
+        jdbc.update("update tb_user set suspended_until = ? where user_uuid = ?", java.time.LocalDateTime.now().minusDays(1), targetUuid);
+        assertThat(login("reported@example.com", "phone").status()).as("기간이 끝난 뒤").isEqualTo(200);
+        assertThat(jdbc.queryForObject("select status_code from tb_user where user_uuid = ?", String.class, targetUuid)).isEqualTo("NORMAL");
+
+        Long targetId = jdbc.queryForObject("select user_id from tb_user where user_uuid = ?", Long.class, targetUuid);
+        Result mine = asUser("GET", "/v1/members/me/sanctions", null, targetId, targetUuid, asMember);
+        assertThat(mine.body().path("data").path("sanctions").size()).as("취소한 것은 뺀다: %s", mine.body()).isEqualTo(2);
+        assertThat(asManager("GET", "/v1/admin/sanctions?userUuid=" + targetUuid, null).body().path("data").path("totalElements").asInt()).isEqualTo(3);
+
+        // 매시간 도는 작업도 기간이 끝난 정지만 푼다
+        jdbc.update("update tb_user set status_code = 'SUSPENDED', suspended_until = ? where user_id = ?", java.time.LocalDateTime.now().minusDays(1), targetId);
+        jdbc.update("update tb_user set status_code = 'SUSPENDED', suspended_until = null where user_id = ?", reporterId);
+        userSuspensionService.releaseExpired();
+        assertThat(jdbc.queryForObject("select status_code from tb_user where user_id = ?", String.class, targetId)).isEqualTo("NORMAL");
+        assertThat(jdbc.queryForObject("select status_code from tb_user where user_id = ?", String.class, reporterId)).isEqualTo("SUSPENDED");
+    }
+
+    @Autowired
+    com.nova.anonymousplanet.auth.service.UserSuspensionService userSuspensionService;
+
+    /** 접수된 신고를 위협으로 검토하고 확정한 뒤 받은 제재 */
+    private JsonNode confirmThreat(String targetUuid) throws Exception {
+        long reportId = asManager("GET", "/v1/admin/reports?status=RECEIVED&reportedUserUuid=" + targetUuid, null)
+                .body().path("data").path("content").get(0).path("reportId").asLong();
+        String path = "/v1/admin/reports/" + reportId;
+        assertThat(asManager("POST", path + "/handle", Map.of("accepted", true, "memo", "근거", "violationCode", "THREAT")).status()).isEqualTo(200);
+        Result confirmed = asAdmin("POST", path + "/confirm", Map.of("approved", true, "memo", "확정"));
+        assertThat(confirmed.status()).as("확정 응답: %s", confirmed.body()).isEqualTo(200);
+        return confirmed.body().path("data").path("sanction");
     }
 
     /** 가입시키고 회원 번호를 돌려준다. 사는 곳·나이·관심사가 다른 테스트의 회원과 겹치지 않는다 */

@@ -54,6 +54,7 @@ class AdminMemberControllerTest {
 
     private final AdminMemberService memberService = mock(AdminMemberService.class);
     private final UserSuspensionService suspensionService = mock(UserSuspensionService.class);
+    private final com.nova.anonymousplanet.auth.member.service.UserSanctionService sanctionService = mock(com.nova.anonymousplanet.auth.member.service.UserSanctionService.class);
     private final UserInfo admin = new UserInfo(1L, "admin", UserRoleCode.ADMIN, UserStatusCode.NORMAL, "127.0.0.1");
     private MockMvc mockMvc;
 
@@ -61,7 +62,7 @@ class AdminMemberControllerTest {
     void setUp() {
         DefaultFormattingConversionService conversion = new DefaultFormattingConversionService();
         conversion.addConverterFactory(new StringToEnumConverterFactory());
-        mockMvc = MockMvcBuilders.standaloneSetup(new AdminMemberController(memberService, suspensionService))
+        mockMvc = MockMvcBuilders.standaloneSetup(new AdminMemberController(memberService, suspensionService, sanctionService))
                 .setControllerAdvice(new RestExceptionHandler())
                 .setConversionService(conversion)
                 .build();
