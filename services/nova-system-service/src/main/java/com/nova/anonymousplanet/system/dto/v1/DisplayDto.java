@@ -1,0 +1,51 @@
+package com.nova.anonymousplanet.system.dto.v1;
+
+import com.nova.anonymousplanet.security.xss.PlainTextSerializer;
+import com.nova.anonymousplanet.system.constant.DisplayShapeCode;
+import com.nova.anonymousplanet.system.entity.DisplayEntity;
+import io.swagger.v3.oas.annotations.media.Schema;
+import tools.jackson.databind.annotation.JsonSerialize;
+
+import java.util.List;
+
+/**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.system.dto.v1
+ * fileName : DisplayDto
+ * author : Jinhong Min
+ * date : 2026-12-24
+ * description : 화면에 띄울 팝업·배너 응답
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-12-24      Jinhong Min      최초 생성
+ * ==============================================
+ */
+public record DisplayDto() {
+
+    @Schema(description = "지금 띄울 팝업과 배너. 보여 줄 순서대로 들어 있다")
+    public record DisplaysResponse(
+            @Schema(description = "팝업 (최대 3개). 앞에서부터 하나씩 띄운다") List<DisplayItem> popups,
+            @Schema(description = "띠 배너 (최대 2개)") List<DisplayItem> banners
+    ) {
+    }
+
+    @Schema(description = "팝업·배너 하나. 글자는 HTML 이 아닌 일반 글자이므로 글자로만 보여 준다")
+    public record DisplayItem(
+            @Schema(description = "번호. '오늘 하루 보지 않기'를 브라우저에 저장할 때 쓴다", example = "1") Long displayId,
+            @Schema(description = "모양 (CENTER_POPUP, BOTTOM_POPUP, TOP_BANNER)", example = "CENTER_POPUP") DisplayShapeCode shape,
+            @JsonSerialize(using = PlainTextSerializer.class)
+            @Schema(description = "제목", example = "서버 점검 안내") String title,
+            @JsonSerialize(using = PlainTextSerializer.class)
+            @Schema(description = "본문. 띠 배너는 없을 수 있다. 줄바꿈이 들어 있을 수 있다", example = "오늘 밤 2시부터 점검합니다.") String content,
+            @JsonSerialize(using = PlainTextSerializer.class)
+            @Schema(description = "버튼 글자. 버튼이 없으면 null", example = "자세히 보기") String buttonText,
+            @JsonSerialize(using = PlainTextSerializer.class)
+            @Schema(description = "버튼을 누르면 갈 주소 (/로 시작하거나 https). 버튼이 없으면 null", example = "/notices") String linkUrl
+    ) {
+        public static DisplayItem of(DisplayEntity display, String lang) {
+            return new DisplayItem(display.getId(), display.getShape(), display.titleIn(lang), display.contentIn(lang),
+                    display.buttonTextIn(lang), display.getLinkUrl());
+        }
+    }
+}

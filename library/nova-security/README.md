@@ -26,6 +26,7 @@
 | 예외 처리 | `NovaAuthenticationEntryPoint`, `NovaAccessDeniedHandler` | 401·403을 Nova 표준 오류 응답으로 |
 | XSS | `xssObjectMapper` (`JsonMapper`) | MVC JSON 응답의 HTML 특수문자를 이스케이프. 타입으로는 주입되지 않습니다(이름으로만) |
 | | `rawObjectMapper` (`@XssRaw`, `JsonMapper`) | 이스케이프하지 않는 원본 매퍼 |
+| | `PlainTextSerializer` (빈 아님) | 화면이 글자로만 보여 주는 필드에 `@JsonSerialize(using = PlainTextSerializer.class)`로 붙이면 `&`, `<` 등을 바꾸지 않고 보냄 (예: 팝업·배너 제목, 링크) |
 
 - Feign 등 **클라이언트 쪽 변환**은 Boot 기본 `JsonMapper`를 써서 원본 그대로 주고받습니다. 예전의 `InternalFeignConfiguration`은 필요 없어져 삭제했습니다.
 

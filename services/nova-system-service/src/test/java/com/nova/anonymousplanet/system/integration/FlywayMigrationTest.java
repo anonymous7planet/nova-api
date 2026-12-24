@@ -28,15 +28,23 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.mysql.MySQLContainer;
 
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -128,7 +136,10 @@ class FlywayMigrationTest {
     @DisplayName("관리자 API: 추가하면 공개 조회에 순서대로 나가고, 숨기면 빠지며, 활동은 Outbox 를 거쳐 보내진다")
     void adminCodes() throws Exception {
         List<String> sent = new CopyOnWriteArrayList<>();
-        doAnswer(i -> sent.add(i.getArgument(0, OutboxMessage.class).payload())).when(outboxMessageSender).send(any());
+        doAnswer(i -> {
+            String payload = i.getArgument(0, OutboxMessage.class).payload();
+            return payload.contains("CODE_") && sent.add(payload); // 다른 테스트의 활동은 세지 않는다
+        }).when(outboxMessageSender).send(any());
         MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(context).build();
         UserContext.setUserInfo(new UserInfo(7L, "admin-uuid", UserRoleCode.ADMIN, UserStatusCode.NORMAL, "10.0.0.1"));
         try {
@@ -152,6 +163,53 @@ class FlywayMigrationTest {
             Thread.sleep(100); // OutboxRelay 가 1초마다 보낸다
         }
         assertThat(sent).hasSize(3).anyMatch(payload -> payload.contains("CODE_VISIBILITY_CHANGE") && payload.contains("R_SEOUL") && payload.contains("admin-uuid"));
+    }
+
+    @Test
+    @DisplayName("팝업·배너: 등록하고 켜면 화면용 조회에 나가고, 상태별 목록·개수 제한·특수문자가 맞다")
+    void displays() throws Exception {
+        MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(context).build();
+        LocalDateTime now = LocalDateTime.now(ZoneId.of("Asia/Seoul")).truncatedTo(ChronoUnit.SECONDS);
+        UserContext.setUserInfo(new UserInfo(7L, "admin-uuid", UserRoleCode.ADMIN, UserStatusCode.NORMAL, "10.0.0.1"));
+        try {
+            // 순서, 모양, 대상, 시작, 종료
+            Object[][] rows = {
+                    {4, "CENTER_POPUP", "ALL", now.minusDays(1), now.plusDays(1)}, {1, "BOTTOM_POPUP", "ALL", now.minusDays(1), now.plusDays(1)},
+                    {2, "CENTER_POPUP", "MEMBER", now.minusDays(1), now.plusDays(1)}, {3, "CENTER_POPUP", "ALL", now.minusDays(1), now.plusDays(1)},
+                    {1, "TOP_BANNER", "ALL", now.minusDays(1), now.plusDays(1)}, {1, "TOP_BANNER", "GUEST", now.minusDays(1), now.plusDays(1)},
+                    {2, "TOP_BANNER", "ALL", now.minusDays(1), now.plusDays(1)},
+                    {0, "CENTER_POPUP", "ALL", now.plusDays(1), now.plusDays(2)}, {0, "CENTER_POPUP", "ALL", now.minusDays(2), now.minusDays(1)}};
+            DateTimeFormatter format = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+            for (int i = 0; i < rows.length; i++) {
+                Object[] r = rows[i];
+                mockMvc.perform(post("/v1/admin/displays").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"body":{"site":"NOVA_APP","shape":"%s","audience":"%s","title":"T%d & <b>","titleEn":"E%d","content":"첫 줄\\n\\"둘째\\" 줄","contentEn":"C",
+                        "buttonText":"보기","buttonTextEn":"See","linkUrl":"/a?x=1&y=2","startAt":"%s","endAt":"%s","sortOrder":%d}}"""
+                        .formatted(r[1], r[2], i, i, format.format((LocalDateTime) r[3]), format.format((LocalDateTime) r[4]), r[0]))).andExpect(status().isOk());
+            }
+            mockMvc.perform(get("/v1/displays?site=NOVA_APP")).andExpect(jsonPath("$..popups[*]").isEmpty()); // 처음에는 꺼져 있다
+            for (Long id : jdbc.queryForList("select display_id from tb_display", Long.class)) {
+                mockMvc.perform(put("/v1/admin/displays/" + id + "/visibility").contentType(MediaType.APPLICATION_JSON).content("{\"body\":{\"visible\":true}}"))
+                        .andExpect(status().isOk());
+            }
+
+            mockMvc.perform(get("/v1/displays?site=NOVA_APP&loggedIn=true")).andExpect(status().isOk())
+                    .andExpect(jsonPath("$..popups[*].title").value(contains("T1 & <b>", "T2 & <b>", "T3 & <b>")))
+                    .andExpect(jsonPath("$..banners[*].title").value(contains("T4 & <b>", "T6 & <b>")))
+                    .andExpect(jsonPath("$..popups[0].content").value(contains("첫 줄\n\"둘째\" 줄")))
+                    .andExpect(jsonPath("$..popups[0].linkUrl").value(contains("/a?x=1&y=2")));
+            mockMvc.perform(get("/v1/displays?site=NOVA_APP").header("Accept-Language", "en"))
+                    .andExpect(jsonPath("$..popups[*].title").value(contains("E1", "E3", "E0")))
+                    .andExpect(jsonPath("$..banners[*].title").value(contains("E5", "E4")));
+            for (String[] expected : new String[][]{{"ACTIVE", "7"}, {"SCHEDULED", "1"}, {"ENDED", "1"}, {"HIDDEN", "0"}}) {
+                mockMvc.perform(get("/v1/admin/displays?site=NOVA_APP&status=" + expected[0]))
+                        .andExpect(jsonPath("$..status").value(hasSize(Integer.parseInt(expected[1]))));
+            }
+            mockMvc.perform(get("/v1/admin/displays?shape=TOP_BANNER&size=2")).andExpect(jsonPath("$..titleEn").value(contains("E6", "E5")));
+            assertThat(jdbc.queryForList("select distinct created_by from tb_display", Long.class)).containsExactly(7L);
+        } finally {
+            UserContext.clear();
+        }
     }
 
     @Test
