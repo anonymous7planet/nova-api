@@ -1,8 +1,10 @@
 package com.nova.anonymousplanet.auth.member.repository;
 
 import com.nova.anonymousplanet.auth.member.entity.UserProfileImageEntity;
+import com.nova.anonymousplanet.core.constant.YesNoCode;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -22,6 +24,9 @@ public interface UserProfileImageRepository extends JpaRepository<UserProfileIma
 
     /** 회원의 사진 (노출 순서대로) */
     List<UserProfileImageEntity> findByUserIdOrderBySortOrderAsc(Long userId);
+
+    /** 여러 회원의 대표 사진을 한 번에 */
+    List<UserProfileImageEntity> findByUserIdInAndIsMain(Collection<Long> userIds, YesNoCode isMain);
 
     /** 지금 쓰고 있는 사진인지 (교체해서 지운 사진은 보여 주지 않는다) */
     boolean existsByImageUrl(String imageUrl);

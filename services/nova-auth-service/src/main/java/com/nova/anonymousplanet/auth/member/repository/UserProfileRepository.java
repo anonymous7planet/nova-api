@@ -4,12 +4,14 @@ import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.core.constant.GenderCode;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -30,6 +32,11 @@ import java.util.Optional;
  * ==============================================
  */
 public interface UserProfileRepository extends JpaRepository<UserProfileEntity, Long>, JpaSpecificationExecutor<UserProfileEntity> {
+
+    /** 이 회원의 소개·차단 처리를 한 번에 하나씩 하게 한다. 같은 회원이 동시에 두 번 부르면 뒤에 온 쪽이 기다린다 */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from UserProfileEntity p where p.id = :userId")
+    Optional<UserProfileEntity> findForUpdate(@Param("userId") Long userId);
 
     /** 닉네임 중복 검사 */
     boolean existsByNickname(String nickname);

@@ -1,0 +1,105 @@
+package com.nova.anonymousplanet.auth.member.entity;
+
+import com.nova.anonymousplanet.auth.member.service.MatchScore;
+import com.nova.anonymousplanet.core.constant.YesNoCode;
+import com.nova.anonymousplanet.persistence.common.BaseEntity;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Index;
+import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
+/**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.auth.member.entity
+ * fileName : UserRecommendationEntity
+ * author : Jinhong Min
+ * date : 2026-12-24
+ * description : 회원에게 소개한 상대. 항목별 점수와 본 시각은 나중에 추천을 학습시킬 때 쓰는 기록이다
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-12-24      Jinhong Min      최초 생성
+ * ==============================================
+ */
+@Entity
+@Table(name = "tb_user_recommendation",
+        uniqueConstraints = @UniqueConstraint(name = "uk_user_recommendation_user_target", columnNames = {"user_id", "target_user_id"}),
+        indexes = {
+                @Index(name = "idx_user_recommendation_user_date", columnList = "user_id, recommended_on"),
+                @Index(name = "idx_user_recommendation_date_target", columnList = "recommended_on, target_user_id")
+        })
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class UserRecommendationEntity extends BaseEntity {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "recommendation_id")
+    private Long id;
+
+    @Column(name = "user_id", nullable = false, updatable = false, comment = "소개를 받은 회원 ID")
+    private Long userId;
+
+    @Column(name = "target_user_id", nullable = false, updatable = false, comment = "소개된 회원 ID")
+    private Long targetUserId;
+
+    @Column(name = "recommended_on", nullable = false, updatable = false, comment = "소개한 날 (한국 날짜)")
+    private LocalDate recommendedOn;
+
+    @Column(name = "sort_order", nullable = false, updatable = false, comment = "노출 순서 (1부터)")
+    private Integer sortOrder;
+
+    @Column(name = "total_score", nullable = false, updatable = false, comment = "총점 (0~100)")
+    private Integer totalScore;
+
+    @Column(name = "hobby_score", nullable = false, updatable = false, comment = "관심사 점수 (0~40)")
+    private Integer hobbyScore;
+
+    @Column(name = "age_score", nullable = false, updatable = false, comment = "나이 점수 (0~25)")
+    private Integer ageScore;
+
+    @Column(name = "region_score", nullable = false, updatable = false, comment = "사는 곳 점수 (0~20)")
+    private Integer regionScore;
+
+    @Column(name = "lifestyle_score", nullable = false, updatable = false, comment = "생활 습관 점수 (0~15)")
+    private Integer lifestyleScore;
+
+    @Column(name = "random_yn", nullable = false, updatable = false, length = 1, comment = "점수와 상관없이 뽑았는지 여부")
+    private YesNoCode isRandom;
+
+    @Column(name = "viewed_at", comment = "프로필을 처음 본 일시")
+    private LocalDateTime viewedAt;
+
+    public static UserRecommendationEntity create(Long userId, Long targetUserId, LocalDate recommendedOn, int sortOrder,
+                                                  MatchScore score, boolean random) {
+        UserRecommendationEntity recommendation = new UserRecommendationEntity();
+        recommendation.userId = userId;
+        recommendation.targetUserId = targetUserId;
+        recommendation.recommendedOn = recommendedOn;
+        recommendation.sortOrder = sortOrder;
+        recommendation.totalScore = score.total();
+        recommendation.hobbyScore = score.hobby();
+        recommendation.ageScore = score.age();
+        recommendation.regionScore = score.region();
+        recommendation.lifestyleScore = score.lifestyle();
+        recommendation.isRandom = random ? YesNoCode.YES : YesNoCode.NO;
+        return recommendation;
+    }
+
+    /** 처음 본 시각만 남긴다 */
+    public void markViewed(LocalDateTime now) {
+        if (viewedAt == null) {
+            viewedAt = now;
+        }
+    }
+}
