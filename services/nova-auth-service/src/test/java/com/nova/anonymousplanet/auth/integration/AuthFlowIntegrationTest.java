@@ -1018,6 +1018,51 @@ class AuthFlowIntegrationTest {
     }
 
     @Test
+    @DisplayName("회원 신고: 동시에 신고해도 한 건만 접수되고, 매니저가 처리하면 다시 신고할 수 있으며, 처리해도 정지되지 않는다")
+    void reports() throws Exception {
+        signupAndActivate("reporter@example.com", "01011110101", "ci-reporter");
+        Long reporterId = jdbc.queryForObject("select max(user_id) from tb_user_profile", Long.class);
+        String reporterUuid = jdbc.queryForObject("select user_uuid from tb_user where user_id = ?", String.class, reporterId);
+        signupAndActivate("reported@example.com", "01011110102", "ci-reported");
+        String targetUuid = jdbc.queryForObject("select user_uuid from tb_user where user_id = (select max(user_id) from tb_user_profile)", String.class);
+        Map<String, Object> body = Map.of("reportedUserUuid", targetUuid, "reasonCode", "ABUSE", "description", "욕설 & <b>\n둘째 줄");
+        Map<String, String> asMember = Map.of("X-User-Role", "ROLE_USER");
+
+        List<Integer> statuses;
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(5)) {
+            var calls = java.util.stream.IntStream.range(0, 5)
+                    .mapToObj(i -> pool.submit(() -> asUser("POST", "/v1/reports", body, reporterId, reporterUuid, asMember).status())).toList();
+            statuses = new java.util.ArrayList<>();
+            for (var call : calls) {
+                statuses.add(call.get());
+            }
+        }
+        assertThat(statuses).containsExactlyInAnyOrder(200, 409, 409, 409, 409);
+        assertThat(jdbc.queryForObject("select report_count from tb_user where user_uuid = ?", Integer.class, targetUuid)).isEqualTo(1);
+
+        Result list = asManager("GET", "/v1/admin/reports?status=RECEIVED&reasonCode=ABUSE&reportedUserUuid=" + targetUuid, null);
+        assertThat(list.status()).as("목록 응답: %s", list.body()).isEqualTo(200);
+        assertThat(list.body().path("data").path("totalElements").asInt()).isEqualTo(1);
+        JsonNode row = list.body().path("data").path("content").get(0);
+        assertThat(row.path("reporter").path("userUuid").asString()).isEqualTo(reporterUuid);
+        assertThat(row.path("reported").path("reportCount").asInt()).isEqualTo(1);
+        assertThat(asManager("GET", "/v1/admin/reports?status=REJECTED&reportedUserUuid=" + targetUuid, null)
+                .body().path("data").path("totalElements").asInt()).isZero();
+
+        String path = "/v1/admin/reports/" + row.path("reportId").asLong();
+        assertThat(asManager("GET", path, null).body().path("data").path("description").asString()).isEqualTo("욕설 & <b>\n둘째 줄");
+        assertThat(asUser("GET", path, null, reporterId, reporterUuid, asMember).status()).as("회원은 볼 수 없다").isEqualTo(403);
+        Result handled = asManager("POST", path + "/handle", Map.of("accepted", true, "memo", "확인함"));
+        assertThat(handled.status()).as("처리 응답: %s", handled.body()).isEqualTo(200);
+        assertThat(handled.body().path("data").path("summary").path("status").asString()).isEqualTo("ACCEPTED");
+        assertThat(asManager("POST", path + "/handle", Map.of("accepted", false, "memo", "다시")).code()).isEqualTo("AUTH-409-10");
+        assertThat(login("reported@example.com", "phone").status()).as("정지되지 않는다").isEqualTo(200);
+
+        assertThat(asUser("POST", "/v1/reports", body, reporterId, reporterUuid, asMember).status()).as("처리 뒤 다시 신고").isEqualTo(200);
+        assertThat(jdbc.queryForObject("select report_count from tb_user where user_uuid = ?", Integer.class, targetUuid)).isEqualTo(2);
+    }
+
+    @Test
     @DisplayName("관리자 인원 제한: 동시에 추가해도 넘지 않고, 중지하면 자리가 나며, 자리가 차면 다시 사용할 수 없다")
     void adminAccountLimit() throws Exception {
         String path = "/v1/admin/account-limit";
