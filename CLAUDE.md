@@ -140,7 +140,7 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
 4. `NovaFeignInterceptor`가 서비스 간 Feign 호출에도 같은 헤더를 전파합니다.
 5. `/v1/admin/**`는 `NovaAdminAccessInterceptor`가 검사합니다.
    - 사용자 정보가 없으면 401입니다.
-   - 매니저 이상(SYSTEM·ADMIN·MANAGER)이 아니면 403입니다. 권한은 최고관리자 `SYSTEM` > 관리자 `ADMIN` > 매니저 `MANAGER` > 분석가 `ANALYST` 4단계입니다.
+   - 매니저 이상(SYSTEM·ADMIN·MANAGER)이 아니면 403입니다. 단, 분석가는 통계 조회(`GET /v1/admin/statistics/**`)를 할 수 있습니다. 통계 API는 이 주소 아래에 만들고, 개인을 알 수 있는 값은 넣지 않습니다. 권한은 최고관리자 `SYSTEM` > 관리자 `ADMIN` > 매니저 `MANAGER` > 분석가 `ANALYST` 4단계입니다.
    - 더 높은 권한이 필요한 기능은 서비스에서 `AdminPermissions`(nova-security)로 검사합니다. 관리자 계정·활동 기록은 최고관리자만 씁니다.
 
 - 관리자 API(`/v1/admin/**`)의 메서드에는 `@AdminActivity(code, name)`(nova-security)를 붙입니다. 요청이 끝나면 활동 기록이 자동으로 남습니다.

@@ -93,7 +93,7 @@ flowchart LR
 | 6 | `NovaSecurityFilter` | `X-Gateway-Secret`이 설정 값과 같은지 확인. 같으면 `X-User-*`로 `UserContext`(로그인 사용자 정보)를 만듦 | 403 |
 | 7 | Spring Security: 출처 검사 | 요청 IP가 ① 게이트웨이 IP 목록에 있거나 ② `X-Service-Name`으로 밝힌 서비스가 Eureka에 등록한 IP와 같거나 ③ `nova.security.allowed-ips`에 들어 있어야 함 (`TrustedSourceVerifier`). 로그인·공개 API도 검사 | 401 |
 | 8 | `NovaLocaleResolver` | `Accept-Language`로 응답 언어 결정 | - (기본 ko) |
-| 9 | `NovaAdminAccessInterceptor` | `/v1/admin/**`는 관리자만 | 401·403 |
+| 9 | `NovaAdminAccessInterceptor` | `/v1/admin/**`는 매니저 이상만. 분석가는 통계 조회(`GET /v1/admin/statistics/**`)만 | 401·403 |
 | 10 | 컨트롤러 | `@CurrentUserId` 등으로 `UserContext` 사용 | - |
 | 11 | `RestExceptionHandler` | 예외를 공통 응답(`NovaResponse`)으로 바꿈. 메시지는 요청 언어로 | - |
 
