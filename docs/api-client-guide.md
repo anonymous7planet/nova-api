@@ -164,6 +164,8 @@
 | GET | `/api/auth/v1/admin/members/{userUuid}` | 회원 상세 `{summary, suspendedReason, suspendedAt, withdrawnAt, info, images}` |
 | POST | `/api/auth/v1/admin/members/{userUuid}/suspend` | 회원 정지 (ADMIN만). 본문 `{reason}` |
 | POST | `/api/auth/v1/admin/members/{userUuid}/resume` | 회원 정지 해제 (ADMIN만). 본문 없음 |
+| GET | `/api/auth/v1/admin/account-limit` | 관리자 인원 제한과 지금 인원 (ADMIN만) `{maxAdmin, maxManager, currentAdmin, currentManager}` |
+| PUT | `/api/auth/v1/admin/account-limit` | 관리자 인원 제한 변경 (ADMIN만) `{maxAdmin, maxManager}`. 응답은 조회와 같음 |
 | GET | `/api/auth/v1/admin/signup-limit` | 가입 인원 제한과 지금 인원 `{maxMale, maxFemale, maxOther, maxDaily, currentMale, currentFemale, currentOther, todayCount}` |
 | PUT | `/api/auth/v1/admin/signup-limit` | 가입 인원 제한 변경 `{maxMale, maxFemale, maxOther, maxDaily}`. 응답은 조회와 같음 |
 
@@ -181,6 +183,7 @@
 - 이메일·휴대폰은 주소에 넣지 말고 `/members/search`의 본문으로 보내세요(주소는 접속 로그에 남음). 전체가 정확히 같아야 하고, 없으면 빈 배열입니다. 실명으로는 찾을 수 없습니다.
 - 회원의 실명·이메일·휴대폰은 `홍*동`처럼 가린 값입니다. 상세의 `info`는 내 정보(`/members/me`)와 모양이 같습니다. 탈퇴 후 같은 정보로 다시 가입한 예전 계정은 이메일·휴대폰이 `null`입니다.
 - 회원을 정지하면 모든 기기에서 바로 로그아웃되고, 로그인하면 비밀번호가 맞을 때만 403 `AUTH-403-04`입니다. 해제하면 쓰던 비밀번호로 로그인합니다. MANAGER는 조회만 할 수 있습니다(정지·해제는 403). 없거나 탈퇴한 회원은 404 `AUTH-404-01`입니다.
+- 관리자 인원 제한은 **통째로 바뀝니다.** 보내지 않거나 `null`이면 제한이 없어집니다(처음 값도 제한 없음). `maxAdmin`은 1 이상, `maxManager`는 0 이상입니다. 탈퇴하거나 사용 중지한 관리자는 세지 않습니다. 자리가 없으면 관리자 추가와 다시 사용이 409 `AUTH-409-08`입니다. 지금 인원보다 작게 줄여도 기존 관리자는 그대로입니다.
 - 로그인할 수 있는 마지막 ADMIN은 탈퇴할 수 없습니다(사용 중지한 ADMIN은 세지 않음): 409 `AUTH-409-04`.
 - 첫 관리자 계정은 서버가 켜질 때 환경 변수 `NOVA_ADMIN_LOGIN_ID`, `NOVA_ADMIN_PASSWORD`로 한 번만 만들어집니다. 비밀번호는 가입 규칙과 같습니다. 값은 저장소에 넣지 말고 실행 환경(IntelliJ 실행 설정, `.env`)에만 두세요.
 - 이메일로 만든 예전 관리자가 한 명뿐이면, `NOVA_ADMIN_LOGIN_ID`를 넣고 서버를 켤 때 그 계정에 아이디가 붙습니다(비밀번호는 그대로). 아이디 없는 관리자가 여러 명이면 붙이지 않고 경고 로그를 남기므로 `tb_user.login_id`를 직접 넣습니다.
@@ -261,6 +264,7 @@ await api.put('/api/auth/v1/members/me/profile-images', form); // Content-Type �
 | `AUTH-423-01` (423) | 비밀번호를 15분 안에 5번 틀려 15분 동안 잠김. 잠긴 동안은 맞는 비밀번호도 거부 | "15분 뒤 다시 시도" 안내. 자동으로 다시 보내지 않기 |
 | `AUTH-409-04` (409) | 마지막 남은 관리자의 탈퇴 시도 | 다른 관리자를 먼저 만들라고 안내 |
 | `AUTH-409-07` (409) | 이미 쓰는 관리자 아이디 | 다른 아이디를 입력하라고 안내 |
+| `AUTH-409-08` (409) | 그 권한의 관리자 인원이 가득 참 (추가, 다시 사용) | 다른 관리자를 사용 중지하거나 제한을 늘리라고 안내 |
 | `COMMON-429-00` | 요청이 너무 많음 (로그인·관리자 로그인·가입·가입 이메일 인증·비밀번호 찾기는 IP마다 1분에 10번, 그 밖은 사용자마다 1초에 20번) | 응답 헤더 `Retry-After`(초)만큼 기다린 뒤 재시도. 바로 반복해서 다시 보내지 않기 |
 | `GATEWAY-503-02` | 서비스가 불안정해 잠시 끊어 둔 상태 (기본 10초) | 안내 문구를 보여 주고, 10초쯤 뒤 다시 시도 |
 | `COMMON-504-00` | 서비스가 10초 안에 응답하지 않음. **서버에서는 처리가 끝났을 수 있음** | 저장·가입 같은 요청은 자동으로 다시 보내지 말고 결과부터 확인 |

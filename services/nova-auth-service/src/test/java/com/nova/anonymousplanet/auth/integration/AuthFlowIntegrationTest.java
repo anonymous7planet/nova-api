@@ -1004,6 +1004,40 @@ class AuthFlowIntegrationTest {
         assertThat(jdbc.queryForObject("select suspended_reason from tb_user where user_id = ?", String.class, userId)).isNull();
     }
 
+    @Test
+    @DisplayName("관리자 인원 제한: 동시에 추가해도 넘지 않고, 중지하면 자리가 나며, 자리가 차면 다시 사용할 수 없다")
+    void adminAccountLimit() throws Exception {
+        String path = "/v1/admin/account-limit";
+        try {
+            assertThat(asManager("GET", path, null).status()).as("매니저는 볼 수 없음").isEqualTo(403);
+            int current = asAdmin("GET", path, null).body().path("data").path("currentManager").asInt(-1);
+            assertThat(asAdmin("PUT", path, Map.of("maxManager", current + 1)).body().path("data").path("maxManager").asInt(-1)).isEqualTo(current + 1);
+
+            List<java.util.concurrent.Callable<Result>> adds = new java.util.ArrayList<>();
+            for (int i = 1; i <= 4; i++) {
+                Map<String, String> body = Map.of("loginId", "limit0" + i, "name", "매니저", "role", "ROLE_MANAGER");
+                adds.add(() -> asAdmin("POST", "/v1/admin/accounts", body));
+            }
+            List<Result> results = new java.util.ArrayList<>();
+            try (var pool = java.util.concurrent.Executors.newFixedThreadPool(4)) {
+                for (var added : pool.invokeAll(adds)) {
+                    results.add(added.get());
+                }
+            }
+            assertThat(results).filteredOn(result -> result.status() == 200).as("한 자리에 네 명이 동시에").hasSize(1);
+            assertThat(results).filteredOn(result -> result.status() != 200).extracting(Result::code).containsOnly("AUTH-409-08");
+
+            String first = results.stream().filter(result -> result.status() == 200).findFirst().orElseThrow()
+                    .body().path("data").path("loginId").asString();
+            assertThat(asAdmin("POST", "/v1/admin/accounts/" + first + "/suspend", null).status()).isEqualTo(200);
+            assertThat(asAdmin("POST", "/v1/admin/accounts", Map.of("loginId", "limit09", "name", "매니저", "role", "ROLE_MANAGER")).status())
+                    .as("중지하면 자리가 남").isEqualTo(200);
+            assertThat(asAdmin("POST", "/v1/admin/accounts/" + first + "/resume", null).code()).isEqualTo("AUTH-409-08");
+        } finally {
+            jdbc.update("update tb_admin_account_limit set max_admin = null, max_manager = null");
+        }
+    }
+
     private List<String> memberUuids(String query) throws Exception {
         Result result = asManager("GET", "/v1/admin/members" + query, null);
         assertThat(result.status()).as("목록 응답: %s", result.body()).isEqualTo(200);

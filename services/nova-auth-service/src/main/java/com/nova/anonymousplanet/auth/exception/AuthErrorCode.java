@@ -154,6 +154,10 @@ public enum AuthErrorCode implements ErrorCode {
             "이미 사용 중인 아이디입니다.",
             "관리자 아이디 중복",
             DisplayTypeCode.ALERT),
+    ADMIN_ACCOUNT_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "AUTH-409-08",
+            "이 권한의 관리자 인원이 가득 찼습니다.",
+            "관리자 권한별 인원 제한 초과",
+            DisplayTypeCode.ALERT),
 
     // --- [410] 탈퇴 ---
     USER_WITHDRAWN(HttpStatus.GONE, "AUTH-410-01",

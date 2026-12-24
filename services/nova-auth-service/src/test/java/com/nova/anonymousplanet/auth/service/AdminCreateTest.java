@@ -50,6 +50,7 @@ class AdminCreateTest {
     @Mock private UserRepository userRepository;
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private EncryptionProvider encryptionProvider;
+    @Mock private AdminAccountLimitService adminAccountLimitService;
 
     @InjectMocks
     private UserAuthService service;
@@ -60,6 +61,17 @@ class AdminCreateTest {
 
     private static AdminAccountDto.CreateRequest request(String loginId) {
         return new AdminAccountDto.CreateRequest(loginId, " 김매니저 ", UserRoleCode.MANAGER);
+    }
+
+    @Test
+    @DisplayName("그 권한의 자리가 없으면 409이고 저장하지 않는다")
+    void noSeat() {
+        org.mockito.Mockito.doThrow(new com.nova.anonymousplanet.auth.exception.user.AdminAccountLimitException())
+                .when(adminAccountLimitService).checkSeat(UserRoleCode.MANAGER);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.createAdmin(creator(UserRoleCode.ADMIN), request("planet02")))
+                .isInstanceOf(com.nova.anonymousplanet.auth.exception.user.AdminAccountLimitException.class);
+        org.mockito.Mockito.verifyNoInteractions(userRepository);
     }
 
     @Test
