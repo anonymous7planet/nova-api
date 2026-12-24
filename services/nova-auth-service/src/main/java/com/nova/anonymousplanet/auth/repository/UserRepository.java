@@ -38,7 +38,7 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
 
     Optional<UserEntity> findByUuid(String uuid);
 
-    /** 아이디가 있는 해당 권한·상태의 계정 수 (예: 로그인할 수 있는 ADMIN 수) */
+    /** 아이디가 있는 해당 권한·상태의 계정 수 (예: 로그인할 수 있는 최고관리자 수) */
     long countByRoleAndStatusAndLoginIdIsNotNull(UserRoleCode role, UserStatusCode status);
 
     /** 관리자 목록 (먼저 만든 순서). 이름을 읽어야 하므로 개인정보를 함께 가져온다 */
@@ -52,6 +52,6 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
 
     boolean existsByLoginId(String loginId);
 
-    /** 해당 권한의 계정 중 그 상태가 아닌 것 (예: 탈퇴하지 않은 ADMIN) */
+    /** 해당 권한의 계정 중 그 상태가 아닌 것 (예: 탈퇴하지 않은 최고관리자) */
     List<UserEntity> findAllByRoleAndStatusNot(UserRoleCode role, UserStatusCode status);
 }

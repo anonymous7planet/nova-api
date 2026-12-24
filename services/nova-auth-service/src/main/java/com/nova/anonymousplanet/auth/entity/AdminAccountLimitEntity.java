@@ -34,29 +34,39 @@ public class AdminAccountLimitEntity extends BaseEntity {
     @Id
     private Long id = ID;
 
+    @Column(name = "max_system", nullable = false, comment = "최고관리자 최대 인원 (1~10, 제한을 없앨 수 없음)")
+    private Integer maxSystem;
+
     @Column(name = "max_admin", comment = "ADMIN 최대 인원 (NULL: 제한 없음)")
     private Integer maxAdmin;
 
     @Column(name = "max_manager", comment = "MANAGER 최대 인원 (NULL: 제한 없음)")
     private Integer maxManager;
 
-    public static AdminAccountLimitEntity of(Integer maxAdmin, Integer maxManager) {
+    @Column(name = "max_analyst", comment = "ANALYST 최대 인원 (NULL: 제한 없음)")
+    private Integer maxAnalyst;
+
+    public static AdminAccountLimitEntity of(Integer maxSystem, Integer maxAdmin, Integer maxManager, Integer maxAnalyst) {
         AdminAccountLimitEntity limit = new AdminAccountLimitEntity();
-        limit.change(maxAdmin, maxManager);
+        limit.change(maxSystem, maxAdmin, maxManager, maxAnalyst);
         return limit;
     }
 
-    public void change(Integer maxAdmin, Integer maxManager) {
+    public void change(Integer maxSystem, Integer maxAdmin, Integer maxManager, Integer maxAnalyst) {
+        this.maxSystem = maxSystem;
         this.maxAdmin = maxAdmin;
         this.maxManager = maxManager;
+        this.maxAnalyst = maxAnalyst;
     }
 
     /** 권한의 최대 인원. null 이면 제한 없음 */
     public Integer maxOf(UserRoleCode role) {
         return switch (role) {
+            case SYSTEM -> maxSystem;
             case ADMIN -> maxAdmin;
             case MANAGER -> maxManager;
-            default -> null;
+            case ANALYST -> maxAnalyst;
+            case USER -> null;
         };
     }
 }

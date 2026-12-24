@@ -23,14 +23,14 @@ import org.springframework.web.bind.annotation.RestController;
  * fileName : AdminAccountCreateController
  * author : Jinhong Min
  * date : 2026-12-24
- * description : 관리자 계정 추가 API. ADMIN(슈퍼관리자)만 쓸 수 있다 (UserAuthService 가 검사)
+ * description : 관리자 계정 추가 API. 최고관리자(SYSTEM)만 쓸 수 있다 (UserAuthService 가 검사)
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-12-24      Jinhong Min      최초 생성
  * ==============================================
  */
-@Tag(name = "관리자 - 관리자 계정", description = "슈퍼관리자(ADMIN)가 다른 관리자 계정을 추가한다")
+@Tag(name = "관리자 - 관리자 계정", description = "최고관리자(SYSTEM)가 다른 관리자 계정을 추가한다")
 @RestController
 @RequestMapping("/v1/admin/accounts")
 @RequiredArgsConstructor
@@ -39,7 +39,7 @@ public class AdminAccountCreateController {
     private final UserAuthService userAuthService;
 
     @Operation(summary = "관리자 계정 추가",
-            description = "ADMIN 만 할 수 있다 (MANAGER 는 403). 초기 비밀번호는 서버가 만들어 이 응답에서만 한 번 보여 준다. "
+            description = "최고관리자만 할 수 있다 (다른 권한은 403). 초기 비밀번호는 서버가 만들어 이 응답에서만 한 번 보여 준다. "
                     + "아이디를 보내지 않으면 아이디도 서버가 만든다. 이미 쓰는 아이디면 409(AUTH-409-07).")
     @AdminActivity(code = "ADMIN_CREATE", name = "관리자 계정 추가")
     @PostMapping

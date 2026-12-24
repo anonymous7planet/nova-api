@@ -7,8 +7,10 @@ import com.nova.anonymousplanet.auth.member.dto.v1.SignupLimitDto;
 import com.nova.anonymousplanet.auth.member.entity.SignupLimitEntity;
 import com.nova.anonymousplanet.auth.member.repository.SignupLimitRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
+import com.nova.anonymousplanet.auth.service.AdminPermissions;
 import com.nova.anonymousplanet.core.constant.GenderCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
+import com.nova.anonymousplanet.security.context.UserInfo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -95,9 +97,10 @@ public class SignupLimitService {
         return toResponse(find());
     }
 
-    /** 제한을 통째로 바꾼다. 지금 인원보다 작게 줄여도 기존 회원은 그대로이고 새 가입만 막힌다 */
+    /** 제한을 통째로 바꾼다. 관리자 이상만 할 수 있다. 지금 인원보다 작게 줄여도 기존 회원은 그대로이고 새 가입만 막힌다 */
     @Transactional
-    public SignupLimitDto.LimitResponse updateLimit(String adminUuid, SignupLimitDto.UpdateRequest request) {
+    public SignupLimitDto.LimitResponse updateLimit(UserInfo operator, SignupLimitDto.UpdateRequest request) {
+        AdminPermissions.requireAdmin(operator);
         SignupLimitEntity limit = signupLimitRepository.findForUpdate().orElseThrow(SignupLimitService::missingRow);
         AdminActivityContext.limitChange("남성 정원", limit.getMaxMale(), request.maxMale());
         AdminActivityContext.limitChange("여성 정원", limit.getMaxFemale(), request.maxFemale());
@@ -105,7 +108,7 @@ public class SignupLimitService {
         AdminActivityContext.limitChange("하루 가입자 수", limit.getMaxDaily(), request.maxDaily());
         limit.change(request.maxMale(), request.maxFemale(), request.maxOther(), request.maxDaily());
         log.info("가입 인원 제한 변경 adminUuid={}, male={}, female={}, other={}, daily={}",
-                adminUuid, request.maxMale(), request.maxFemale(), request.maxOther(), request.maxDaily());
+                operator.userUuid(), request.maxMale(), request.maxFemale(), request.maxOther(), request.maxDaily());
         return toResponse(limit);
     }
 

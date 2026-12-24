@@ -48,7 +48,7 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class AdminAccountServiceTest {
 
-    private static final UserInfo SUPER = operator(UserRoleCode.ADMIN, "super-uuid");
+    private static final UserInfo SUPER = operator(UserRoleCode.SYSTEM, "super-uuid");
 
     @Mock private UserRepository userRepository;
     @Mock private TokenService tokenService;
@@ -103,7 +103,7 @@ class AdminAccountServiceTest {
     @DisplayName("다시 사용: 자리가 없으면 409이고 중지 상태로 남는다. 이미 사용 중이면 자리를 확인하지 않는다")
     void resumeNeedsSeat() {
         service.resume(SUPER, "planet02");
-        verifyNoInteractions(adminAccountLimitService);
+        verify(adminAccountLimitService, never()).checkSeat(any());
 
         service.suspend(SUPER, "planet02");
         org.mockito.Mockito.doThrow(new com.nova.anonymousplanet.auth.exception.user.AdminAccountLimitException())
@@ -114,20 +114,85 @@ class AdminAccountServiceTest {
     }
 
     @Test
-    @DisplayName("ADMIN 이 아니면 모두 403이고 조회도 하지 않는다")
+    @DisplayName("최고관리자가 아니면 모두 403이고 조회도 하지 않는다")
     void onlySuperAdmin() {
-        for (UserInfo operator : new UserInfo[]{operator(UserRoleCode.MANAGER, "other"), null}) {
+        for (UserInfo operator : new UserInfo[]{operator(UserRoleCode.ADMIN, "other"), operator(UserRoleCode.MANAGER, "other"), operator(UserRoleCode.ANALYST, "other"), null}) {
             assertThatThrownBy(() -> service.getAccounts(operator)).isInstanceOf(ForbiddenException.class);
             assertThatThrownBy(() -> service.suspend(operator, "planet02")).isInstanceOf(ForbiddenException.class);
             assertThatThrownBy(() -> service.resume(operator, "planet02")).isInstanceOf(ForbiddenException.class);
+            assertThatThrownBy(() -> service.changeRole(operator, "planet02", UserRoleCode.SYSTEM)).isInstanceOf(ForbiddenException.class);
+            assertThatThrownBy(() -> service.delete(operator, "planet02")).isInstanceOf(ForbiddenException.class);
         }
         verifyNoInteractions(userRepository, tokenService);
     }
 
     @Test
+    @DisplayName("권한 변경: 자리를 확인하고 권한을 바꾼 뒤 모든 기기를 로그아웃한다. 같은 권한이면 아무것도 하지 않는다")
+    void changeRole() {
+        service.changeRole(SUPER, "planet02", UserRoleCode.MANAGER);
+        verify(adminAccountLimitService, never()).checkSeat(any());
+        verify(tokenService, never()).logoutAll(any());
+
+        service.changeRole(SUPER, "PLANET02", UserRoleCode.ADMIN);
+        assertThat(manager.getRole()).isEqualTo(UserRoleCode.ADMIN);
+        assertThat(manager.getPassword()).isEqualTo("encoded");
+        verify(adminAccountLimitService).checkSeat(UserRoleCode.ADMIN);
+        verify(tokenService).logoutAll("manager-uuid");
+    }
+
+    @Test
+    @DisplayName("권한 변경: 자리가 없으면 409이고 권한·세션은 그대로다. 사용 중지한 관리자는 자리를 확인하지 않는다")
+    void changeRoleNeedsSeat() {
+        org.mockito.Mockito.doThrow(new com.nova.anonymousplanet.auth.exception.user.AdminAccountLimitException())
+                .when(adminAccountLimitService).checkSeat(UserRoleCode.SYSTEM);
+        assertThatThrownBy(() -> service.changeRole(SUPER, "planet02", UserRoleCode.SYSTEM))
+                .isInstanceOf(com.nova.anonymousplanet.auth.exception.user.AdminAccountLimitException.class);
+        assertThat(manager.getRole()).isEqualTo(UserRoleCode.MANAGER);
+        verify(tokenService, never()).logoutAll(any());
+
+        manager.suspend(null, LocalDateTime.of(2026, 12, 24, 0, 0));
+        service.changeRole(SUPER, "planet02", UserRoleCode.SYSTEM);
+        assertThat(manager.getRole()).isEqualTo(UserRoleCode.SYSTEM);
+        assertThat(manager.getStatus()).isEqualTo(UserStatusCode.SUSPENDED);
+    }
+
+    @Test
+    @DisplayName("삭제하면 탈퇴 상태가 되고 모든 기기가 로그아웃되며, 다시 삭제하면 404")
+    void delete() {
+        service.delete(SUPER, "planet02");
+        assertThat(manager.getStatus()).isEqualTo(UserStatusCode.WITHDRAWN);
+        assertThat(manager.getWithdrawnAt()).isNotNull();
+        verify(tokenService).logoutAll("manager-uuid");
+        assertThatThrownBy(() -> service.delete(SUPER, "planet02")).isInstanceOf(UserNotFoundException.class);
+    }
+
+    @Test
+    @DisplayName("마지막 최고관리자는 권한 변경·삭제·사용 중지 모두 409. 이미 사용 중지한 최고관리자는 확인하지 않는다")
+    void lastSuperAdminRemains() {
+        manager.changeRole(UserRoleCode.SYSTEM);
+        org.mockito.Mockito.doThrow(new com.nova.anonymousplanet.auth.exception.user.LastAdminWithdrawException())
+                .when(adminAccountLimitService).checkNotLastSuperAdmin();
+        for (org.assertj.core.api.ThrowableAssert.ThrowingCallable action : List.<org.assertj.core.api.ThrowableAssert.ThrowingCallable>of(
+                () -> service.changeRole(SUPER, "planet02", UserRoleCode.ADMIN),
+                () -> service.delete(SUPER, "planet02"),
+                () -> service.suspend(SUPER, "planet02"))) {
+            assertThatThrownBy(action).isInstanceOf(com.nova.anonymousplanet.auth.exception.user.LastAdminWithdrawException.class);
+        }
+        assertThat(manager.getRole()).isEqualTo(UserRoleCode.SYSTEM);
+        assertThat(manager.getStatus()).isEqualTo(UserStatusCode.NORMAL);
+        verify(tokenService, never()).logoutAll(any());
+
+        manager.suspend(null, LocalDateTime.of(2026, 12, 24, 0, 0));
+        service.delete(SUPER, "planet02");
+        assertThat(manager.getStatus()).isEqualTo(UserStatusCode.WITHDRAWN);
+    }
+
+    @Test
     @DisplayName("본인 계정은 403, 없거나 탈퇴한 관리자는 404이고 상태를 바꾸지 않는다")
     void rejected() {
-        assertThatThrownBy(() -> service.suspend(operator(UserRoleCode.ADMIN, "manager-uuid"), "planet02")).isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> service.suspend(operator(UserRoleCode.SYSTEM, "manager-uuid"), "planet02")).isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> service.changeRole(operator(UserRoleCode.SYSTEM, "manager-uuid"), "planet02", UserRoleCode.ADMIN)).isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> service.delete(operator(UserRoleCode.SYSTEM, "manager-uuid"), "planet02")).isInstanceOf(ForbiddenException.class);
         assertThat(manager.getStatus()).isEqualTo(UserStatusCode.NORMAL);
         assertThatThrownBy(() -> service.suspend(SUPER, "nobody01")).isInstanceOf(UserNotFoundException.class);
 

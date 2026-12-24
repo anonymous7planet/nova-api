@@ -11,7 +11,7 @@
    - Eureka에 등록된 게이트웨이 IP (`GatewayIpProvider`)
    - Eureka에 등록된 서비스 IP + `X-Service-Name` 헤더 (`DiscoveryIpProvider`, 서비스 간 호출)
    - 설정 `nova.security.allowed-ips`의 IP·CIDR (local·dev 직접 호출용)
-4. `/v1/admin/**`는 `NovaAdminAccessInterceptor`가 ADMIN·MANAGER인지 확인합니다. 사용자 정보가 없으면 401, 권한이 없으면 403입니다.
+4. `/v1/admin/**`는 `NovaAdminAccessInterceptor`가 매니저 이상(SYSTEM·ADMIN·MANAGER)인지 확인합니다. 사용자 정보가 없으면 401, 권한이 없으면 403입니다.
 5. 서비스가 다른 서비스를 Feign으로 부르면 `NovaFeignInterceptor`가 같은 헤더(시크릿, 사용자, trace id, IP, 언어)를 자동으로 붙입니다.
 
 ## 제공하는 것

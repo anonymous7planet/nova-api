@@ -26,7 +26,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * 게이트웨이 경로별 권한 검증 (관리 경로는 ADMIN 만, 헬스체크는 누구나)
- * - 실제 JWT 대신 토큰 문자열 "admin"/"user" 로 권한을 정하는 가짜 디코더를 쓴다.
+ * - 실제 JWT 대신 토큰 문자열 "super"/"admin"/"user" 로 권한을 정하는 가짜 디코더를 쓴다.
  */
 class SecurityConfigurationTest {
 
@@ -47,7 +47,7 @@ class SecurityConfigurationTest {
                 .header("alg", "HS256")
                 .subject("user-uuid")
                 .claim("deviceId", "device-1")
-                .claim("role", "admin".equals(token) ? "ROLE_ADMIN" : "ROLE_USER")
+                .claim("role", "super".equals(token) ? "ROLE_SYSTEM" : "admin".equals(token) ? "ROLE_ADMIN" : "ROLE_USER")
                 .build());
         JwtRefreshTokenStore store = mock(JwtRefreshTokenStore.class);
         when(store.get(any())).thenReturn(Optional.of(new RefreshTokenStoreDto.GetResponse(1L, "NORMAL")));
@@ -109,11 +109,14 @@ class SecurityConfigurationTest {
     }
 
     @Test
-    @DisplayName("관리 경로는 ADMIN 이면 허용")
-    void managementAllowedForAdmin() {
+    @DisplayName("관리 경로는 최고관리자면 허용하고, 관리자(ROLE_ADMIN)는 403")
+    void managementAllowedOnlyForSuperAdmin() {
+        client.post().uri("/nova/management/busrefresh")
+                .header("Authorization", "Bearer super")
+                .exchange().expectStatus().isOk();
         client.post().uri("/nova/management/busrefresh")
                 .header("Authorization", "Bearer admin")
-                .exchange().expectStatus().isOk();
+                .exchange().expectStatus().isForbidden();
     }
 
     @Test

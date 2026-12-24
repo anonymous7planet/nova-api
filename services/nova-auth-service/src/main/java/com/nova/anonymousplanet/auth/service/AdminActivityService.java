@@ -28,7 +28,7 @@ import java.util.List;
  * fileName : AdminActivityService
  * author : Jinhong Min
  * date : 2026-12-24
- * description : 관리자 활동 기록 저장과 조회. 조회는 ADMIN(최고관리자)만 할 수 있다
+ * description : 관리자 활동 기록 저장과 조회. 조회는 최고관리자(SYSTEM)만 할 수 있다
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
@@ -99,7 +99,7 @@ public class AdminActivityService {
 
     /** 활동 기록 조회 (최신 순) */
     public NovaPagingResponse<AdminActivityDto.ActivityResponse> getActivities(UserInfo operator, AdminActivityDto.SearchQuery query, int page, int size) {
-        UserAuthService.requireSuperAdmin(operator);
+        AdminPermissions.requireSuperAdmin(operator);
         return NovaPagingUtils.from(
                 adminActivityLogRepository.findAll(AdminActivityLogRepository.matches(query), PageRequest.of(page, size, NEWEST_FIRST)),
                 AdminActivityDto.ActivityResponse::from);
@@ -107,7 +107,7 @@ public class AdminActivityService {
 
     /** 활동 기록 CSV. 조용히 잘린 파일을 주지 않도록 최대 건수를 넘으면 400 (AUTH-400-11) */
     public byte[] exportCsv(UserInfo operator, AdminActivityDto.SearchQuery query) {
-        UserAuthService.requireSuperAdmin(operator);
+        AdminPermissions.requireSuperAdmin(operator);
         Page<AdminActivityLogEntity> found = adminActivityLogRepository.findAll(AdminActivityLogRepository.matches(query),
                 PageRequest.of(0, EXPORT_MAX, NEWEST_FIRST));
         if (found.getTotalElements() > EXPORT_MAX) {

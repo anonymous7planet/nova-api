@@ -174,7 +174,7 @@ Gradle Wrapper를 사용합니다. 프로젝트는 **폴더를 포함한 전체 
 2. 사용자 정보(id·uuid·role·status), trace id, IP를 헤더로 붙이고, 언어(`Accept-Language`)는 지원 언어(ko·en·ja·zh) 하나로 맞춘 뒤 **게이트웨이 시크릿**(`X-Gateway-Secret`)을 추가해 서비스로 넘깁니다.
 3. **서비스**에서는 `nova-security`가 시크릿을 검증하고 `UserContext`에 사용자 정보를 담습니다. 서비스는 JWT를 직접 파싱하지 않습니다.
 4. 서비스 간 Feign 호출에도 같은 헤더가 자동으로 전파됩니다.
-5. `/v1/admin/**`는 ADMIN·MANAGER만 호출할 수 있습니다(없으면 401, 권한 부족은 403).
+5. `/v1/admin/**`는 매니저 이상(`ROLE_SYSTEM`·`ROLE_ADMIN`·`ROLE_MANAGER`)만 호출할 수 있습니다(없으면 401, 권한 부족은 403).
 
 토큰·세션은 auth가 관리합니다. 세션은 Redis 해시 `refresh:{userUuid}`(필드: 기기 ID)에 저장하고, 계정당 최대 로그인 기기 수는 `nova.auth.jwt.max-device`(기본 5)입니다.
 

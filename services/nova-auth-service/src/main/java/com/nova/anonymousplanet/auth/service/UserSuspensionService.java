@@ -21,7 +21,7 @@ import java.time.LocalDateTime;
  * fileName : UserSuspensionService
  * author : Jinhong Min
  * date : 2026-12-24
- * description : 일반 회원 이용 정지·해제. ADMIN(슈퍼관리자)만 할 수 있다. 관리자 계정은 AdminAccountService 가 맡는다
+ * description : 일반 회원 이용 정지·해제. 관리자 이상(SYSTEM·ADMIN)만 할 수 있다. 관리자 계정은 AdminAccountService 가 맡는다
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
@@ -61,7 +61,7 @@ public class UserSuspensionService {
 
     /** 없거나 탈퇴한 회원, 관리자 계정은 404 */
     private UserEntity findMember(UserInfo operator, String userUuid) {
-        UserAuthService.requireSuperAdmin(operator);
+        AdminPermissions.requireAdmin(operator);
         return userRepository.findByUuid(userUuid)
                 .filter(user -> user.getRole() == UserRoleCode.USER && user.getStatus() != UserStatusCode.WITHDRAWN)
                 .orElseThrow(UserNotFoundException::new);

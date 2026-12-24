@@ -146,7 +146,7 @@ public class NovaSecurityAutoConfiguration implements WebMvcConfigurer {
 
     /**
      * 관리자 API 권한 검사 인터셉터 등록
-     * /v1/admin/** 경로는 ADMIN·MANAGER만 호출할 수 있다.
+     * /v1/admin/** 경로는 매니저 이상(SYSTEM·ADMIN·MANAGER)만 호출할 수 있다.
      */
     @Override
     public void addInterceptors(InterceptorRegistry registry) {

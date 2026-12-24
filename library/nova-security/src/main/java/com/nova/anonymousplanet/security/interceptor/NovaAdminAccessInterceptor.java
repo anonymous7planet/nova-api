@@ -19,7 +19,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
  * description : 관리자 API(/v1/admin/**) 권한 검사
  *               모든 서비스에 자동 적용된다. (NovaSecurityAutoConfiguration에서 등록)
  *               - 로그인 사용자 정보가 없으면 401 (AUTH_UNAUTHORIZED)
- *               - ADMIN·MANAGER가 아니면 403 (AUTH_FORBIDDEN)
+ *               - 매니저 이상(SYSTEM·ADMIN·MANAGER)이 아니면 403 (AUTH_FORBIDDEN)
  *               사용자 정보는 gateway가 access 토큰 검증 후 넘긴 헤더로 NovaSecurityFilter가 채운 UserContext를 쓴다.
  * ==============================================
  * DATE            AUTHOR          NOTE
@@ -40,7 +40,7 @@ public class NovaAdminAccessInterceptor implements HandlerInterceptor {
         if (userInfo == null) {
             throw new UnauthorizedException(CommonErrorCode.AUTH_UNAUTHORIZED);
         }
-        if (!userInfo.isAdmin()) {
+        if (!userInfo.isManagerOrAbove()) {
             log.warn("관리자 API 접근 거부: 권한 부족 userUuid={}, role={}, path={}",
                     userInfo.userUuid(), userInfo.userRole(), request.getRequestURI());
             throw new ForbiddenException(CommonErrorCode.AUTH_FORBIDDEN);

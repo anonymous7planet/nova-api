@@ -240,6 +240,11 @@ public class UserEntity extends BaseEntity implements Serializable {
         return "admin:" + uuid;
     }
 
+    /** 관리자 권한을 바꾼다. 부르는 쪽(AdminAccountService)이 세션을 지운다 */
+    public void changeRole(UserRoleCode role) {
+        this.role = role;
+    }
+
     /** 아이디 없이 만든 예전 관리자에게 로그인 아이디를 붙인다 */
     public void assignLoginId(String loginId) {
         this.loginId = loginId;

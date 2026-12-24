@@ -38,8 +38,8 @@ class NovaAdminAccessInterceptorTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @EnumSource(value = UserRoleCode.class, names = {"ADMIN", "MANAGER"})
-    @DisplayName("ADMIN·MANAGER는 통과한다")
+    @EnumSource(value = UserRoleCode.class, names = {"SYSTEM", "ADMIN", "MANAGER"})
+    @DisplayName("매니저 이상(SYSTEM·ADMIN·MANAGER)은 통과한다")
     void adminPasses(UserRoleCode role) {
         login(role);
 
@@ -47,8 +47,8 @@ class NovaAdminAccessInterceptorTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @EnumSource(value = UserRoleCode.class, names = {"USER", "SYSTEM"})
-    @DisplayName("ADMIN·MANAGER가 아니면 403(AUTH_FORBIDDEN)")
+    @EnumSource(value = UserRoleCode.class, names = {"USER", "ANALYST"})
+    @DisplayName("분석가와 일반 회원은 403(AUTH_FORBIDDEN)")
     void nonAdminForbidden(UserRoleCode role) {
         login(role);
 

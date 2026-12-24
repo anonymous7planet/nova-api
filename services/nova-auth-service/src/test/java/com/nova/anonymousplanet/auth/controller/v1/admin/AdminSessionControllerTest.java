@@ -20,12 +20,14 @@ import static org.mockito.Mockito.verify;
  */
 class AdminSessionControllerTest {
 
+    private static final UserInfo ADMIN = new UserInfo(1L, "admin-uuid", UserRoleCode.ADMIN, UserStatusCode.NORMAL, "127.0.0.1");
+
     private final AdminSessionService service = mock(AdminSessionService.class);
     private final AdminSessionController controller = new AdminSessionController(service);
 
     @BeforeEach
     void loginAsAdmin() {
-        UserContext.setUserInfo(new UserInfo(1L, "admin-uuid", UserRoleCode.ADMIN, UserStatusCode.NORMAL, "127.0.0.1"));
+        UserContext.setUserInfo(ADMIN);
     }
 
     @AfterEach
@@ -38,18 +40,18 @@ class AdminSessionControllerTest {
     }
 
     @Test
-    @DisplayName("모든 기기 강제 로그아웃: 관리자 uuid·대상 uuid·사유를 넘긴다")
+    @DisplayName("모든 기기 강제 로그아웃: 관리자·대상 uuid·사유를 넘긴다")
     void forceLogoutAll() {
         controller.forceLogoutAll("target-uuid", request("계정 도용 의심"));
 
-        verify(service).forceLogoutAll("admin-uuid", "target-uuid", "계정 도용 의심");
+        verify(service).forceLogoutAll(ADMIN, "target-uuid", "계정 도용 의심");
     }
 
     @Test
-    @DisplayName("특정 기기 강제 로그아웃: 관리자 uuid·대상 uuid·deviceId·사유를 넘긴다")
+    @DisplayName("특정 기기 강제 로그아웃: 관리자·대상 uuid·deviceId·사유를 넘긴다")
     void forceLogoutDevice() {
         controller.forceLogoutDevice("target-uuid", "device-1", request("분실 신고"));
 
-        verify(service).forceLogoutDevice("admin-uuid", "target-uuid", "device-1", "분실 신고");
+        verify(service).forceLogoutDevice(ADMIN, "target-uuid", "device-1", "분실 신고");
     }
 }

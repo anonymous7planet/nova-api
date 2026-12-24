@@ -152,48 +152,62 @@
 | 메서드 | 주소 | 내용 |
 |---|---|---|
 | POST | `/api/auth/v1/login/admin` | 관리자 로그인 (인증 없이). 본문 `{loginId, password}`, 응답 `{loginId, name, tokenInfo}`. `X-Device-Id`는 일반 로그인과 같음 |
-| GET | `/api/auth/v1/admin/accounts` | 관리자 목록 (ADMIN만). `[{userUuid, loginId, name, role, status, passwordChangeRequired, lastLoginAt, createdAt}]` |
-| POST | `/api/auth/v1/admin/accounts` | 관리자 계정 추가 (ADMIN만). 본문 `{loginId(선택), name, role}`, 응답 `{userUuid, loginId, name, role, initialPassword}` |
+| GET | `/api/auth/v1/admin/accounts` | 관리자 목록 (최고관리자만). `[{userUuid, loginId, name, role, status, passwordChangeRequired, lastLoginAt, createdAt}]` |
+| POST | `/api/auth/v1/admin/accounts` | 관리자 계정 추가 (최고관리자만). 본문 `{loginId(선택), name, role}`, 응답 `{userUuid, loginId, name, role, initialPassword}` |
 | POST | `/api/auth/v1/login/admin/password` | 초기 비밀번호를 바꾸고 로그인 (인증 없이). 본문 `{loginId, currentPassword, newPassword, newPasswordConfirm}` + `X-Device-Id` 헤더. 응답은 관리자 로그인과 같음 |
-| POST | `/api/auth/v1/admin/accounts/{loginId}/password/reset` | 다른 관리자의 비밀번호 초기화 (ADMIN만). 본문 없음, 응답 `{loginId, initialPassword}` |
-| POST | `/api/auth/v1/admin/accounts/{loginId}/suspend` | 다른 관리자 사용 중지 (ADMIN만). 본문 없음 |
-| POST | `/api/auth/v1/admin/accounts/{loginId}/resume` | 다른 관리자 다시 사용 (ADMIN만). 본문 없음 |
+| POST | `/api/auth/v1/admin/accounts/{loginId}/password/reset` | 다른 관리자의 비밀번호 초기화 (최고관리자만). 본문 없음, 응답 `{loginId, initialPassword}` |
+| POST | `/api/auth/v1/admin/accounts/{loginId}/suspend` | 다른 관리자 사용 중지 (최고관리자만). 본문 없음 |
+| POST | `/api/auth/v1/admin/accounts/{loginId}/resume` | 다른 관리자 다시 사용 (최고관리자만). 본문 없음 |
+| PUT | `/api/auth/v1/admin/accounts/{loginId}/role` | 다른 관리자 권한 변경 (최고관리자만). 본문 `{role}` |
+| DELETE | `/api/auth/v1/admin/accounts/{loginId}` | 다른 관리자 삭제 (최고관리자만). 본문 없음 |
 | POST | `/api/auth/v1/admin/me/withdraw` | 관리자 본인 탈퇴 (관리자 토큰 필요). `{password, reason(선택)}` |
 | GET | `/api/auth/v1/admin/members` | 회원 목록. 조건(모두 선택) `nickname, status, gender, serviceMode, joinedFrom, joinedTo, page(0부터), size(기본 20, 최대 100)` |
 | POST | `/api/auth/v1/admin/members/search` | 이메일·휴대폰으로 회원 찾기. 본문 `{contact}`, 응답은 목록 한 줄의 배열 |
 | GET | `/api/auth/v1/admin/members/{userUuid}` | 회원 상세 `{summary, suspendedReason, suspendedAt, withdrawnAt, info, images}` |
-| POST | `/api/auth/v1/admin/members/{userUuid}/suspend` | 회원 정지 (ADMIN만). 본문 `{reason}` |
-| POST | `/api/auth/v1/admin/members/{userUuid}/resume` | 회원 정지 해제 (ADMIN만). 본문 없음 |
-| GET | `/api/auth/v1/admin/account-limit` | 관리자 인원 제한과 지금 인원 (ADMIN만) `{maxAdmin, maxManager, currentAdmin, currentManager}` |
-| PUT | `/api/auth/v1/admin/account-limit` | 관리자 인원 제한 변경 (ADMIN만) `{maxAdmin, maxManager}`. 응답은 조회와 같음 |
-| GET | `/api/auth/v1/admin/activity-logs` | 관리자 활동 기록 (ADMIN만). 조건(모두 선택) `loginId, action, target, from, to, page(0부터), size(기본 20, 최대 100)` |
-| GET | `/api/auth/v1/admin/activity-logs/export` | 활동 기록 CSV 파일 (ADMIN만). 조건은 조회와 같고 `page`·`size`는 없음 |
+| POST | `/api/auth/v1/admin/members/{userUuid}/suspend` | 회원 정지 (관리자 이상). 본문 `{reason}` |
+| POST | `/api/auth/v1/admin/members/{userUuid}/resume` | 회원 정지 해제 (관리자 이상). 본문 없음 |
+| GET | `/api/auth/v1/admin/account-limit` | 관리자 인원 제한과 지금 인원 (최고관리자만) `{maxSystem, maxAdmin, maxManager, maxAnalyst, currentSystem, currentAdmin, currentManager, currentAnalyst}` |
+| PUT | `/api/auth/v1/admin/account-limit` | 관리자 인원 제한 변경 (최고관리자만) `{maxSystem, maxAdmin, maxManager, maxAnalyst}`. 응답은 조회와 같음 |
+| GET | `/api/auth/v1/admin/activity-logs` | 관리자 활동 기록 (최고관리자만). 조건(모두 선택) `loginId, action, target, from, to, page(0부터), size(기본 20, 최대 100)` |
+| GET | `/api/auth/v1/admin/activity-logs/export` | 활동 기록 CSV 파일 (최고관리자만). 조건은 조회와 같고 `page`·`size`는 없음 |
 | GET | `/api/auth/v1/admin/signup-limit` | 가입 인원 제한과 지금 인원 `{maxMale, maxFemale, maxOther, maxDaily, currentMale, currentFemale, currentOther, todayCount}` |
-| PUT | `/api/auth/v1/admin/signup-limit` | 가입 인원 제한 변경 `{maxMale, maxFemale, maxOther, maxDaily}`. 응답은 조회와 같음 |
+| PUT | `/api/auth/v1/admin/signup-limit` | 가입 인원 제한 변경 (관리자 이상) `{maxMale, maxFemale, maxOther, maxDaily}`. 응답은 조회와 같음 |
 
+- 관리자 권한은 4단계입니다. 모자라면 403이고, 분석가는 아직 통계 API가 없어 로그인과 본인 비밀번호 변경만 됩니다(`/v1/admin/**`는 모두 403).
+
+  | 권한 | 코드 | 할 수 있는 일 |
+  |---|---|---|
+  | 최고관리자 | `ROLE_SYSTEM` | 전부. 관리자 계정·관리자 인원 제한·활동 기록은 최고관리자만 |
+  | 관리자 | `ROLE_ADMIN` | 회원 정지·해제, 가입 인원 제한 변경, 매니저가 하는 일 |
+  | 매니저 | `ROLE_MANAGER` | 회원 조회, 회원의 로그인 기기 조회·강제 로그아웃, 가입 인원 제한 조회 |
+  | 분석가 | `ROLE_ANALYST` | 통계 조회 (준비 중) |
+
+- 관리자 계정의 로그인 기기 조회·강제 로그아웃은 최고관리자만 할 수 있습니다(403).
 - 가입 인원 제한은 **통째로 바뀝니다.** 보내지 않거나 `null`인 항목은 제한이 없어지고, `0`이면 가입을 받지 않습니다. 성별 "기타"(`maxOther`)도 함께 정하세요. 비우면 기타를 골라 정원을 피할 수 있습니다.
 - 정원은 탈퇴한 회원만 빼고 세고(정지 포함), 하루 가입자 수는 그날 가입하고 탈퇴한 사람도 셉니다. 지금 인원보다 작게 줄여도 기존 회원은 그대로입니다.
-- 일반 로그인(`/v1/login`)은 일반 회원만, 관리자 로그인은 관리자 권한(SYSTEM·ADMIN·MANAGER) 계정만 받습니다. 다른 쪽 계정이면 비밀번호가 맞아도 `AUTH-400-03`입니다(계정 종류를 알려 주지 않음).
+- 일반 로그인(`/v1/login`)은 일반 회원만, 관리자 로그인은 관리자 권한(SYSTEM·ADMIN·MANAGER·ANALYST) 계정만 받습니다. 다른 쪽 계정이면 비밀번호가 맞아도 `AUTH-400-03`입니다(계정 종류를 알려 주지 않음).
 - 관리자 아이디(`loginId`)는 이메일이 아닙니다. 영문으로 시작하는 영문·숫자 4~20자이고 대소문자를 구분하지 않습니다. 형식이 틀리면 400입니다. 5번 틀리면 그 아이디가 잠깁니다(423).
-- 관리자 계정은 ADMIN(슈퍼관리자)만 추가할 수 있습니다. MANAGER가 부르면 403입니다. `role`은 `ROLE_ADMIN`, `ROLE_MANAGER`만 됩니다. `loginId`를 보내지 않으면 서버가 만들고, 이미 쓰는 아이디면 409 `AUTH-409-07`입니다.
+- 관리자 계정은 최고관리자만 추가할 수 있습니다. 다른 권한이 부르면 403입니다. `role`은 위 네 권한 중 하나입니다. `loginId`를 보내지 않으면 서버가 만들고, 이미 쓰는 아이디면 409 `AUTH-409-07`입니다.
 - `initialPassword`(초기 비밀번호)는 **추가·초기화 응답에서 한 번만** 볼 수 있습니다. 화면에 바로 보여 주고 저장하지 마세요.
 - 초기 비밀번호로 관리자 로그인을 하면 토큰 없이 403 `AUTH-403-05`입니다. 새 비밀번호 입력 화면을 띄우고 `POST /api/auth/v1/login/admin/password`를 부르면 비밀번호가 바뀌면서 로그인됩니다. 지금 비밀번호가 틀리면 `AUTH-400-03`, 새 비밀번호가 지금과 같으면 `AUTH-400-07`입니다.
-- 비밀번호를 초기화하면 그 관리자는 모든 기기에서 로그아웃되고 로그인 잠금이 풀립니다. MANAGER가 부르거나 본인 아이디면 403, 없는 아이디면 404 `AUTH-404-01`입니다. 본인 비밀번호는 `PUT /api/auth/v1/members/me/password`로 바꿉니다.
+- 비밀번호를 초기화하면 그 관리자는 모든 기기에서 로그아웃되고 로그인 잠금이 풀립니다. 다른 권한이 부르거나 본인 아이디면 403, 없는 아이디면 404 `AUTH-404-01`입니다. 본인 비밀번호는 `PUT /api/auth/v1/members/me/password`로 바꿉니다.
 - 관리자 목록은 탈퇴한 관리자를 빼고 먼저 만든 순서로 한 번에 줍니다. `status`는 `NORMAL`(사용 중), `SUSPENDED`(사용 중지)입니다.
 - 사용 중지하면 그 관리자는 모든 기기에서 바로 로그아웃되고, 다시 로그인하면 비밀번호가 맞아도 `AUTH-400-03`입니다. 다시 사용으로 풀면 쓰던 비밀번호로 로그인합니다. 본인 아이디면 403, 없는 아이디면 404 `AUTH-404-01`입니다.
+- 권한을 바꾸면 그 관리자는 모든 기기에서 바로 로그아웃되고, 다시 로그인하면 새 권한이 됩니다(비밀번호는 그대로). 같은 권한이면 아무것도 바뀌지 않습니다. 자리가 없으면 409 `AUTH-409-08`이고, 사용 중지한 관리자는 다시 사용할 때 자리를 확인합니다.
+- 삭제하면 바로 로그아웃되고 목록에서 사라집니다. **되돌릴 수 없고** 같은 아이디로 다시 만들 수도 없습니다(409 `AUTH-409-07`). 권한 변경·삭제 모두 본인 아이디면 403, 없는 아이디면 404 `AUTH-404-01`입니다.
 - 회원 목록은 최근 가입 순이고 한 줄은 `{userUuid, nickname, name, status, serviceMode, gender, birthDate, joinedAt, lastLoginAt, reportCount}`입니다. `joinedFrom`·`joinedTo`는 `2026-12-24` 모양이고 그날을 포함합니다. 닉네임은 일부만 보내도 됩니다.
 - 이메일·휴대폰은 주소에 넣지 말고 `/members/search`의 본문으로 보내세요(주소는 접속 로그에 남음). 전체가 정확히 같아야 하고, 없으면 빈 배열입니다. 실명으로는 찾을 수 없습니다.
 - 회원의 실명·이메일·휴대폰은 `홍*동`처럼 가린 값입니다. 상세의 `info`는 내 정보(`/members/me`)와 모양이 같습니다. 탈퇴 후 같은 정보로 다시 가입한 예전 계정은 이메일·휴대폰이 `null`입니다.
-- 회원을 정지하면 모든 기기에서 바로 로그아웃되고, 로그인하면 비밀번호가 맞을 때만 403 `AUTH-403-04`입니다. 해제하면 쓰던 비밀번호로 로그인합니다. MANAGER는 조회만 할 수 있습니다(정지·해제는 403). 없거나 탈퇴한 회원은 404 `AUTH-404-01`입니다.
-- 관리자 인원 제한은 **통째로 바뀝니다.** 보내지 않거나 `null`이면 제한이 없어집니다(처음 값도 제한 없음). `maxAdmin`은 1 이상, `maxManager`는 0 이상입니다. 탈퇴하거나 사용 중지한 관리자는 세지 않습니다. 자리가 없으면 관리자 추가와 다시 사용이 409 `AUTH-409-08`입니다. 지금 인원보다 작게 줄여도 기존 관리자는 그대로입니다.
+- 회원을 정지하면 모든 기기에서 바로 로그아웃되고, 로그인하면 비밀번호가 맞을 때만 403 `AUTH-403-04`입니다. 해제하면 쓰던 비밀번호로 로그인합니다. 매니저는 조회만 할 수 있습니다(정지·해제는 403). 없거나 탈퇴한 회원은 404 `AUTH-404-01`입니다.
+- 관리자 인원 제한은 **통째로 바뀝니다.** `maxSystem`은 꼭 보내야 하고 1~10만 됩니다. 나머지는 0 이상이고, 보내지 않거나 `null`이면 제한이 없어집니다. 처음 값은 최고관리자 10, 관리자 20, 매니저 30, 분석가 10명입니다. 탈퇴하거나 사용 중지한 관리자는 세지 않습니다. 자리가 없으면 관리자 추가·권한 변경·다시 사용이 409 `AUTH-409-08`입니다. 지금 인원보다 작게 줄여도 기존 관리자는 그대로입니다.
 - 활동 기록은 관리자 API를 부르면 서버가 자동으로 남깁니다. 조회와 거절된 요청(403 등), 관리자 로그인 성공·실패도 남습니다. 화면에서 따로 보낼 것은 없습니다. 고치거나 지우는 API는 없습니다.
-  - 한 줄은 `{id, occurredAt, loginId, userUuid, role, action, actionName, target, reason, changes, success, httpStatus, errorCode, method, path, ipAddress}`이고 최신 순입니다. `from`·`to`는 `2026-12-24` 모양이고 그날을 포함합니다. MANAGER가 부르면 403입니다.
+  - 한 줄은 `{id, occurredAt, loginId, userUuid, role, action, actionName, target, reason, changes, success, httpStatus, errorCode, method, path, ipAddress}`이고 최신 순입니다. `from`·`to`는 `2026-12-24` 모양이고 그날을 포함합니다. 최고관리자가 아니면 403입니다.
   - `target`은 회원 uuid 또는 관리자 아이디입니다. 비밀번호·토큰·회원 찾기에 입력한 이메일과 휴대폰은 남기지 않습니다. 아이디 모양이 아닌 값으로 한 로그인 시도도 남기지 않습니다.
   - `changes`는 바꾸기 전/후 값 `[{field, before, after}]`입니다(예: `상태`, `정상 이용 중`, `이용 정지`). 바꾼 것이 없거나 실패했으면 빈 배열입니다. 비밀번호를 바꾼 일은 값 없이 `action`으로만 남습니다.
   - CSV는 한 번에 10,000건까지입니다. 넘으면 400 `AUTH-400-11`이니 기간을 줄이라고 안내하세요. 토큰이 필요하므로 링크가 아니라 요청으로 받아 파일로 저장합니다.
   - 1년이 지난 기록은 매일 새벽 4시 30분(한국 시간)에 지웁니다. 기간은 서버 설정 `nova.auth.admin-activity.retention`(기본 `365d`, 30일 이상)으로 바꿉니다.
-  - `action` 코드: `ACTIVITY_LOG_VIEW`(활동 기록 조회), `ACTIVITY_LOG_EXPORT`(활동 기록 CSV 다운로드), `MEMBER_LIST`(회원 목록 조회), `MEMBER_SEARCH`(이메일·휴대폰으로 회원 찾기), `MEMBER_VIEW`(회원 상세 조회), `MEMBER_SUSPEND`(회원 정지), `MEMBER_RESUME`(회원 정지 해제), `SIGNUP_LIMIT_VIEW`(가입 인원 제한 조회), `SIGNUP_LIMIT_CHANGE`(가입 인원 제한 변경), `ADMIN_LOGIN`(관리자 로그인), `INITIAL_PASSWORD_CHANGE`(초기 비밀번호 변경 후 로그인), `LOGOUT`(로그아웃), `LOGOUT_ALL`(모든 기기 로그아웃), `PASSWORD_CHANGE`(본인 비밀번호 변경), `ADMIN_WITHDRAW`(관리자 본인 탈퇴), `ADMIN_PASSWORD_RESET`(관리자 비밀번호 초기화), `SESSION_LIST`(로그인 기기 목록 조회), `SESSION_LOGOUT_ALL`(모든 기기 강제 로그아웃), `SESSION_LOGOUT`(특정 기기 강제 로그아웃), `ADMIN_LIST`(관리자 목록 조회), `ADMIN_SUSPEND`(관리자 사용 중지), `ADMIN_RESUME`(관리자 다시 사용), `ADMIN_LIMIT_VIEW`(관리자 인원 제한 조회), `ADMIN_LIMIT_CHANGE`(관리자 인원 제한 변경), `ADMIN_CREATE`(관리자 계정 추가)
-- 로그인할 수 있는 마지막 ADMIN은 탈퇴할 수 없습니다(사용 중지한 ADMIN은 세지 않음): 409 `AUTH-409-04`.
+  - `action` 코드: `ACTIVITY_LOG_VIEW`(활동 기록 조회), `ACTIVITY_LOG_EXPORT`(활동 기록 CSV 다운로드), `MEMBER_LIST`(회원 목록 조회), `MEMBER_SEARCH`(이메일·휴대폰으로 회원 찾기), `MEMBER_VIEW`(회원 상세 조회), `MEMBER_SUSPEND`(회원 정지), `MEMBER_RESUME`(회원 정지 해제), `SIGNUP_LIMIT_VIEW`(가입 인원 제한 조회), `SIGNUP_LIMIT_CHANGE`(가입 인원 제한 변경), `ADMIN_LOGIN`(관리자 로그인), `INITIAL_PASSWORD_CHANGE`(초기 비밀번호 변경 후 로그인), `LOGOUT`(로그아웃), `LOGOUT_ALL`(모든 기기 로그아웃), `PASSWORD_CHANGE`(본인 비밀번호 변경), `ADMIN_WITHDRAW`(관리자 본인 탈퇴), `ADMIN_ROLE_CHANGE`(관리자 권한 변경), `ADMIN_DELETE`(관리자 삭제), `ADMIN_PASSWORD_RESET`(관리자 비밀번호 초기화), `SESSION_LIST`(로그인 기기 목록 조회), `SESSION_LOGOUT_ALL`(모든 기기 강제 로그아웃), `SESSION_LOGOUT`(특정 기기 강제 로그아웃), `ADMIN_LIST`(관리자 목록 조회), `ADMIN_SUSPEND`(관리자 사용 중지), `ADMIN_RESUME`(관리자 다시 사용), `ADMIN_LIMIT_VIEW`(관리자 인원 제한 조회), `ADMIN_LIMIT_CHANGE`(관리자 인원 제한 변경), `ADMIN_CREATE`(관리자 계정 추가)
+- 로그인할 수 있는 마지막 최고관리자는 탈퇴·삭제·사용 중지·권한 변경을 할 수 없습니다(사용 중지한 최고관리자는 세지 않음): 409 `AUTH-409-04`.
 - 첫 관리자 계정은 서버가 켜질 때 환경 변수 `NOVA_ADMIN_LOGIN_ID`, `NOVA_ADMIN_PASSWORD`로 한 번만 만들어집니다. 비밀번호는 가입 규칙과 같습니다. 값은 저장소에 넣지 말고 실행 환경(IntelliJ 실행 설정, `.env`)에만 두세요.
 - 이메일로 만든 예전 관리자가 한 명뿐이면, `NOVA_ADMIN_LOGIN_ID`를 넣고 서버를 켤 때 그 계정에 아이디가 붙습니다(비밀번호는 그대로). 아이디 없는 관리자가 여러 명이면 붙이지 않고 경고 로그를 남기므로 `tb_user.login_id`를 직접 넣습니다.
 
@@ -271,9 +285,9 @@ await api.put('/api/auth/v1/members/me/profile-images', form); // Content-Type �
 | `AUTH-410-01` (410) | 탈퇴한 회원 (비밀번호가 맞을 때만) | 탈퇴 안내. 저장된 토큰 지우기 |
 | `AUTH-400-03` | 이메일 또는 비밀번호가 틀림 (없는 이메일도 같은 응답) | 같은 문구로 안내. 어느 쪽이 틀렸는지 알려 주지 않기 |
 | `AUTH-423-01` (423) | 비밀번호를 15분 안에 5번 틀려 15분 동안 잠김. 잠긴 동안은 맞는 비밀번호도 거부 | "15분 뒤 다시 시도" 안내. 자동으로 다시 보내지 않기 |
-| `AUTH-409-04` (409) | 마지막 남은 관리자의 탈퇴 시도 | 다른 관리자를 먼저 만들라고 안내 |
+| `AUTH-409-04` (409) | 마지막 남은 최고관리자의 탈퇴·삭제·사용 중지·권한 변경 | 다른 최고관리자를 먼저 만들라고 안내 |
 | `AUTH-409-07` (409) | 이미 쓰는 관리자 아이디 | 다른 아이디를 입력하라고 안내 |
-| `AUTH-409-08` (409) | 그 권한의 관리자 인원이 가득 참 (추가, 다시 사용) | 다른 관리자를 사용 중지하거나 제한을 늘리라고 안내 |
+| `AUTH-409-08` (409) | 그 권한의 관리자 인원이 가득 참 (추가, 권한 변경, 다시 사용) | 다른 관리자를 사용 중지하거나 제한을 늘리라고 안내 |
 | `COMMON-429-00` | 요청이 너무 많음 (로그인·관리자 로그인·가입·가입 이메일 인증·비밀번호 찾기는 IP마다 1분에 10번, 그 밖은 사용자마다 1초에 20번) | 응답 헤더 `Retry-After`(초)만큼 기다린 뒤 재시도. 바로 반복해서 다시 보내지 않기 |
 | `GATEWAY-503-02` | 서비스가 불안정해 잠시 끊어 둔 상태 (기본 10초) | 안내 문구를 보여 주고, 10초쯤 뒤 다시 시도 |
 | `COMMON-504-00` | 서비스가 10초 안에 응답하지 않음. **서버에서는 처리가 끝났을 수 있음** | 저장·가입 같은 요청은 자동으로 다시 보내지 말고 결과부터 확인 |

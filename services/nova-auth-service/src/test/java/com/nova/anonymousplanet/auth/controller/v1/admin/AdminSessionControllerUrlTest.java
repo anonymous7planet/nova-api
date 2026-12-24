@@ -33,7 +33,7 @@ class AdminSessionControllerUrlTest {
         mockMvc.perform(post("/v1/admin/users/u-1/sessions/device-1/logout").contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isOk());
 
-        verify(service).getSessions("u-1");
+        verify(service).getSessions(any(), eq("u-1"));
         verify(service).forceLogoutAll(any(), eq("u-1"), eq("부정 사용"));
         verify(service).forceLogoutDevice(any(), eq("u-1"), eq("device-1"), eq("부정 사용"));
     }
@@ -47,7 +47,7 @@ class AdminSessionControllerUrlTest {
                 .andExpect(status().isBadRequest());
         mockMvc.perform(get("/v1/admin/users/" + "u".repeat(40) + "/sessions")).andExpect(status().isOk());
 
-        verify(service).getSessions("u".repeat(40));
+        verify(service).getSessions(any(), eq("u".repeat(40)));
         verifyNoMoreInteractions(service);
     }
 

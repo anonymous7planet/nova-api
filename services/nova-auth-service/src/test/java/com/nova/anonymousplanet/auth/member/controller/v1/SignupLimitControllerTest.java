@@ -57,7 +57,7 @@ class SignupLimitControllerTest {
                         .content("{\"body\": {\"maxMale\": 50, \"maxFemale\": 0}}"))
                 .andExpect(status().isOk());
 
-        verify(service).updateLimit("admin-uuid", new SignupLimitDto.UpdateRequest(50, 0, null, null));
+        verify(service).updateLimit(new UserInfo(1L, "admin-uuid", UserRoleCode.ADMIN, UserStatusCode.NORMAL, "127.0.0.1"), new SignupLimitDto.UpdateRequest(50, 0, null, null));
     }
 
     @Test

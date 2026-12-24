@@ -132,11 +132,24 @@ class SignupLimitServiceTest {
         SignupLimitEntity limit = limit(50, 50, 0, 20);
         members(32, 41, 1, 7);
 
-        SignupLimitDto.LimitResponse response = service().updateLimit("admin-uuid", new SignupLimitDto.UpdateRequest(100, 40, null, null));
+        SignupLimitDto.LimitResponse response = service().updateLimit(operator(com.nova.anonymousplanet.core.constant.UserRoleCode.ADMIN), new SignupLimitDto.UpdateRequest(100, 40, null, null));
 
         assertThat(response).isEqualTo(new SignupLimitDto.LimitResponse(100, 40, null, null, 32, 41, 1, 7));
         assertThat(limit.getMaxMale()).isEqualTo(100);
         assertThat(limit.getMaxDaily()).as("보내지 않은 항목은 제한 없음").isNull();
+    }
+
+    private static com.nova.anonymousplanet.security.context.UserInfo operator(com.nova.anonymousplanet.core.constant.UserRoleCode role) {
+        return new com.nova.anonymousplanet.security.context.UserInfo(1L, "admin-uuid", role, com.nova.anonymousplanet.core.constant.UserStatusCode.NORMAL, "127.0.0.1");
+    }
+
+    @Test
+    @DisplayName("매니저는 제한을 바꿀 수 없다 (403)")
+    void managerCannotUpdate() {
+        assertThatThrownBy(() -> service().updateLimit(operator(com.nova.anonymousplanet.core.constant.UserRoleCode.MANAGER),
+                new SignupLimitDto.UpdateRequest(1, 1, 1, 1)))
+                .isInstanceOf(com.nova.anonymousplanet.core.exception.category.ForbiddenException.class);
+        org.mockito.Mockito.verifyNoInteractions(limits);
     }
 
     @Test

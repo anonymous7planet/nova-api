@@ -68,7 +68,7 @@ class InitialAdminTest {
         ArgumentCaptor<UserEntity> saved = ArgumentCaptor.forClass(UserEntity.class);
         verify(userRepository).save(saved.capture());
         UserEntity admin = saved.getValue();
-        assertThat(admin.getRole()).isEqualTo(UserRoleCode.ADMIN);
+        assertThat(admin.getRole()).isEqualTo(UserRoleCode.SYSTEM);
         assertThat(admin.getStatus()).isEqualTo(UserStatusCode.NORMAL);
         assertThat(admin.getLoginProvider()).isEqualTo(LoginProviderCode.LOCAL);
         assertThat(admin.getLoginId()).isEqualTo("planet01");
@@ -81,12 +81,12 @@ class InitialAdminTest {
     }
 
     private static UserEntity admin(String loginId) {
-        return UserEntity.createAdminUser("uuid-" + loginId, loginId, "encoded-old", UserRoleCode.ADMIN);
+        return UserEntity.createAdminUser("uuid-" + loginId, loginId, "encoded-old", UserRoleCode.SYSTEM);
     }
 
     private void existing(UserEntity... admins) {
-        when(userRepository.existsByRole(UserRoleCode.ADMIN)).thenReturn(true);
-        when(userRepository.findAllByRoleAndStatusNot(UserRoleCode.ADMIN, UserStatusCode.WITHDRAWN)).thenReturn(List.of(admins));
+        when(userRepository.existsByRole(UserRoleCode.SYSTEM)).thenReturn(true);
+        when(userRepository.findAllByRoleAndStatusNot(UserRoleCode.SYSTEM, UserStatusCode.WITHDRAWN)).thenReturn(List.of(admins));
     }
 
     @Test

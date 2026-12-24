@@ -133,7 +133,7 @@ class AdminActivityServiceTest {
     @Test
     @DisplayName("조회와 다운로드는 ADMIN 만 할 수 있다")
     void onlySuperAdmin() {
-        for (UserRoleCode role : new UserRoleCode[]{UserRoleCode.MANAGER, UserRoleCode.USER}) {
+        for (UserRoleCode role : new UserRoleCode[]{UserRoleCode.ADMIN, UserRoleCode.MANAGER, UserRoleCode.ANALYST, UserRoleCode.USER}) {
             assertThatThrownBy(() -> service.getActivities(user(role), ALL, 0, 20)).isInstanceOf(ForbiddenException.class);
             assertThatThrownBy(() -> service.exportCsv(user(role), ALL)).isInstanceOf(ForbiddenException.class);
         }
@@ -146,11 +146,11 @@ class AdminActivityServiceTest {
         AdminActivityLogEntity log = AdminActivityLogEntity.builder().occurredAt(LocalDateTime.of(2026, 12, 24, 14, 3)).action("MEMBER_SUSPEND")
                 .actionName("회원 정지").reason("=HYPERLINK(\"x\")").changes(List.of(new ActivityChange("상태", null, "정지"))).httpMethod("POST").path("/p").httpStatus(200).build();
         when(logs.findAll(any(Specification.class), any(Pageable.class))).thenReturn(new PageImpl<>(List.of(log), PageRequest.of(0, 10_000), 1));
-        assertThat(new String(service.exportCsv(user(UserRoleCode.ADMIN), ALL), StandardCharsets.UTF_8))
+        assertThat(new String(service.exportCsv(user(UserRoleCode.SYSTEM), ALL), StandardCharsets.UTF_8))
                 .startsWith("\uFEFF\"번호\",").contains("\"2026-12-24 14:03:00\"", "\"'=HYPERLINK(\"\"x\"\")\"", "\"상태: 없음 → 정지\"", "\"성공\"");
 
         when(logs.findAll(any(Specification.class), any(Pageable.class))).thenReturn(new PageImpl<>(java.util.Collections.nCopies(10_000, log), PageRequest.of(0, 10_000), 10_001));
-        assertThatThrownBy(() -> service.exportCsv(user(UserRoleCode.ADMIN), ALL)).isInstanceOf(ActivityExportTooLargeException.class);
+        assertThatThrownBy(() -> service.exportCsv(user(UserRoleCode.SYSTEM), ALL)).isInstanceOf(ActivityExportTooLargeException.class);
     }
 
     @Test

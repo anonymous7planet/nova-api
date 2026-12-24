@@ -17,7 +17,6 @@ import com.nova.anonymousplanet.auth.exception.token.NotFoundTokenException;
 import com.nova.anonymousplanet.auth.exception.user.CurrentPasswordMismatchException;
 import com.nova.anonymousplanet.auth.exception.user.DuplicateEmailException;
 import com.nova.anonymousplanet.auth.exception.user.DuplicatePhoneNumberException;
-import com.nova.anonymousplanet.auth.exception.user.LastAdminWithdrawException;
 import com.nova.anonymousplanet.core.util.RegexUtils;
 import com.nova.anonymousplanet.auth.exception.user.UserSuspendedException;
 import com.nova.anonymousplanet.auth.exception.user.UserWithdrawnException;
@@ -232,7 +231,7 @@ public class UserAuthService {
     }
 
     /**
-     * 관리자 로그인. 이메일이 아니라 관리자 아이디(대소문자 구분 없음)로 찾고, 관리자 권한(SYSTEM·ADMIN·MANAGER) 계정만 받는다.
+     * 관리자 로그인. 이메일이 아니라 관리자 아이디(대소문자 구분 없음)로 찾고, 관리자 권한(ADMIN_ROLES) 계정만 받는다.
      * 비밀번호 확인·잠금은 일반 로그인과 같다.
      */
     @Transactional
@@ -271,7 +270,7 @@ public class UserAuthService {
     /** 일반 로그인이 받는 권한 */
     static final Set<UserRoleCode> USER_ROLES = EnumSet.of(UserRoleCode.USER);
     /** 관리자 로그인이 받는 권한 */
-    static final Set<UserRoleCode> ADMIN_ROLES = EnumSet.of(UserRoleCode.SYSTEM, UserRoleCode.ADMIN, UserRoleCode.MANAGER);
+    static final Set<UserRoleCode> ADMIN_ROLES = EnumSet.of(UserRoleCode.SYSTEM, UserRoleCode.ADMIN, UserRoleCode.MANAGER, UserRoleCode.ANALYST);
 
     /**
      * 계정 찾기 + 비밀번호·상태·권한 확인 (일반·관리자 로그인 공통)
@@ -366,7 +365,7 @@ public class UserAuthService {
      * 비밀번호가 틀리면 400(AUTH-400-06)이고 로그인 실패 횟수에 들어간다. 비밀번호가 없는 계정(소셜 가입)은 지금은 탈퇴할 수 없다 (소셜 재인증을 붙일 때 바꾼다).
      * 같은 정보로 다시 가입할 수 있는지는 RejoinPolicy(nova.auth.withdrawal.rejoin-after)가 정한다.
      */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED) // 최고관리자 수를 셀 때 방금 끝난 다른 변경까지 보이게 한다
     public void withdraw(Long userId, AccountDto.WithdrawRequest request) {
         UserEntity user = findUser(userId);
         loginAttemptService.checkNotLocked(attemptKey(user));
@@ -376,9 +375,8 @@ public class UserAuthService {
         }
         loginAttemptService.recordSuccess(attemptKey(user));
 
-        // 로그인할 수 있는 관리자가 0명이 되면 관리자 화면에 아무도 들어갈 수 없다 (사용 중지한 관리자는 세지 않는다)
-        if (user.getRole() == UserRoleCode.ADMIN && userRepository.countByRoleAndStatusAndLoginIdIsNotNull(UserRoleCode.ADMIN, UserStatusCode.NORMAL) <= 1) {
-            throw new LastAdminWithdrawException();
+        if (user.getRole() == UserRoleCode.SYSTEM) {
+            adminAccountLimitService.checkNotLastSuperAdmin();
         }
 
         AdminActivityContext.change("상태", user.getStatus().getDesc(), UserStatusCode.WITHDRAWN.getDesc());
@@ -389,7 +387,7 @@ public class UserAuthService {
 
     /**
      * 첫 관리자 준비 (서버 시작 때 InitialAdminInitializer 가 부른다).
-     * - ADMIN 이 한 명도 없으면 만든다. 비밀번호는 가입과 같은 규칙이어야 한다 (아니면 시작 실패).
+     * - 최고관리자(SYSTEM)가 한 명도 없으면 만든다. 비밀번호는 가입과 같은 규칙이어야 한다 (아니면 시작 실패).
      * - 아이디 없이 만든 예전 관리자가 한 명뿐이면 그 계정에 아이디를 붙인다. 비밀번호는 바꾸지 않는다.
      * 관리자도 개인정보 줄을 남겨 비밀번호 변경·내 계정 보기가 일반 회원과 똑같이 동작하게 한다.
      */
@@ -399,7 +397,7 @@ public class UserAuthService {
             throw new IllegalStateException("첫 관리자 설정이 잘못되었습니다: 아이디는 영문으로 시작하고 영문·숫자 4~20자여야 합니다.");
         }
         String loginId = normalizeLoginId(configuredLoginId);
-        if (userRepository.existsByRole(UserRoleCode.ADMIN)) {
+        if (userRepository.existsByRole(UserRoleCode.SYSTEM)) {
             assignLoginIdToOnlyAdmin(loginId);
             return;
         }
@@ -415,7 +413,7 @@ public class UserAuthService {
             return;
         }
 
-        UserEntity admin = newAdmin(loginId, "관리자", password, UserRoleCode.ADMIN);
+        UserEntity admin = newAdmin(loginId, "관리자", password, UserRoleCode.SYSTEM);
         userRepository.save(admin);
         log.info("첫 관리자 계정을 만들었습니다 userUuid={}", admin.getUuid());
     }
@@ -431,7 +429,7 @@ public class UserAuthService {
     }
 
     /**
-     * 관리자 계정 추가. ADMIN(슈퍼관리자)만 할 수 있고 MANAGER 는 403 이다.
+     * 관리자 계정 추가. 최고관리자(SYSTEM)만 할 수 있고 다른 권한은 403 이다.
      * 초기 비밀번호는 서버가 만들어 응답으로 한 번만 돌려준다 (인코딩해서 저장하므로 다시 볼 수 없다. 로그에도 남기지 않는다).
      *
      * READ_COMMITTED: 인원을 셀 때 방금 끝난 다른 추가까지 보이게 한다 (AdminAccountLimitService 참고).
@@ -440,7 +438,7 @@ public class UserAuthService {
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public AdminAccountDto.CreateResponse createAdmin(UserInfo creator, AdminAccountDto.CreateRequest request) {
-        requireSuperAdmin(creator);
+        AdminPermissions.requireSuperAdmin(creator);
         adminAccountLimitService.checkSeat(request.role());
         String loginId = request.loginId() != null ? normalizeLoginId(request.loginId()) : generateLoginId();
         if (userRepository.existsByLoginId(loginId)) {
@@ -462,12 +460,12 @@ public class UserAuthService {
     }
 
     /**
-     * 관리자 비밀번호 초기화. ADMIN(슈퍼관리자)만 다른 관리자에게 할 수 있다 (본인은 비밀번호 변경을 쓴다).
+     * 관리자 비밀번호 초기화. 최고관리자(SYSTEM)만 다른 관리자에게 할 수 있다 (본인은 비밀번호 변경을 쓴다).
      * 새 초기 비밀번호를 한 번만 돌려주고, 모든 기기를 로그아웃하고 로그인 잠금을 푼다.
      */
     @Transactional
     public AdminAccountDto.PasswordResetResponse resetAdminPassword(UserInfo operator, String requestedLoginId) {
-        requireSuperAdmin(operator);
+        AdminPermissions.requireSuperAdmin(operator);
         String loginId = normalizeLoginId(requestedLoginId);
         UserEntity target = userRepository.findByLoginId(loginId)
                 .filter(UserAuthService::isActiveAccount)
@@ -484,12 +482,6 @@ public class UserAuthService {
         return new AdminAccountDto.PasswordResetResponse(loginId, initialPassword);
     }
 
-    static void requireSuperAdmin(UserInfo operator) {
-        if (operator == null || operator.userRole() != UserRoleCode.ADMIN) {
-            throw new ForbiddenException(CommonErrorCode.AUTH_FORBIDDEN);
-        }
-    }
-
     /** 겹치지 않는 아이디 (admin + 숫자 8자리) */
     private String generateLoginId() {
         String loginId;
@@ -501,7 +493,7 @@ public class UserAuthService {
 
     /** 아이디가 있는 관리자가 하나라도 있으면 할 일이 없고, 아이디 없는 관리자가 여러 명이면 누구 것인지 알 수 없어 붙이지 않는다 */
     private void assignLoginIdToOnlyAdmin(String loginId) {
-        List<UserEntity> admins = userRepository.findAllByRoleAndStatusNot(UserRoleCode.ADMIN, UserStatusCode.WITHDRAWN);
+        List<UserEntity> admins = userRepository.findAllByRoleAndStatusNot(UserRoleCode.SYSTEM, UserStatusCode.WITHDRAWN);
         if (admins.isEmpty() || admins.stream().anyMatch(admin -> admin.getLoginId() != null)) {
             return;
         }

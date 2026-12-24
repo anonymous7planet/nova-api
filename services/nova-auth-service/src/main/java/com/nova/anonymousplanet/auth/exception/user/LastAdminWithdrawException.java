@@ -9,7 +9,7 @@ import com.nova.anonymousplanet.core.exception.category.ConflictException;
  * fileName : LastAdminWithdrawException
  * author : Jinhong Min
  * date : 2026-12-22
- * description : 마지막 남은 관리자(ADMIN)는 탈퇴할 수 없음 (409, AUTH-409-04)
+ * description : 로그인할 수 있는 마지막 최고관리자는 탈퇴·삭제·사용 중지·권한 변경할 수 없음 (409, AUTH-409-04)
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
