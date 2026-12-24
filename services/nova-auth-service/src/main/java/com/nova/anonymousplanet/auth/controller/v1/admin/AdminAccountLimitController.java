@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.controller.v1.admin;
 
+import com.nova.anonymousplanet.auth.activity.AdminActivity;
 import com.nova.anonymousplanet.auth.dto.v1.AdminAccountDto;
 import com.nova.anonymousplanet.auth.service.AdminAccountLimitService;
 import com.nova.anonymousplanet.core.model.request.NovaRequest;
@@ -38,6 +39,7 @@ public class AdminAccountLimitController {
     private final AdminAccountLimitService adminAccountLimitService;
 
     @Operation(summary = "관리자 인원 제한 조회", description = "권한별 최대 인원과 지금 인원을 돌려준다. null 은 제한 없음이다. ADMIN 만 할 수 있다 (MANAGER 는 403).")
+    @AdminActivity(code = "ADMIN_LIMIT_VIEW", name = "관리자 인원 제한 조회")
     @GetMapping
     public ResponseEntity<NovaResponse<AdminAccountDto.LimitResponse>> getLimit() {
         return ResponseEntity.ok(NovaResponse.success(adminAccountLimitService.getLimit(UserContext.getUserInfo())));
@@ -45,6 +47,7 @@ public class AdminAccountLimitController {
 
     @Operation(summary = "관리자 인원 제한 변경",
             description = "두 항목을 통째로 바꾼다. 지금 인원보다 작게 줄여도 기존 관리자는 그대로이고, 추가와 다시 사용만 막힌다(409 AUTH-409-08). ADMIN 만 할 수 있다 (MANAGER 는 403).")
+    @AdminActivity(code = "ADMIN_LIMIT_CHANGE", name = "관리자 인원 제한 변경")
     @PutMapping
     public ResponseEntity<NovaResponse<AdminAccountDto.LimitResponse>> updateLimit(
             @RequestBody @Valid NovaRequest<AdminAccountDto.LimitUpdateRequest> request) {

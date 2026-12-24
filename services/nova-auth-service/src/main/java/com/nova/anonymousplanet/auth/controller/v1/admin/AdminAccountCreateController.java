@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.controller.v1.admin;
 
+import com.nova.anonymousplanet.auth.activity.AdminActivity;
 import com.nova.anonymousplanet.auth.dto.v1.AdminAccountDto;
 import com.nova.anonymousplanet.auth.service.UserAuthService;
 import com.nova.anonymousplanet.core.model.request.NovaRequest;
@@ -40,6 +41,7 @@ public class AdminAccountCreateController {
     @Operation(summary = "관리자 계정 추가",
             description = "ADMIN 만 할 수 있다 (MANAGER 는 403). 초기 비밀번호는 서버가 만들어 이 응답에서만 한 번 보여 준다. "
                     + "아이디를 보내지 않으면 아이디도 서버가 만든다. 이미 쓰는 아이디면 409(AUTH-409-07).")
+    @AdminActivity(code = "ADMIN_CREATE", name = "관리자 계정 추가")
     @PostMapping
     public ResponseEntity<NovaResponse<AdminAccountDto.CreateResponse>> create(@RequestBody @Valid NovaRequest<AdminAccountDto.CreateRequest> request) {
         AdminAccountDto.CreateResponse response = userAuthService.createAdmin(UserContext.getUserInfo(), request.body());

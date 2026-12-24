@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.auth.activity.AdminActivityContext;
 import com.nova.anonymousplanet.auth.exception.user.SignupDailyLimitException;
 import com.nova.anonymousplanet.auth.exception.user.SignupQuotaFullException;
 import com.nova.anonymousplanet.auth.member.dto.v1.SignupLimitDto;
@@ -98,6 +99,10 @@ public class SignupLimitService {
     @Transactional
     public SignupLimitDto.LimitResponse updateLimit(String adminUuid, SignupLimitDto.UpdateRequest request) {
         SignupLimitEntity limit = signupLimitRepository.findForUpdate().orElseThrow(SignupLimitService::missingRow);
+        AdminActivityContext.limitChange("남성 정원", limit.getMaxMale(), request.maxMale());
+        AdminActivityContext.limitChange("여성 정원", limit.getMaxFemale(), request.maxFemale());
+        AdminActivityContext.limitChange("기타 정원", limit.getMaxOther(), request.maxOther());
+        AdminActivityContext.limitChange("하루 가입자 수", limit.getMaxDaily(), request.maxDaily());
         limit.change(request.maxMale(), request.maxFemale(), request.maxOther(), request.maxDaily());
         log.info("가입 인원 제한 변경 adminUuid={}, male={}, female={}, other={}, daily={}",
                 adminUuid, request.maxMale(), request.maxFemale(), request.maxOther(), request.maxDaily());

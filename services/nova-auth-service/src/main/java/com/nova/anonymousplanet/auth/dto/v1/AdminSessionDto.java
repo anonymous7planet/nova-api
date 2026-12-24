@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.dto.v1;
 
+import com.nova.anonymousplanet.auth.activity.ActivityReason;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
@@ -50,6 +51,6 @@ public record AdminSessionDto() {
         @Size(max = 200, message = "{violation.reason.size}")
         @Schema(description = "강제 로그아웃 사유 (기록용, 최대 200자)", example = "부정 사용 신고 접수", requiredMode = Schema.RequiredMode.REQUIRED)
         String reason
-    ) {
+    ) implements ActivityReason {
     }
 }

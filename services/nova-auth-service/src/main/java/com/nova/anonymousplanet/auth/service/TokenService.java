@@ -127,10 +127,13 @@ public class TokenService {
     /**
      * 현재 기기 로그아웃
      * refresh 토큰을 가진 본인만 그 기기의 세션을 지울 수 있다. (회원 uuid·deviceId는 토큰 안의 값)
+     *
+     * @return 로그아웃한 계정의 uuid
      */
-    public void logout(TokenDto.LogoutRequest request) {
+    public String logout(TokenDto.LogoutRequest request) {
         RefreshTokenOwner owner = verifyRefreshToken(request.refreshToken());
         tokenStore.delete(new RefreshTokenStoreDto.DeleteRequest(owner.userUuid(), owner.deviceId()));
+        return owner.userUuid();
     }
 
     /**

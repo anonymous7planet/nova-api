@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.controller.v1;
 
+import com.nova.anonymousplanet.auth.activity.AdminActivity;
 import com.nova.anonymousplanet.auth.dto.v1.AccountDto;
 import com.nova.anonymousplanet.auth.dto.v1.UserAuthDto;
 import com.nova.anonymousplanet.auth.service.UserAuthService;
@@ -47,6 +48,7 @@ public class AccountController {
     @Operation(summary = "비밀번호 변경",
             description = "지금 비밀번호를 확인하고 새 비밀번호로 바꾼다. 지금 비밀번호가 틀리면 400(AUTH-400-06)이고 로그인 실패 횟수에 들어간다 (5번이면 423). "
                     + "새 비밀번호가 지금과 같으면 400(AUTH-400-07). 바꾸면 다른 기기는 모두 로그아웃되고, 이 기기는 응답의 새 토큰으로 로그인을 이어 간다.")
+    @AdminActivity(code = "PASSWORD_CHANGE", name = "본인 비밀번호 변경")
     @PutMapping("/password")
     public ResponseEntity<NovaResponse<UserAuthDto.LoginResponse>> changePassword(
             @Parameter(hidden = true) @CurrentUserId Long userId,
@@ -60,6 +62,7 @@ public class AccountController {
             description = "비밀번호를 다시 확인하고 탈퇴한다. 데이터는 지우지 않고 상태만 탈퇴(WITHDRAWN)로 바꾸며, 모든 기기가 로그아웃된다. "
                     + "비밀번호가 틀리면 400(AUTH-400-06)이고 로그인 실패 횟수에 들어간다. 탈퇴 뒤 로그인하면 410(AUTH-410-01), "
                     + "같은 이메일·휴대폰·CI로 가입하면 403(AUTH-403-01)이다 (재가입 허용 기간은 설정 nova.auth.withdrawal.rejoin-after).")
+    @AdminActivity(code = "ADMIN_WITHDRAW", name = "관리자 본인 탈퇴")
     @PostMapping("/withdraw")
     public ResponseEntity<NovaResponse<Void>> withdraw(
             @Parameter(hidden = true) @CurrentUserId Long userId,

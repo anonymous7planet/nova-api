@@ -166,6 +166,8 @@
 | POST | `/api/auth/v1/admin/members/{userUuid}/resume` | 회원 정지 해제 (ADMIN만). 본문 없음 |
 | GET | `/api/auth/v1/admin/account-limit` | 관리자 인원 제한과 지금 인원 (ADMIN만) `{maxAdmin, maxManager, currentAdmin, currentManager}` |
 | PUT | `/api/auth/v1/admin/account-limit` | 관리자 인원 제한 변경 (ADMIN만) `{maxAdmin, maxManager}`. 응답은 조회와 같음 |
+| GET | `/api/auth/v1/admin/activity-logs` | 관리자 활동 기록 (ADMIN만). 조건(모두 선택) `loginId, action, target, from, to, page(0부터), size(기본 20, 최대 100)` |
+| GET | `/api/auth/v1/admin/activity-logs/export` | 활동 기록 CSV 파일 (ADMIN만). 조건은 조회와 같고 `page`·`size`는 없음 |
 | GET | `/api/auth/v1/admin/signup-limit` | 가입 인원 제한과 지금 인원 `{maxMale, maxFemale, maxOther, maxDaily, currentMale, currentFemale, currentOther, todayCount}` |
 | PUT | `/api/auth/v1/admin/signup-limit` | 가입 인원 제한 변경 `{maxMale, maxFemale, maxOther, maxDaily}`. 응답은 조회와 같음 |
 
@@ -184,6 +186,13 @@
 - 회원의 실명·이메일·휴대폰은 `홍*동`처럼 가린 값입니다. 상세의 `info`는 내 정보(`/members/me`)와 모양이 같습니다. 탈퇴 후 같은 정보로 다시 가입한 예전 계정은 이메일·휴대폰이 `null`입니다.
 - 회원을 정지하면 모든 기기에서 바로 로그아웃되고, 로그인하면 비밀번호가 맞을 때만 403 `AUTH-403-04`입니다. 해제하면 쓰던 비밀번호로 로그인합니다. MANAGER는 조회만 할 수 있습니다(정지·해제는 403). 없거나 탈퇴한 회원은 404 `AUTH-404-01`입니다.
 - 관리자 인원 제한은 **통째로 바뀝니다.** 보내지 않거나 `null`이면 제한이 없어집니다(처음 값도 제한 없음). `maxAdmin`은 1 이상, `maxManager`는 0 이상입니다. 탈퇴하거나 사용 중지한 관리자는 세지 않습니다. 자리가 없으면 관리자 추가와 다시 사용이 409 `AUTH-409-08`입니다. 지금 인원보다 작게 줄여도 기존 관리자는 그대로입니다.
+- 활동 기록은 관리자 API를 부르면 서버가 자동으로 남깁니다. 조회와 거절된 요청(403 등), 관리자 로그인 성공·실패도 남습니다. 화면에서 따로 보낼 것은 없습니다. 고치거나 지우는 API는 없습니다.
+  - 한 줄은 `{id, occurredAt, loginId, userUuid, role, action, actionName, target, reason, changes, success, httpStatus, errorCode, method, path, ipAddress}`이고 최신 순입니다. `from`·`to`는 `2026-12-24` 모양이고 그날을 포함합니다. MANAGER가 부르면 403입니다.
+  - `target`은 회원 uuid 또는 관리자 아이디입니다. 비밀번호·토큰·회원 찾기에 입력한 이메일과 휴대폰은 남기지 않습니다. 아이디 모양이 아닌 값으로 한 로그인 시도도 남기지 않습니다.
+  - `changes`는 바꾸기 전/후 값 `[{field, before, after}]`입니다(예: `상태`, `정상 이용 중`, `이용 정지`). 바꾼 것이 없거나 실패했으면 빈 배열입니다. 비밀번호를 바꾼 일은 값 없이 `action`으로만 남습니다.
+  - CSV는 한 번에 10,000건까지입니다. 넘으면 400 `AUTH-400-11`이니 기간을 줄이라고 안내하세요. 토큰이 필요하므로 링크가 아니라 요청으로 받아 파일로 저장합니다.
+  - 1년이 지난 기록은 매일 새벽 4시 30분(한국 시간)에 지웁니다. 기간은 서버 설정 `nova.auth.admin-activity.retention`(기본 `365d`, 30일 이상)으로 바꿉니다.
+  - `action` 코드: `ACTIVITY_LOG_VIEW`(활동 기록 조회), `ACTIVITY_LOG_EXPORT`(활동 기록 CSV 다운로드), `MEMBER_LIST`(회원 목록 조회), `MEMBER_SEARCH`(이메일·휴대폰으로 회원 찾기), `MEMBER_VIEW`(회원 상세 조회), `MEMBER_SUSPEND`(회원 정지), `MEMBER_RESUME`(회원 정지 해제), `SIGNUP_LIMIT_VIEW`(가입 인원 제한 조회), `SIGNUP_LIMIT_CHANGE`(가입 인원 제한 변경), `ADMIN_LOGIN`(관리자 로그인), `INITIAL_PASSWORD_CHANGE`(초기 비밀번호 변경 후 로그인), `LOGOUT`(로그아웃), `LOGOUT_ALL`(모든 기기 로그아웃), `PASSWORD_CHANGE`(본인 비밀번호 변경), `ADMIN_WITHDRAW`(관리자 본인 탈퇴), `ADMIN_PASSWORD_RESET`(관리자 비밀번호 초기화), `SESSION_LIST`(로그인 기기 목록 조회), `SESSION_LOGOUT_ALL`(모든 기기 강제 로그아웃), `SESSION_LOGOUT`(특정 기기 강제 로그아웃), `ADMIN_LIST`(관리자 목록 조회), `ADMIN_SUSPEND`(관리자 사용 중지), `ADMIN_RESUME`(관리자 다시 사용), `ADMIN_LIMIT_VIEW`(관리자 인원 제한 조회), `ADMIN_LIMIT_CHANGE`(관리자 인원 제한 변경), `ADMIN_CREATE`(관리자 계정 추가)
 - 로그인할 수 있는 마지막 ADMIN은 탈퇴할 수 없습니다(사용 중지한 ADMIN은 세지 않음): 409 `AUTH-409-04`.
 - 첫 관리자 계정은 서버가 켜질 때 환경 변수 `NOVA_ADMIN_LOGIN_ID`, `NOVA_ADMIN_PASSWORD`로 한 번만 만들어집니다. 비밀번호는 가입 규칙과 같습니다. 값은 저장소에 넣지 말고 실행 환경(IntelliJ 실행 설정, `.env`)에만 두세요.
 - 이메일로 만든 예전 관리자가 한 명뿐이면, `NOVA_ADMIN_LOGIN_ID`를 넣고 서버를 켤 때 그 계정에 아이디가 붙습니다(비밀번호는 그대로). 아이디 없는 관리자가 여러 명이면 붙이지 않고 경고 로그를 남기므로 `tb_user.login_id`를 직접 넣습니다.

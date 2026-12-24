@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.controller.v1.admin;
 
+import com.nova.anonymousplanet.auth.activity.AdminActivity;
 import com.nova.anonymousplanet.auth.dto.v1.AdminSessionDto;
 import com.nova.anonymousplanet.auth.service.AdminSessionService;
 import com.nova.anonymousplanet.core.model.request.NovaRequest;
@@ -50,6 +51,7 @@ public class AdminSessionController {
      * 로그인된 기기 목록 조회
      */
     @Operation(summary = "로그인 기기 목록 조회", description = "회원이 로그인한 기기 ID와 마지막 발급 시각을 돌려준다. 토큰 값은 내보내지 않는다.")
+    @AdminActivity(code = "SESSION_LIST", name = "로그인 기기 목록 조회")
     @GetMapping("/sessions")
     public ResponseEntity<NovaResponse<List<AdminSessionDto.SessionResponse>>> getSessions(
             @Parameter(description = "대상 회원 uuid", example = "0f8fad5b-d9cb-469f-a165-70867728950e") @PathVariable @Size(max = 40) String userUuid) {
@@ -60,6 +62,7 @@ public class AdminSessionController {
      * 모든 기기 강제 로그아웃
      */
     @Operation(summary = "모든 기기 강제 로그아웃", description = "회원의 모든 기기 로그인 세션을 삭제한다. 사유는 기록용으로 필수다.")
+    @AdminActivity(code = "SESSION_LOGOUT_ALL", name = "모든 기기 강제 로그아웃")
     @PostMapping("/sessions/logout")
     public ResponseEntity<NovaResponse<Void>> forceLogoutAll(
             @Parameter(description = "대상 회원 uuid", example = "0f8fad5b-d9cb-469f-a165-70867728950e") @PathVariable @Size(max = 40) String userUuid,
@@ -72,6 +75,7 @@ public class AdminSessionController {
      * 특정 기기 강제 로그아웃
      */
     @Operation(summary = "특정 기기 강제 로그아웃", description = "회원의 한 기기 로그인 세션만 삭제한다. 사유는 기록용으로 필수다.")
+    @AdminActivity(code = "SESSION_LOGOUT", name = "특정 기기 강제 로그아웃")
     @PostMapping("/sessions/{deviceId}/logout")
     public ResponseEntity<NovaResponse<Void>> forceLogoutDevice(
             @Parameter(description = "대상 회원 uuid", example = "0f8fad5b-d9cb-469f-a165-70867728950e") @PathVariable @Size(max = 40) String userUuid,

@@ -1,6 +1,7 @@
 package com.nova.anonymousplanet.auth.dto.v1;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.nova.anonymousplanet.auth.activity.ActivityReason;
 import com.nova.anonymousplanet.core.constant.LoginProviderCode;
 import com.nova.anonymousplanet.core.constant.YesNoCode;
 import com.nova.anonymousplanet.core.validation.Password;
@@ -68,7 +69,7 @@ public record AccountDto() {
             @Size(max = 200, message = "{violation.withdrawReason.size}")
             @Schema(description = "탈퇴 사유 (선택, 200자까지). 서버 로그에만 남긴다", example = "좋은 인연을 만났어요")
             String reason
-    ) {}
+    ) implements ActivityReason {}
 
     /**
      * 선택 약관 동의 변경 요청. 필수 약관(이용약관·개인정보 수집)은 철회할 수 없다 (철회하려면 탈퇴)

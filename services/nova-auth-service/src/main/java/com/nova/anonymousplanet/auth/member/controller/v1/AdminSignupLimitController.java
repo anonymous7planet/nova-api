@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.member.controller.v1;
 
+import com.nova.anonymousplanet.auth.activity.AdminActivity;
 import com.nova.anonymousplanet.auth.member.dto.v1.SignupLimitDto;
 import com.nova.anonymousplanet.auth.member.service.SignupLimitService;
 import com.nova.anonymousplanet.core.model.request.NovaRequest;
@@ -39,6 +40,7 @@ public class AdminSignupLimitController {
     private final SignupLimitService signupLimitService;
 
     @Operation(summary = "가입 인원 제한 조회", description = "정원과 하루 가입자 수, 지금 인원을 돌려준다. null은 제한 없음이다.")
+    @AdminActivity(code = "SIGNUP_LIMIT_VIEW", name = "가입 인원 제한 조회")
     @GetMapping
     public ResponseEntity<NovaResponse<SignupLimitDto.LimitResponse>> getLimit() {
         return ResponseEntity.ok(NovaResponse.success(signupLimitService.getLimit()));
@@ -47,6 +49,7 @@ public class AdminSignupLimitController {
     @Operation(summary = "가입 인원 제한 변경",
             description = "네 항목을 통째로 바꾼다. 보내지 않거나 null인 항목은 제한이 없어지고, 0이면 가입을 받지 않는다. 바로 적용되며, "
                     + "지금 인원보다 작게 줄여도 기존 회원은 그대로이고 새 가입만 막힌다.")
+    @AdminActivity(code = "SIGNUP_LIMIT_CHANGE", name = "가입 인원 제한 변경")
     @PutMapping
     public ResponseEntity<NovaResponse<SignupLimitDto.LimitResponse>> updateLimit(@RequestBody @Valid NovaRequest<SignupLimitDto.UpdateRequest> request) {
         UserInfo admin = UserContext.getUserInfo(); // 인터셉터를 통과했으므로 항상 있다
