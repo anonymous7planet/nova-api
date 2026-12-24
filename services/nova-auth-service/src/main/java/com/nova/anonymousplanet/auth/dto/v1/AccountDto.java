@@ -1,10 +1,10 @@
 package com.nova.anonymousplanet.auth.dto.v1;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.nova.anonymousplanet.auth.activity.ActivityReason;
 import com.nova.anonymousplanet.core.constant.LoginProviderCode;
 import com.nova.anonymousplanet.core.constant.YesNoCode;
 import com.nova.anonymousplanet.core.validation.Password;
+import com.nova.anonymousplanet.security.activity.ActivityReason;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;

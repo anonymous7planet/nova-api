@@ -1,4 +1,6 @@
-package com.nova.anonymousplanet.auth.activity;
+package com.nova.anonymousplanet.security.activity;
+
+import com.nova.anonymousplanet.core.model.activity.ActivityChange;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -10,7 +12,7 @@ import org.springframework.web.context.request.RequestContextHolder;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.auth.activity
+ * packageName : com.nova.anonymousplanet.security.activity
  * fileName : AdminActivityContext
  * author : Jinhong Min
  * date : 2026-12-24
@@ -29,6 +31,16 @@ public final class AdminActivityContext {
     /** 로그인 정보 없이 부르는 API(로그아웃)에서 확인된 계정. 관리자일 때만 기록된다 */
     public static void owner(String userUuid) {
         put(Key.OWNER_UUID, userUuid);
+    }
+
+    /** 로그인 정보 없이 부르는 API(관리자 로그인)에 입력한 아이디 */
+    public static void loginId(String loginId) {
+        put(Key.LOGIN_ID, loginId);
+    }
+
+    /** 주소에 없는 대상 (새로 만드는 것) */
+    public static void target(String target) {
+        put(Key.TARGET, target);
     }
 
     /** 바꾸기 전/후 값. 같으면 남기지 않는다. 요청이 실패하면 기록할 때 버린다 */

@@ -47,10 +47,11 @@ class NovaLibraryAutoConfigurationTest {
             "com.nova.anonymousplanet.security.configuration.XssAutoConfiguration",
             "com.nova.anonymousplanet.security.configuration.XssWebMvcAutoConfiguration",
             "com.nova.anonymousplanet.security.configuration.NovaSecurityAutoConfiguration",
+            "com.nova.anonymousplanet.security.configuration.NovaAdminActivityAutoConfiguration",
             "com.nova.anonymousplanet.messaging.configuration.NovaKafkaAutoConfiguration");
 
     @Test
-    @DisplayName("서비스 classpath에 공통 라이브러리 auto-configuration 17개가 모두 등록되어 있다")
+    @DisplayName("서비스 classpath에 공통 라이브러리 auto-configuration 18개가 모두 등록되어 있다")
     void allLibraryAutoConfigurationsRegistered() {
         assertThat(ImportCandidates.load(AutoConfiguration.class, getClass().getClassLoader()))
                 .containsAll(NOVA_AUTO_CONFIGURATIONS);

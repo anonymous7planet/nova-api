@@ -1,8 +1,8 @@
-package com.nova.anonymousplanet.auth.activity;
+package com.nova.anonymousplanet.security.activity;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.auth.activity
+ * packageName : com.nova.anonymousplanet.security.activity
  * fileName : ActivityReason
  * author : Jinhong Min
  * date : 2026-12-24

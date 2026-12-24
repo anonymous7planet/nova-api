@@ -1,6 +1,5 @@
 package com.nova.anonymousplanet.auth.service;
 
-import com.nova.anonymousplanet.auth.activity.AdminActivityContext;
 import com.nova.anonymousplanet.auth.dto.v1.AdminAccountDto;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
@@ -10,7 +9,9 @@ import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.core.constant.error.CommonErrorCode;
 import com.nova.anonymousplanet.core.exception.category.ForbiddenException;
 import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
+import com.nova.anonymousplanet.security.activity.AdminActivityContext;
 import com.nova.anonymousplanet.security.context.UserInfo;
+import com.nova.anonymousplanet.security.permission.AdminPermissions;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

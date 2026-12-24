@@ -1,6 +1,7 @@
 package com.nova.anonymousplanet.system.repository;
 
 import com.nova.anonymousplanet.system.entity.CommonCodeEntity;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -29,6 +30,10 @@ public interface CommonCodeRepository extends JpaRepository<CommonCodeEntity, St
 
     @Query("SELECT DISTINCT c FROM CommonCodeEntity c " +
             "LEFT JOIN FETCH c.children " +
-            "WHERE c.groupCode = :groupCode AND c.parent IS NULL")
+            "WHERE c.groupCode = :groupCode AND c.parent IS NULL " +
+            "ORDER BY c.sortOrder, c.codeId")
     List<CommonCodeEntity> findRootCodesByGroupCode(@Param("groupCode") String groupCode);
+
+    /** 관리자 조회용. 숨긴 코드도 나온다 */
+    List<CommonCodeEntity> findAllByGroupCode(String groupCode, Sort sort);
 }

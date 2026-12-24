@@ -1,6 +1,5 @@
 package com.nova.anonymousplanet.auth.service;
 
-import com.nova.anonymousplanet.auth.activity.ActivityChange;
 import com.nova.anonymousplanet.auth.activity.ActivityCsv;
 import com.nova.anonymousplanet.auth.dto.v1.AdminActivityDto;
 import com.nova.anonymousplanet.auth.entity.AdminActivityLogEntity;
@@ -10,8 +9,12 @@ import com.nova.anonymousplanet.auth.repository.AdminActivityLogRepository;
 import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.model.response.NovaPagingResponse;
+import com.nova.anonymousplanet.messaging.schema.activity.AdminActivityEvent;
 import com.nova.anonymousplanet.persistence.util.paging.NovaPagingUtils;
+import com.nova.anonymousplanet.security.activity.AdminActivityRecord;
+import com.nova.anonymousplanet.security.activity.AdminActivityRecorder;
 import com.nova.anonymousplanet.security.context.UserInfo;
+import com.nova.anonymousplanet.security.permission.AdminPermissions;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -37,29 +40,30 @@ import java.util.List;
  */
 @Service
 @RequiredArgsConstructor
-public class AdminActivityService {
+public class AdminActivityService implements AdminActivityRecorder {
 
     /** 한 번에 내려받는 최대 건수 */
     static final int EXPORT_MAX = 10_000;
-    private static final Sort NEWEST_FIRST = Sort.by(Sort.Direction.DESC, "id");
+    private static final Sort NEWEST_FIRST = Sort.by(Sort.Direction.DESC, "occurredAt", "id"); // 다른 서비스의 기록은 늦게 도착할 수 있다
 
     private final AdminActivityLogRepository adminActivityLogRepository;
     private final UserRepository userRepository;
     private final Clock clock;
 
-    /**
-     * 끝난 요청 하나.
-     *
-     * @param user      게이트웨이가 인증한 사용자 (로그인·로그아웃은 null 일 수 있다)
-     * @param loginId   관리자 로그인에 입력한 아이디
-     * @param ownerUuid refresh 토큰으로 확인한 계정 (로그아웃)
-     */
-    public record Activity(UserInfo user, String loginId, String ownerUuid, String action, String actionName, String target, String reason, List<ActivityChange> changes,
-                           String method, String path, int status, String errorCode, String ipAddress) {
+    /** 관리자의 요청만 남긴다. 일반 회원과 누구인지 알 수 없는 요청은 남기지 않는다 */
+    @Override
+    public void record(AdminActivityRecord activity) {
+        record(activity, LocalDateTime.now(clock));
     }
 
-    /** 관리자의 요청만 남긴다. 일반 회원과 누구인지 알 수 없는 요청은 남기지 않는다 */
-    public void record(Activity activity) {
+    /** 다른 서비스가 Kafka 로 보낸 활동. 늦게 도착해도 일어난 때로 남긴다 */
+    public void record(AdminActivityEvent event) {
+        UserInfo admin = new UserInfo(null, event.adminUuid(), event.adminRole(), null, null);
+        record(new AdminActivityRecord(admin, null, null, event.action(), event.actionName(), event.target(), event.reason(), event.changes(),
+                event.method(), event.path(), event.status(), event.errorCode(), event.ipAddress()), LocalDateTime.ofInstant(event.occurredAt(), clock.getZone()));
+    }
+
+    private void record(AdminActivityRecord activity, LocalDateTime occurredAt) {
         String loginId = activity.loginId();
         String uuid = null;
         UserRoleCode role = null;
@@ -80,7 +84,7 @@ public class AdminActivityService {
             }
         }
         adminActivityLogRepository.save(AdminActivityLogEntity.builder()
-                .occurredAt(LocalDateTime.now(clock))
+                .occurredAt(occurredAt)
                 .adminUuid(uuid)
                 .adminLoginId(loginId)
                 .adminRole(role)

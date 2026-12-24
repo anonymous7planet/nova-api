@@ -8,6 +8,7 @@ import org.springframework.data.annotation.CreatedBy;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedBy;
 import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -28,6 +29,7 @@ import java.util.List;
  * ==============================================
  */
 @Entity
+@EntityListeners(AuditingEntityListener.class) // 만든 사람·바꾼 사람과 일시를 채운다
 @Table(name = "tb_common_code")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -67,7 +69,7 @@ public class CommonCodeEntity {
 
     // 자식 코드 리스트  (컬럼이 없는 연관 관계라 DB 주석 대상 아님)
     @OneToMany(mappedBy = "parent", cascade = CascadeType.ALL)
-    @OrderBy("sortOrder ASC")
+    @OrderBy("sortOrder ASC, codeId ASC")
     private List<CommonCodeEntity> children = new ArrayList<>();
 
     @CreatedBy
@@ -119,17 +121,29 @@ public class CommonCodeEntity {
     }
 
     /**
-     * [비즈니스 로직] 코드 정보 수정
+     * [비즈니스 로직] 이름과 순서 수정
      */
-    public void updateInfo(String name, String nameEn, String nameJa, String nameZh,
-                           Integer sortOrder, String isUsed, String isDisplay) {
+    public void updateInfo(String name, String nameEn, String nameJa, String nameZh, Integer sortOrder) {
         this.codeName = name;
         this.codeNameEn = nameEn;
         this.codeNameJa = nameJa;
         this.codeNameZh = nameZh;
         this.sortOrder = sortOrder;
-        this.isUsed = isUsed;
-        this.isDisplay = isDisplay;
+    }
+
+    /** 화면에 나가는 코드인지 (사용 중이고 노출 중) */
+    public boolean isVisible() {
+        return "Y".equals(isUsed) && "Y".equals(isDisplay);
+    }
+
+    /**
+     * [비즈니스 로직] 숨김·다시 표시. 다시 표시하면 사용 여부도 켠다
+     */
+    public void changeVisibility(boolean visible) {
+        if (visible) {
+            changeUseStatus(true);
+        }
+        changeDisplayStatus(visible);
     }
 
     /**

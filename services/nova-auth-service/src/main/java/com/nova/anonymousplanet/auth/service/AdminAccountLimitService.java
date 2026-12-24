@@ -1,6 +1,5 @@
 package com.nova.anonymousplanet.auth.service;
 
-import com.nova.anonymousplanet.auth.activity.AdminActivityContext;
 import com.nova.anonymousplanet.auth.dto.v1.AdminAccountDto;
 import com.nova.anonymousplanet.auth.entity.AdminAccountLimitEntity;
 import com.nova.anonymousplanet.auth.exception.user.AdminAccountLimitException;
@@ -9,7 +8,9 @@ import com.nova.anonymousplanet.auth.repository.AdminAccountLimitRepository;
 import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
+import com.nova.anonymousplanet.security.activity.AdminActivityContext;
 import com.nova.anonymousplanet.security.context.UserInfo;
+import com.nova.anonymousplanet.security.permission.AdminPermissions;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

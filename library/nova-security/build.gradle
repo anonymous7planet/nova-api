@@ -10,6 +10,9 @@ dependencies {
     // Feign 호출에 사용자 헤더를 전파하는 인터셉터 (NovaFeignInterceptor)
     api 'org.springframework.cloud:spring-cloud-starter-openfeign'
 
+    // 관리자 활동을 Outbox로 auth에 보낸다. Outbox를 켠 서비스에서만 쓰므로 강제로 넣지 않는다 (NovaAdminActivityAutoConfiguration)
+    compileOnly project(':library:nova-messaging')
+
     // 서블릿 API (실행 환경은 각 서비스가 제공)
     compileOnly 'org.springframework.boot:spring-boot-starter-webmvc'
 
@@ -30,6 +33,7 @@ dependencies {
     annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation project(':library:nova-messaging')
     testImplementation 'org.springframework.security:spring-security-test'
     testImplementation 'org.springframework.boot:spring-boot-starter-webmvc' // 본 코드는 compileOnly라 테스트에서 서블릿·MVC API가 필요
     testImplementation 'org.springframework.boot:spring-boot-starter-actuator' // 관리 포트 통합 테스트 (ManagementPortSecurityIntegrationTest)

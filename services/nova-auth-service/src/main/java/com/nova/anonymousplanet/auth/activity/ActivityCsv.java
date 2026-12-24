@@ -39,7 +39,7 @@ public final class ActivityCsv {
         return csv.toString().getBytes(StandardCharsets.UTF_8);
     }
 
-    private static String changes(List<ActivityChange> changes) {
+    private static String changes(List<AdminActivityDto.ChangeResponse> changes) {
         return changes.stream()
                 .map(change -> change.field() + ": " + (change.before() == null ? "없음" : change.before()) + " → " + change.after())
                 .collect(Collectors.joining(", "));

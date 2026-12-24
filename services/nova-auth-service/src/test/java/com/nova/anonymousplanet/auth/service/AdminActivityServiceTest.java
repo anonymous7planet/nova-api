@@ -1,6 +1,5 @@
 package com.nova.anonymousplanet.auth.service;
 
-import com.nova.anonymousplanet.auth.activity.ActivityChange;
 import com.nova.anonymousplanet.auth.configuration.properties.AdminActivityProperties;
 import com.nova.anonymousplanet.auth.dto.v1.AdminActivityDto;
 import com.nova.anonymousplanet.auth.entity.AdminActivityLogEntity;
@@ -11,6 +10,9 @@ import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.core.exception.category.ForbiddenException;
+import com.nova.anonymousplanet.core.model.activity.ActivityChange;
+import com.nova.anonymousplanet.messaging.schema.activity.AdminActivityEvent;
+import com.nova.anonymousplanet.security.activity.AdminActivityRecord;
 import com.nova.anonymousplanet.security.context.UserInfo;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -65,8 +67,8 @@ class AdminActivityServiceTest {
         return new UserInfo(1L, "uuid", role, UserStatusCode.NORMAL, "10.0.0.1");
     }
 
-    private static AdminActivityService.Activity activity(UserInfo user, String loginId, String owner, String reason, int status) {
-        return new AdminActivityService.Activity(user, loginId, owner, "MEMBER_SUSPEND", "회원 정지", "member", reason,
+    private static AdminActivityRecord activity(UserInfo user, String loginId, String owner, String reason, int status) {
+        return new AdminActivityRecord(user, loginId, owner, "MEMBER_SUSPEND", "회원 정지", "member", reason,
                 List.of(new ActivityChange("상태", "정상", "정지")), "POST", "/v1/admin/members/member/suspend", status, null, "203.0.113.10");
     }
 
@@ -95,6 +97,22 @@ class AdminActivityServiceTest {
         assertThat(log.getAdminRole()).isEqualTo(UserRoleCode.MANAGER);
         assertThat(log.getOccurredAt()).isEqualTo(LocalDateTime.of(2026, 12, 24, 14, 3));
         assertThat(log.getChanges()).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("다른 서비스가 보낸 활동은 도착한 때가 아니라 일어난 때로 저장하고, 아이디는 uuid 로 찾는다")
+    void savesEvent() {
+        UserEntity admin = account(UserRoleCode.ADMIN);
+        when(users.findByUuid("uuid")).thenReturn(Optional.of(admin));
+        service.record(new AdminActivityEvent(Instant.parse("2026-12-24T01:00:00Z"), "uuid", UserRoleCode.ADMIN, "CODE_UPDATE", "공통 코드 수정", "REGION_SEOUL", null,
+                List.of(new ActivityChange("순서", "1", "2")), "PUT", "/v1/admin/codes/REGION_SEOUL", 200, null, "203.0.113.10"));
+        AdminActivityLogEntity log = saved();
+        assertThat(log.getOccurredAt()).isEqualTo(LocalDateTime.of(2026, 12, 24, 10, 0));
+        assertThat(log.getAdminLoginId()).isEqualTo("planet01");
+        assertThat(log.getAdminRole()).isEqualTo(UserRoleCode.ADMIN);
+        assertThat(log.getTarget()).isEqualTo("REGION_SEOUL");
+        assertThat(log.getChanges()).containsExactly(new ActivityChange("순서", "1", "2"));
+        assertThat(log.getIpAddress()).isEqualTo("203.0.113.10");
     }
 
     @Test

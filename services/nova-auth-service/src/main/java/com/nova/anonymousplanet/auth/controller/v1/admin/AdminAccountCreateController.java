@@ -1,10 +1,10 @@
 package com.nova.anonymousplanet.auth.controller.v1.admin;
 
-import com.nova.anonymousplanet.auth.activity.AdminActivity;
 import com.nova.anonymousplanet.auth.dto.v1.AdminAccountDto;
 import com.nova.anonymousplanet.auth.service.UserAuthService;
 import com.nova.anonymousplanet.core.model.request.NovaRequest;
 import com.nova.anonymousplanet.core.model.response.NovaResponse;
+import com.nova.anonymousplanet.security.activity.AdminActivity;
 import com.nova.anonymousplanet.security.context.UserContext;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;

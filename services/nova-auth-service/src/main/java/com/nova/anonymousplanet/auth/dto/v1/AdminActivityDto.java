@@ -1,8 +1,8 @@
 package com.nova.anonymousplanet.auth.dto.v1;
 
-import com.nova.anonymousplanet.auth.activity.ActivityChange;
 import com.nova.anonymousplanet.auth.entity.AdminActivityLogEntity;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
+import com.nova.anonymousplanet.core.model.activity.ActivityChange;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.LocalDate;
@@ -39,6 +39,20 @@ public record AdminActivityDto() {
         }
     }
 
+    @Schema(description = "바꾸기 전/후 값")
+    public record ChangeResponse(
+            @Schema(description = "바뀐 항목", example = "상태")
+            String field,
+            @Schema(description = "바꾸기 전 (새로 만든 것이면 null)", example = "정상 이용 중")
+            String before,
+            @Schema(description = "바꾼 후", example = "이용 정지")
+            String after
+    ) {
+        static ChangeResponse from(ActivityChange change) {
+            return new ChangeResponse(change.field(), change.before(), change.after());
+        }
+    }
+
     @Schema(description = "관리자 활동 기록 한 줄")
     public record ActivityResponse(
             @Schema(description = "기록 번호", example = "1")
@@ -55,12 +69,12 @@ public record AdminActivityDto() {
             String action,
             @Schema(description = "한 일 이름", example = "회원 정지")
             String actionName,
-            @Schema(description = "대상 (회원 uuid 또는 관리자 아이디)", example = "0f8fad5b-d9cb-469f-a165-70867728950e")
+            @Schema(description = "대상 (회원 uuid, 관리자 아이디, 공통 코드 ID)", example = "0f8fad5b-d9cb-469f-a165-70867728950e")
             String target,
             @Schema(description = "사유", example = "욕설 신고 3회 접수")
             String reason,
             @Schema(description = "바꾸기 전/후 값. 바꾼 것이 없거나 실패했으면 빈 배열")
-            List<ActivityChange> changes,
+            List<ChangeResponse> changes,
             @Schema(description = "성공 여부", example = "true")
             boolean success,
             @Schema(description = "응답 상태", example = "200")
@@ -76,7 +90,7 @@ public record AdminActivityDto() {
     ) {
         public static ActivityResponse from(AdminActivityLogEntity log) {
             return new ActivityResponse(log.getId(), log.getOccurredAt(), log.getAdminLoginId(), log.getAdminUuid(), log.getAdminRole(),
-                    log.getAction(), log.getActionName(), log.getTarget(), log.getReason(), log.getChanges(), log.getHttpStatus() < 400, log.getHttpStatus(),
+                    log.getAction(), log.getActionName(), log.getTarget(), log.getReason(), log.getChanges().stream().map(ChangeResponse::from).toList(), log.getHttpStatus() < 400, log.getHttpStatus(),
                     log.getErrorCode(), log.getHttpMethod(), log.getPath(), log.getIpAddress());
         }
     }

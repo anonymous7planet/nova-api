@@ -1,8 +1,7 @@
-package com.nova.anonymousplanet.auth.activity;
+package com.nova.anonymousplanet.security.activity;
 
-import com.nova.anonymousplanet.auth.activity.AdminActivityContext.Key;
-import com.nova.anonymousplanet.auth.service.AdminActivityService;
 import com.nova.anonymousplanet.logging.util.ClientUtils;
+import com.nova.anonymousplanet.security.activity.AdminActivityContext.Key;
 import com.nova.anonymousplanet.security.context.UserContext;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -16,7 +15,7 @@ import java.util.Map;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.auth.activity
+ * packageName : com.nova.anonymousplanet.security.activity
  * fileName : AdminActivityInterceptor
  * author : Jinhong Min
  * date : 2026-12-24
@@ -33,7 +32,7 @@ public class AdminActivityInterceptor implements HandlerInterceptor {
 
     private static final String ADMIN_PATH = "/v1/admin/";
 
-    private final AdminActivityService adminActivityService;
+    private final AdminActivityRecorder adminActivityRecorder;
 
     @Override
     public void afterCompletion(HttpServletRequest request, HttpServletResponse response, Object handler, Exception ex) {
@@ -47,7 +46,7 @@ public class AdminActivityInterceptor implements HandlerInterceptor {
         String action = activity != null ? activity.code() : method.getMethod().getName();
         String actionName = activity != null ? activity.name() : method.getMethod().getName();
         try {
-            adminActivityService.record(new AdminActivityService.Activity(
+            adminActivityRecorder.record(new AdminActivityRecord(
                     UserContext.getUserInfo(), value(request, Key.LOGIN_ID), value(request, Key.OWNER_UUID),
                     action, actionName, target(request), value(request, Key.REASON),
                     AdminActivityContext.changes(request.getAttribute(AdminActivityContext.name(Key.CHANGES))),
@@ -63,10 +62,10 @@ public class AdminActivityInterceptor implements HandlerInterceptor {
         return (String) request.getAttribute(AdminActivityContext.name(key));
     }
 
-    /** 주소의 회원 uuid 또는 관리자 아이디. 없으면 본문에서 담아 둔 값 */
+    /** 주소의 회원 uuid, 관리자 아이디 또는 공통 코드 ID. 없으면 본문에서 담아 둔 값 */
     private static String target(HttpServletRequest request) {
         if (request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE) instanceof Map<?, ?> variables) {
-            for (String name : new String[]{"userUuid", "loginId"}) {
+            for (String name : new String[]{"userUuid", "loginId", "codeId"}) {
                 if (variables.get(name) instanceof String id) {
                     return id;
                 }

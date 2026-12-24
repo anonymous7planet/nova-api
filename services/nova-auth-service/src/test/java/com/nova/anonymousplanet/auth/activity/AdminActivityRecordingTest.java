@@ -1,6 +1,5 @@
 package com.nova.anonymousplanet.auth.activity;
 
-import com.nova.anonymousplanet.auth.configuration.AdminActivityConfiguration;
 import com.nova.anonymousplanet.auth.controller.v1.UserAuthController;
 import com.nova.anonymousplanet.auth.controller.v1.admin.AdminAccountCreateController;
 import com.nova.anonymousplanet.auth.dto.v1.AdminAccountDto;
@@ -13,6 +12,10 @@ import com.nova.anonymousplanet.auth.service.UserAuthService;
 import com.nova.anonymousplanet.auth.service.UserSuspensionService;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
+import com.nova.anonymousplanet.core.model.activity.ActivityChange;
+import com.nova.anonymousplanet.security.activity.AdminActivityContext;
+import com.nova.anonymousplanet.security.activity.AdminActivityRecord;
+import com.nova.anonymousplanet.security.configuration.NovaAdminActivityAutoConfiguration;
 import com.nova.anonymousplanet.security.context.UserContext;
 import com.nova.anonymousplanet.security.context.UserInfo;
 import com.nova.anonymousplanet.security.interceptor.NovaAdminAccessInterceptor;
@@ -23,6 +26,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
+import org.springframework.beans.factory.support.BeanDefinitionRegistryPostProcessor;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.test.web.servlet.MockMvc;
@@ -90,15 +94,17 @@ class AdminActivityRecordingTest {
     @BeforeEach
     void setUp() {
         context.setServletContext(new MockServletContext());
-        context.addBeanFactoryPostProcessor((ConfigurableListableBeanFactory beans) -> {
+        // 자동 설정의 조건(@ConditionalOnBean)이 보도록 다른 설정보다 먼저 등록한다
+        context.addBeanFactoryPostProcessor((BeanDefinitionRegistryPostProcessor) registry -> {
+            ConfigurableListableBeanFactory beans = (ConfigurableListableBeanFactory) registry;
             beans.registerSingleton("activityService", activityService);
             beans.registerSingleton("userAuthService", userAuthService);
             beans.registerSingleton("tokenService", tokenService);
             beans.registerSingleton("memberService", memberService);
             beans.registerSingleton("suspensionService", suspensionService);
         });
-        context.register(Web.class, AdminActivityConfiguration.class, AdminActivityBodyAdvice.class, RestExceptionHandler.class,
-                AdminMemberController.class, UserAuthController.class, AdminAccountCreateController.class, ForgottenController.class);
+        context.register(Web.class, AdminAccountActivityAdvice.class, RestExceptionHandler.class,
+                AdminMemberController.class, UserAuthController.class, AdminAccountCreateController.class, ForgottenController.class, NovaAdminActivityAutoConfiguration.class);
         context.refresh();
         mockMvc = MockMvcBuilders.webAppContextSetup(context).build();
         login(UserRoleCode.ADMIN);
@@ -114,8 +120,8 @@ class AdminActivityRecordingTest {
         UserContext.setUserInfo(new UserInfo(1L, "operator", role, UserStatusCode.NORMAL, "10.0.0.1"));
     }
 
-    private AdminActivityService.Activity recorded() {
-        ArgumentCaptor<AdminActivityService.Activity> activity = ArgumentCaptor.forClass(AdminActivityService.Activity.class);
+    private AdminActivityRecord recorded() {
+        ArgumentCaptor<AdminActivityRecord> activity = ArgumentCaptor.forClass(AdminActivityRecord.class);
         verify(activityService).record(activity.capture());
         return activity.getValue();
     }
@@ -136,7 +142,7 @@ class AdminActivityRecordingTest {
 
         send("/v1/admin/members/member-uuid/suspend", "{\"reason\":\"욕설 신고\"}", 200);
 
-        AdminActivityService.Activity activity = recorded();
+        AdminActivityRecord activity = recorded();
         assertThat(activity.user().userUuid()).isEqualTo("operator");
         assertThat(activity.action()).isEqualTo("MEMBER_SUSPEND");
         assertThat(activity.actionName()).isEqualTo("회원 정지");
@@ -177,7 +183,7 @@ class AdminActivityRecordingTest {
         UserContext.clear();
         doThrow(new com.nova.anonymousplanet.auth.exception.user.UserNotFoundException()).when(userAuthService).loginAdmin(any(), any());
         send("/v1/login/admin", "{\"loginId\":\"Planet01\",\"password\":\"Secret12!\"}", 404);
-        AdminActivityService.Activity activity = recorded();
+        AdminActivityRecord activity = recorded();
         assertThat(activity.loginId()).isEqualTo("planet01");
         assertThat(activity.errorCode()).isEqualTo("AUTH-404-01");
         assertThat(activity.toString()).doesNotContain("Secret12!");
@@ -206,7 +212,7 @@ class AdminActivityRecordingTest {
     void logoutAndMemberLogin() throws Exception {
         UserContext.clear();
         send("/v1/login", "{\"email\":\"a@example.com\",\"password\":\"Secret12!\"}", 200);
-        verify(activityService, never()).record(any());
+        verify(activityService, never()).record(any(AdminActivityRecord.class));
 
         when(tokenService.logout(any())).thenReturn("owner-uuid");
         send("/v1/logout", "{\"refreshToken\":\"refresh-token\"}", 200);
@@ -217,7 +223,7 @@ class AdminActivityRecordingTest {
     @Test
     @DisplayName("어노테이션을 빠뜨린 관리자 API 도 남고, 기록에 실패해도 응답은 그대로다")
     void forgottenAnnotationAndFailure() throws Exception {
-        doThrow(new IllegalStateException("DB 끊김")).when(activityService).record(any());
+        doThrow(new IllegalStateException("DB 끊김")).when(activityService).record(any(AdminActivityRecord.class));
         mockMvc.perform(get("/v1/admin/forgotten")).andExpect(status().isOk());
         assertThat(recorded().action()).isEqualTo("forgotten");
     }

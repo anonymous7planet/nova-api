@@ -21,6 +21,8 @@
 | 공통 보안 설정 | `NovaSecurityConfigurer` | 서비스의 `SecurityFilterChain`에 공통 설정(CSRF·세션 끄기, 필터, 예외 처리기, IP 검사)을 적용 |
 | 사용자 정보 | `UserContext`, `UserInfo` | 현재 요청의 사용자 (`UserContext.getUserId()`). 권한·상태 타입은 nova-core의 `UserRoleCode`·`UserStatusCode` |
 | | `@CurrentUserId`, `@CurrentUserUserInfo` | 컨트롤러 파라미터로 사용자 id·정보 받기 |
+| 관리자 권한 | `AdminPermissions` | 매니저보다 높은 권한 검사 (`requireAdmin`, `requireSuperAdmin`). 모자라면 403 |
+| 관리자 활동 기록 | `@AdminActivity`, `AdminActivityContext` | 관리자 API의 이름표와 바꾸기 전/후 값 ([사용법](#관리자-활동-기록)) |
 | 예외 처리 | `NovaAuthenticationEntryPoint`, `NovaAccessDeniedHandler` | 401·403을 Nova 표준 오류 응답으로 |
 | XSS | `xssObjectMapper` (`JsonMapper`) | MVC JSON 응답의 HTML 특수문자를 이스케이프. 타입으로는 주입되지 않습니다(이름으로만) |
 | | `rawObjectMapper` (`@XssRaw`, `JsonMapper`) | 이스케이프하지 않는 원본 매퍼 |
@@ -32,10 +34,23 @@
 | auto-configuration | 켜지는 조건 | 등록하는 빈 |
 |---|---|---|
 | `NovaSecurityAutoConfiguration` | 서블릿 앱 | `NovaSecurityFilter`, `NovaSecurityConfigurer`, `ManagementPortRequestMatcher`, `GatewayIpProvider`, `DiscoveryIpProvider`, `TrustedSourceVerifier`, 401·403 처리기, `NovaFeignInterceptor`, 사용자 파라미터 리졸버, 관리자 인터셉터 |
+| `NovaAdminActivityAutoConfiguration` | 서블릿 앱이고, `AdminActivityRecorder` 빈이 있거나 Outbox(`nova.kafka.outbox.enabled`)를 켰을 때 | `OutboxAdminActivityRecorder`(직접 등록한 기록기가 없을 때), `AdminActivityBodyAdvice`, 활동 기록 인터셉터 |
 | `XssAutoConfiguration` | 항상 (Boot Jackson 설정 이후) | `xssObjectMapper`, `rawObjectMapper` |
 | `XssWebMvcAutoConfiguration` | 서블릿 앱 | 서버 응답용 JSON 컨버터만 `xssObjectMapper`로 교체(`ServerHttpMessageConvertersCustomizer`) |
 
 - 서비스가 같은 타입의 빈을 등록하면 그것을 씁니다.
+
+## 관리자 활동 기록
+
+관리자가 한 일을 auth의 `tb_admin_activity_log`에 모읍니다.
+
+1. 관리자 API 메서드에 `@AdminActivity(code = "CODE_UPDATE", name = "공통 코드 수정")`을 붙입니다. 빠뜨리면 메서드 이름으로 남습니다.
+2. 바꾼 값이 있으면 서비스 코드에서 `AdminActivityContext.change("순서", "1", "2")`를 부릅니다. 비밀번호·연락처는 넣지 않습니다.
+3. 요청이 끝나면 인터셉터가 결과(거절된 요청 포함)를 남깁니다.
+   - auth: DB에 바로 저장합니다.
+   - 다른 서비스: 자기 DB의 `tb_outbox_event`에 저장하고, Kafka 토픽 `nova.admin.activity.v1`로 auth에 보냅니다. Kafka가 꺼져 있어도 사라지지 않습니다.
+
+새 서비스에서 쓰려면 nova-messaging의 [Outbox](../nova-messaging/README.md#발행-보장-outbox)를 켭니다. 켜지 않으면 기록이 남지 않습니다.
 
 ## 설정
 
@@ -69,4 +84,4 @@ public NovaResponse<MeDto> me(@CurrentUserId Long userId) { ... }
 
 ## 테스트
 
-`src/test/java/.../security/` — `filter/NovaSecurityFilterTest`(헤더 → UserContext), `NovaFeignInterceptorTest`, `NovaAdminAccessInterceptorTest`, `configuration/*AutoConfigurationTest`, `matcher/ManagementPortSecurityIntegrationTest`(실제 서버로 관리 포트 확인)
+`src/test/java/.../security/` — `filter/NovaSecurityFilterTest`(헤더 → UserContext), `NovaFeignInterceptorTest`, `NovaAdminAccessInterceptorTest`, `configuration/*AutoConfigurationTest`(활동 기록은 `NovaAdminActivityAutoConfigurationTest`), `matcher/ManagementPortSecurityIntegrationTest`(실제 서버로 관리 포트 확인)

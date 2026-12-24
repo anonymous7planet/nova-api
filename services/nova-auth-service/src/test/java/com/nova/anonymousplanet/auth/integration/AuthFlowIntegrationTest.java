@@ -1,23 +1,23 @@
 package com.nova.anonymousplanet.auth.integration;
 
 import com.nova.anonymousplanet.auth.entity.UserEntity;
-import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
-import com.nova.anonymousplanet.auth.member.image.TestImages;
 import com.nova.anonymousplanet.auth.exception.verification.EmailNotVerifiedException;
 import com.nova.anonymousplanet.auth.member.configuration.MemberSignupProperties;
+import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
+import com.nova.anonymousplanet.auth.member.image.TestImages;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.auth.member.service.SignupEmailService;
 import com.nova.anonymousplanet.auth.member.service.SignupLimitService;
-import com.nova.anonymousplanet.auth.service.EmailVerificationService;
-import com.nova.anonymousplanet.auth.service.UserAuthService;
-import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
-import com.nova.anonymousplanet.sample.email.MemberEmail;
 import com.nova.anonymousplanet.auth.messaging.AuthEmail;
 import com.nova.anonymousplanet.auth.repository.UserRepository;
+import com.nova.anonymousplanet.auth.service.EmailVerificationService;
+import com.nova.anonymousplanet.auth.service.UserAuthService;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.messaging.producer.EmailEventProducer;
 import com.nova.anonymousplanet.messaging.producer.outbox.OutboxMessage;
 import com.nova.anonymousplanet.messaging.producer.outbox.OutboxMessageSender;
+import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
+import com.nova.anonymousplanet.sample.email.MemberEmail;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -93,6 +93,8 @@ import static org.mockito.Mockito.verify;
                 "spring.cloud.discovery.enabled=false",
                 "spring.jpa.hibernate.ddl-auto=validate", // 테이블은 Flyway 가 만들고, JPA 는 엔티티와 맞는지 검사만 한다 (서버 설정과 같음)
                 "spring.jpa.open-in-view=false",
+                "spring.kafka.consumer.group-id=nova-auth-service-group",
+                "spring.kafka.listener.auto-startup=false", // Kafka 없이 띄운다
                 "spring.jpa.hibernate.naming.physical-strategy=org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl",
                 "nova.security.x-gateway-secret=" + AuthFlowIntegrationTest.GATEWAY_SECRET,
                 "nova.security.allowed-ips=127.0.0.1,::1",
@@ -1084,6 +1086,26 @@ class AuthFlowIntegrationTest {
         activityCleaner.deleteExpired();
         assertThat(jdbc.queryForObject("select count(*) from tb_admin_activity_log where target = 'old-log'", Integer.class)).isEqualTo(1);
     }
+
+    @Test
+    @DisplayName("다른 서비스가 보낸 관리자 활동은 같은 이벤트가 두 번 와도 한 번만 저장된다")
+    void adminActivityFromOtherService() {
+        var event = com.nova.anonymousplanet.messaging.event.NovaEvent.of(com.nova.anonymousplanet.messaging.topic.AdminActivityTopic.RECORDED,
+                new com.nova.anonymousplanet.messaging.schema.activity.AdminActivityEvent(java.time.Instant.now(), "other-admin",
+                        com.nova.anonymousplanet.core.constant.UserRoleCode.ADMIN, "CODE_CREATE", "공통 코드 추가", "KAFKA_CODE", null, List.of(),
+                        "POST", "/v1/admin/codes", 200, null, "203.0.113.10"));
+        org.springframework.kafka.support.KafkaUtils.setConsumerGroupId("nova-auth-service-group");
+        try {
+            activityConsumer.onRecorded(event);
+            activityConsumer.onRecorded(event);
+        } finally {
+            org.springframework.kafka.support.KafkaUtils.clearConsumerGroupId();
+        }
+        assertThat(jdbc.queryForObject("select count(*) from tb_admin_activity_log where target = 'KAFKA_CODE'", Integer.class)).isEqualTo(1);
+    }
+
+    @Autowired
+    com.nova.anonymousplanet.auth.messaging.consumer.AdminActivityConsumer activityConsumer;
 
     @Autowired
     com.nova.anonymousplanet.auth.service.AdminActivityCleaner activityCleaner;

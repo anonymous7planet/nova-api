@@ -35,7 +35,7 @@ public record CommonCodeResponse(
                 entity.getCodeId(),
                 entity.getLocaleName(lang),
                 entity.getChildren().stream()
-                        .filter(c -> "Y".equals(c.getIsUsed()) && "Y".equals(c.getIsDisplay()))
+                        .filter(CommonCodeEntity::isVisible)
                         .map(c -> from(c, lang))
                         .toList()
         );

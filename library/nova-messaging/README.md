@@ -10,6 +10,7 @@
 | 이벤트 | `NovaEvent<T>` | 이벤트 봉투 `{eventId, topic, payload, publishedAt}` (`NovaEvent.of(UserTopic.REGISTERED, payload)`). `eventId`는 자동으로 만드는 고유 번호, `topic`은 토픽 이름 문자열 |
 | 토픽 | `NovaTopic` | 토픽 이름 규칙: `nova.{서비스}.{이벤트}.v1` |
 | | `EmailTopic` | 메일 토픽 (`SEND_REQUESTED`) |
+| | `AdminActivityTopic` | 관리자 활동 기록 토픽 (`RECORDED`). 내용은 `schema/activity/AdminActivityEvent`, 보내는 쪽은 [nova-security](../nova-security/README.md#관리자-활동-기록) |
 | 이벤트 내용 | `schema/email/EmailSendEvent` 등 | 서비스끼리 주고받는 payload 정의 |
 | 발행 | `OutboxEventPublisher` | `publish(event)`. 업무 데이터와 함께 DB에 저장한 뒤 보냄. **잃어버리면 안 되는 이벤트**에 사용 ([Outbox](#발행-보장-outbox)) |
 | | `NovaEventPublisher` | `publish(topic, payload)`. 바로 보내고 성공·실패를 로그로 남김. Kafka가 꺼져 있으면 이벤트가 사라짐 |
