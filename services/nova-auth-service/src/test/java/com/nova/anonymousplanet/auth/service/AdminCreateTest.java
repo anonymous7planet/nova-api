@@ -10,6 +10,7 @@ import com.nova.anonymousplanet.core.exception.category.ForbiddenException;
 import com.nova.anonymousplanet.core.util.RegexUtils;
 import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
 import com.nova.anonymousplanet.security.context.UserInfo;
+import com.nova.anonymousplanet.security.xss.XssUtils;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
@@ -74,6 +75,7 @@ class AdminCreateTest {
         assertThat(saved.getValue().getLoginId()).isEqualTo("planet02");
         assertThat(saved.getValue().getRole()).isEqualTo(UserRoleCode.MANAGER);
         assertThat(saved.getValue().getPassword()).isEqualTo("encoded:" + response.initialPassword());
+        assertThat(saved.getValue().isPasswordChangeNeeded()).as("처음 로그인할 때 바꿔야 한다").isTrue();
         assertThat(saved.getValue().getPrivacy().getName()).isEqualTo("enc:김매니저");
         assertThat(response.loginId()).isEqualTo("planet02");
         assertThat(RegexUtils.isValidPassword(response.initialPassword())).isTrue();
@@ -115,6 +117,7 @@ class AdminCreateTest {
     void passwordAlwaysValid() {
         String password = InitialPasswordGenerator.generate();
         assertThat(RegexUtils.isValidPassword(password)).isTrue();
+        assertThat(XssUtils.escape(password)).as("응답의 HTML 이스케이프를 거쳐도 글자가 바뀌지 않는다").isEqualTo(password);
         assertThat(password).hasSize(14).isNotEqualTo(InitialPasswordGenerator.generate());
     }
 }

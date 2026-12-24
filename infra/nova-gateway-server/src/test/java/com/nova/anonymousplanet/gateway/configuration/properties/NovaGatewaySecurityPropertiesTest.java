@@ -30,6 +30,7 @@ class NovaGatewaySecurityPropertiesTest {
             "/api/auth/v1/signup/email/verify",
             "/api/auth/v1/login",
             "/api/auth/v1/login/admin",
+            "/api/auth/v1/login/admin/password",
             "/api/auth/v1/password/reset",
             "/api/auth/v1/password/reset/code",
             "/api/auth/v1/token/refresh",
@@ -56,6 +57,7 @@ class NovaGatewaySecurityPropertiesTest {
         assertTrue(isFree("/api/auth/v1/signup/email/verify"));
         assertTrue(isFree("/api/auth/v1/login"));
         assertTrue(isFree("/api/auth/v1/login/admin"));
+        assertTrue(isFree("/api/auth/v1/login/admin/password"));
         assertTrue(isFree("/api/auth/v1/password/reset"));
         assertTrue(isFree("/api/auth/v1/password/reset/code"));
         assertTrue(isFree("/api/auth/v1/token/refresh"));

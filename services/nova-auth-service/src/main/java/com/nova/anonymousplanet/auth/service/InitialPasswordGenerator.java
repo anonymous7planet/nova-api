@@ -22,7 +22,8 @@ import java.util.stream.Collectors;
 final class InitialPasswordGenerator {
 
     private static final int LENGTH = 14;
-    private static final List<String> REQUIRED = List.of("ABCDEFGHJKLMNPQRSTUVWXYZ", "abcdefghijkmnpqrstuvwxyz", "23456789", "!@#$%^&*");
+    // & 는 쓰지 않는다. 응답 JSON 이 HTML 특수문자를 바꿔(& → &amp;) 화면의 비밀번호가 실제와 달라진다
+    private static final List<String> REQUIRED = List.of("ABCDEFGHJKLMNPQRSTUVWXYZ", "abcdefghijkmnpqrstuvwxyz", "23456789", "!@#$%^*");
     private static final String ALL = String.join("", REQUIRED);
     private static final SecureRandom RANDOM = new SecureRandom();
 

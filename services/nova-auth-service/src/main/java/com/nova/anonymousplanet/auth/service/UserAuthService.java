@@ -22,6 +22,7 @@ import com.nova.anonymousplanet.auth.exception.user.UserWithdrawnException;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import com.nova.anonymousplanet.auth.exception.user.PasswordChangeRequiredException;
 import com.nova.anonymousplanet.auth.exception.user.SameAsOldPasswordException;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
@@ -234,8 +235,31 @@ public class UserAuthService {
     public UserAuthDto.AdminLoginResponse loginAdmin(UserAuthDto.AdminLoginRequest request, String deviceId) {
         String loginId = normalizeLoginId(request.loginId());
         UserEntity user = authenticate(adminAttemptKey(loginId), () -> userRepository.findByLoginId(loginId), request.password(), ADMIN_ROLES);
+        if (user.isPasswordChangeNeeded()) {
+            throw new PasswordChangeRequiredException(); // 비밀번호까지 맞은 경우에만 알려 주고, 토큰은 주지 않는다
+        }
+        return issueAdminLogin(user, deviceId);
+    }
+
+    /**
+     * 관리자 비밀번호 변경 후 로그인. 초기 비밀번호로는 로그인할 수 없으므로 토큰 없이 부른다.
+     * 비밀번호 확인·잠금은 관리자 로그인과 같다.
+     */
+    @Transactional
+    public UserAuthDto.AdminLoginResponse changeAdminPasswordAndLogin(UserAuthDto.AdminPasswordChangeRequest request, String deviceId) {
+        String loginId = normalizeLoginId(request.loginId());
+        UserEntity user = authenticate(adminAttemptKey(loginId), () -> userRepository.findByLoginId(loginId), request.currentPassword(), ADMIN_ROLES);
+        if (request.newPassword().equals(request.currentPassword())) {
+            throw new SameAsOldPasswordException();
+        }
+        user.changePassword(passwordEncoder.encode(request.newPassword()));
+        tokenService.logoutAll(user.getUuid());
+        return issueAdminLogin(user, deviceId);
+    }
+
+    private UserAuthDto.AdminLoginResponse issueAdminLogin(UserEntity user, String deviceId) {
         TokenDto.IssueResponse token = issueToken(user, deviceId);
-        return new UserAuthDto.AdminLoginResponse(loginId, decryptName(user), token);
+        return new UserAuthDto.AdminLoginResponse(user.getLoginId(), decryptName(user), token);
     }
 
     private static final SecureRandom LOGIN_ID_RANDOM = new SecureRandom();
@@ -404,9 +428,7 @@ public class UserAuthService {
      */
     @Transactional
     public AdminAccountDto.CreateResponse createAdmin(UserInfo creator, AdminAccountDto.CreateRequest request) {
-        if (creator == null || creator.userRole() != UserRoleCode.ADMIN) {
-            throw new ForbiddenException(CommonErrorCode.AUTH_FORBIDDEN);
-        }
+        requireSuperAdmin(creator);
         String loginId = request.loginId() != null ? normalizeLoginId(request.loginId()) : generateLoginId();
         if (userRepository.existsByLoginId(loginId)) {
             throw new DuplicateLoginIdException();
@@ -415,6 +437,7 @@ public class UserAuthService {
         String initialPassword = InitialPasswordGenerator.generate();
         String name = request.name().trim();
         UserEntity admin = newAdmin(loginId, name, initialPassword, request.role());
+        admin.assignInitialPassword(admin.getPassword()); // 본인이 바꾸기 전에는 로그인할 수 없다
         try {
             userRepository.saveAndFlush(admin);
         } catch (DataIntegrityViolationException e) {
@@ -422,6 +445,35 @@ public class UserAuthService {
         }
         log.info("관리자 계정 추가 userUuid={}, role={}, creatorUuid={}", admin.getUuid(), request.role(), creator.userUuid());
         return new AdminAccountDto.CreateResponse(admin.getUuid(), loginId, name, request.role(), initialPassword);
+    }
+
+    /**
+     * 관리자 비밀번호 초기화. ADMIN(슈퍼관리자)만 다른 관리자에게 할 수 있다 (본인은 비밀번호 변경을 쓴다).
+     * 새 초기 비밀번호를 한 번만 돌려주고, 모든 기기를 로그아웃하고 로그인 잠금을 푼다.
+     */
+    @Transactional
+    public AdminAccountDto.PasswordResetResponse resetAdminPassword(UserInfo operator, String requestedLoginId) {
+        requireSuperAdmin(operator);
+        String loginId = normalizeLoginId(requestedLoginId);
+        UserEntity target = userRepository.findByLoginId(loginId)
+                .filter(UserAuthService::isActiveAccount)
+                .orElseThrow(UserNotFoundException::new);
+        if (target.getUuid().equals(operator.userUuid())) {
+            throw new ForbiddenException(CommonErrorCode.AUTH_FORBIDDEN);
+        }
+
+        String initialPassword = InitialPasswordGenerator.generate();
+        target.assignInitialPassword(passwordEncoder.encode(initialPassword));
+        tokenService.logoutAll(target.getUuid());
+        loginAttemptService.unlock(attemptKey(target));
+        log.info("관리자 비밀번호 초기화 userUuid={}, operatorUuid={}", target.getUuid(), operator.userUuid());
+        return new AdminAccountDto.PasswordResetResponse(loginId, initialPassword);
+    }
+
+    private static void requireSuperAdmin(UserInfo operator) {
+        if (operator == null || operator.userRole() != UserRoleCode.ADMIN) {
+            throw new ForbiddenException(CommonErrorCode.AUTH_FORBIDDEN);
+        }
     }
 
     /** 겹치지 않는 아이디 (admin + 숫자 8자리) */

@@ -75,6 +75,22 @@ class UserAuthControllerTest {
         verify(userAuthService).login(new UserAuthDto.LoginRequest("user@example.com", "pw", null), "device-1");
     }
 
+    @Test
+    @DisplayName("POST /v1/login/admin/password: 새 비밀번호로 바꾸고 로그인한다. 규칙에 안 맞거나 확인 값이 다르면 400")
+    void changeAdminPassword() throws Exception {
+        String body = "{\"body\": {\"loginId\": \"planet02\", \"currentPassword\": \"Initial1!\", \"newPassword\": \"%s\", \"newPasswordConfirm\": \"%s\"}}";
+        for (String[] invalid : new String[][]{{"short", "short"}, {"NewPassword1!", "NewPassword2!"}}) {
+            mockMvc.perform(post("/v1/login/admin/password").header("X-Device-Id", "pc").contentType(MediaType.APPLICATION_JSON)
+                    .content(body.formatted(invalid[0], invalid[1]))).andExpect(status().isBadRequest());
+        }
+        verify(userAuthService, never()).changeAdminPasswordAndLogin(any(), any());
+
+        mockMvc.perform(post("/v1/login/admin/password").header("X-Device-Id", " pc ").contentType(MediaType.APPLICATION_JSON)
+                .content(body.formatted("NewPassword1!", "NewPassword1!"))).andExpect(status().isOk());
+        verify(userAuthService).changeAdminPasswordAndLogin(
+                new UserAuthDto.AdminPasswordChangeRequest("planet02", "Initial1!", "NewPassword1!", "NewPassword1!"), "pc");
+    }
+
     @org.junit.jupiter.params.ParameterizedTest(name = "[{0}]")
     @org.junit.jupiter.params.provider.ValueSource(strings = {"", "abc", "1planet", "admin@nova.test", "plánet01", "planet01 ", "a12345678901234567890"})
     @DisplayName("관리자 아이디 형식이 틀리면 400 (비슷한 글자로 잠금을 피할 수 없게 한다)")

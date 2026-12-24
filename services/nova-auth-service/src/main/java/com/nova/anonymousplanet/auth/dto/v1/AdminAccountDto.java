@@ -68,4 +68,18 @@ public final class AdminAccountDto {
             return "CreateResponse[userUuid=" + userUuid + ", loginId=" + loginId + ", role=" + role + ", initialPassword=****]";
         }
     }
+
+    @Schema(description = "관리자 비밀번호 초기화 응답. 초기 비밀번호는 이 응답에서만 볼 수 있다")
+    public record PasswordResetResponse(
+            @Schema(description = "관리자 아이디", example = "planet02")
+            String loginId,
+            @Schema(description = "자동으로 만든 초기 비밀번호. 다시 조회할 수 없다", example = "Example1!pass")
+            String initialPassword
+    ) {
+        /** 비밀번호가 로그에 찍히지 않게 한다 */
+        @Override
+        public String toString() {
+            return "PasswordResetResponse[loginId=" + loginId + ", initialPassword=****]";
+        }
+    }
 }
