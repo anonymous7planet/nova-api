@@ -60,6 +60,10 @@ public enum SystemErrorCode implements ErrorCode {
             "존재하지 않는 팝업·배너입니다.",
             "팝업·배너 조회 결과 없음 displayId={}",
             DisplayTypeCode.ALERT),
+    NOTICE_NOT_FOUND(HttpStatus.NOT_FOUND, "SYSTEM-404-04",
+            "존재하지 않는 공지사항입니다.",
+            "공지사항 조회 결과 없음 noticeId={}",
+            DisplayTypeCode.ALERT),
 
     // --- [409] 중복 ---
     CODE_ALREADY_EXISTS(HttpStatus.CONFLICT, "SYSTEM-409-01",

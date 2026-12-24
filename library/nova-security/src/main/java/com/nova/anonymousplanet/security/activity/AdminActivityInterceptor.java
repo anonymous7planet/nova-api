@@ -62,10 +62,10 @@ public class AdminActivityInterceptor implements HandlerInterceptor {
         return (String) request.getAttribute(AdminActivityContext.name(key));
     }
 
-    /** 주소의 회원 uuid, 관리자 아이디, 공통 코드 ID 또는 팝업·배너 번호. 없으면 본문에서 담아 둔 값 */
+    /** 주소의 회원 uuid, 관리자 아이디, 공통 코드 ID, 팝업·배너 번호 또는 공지사항 번호. 없으면 본문에서 담아 둔 값 */
     private static String target(HttpServletRequest request) {
         if (request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE) instanceof Map<?, ?> variables) {
-            for (String name : new String[]{"userUuid", "loginId", "codeId", "displayId"}) {
+            for (String name : new String[]{"userUuid", "loginId", "codeId", "displayId", "noticeId"}) {
                 if (variables.get(name) instanceof String id) {
                     return id;
                 }

@@ -33,9 +33,9 @@ import java.time.LocalDateTime;
 public record AdminDisplayDto() {
 
     /** 한 줄 글자. 줄바꿈 같은 제어 문자를 막는다 */
-    private static final String LINE_PATTERN = "\\P{Cntrl}*";
+    static final String LINE_PATTERN = "\\P{Cntrl}*";
     /** 여러 줄 글자. 줄바꿈만 된다 */
-    private static final String TEXT_PATTERN = "[\\P{Cntrl}\n]*";
+    static final String TEXT_PATTERN = "[\\P{Cntrl}\n]*";
     /** 사이트 안의 주소(/로 시작) 또는 https 주소. //다른사이트, /\\다른사이트, javascript: 는 막는다 */
     private static final String LINK_PATTERN = "/(?![/\\\\])[^\\s\\\\\\p{Cntrl}]*|https://[^\\s\\\\\\p{Cntrl}]+";
 
@@ -192,12 +192,12 @@ public record AdminDisplayDto() {
         }
     }
 
-    private static String blankToNull(String value) {
+    static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value;
     }
 
     /** 줄바꿈을 \n 하나로 맞춘다 (Windows 는 \r\n 으로 보낸다) */
-    private static String text(String value) {
+    static String text(String value) {
         return blankToNull(value == null ? null : value.replace("\r\n", "\n"));
     }
 }

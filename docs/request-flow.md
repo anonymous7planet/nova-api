@@ -73,7 +73,7 @@ flowchart LR
 - **오류 응답:** 모든 단계의 예외는 `GatewayExceptionHandler`가 공통 형식(`RestGatewayResponse`)으로 바꿉니다.
 - **`X-Nova-Secret` 검사 시점:** Spring Security보다 뒤에 돕니다. 그래서 공개 경로가 아닌 곳에 토큰 없이 요청하면 403이 아니라 **401**이 먼저 나옵니다.
 - **공개 경로(게이트웨이):**
-  - 설정 저장소 `nova-gateway-server.yml`의 `nova.security.free-paths`: 가입·로그인·재발급·현재 기기 로그아웃(`/api/auth/v1/...`), 공통 코드(`/api/system/v1/codes/**`), 띄울 팝업·배너 조회(`/api/system/v1/displays`)
+  - 설정 저장소 `nova-gateway-server.yml`의 `nova.security.free-paths`: 가입·로그인·재발급·현재 기기 로그아웃(`/api/auth/v1/...`), 공통 코드(`/api/system/v1/codes/**`), 띄울 팝업·배너 조회(`/api/system/v1/displays`), 공지사항(`/api/system/v1/notices/**`)
   - Swagger·헬스체크(`/nova/management/health`)는 코드에서 허용
 - **관리 경로(게이트웨이):**
   - 게이트웨이 자신의 `/nova/management/**`(busrefresh·metrics 등)는 **최고관리자(`ROLE_SYSTEM`) 토큰**이 있어야 합니다. 다른 권한은 403(`GATEWAY-403-03`)입니다. `free-paths`에 넣어도 열리지 않습니다.
