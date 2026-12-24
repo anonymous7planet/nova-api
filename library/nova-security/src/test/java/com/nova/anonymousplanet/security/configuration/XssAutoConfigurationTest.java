@@ -1,8 +1,11 @@
 package com.nova.anonymousplanet.security.configuration;
 
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.annotation.JsonSerialize;
 import tools.jackson.databind.json.JsonMapper;
 import com.nova.anonymousplanet.core.configuration.NovaJacksonAutoConfiguration;
 import com.nova.anonymousplanet.security.xss.HtmlCharacterEscapes;
+import com.nova.anonymousplanet.security.xss.PlainTextSerializer;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -66,6 +69,21 @@ class XssAutoConfigurationTest {
             JsonMapper xss = context.getBean("xssObjectMapper", JsonMapper.class);
             assertThat(((tools.jackson.core.json.JsonFactory) xss.tokenStreamFactory()).getCharacterEscapes()).isInstanceOf(HtmlCharacterEscapes.class);
             assertThat(xss.writeValueAsString("<script>")).doesNotContain("<script>");
+        });
+    }
+
+    @Test
+    @DisplayName("PlainTextSerializer 를 붙인 필드는 HTML 특수문자를 그대로 내보내고, 따옴표·줄바꿈은 올바른 JSON 이 된다")
+    void plainTextField() {
+        record Texts(@JsonSerialize(using = PlainTextSerializer.class) String plain, String escaped) {
+        }
+        runner.run(context -> {
+            JsonMapper xss = context.getBean("xssObjectMapper", JsonMapper.class);
+            String text = "a&b <i> \"q\" 'x' \\ 줄\n바꿈 😀";
+            JsonNode json = context.getBean(JsonMapper.class).readTree(xss.writeValueAsString(new Texts(text, "a&b")));
+            assertThat(json.get("plain").asString()).isEqualTo(text);
+            assertThat(json.get("escaped").asString()).isEqualTo("a&amp;b");
+            assertThat(xss.writeValueAsString(new Texts(null, null))).contains("null").doesNotContain("\"null\"");
         });
     }
 

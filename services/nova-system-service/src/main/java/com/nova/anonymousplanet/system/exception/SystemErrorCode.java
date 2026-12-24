@@ -34,6 +34,18 @@ public enum SystemErrorCode implements ErrorCode {
             "상위 코드가 올바르지 않습니다.",
             "상위 코드 검증 실패 parentCode={}",
             DisplayTypeCode.ALERT),
+    INVALID_DISPLAY_PERIOD(HttpStatus.BAD_REQUEST, "SYSTEM-400-03",
+            "종료 일시는 시작 일시보다 늦어야 합니다.",
+            "팝업·배너 기간 오류 startAt={}, endAt={}",
+            DisplayTypeCode.ALERT),
+    DISPLAY_CONTENT_REQUIRED(HttpStatus.BAD_REQUEST, "SYSTEM-400-04",
+            "팝업은 한국어와 영어 본문을 입력해 주세요.",
+            "팝업 본문 없음 shape={}",
+            DisplayTypeCode.ALERT),
+    DISPLAY_BUTTON_INCOMPLETE(HttpStatus.BAD_REQUEST, "SYSTEM-400-05",
+            "버튼을 쓰려면 한국어·영어 버튼 글자와 링크를 모두 입력해 주세요.",
+            "팝업·배너 버튼 글자와 링크 중 일부만 있음",
+            DisplayTypeCode.ALERT),
 
     // --- [404] 리소스 없음 ---
     CODE_NOT_FOUND(HttpStatus.NOT_FOUND, "SYSTEM-404-01",
@@ -43,6 +55,10 @@ public enum SystemErrorCode implements ErrorCode {
     CODE_GROUP_NOT_FOUND(HttpStatus.NOT_FOUND, "SYSTEM-404-02",
             "존재하지 않는 코드 그룹입니다.",
             "코드 그룹 조회 결과 없음 groupCode={}",
+            DisplayTypeCode.ALERT),
+    DISPLAY_NOT_FOUND(HttpStatus.NOT_FOUND, "SYSTEM-404-03",
+            "존재하지 않는 팝업·배너입니다.",
+            "팝업·배너 조회 결과 없음 displayId={}",
             DisplayTypeCode.ALERT),
 
     // --- [409] 중복 ---
