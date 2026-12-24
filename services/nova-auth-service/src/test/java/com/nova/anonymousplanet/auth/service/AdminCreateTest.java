@@ -10,6 +10,7 @@ import com.nova.anonymousplanet.core.exception.category.ForbiddenException;
 import com.nova.anonymousplanet.core.util.RegexUtils;
 import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
 import com.nova.anonymousplanet.security.context.UserInfo;
+import com.nova.anonymousplanet.security.xss.XssUtils;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
@@ -116,6 +117,7 @@ class AdminCreateTest {
     void passwordAlwaysValid() {
         String password = InitialPasswordGenerator.generate();
         assertThat(RegexUtils.isValidPassword(password)).isTrue();
+        assertThat(XssUtils.escape(password)).as("응답의 HTML 이스케이프를 거쳐도 글자가 바뀌지 않는다").isEqualTo(password);
         assertThat(password).hasSize(14).isNotEqualTo(InitialPasswordGenerator.generate());
     }
 }
