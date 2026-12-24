@@ -78,7 +78,7 @@ public class AdminMemberService {
         UserEntity user = profile.getUser();
         Long userId = user.getId();
         return new AdminMemberDto.MemberDetail(
-                toSummary(profile), user.getSuspendedReason(), user.getSuspendedAt(), user.getWithdrawnAt(),
+                toSummary(profile), user.getSuspendedReason(), user.getSuspendedAt(), user.getSuspendedUntil(), user.getWithdrawnAt(),
                 MemberProfileDto.MyInfoResponse.of(
                         maskedAccount(user),
                         profile,

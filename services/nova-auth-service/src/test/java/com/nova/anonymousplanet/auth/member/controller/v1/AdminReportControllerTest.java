@@ -66,11 +66,13 @@ class AdminReportControllerTest {
         mockMvc.perform(get("/v1/admin/reports")).andExpect(status().isOk());
         mockMvc.perform(get("/v1/admin/reports?status=RECEIVED&reasonCode=SPAM&reportedUserUuid=u&page=1&size=100")).andExpect(status().isOk());
         mockMvc.perform(get("/v1/admin/reports/7")).andExpect(status().isOk());
-        send("/v1/admin/reports/7/handle", "{\"accepted\":false,\"memo\":\"" + "가".repeat(200) + "\"}", 200);
+        send("/v1/admin/reports/7/handle", "{\"accepted\":false,\"memo\":\"" + "가".repeat(1000) + "\"}", 200);
+        send("/v1/admin/reports/7/confirm", "{\"approved\":true,\"memo\":\"확인\"}", 200);
         verify(service).getReports(new ReportDto.SearchQuery(null, null, null), 0, 20);
         verify(service).getReports(new ReportDto.SearchQuery(ReportStatusCode.RECEIVED, ReportReasonCode.SPAM, "u"), 1, 100);
         verify(service).getReport(7L);
         verify(service).handle(any(), eq(7L), any());
+        verify(service).confirm(any(), eq(7L), any());
     }
 
     @ParameterizedTest
@@ -82,11 +84,14 @@ class AdminReportControllerTest {
     }
 
     @Test
-    @DisplayName("처리: 결과와 메모(200자 이하)가 필요하다")
+    @DisplayName("1차·2차: 결과와 의견(1000자 이하)이 필요하고, 점수는 1~3점이다")
     void invalidHandle() throws Exception {
-        for (String body : new String[]{"{\"memo\":\"확인\"}", "{\"accepted\":true}", "{\"accepted\":true,\"memo\":\" \"}", "{\"accepted\":true,\"memo\":\"" + "가".repeat(201) + "\"}"}) {
+        for (String body : new String[]{"{\"memo\":\"확인\"}", "{\"accepted\":true}", "{\"accepted\":true,\"memo\":\" \"}", "{\"accepted\":true,\"memo\":\"" + "가".repeat(1001) + "\"}",
+                "{\"accepted\":true,\"memo\":\"확인\",\"points\":0}", "{\"accepted\":true,\"memo\":\"확인\",\"points\":4}", "{\"accepted\":true,\"memo\":\"확인\",\"violationCode\":\"NONE\"}"}) {
             send("/v1/admin/reports/7/handle", body, 400);
         }
+        send("/v1/admin/reports/7/confirm", "{\"memo\":\"확인\"}", 400);
+        send("/v1/admin/reports/7/confirm", "{\"approved\":true,\"memo\":\" \"}", 400);
         verifyNoInteractions(service);
     }
 

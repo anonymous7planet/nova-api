@@ -70,6 +70,7 @@ public record AdminMemberDto() {
             @Schema(description = "목록과 같은 기본 정보") MemberSummary summary,
             @Schema(description = "정지 사유. 정지 중일 때만 있다", example = "욕설 신고 3회 접수") String suspendedReason,
             @Schema(description = "정지 일시. 정지 중일 때만 있다", example = "2026-12-24T11:00:00") LocalDateTime suspendedAt,
+            @Schema(description = "정지가 끝나는 일시. 정지 중이 아니거나 기간이 없는 정지면 null", example = "2027-01-09 10:00:00") LocalDateTime suspendedUntil,
             @Schema(description = "탈퇴 일시. 탈퇴한 회원만 있다", example = "2026-12-24T12:00:00") LocalDateTime withdrawnAt,
             @Schema(description = "계정·프로필·관심사·자기소개. account 의 이름·이메일·휴대폰은 가린 값이다") MemberProfileDto.MyInfoResponse info,
             @Schema(description = "프로필 사진 (노출 순서)") List<ProfileImageDto.ImageResponse> images

@@ -300,9 +300,14 @@ public class UserAuthService {
             throw new UserWithdrawnException();
         }
 
+        // 정지 기간이 끝났으면 풀고 이어서 로그인한다
+        if (user.getSuspendedUntil() != null && user.isSuspensionExpired(LocalDateTime.now(clock))) {
+            user.resume();
+        }
+
         // 정지도 비밀번호가 맞은 회원에게만 알려 준다. 관리자 계정·관리자 로그인은 아래 LOGIN_FAILED
         if (user.getStatus() == UserStatusCode.SUSPENDED && user.getRole() == UserRoleCode.USER && allowedRoles.contains(UserRoleCode.USER)) {
-            throw new UserSuspendedException();
+            throw new UserSuspendedException(user.getSuspendedUntil(), user.getSuspendedReason());
         }
 
         if(!user.getStatus().isLoginAllowed()) {

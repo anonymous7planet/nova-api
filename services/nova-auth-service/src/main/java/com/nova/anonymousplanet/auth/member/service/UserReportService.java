@@ -4,6 +4,7 @@ import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.auth.member.constant.ReportReasonCode;
+import com.nova.anonymousplanet.auth.member.constant.ReportStatusCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.ReportDto;
 import com.nova.anonymousplanet.auth.member.entity.UserReportEntity;
 import com.nova.anonymousplanet.auth.member.repository.UserReportRepository;
@@ -19,10 +20,12 @@ import com.nova.anonymousplanet.core.model.response.NovaPagingResponse;
 import com.nova.anonymousplanet.persistence.util.paging.NovaPagingUtils;
 import com.nova.anonymousplanet.security.activity.AdminActivityContext;
 import com.nova.anonymousplanet.security.context.UserInfo;
+import com.nova.anonymousplanet.security.permission.AdminPermissions;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -50,6 +53,7 @@ public class UserReportService {
     private final UserReportRepository userReportRepository;
     private final UserRepository userRepository;
     private final UserReportFileService userReportFileService;
+    private final UserSanctionService userSanctionService;
     private final Clock clock;
 
     /** 신고 접수. 증거 파일이 1개 이상 있어야 한다. 신고당한 회원에게는 알리지 않는다 */
@@ -91,22 +95,73 @@ public class UserReportService {
 
     @Transactional(readOnly = true)
     public ReportDto.ReportDetail getReport(Long reportId) {
-        return userReportRepository.findRow(reportId).orElseThrow(() -> notFound(reportId))
-                .toDetail(userReportFileService.getFiles(reportId));
+        UserReportRepository.Row row = userReportRepository.findRow(reportId).orElseThrow(() -> notFound(reportId));
+        return row.toDetail(userReportFileService.getFiles(reportId), userSanctionService.currentPoints(row.reportedUserId()),
+                userSanctionService.findByReport(reportId));
     }
 
-    /** 신고 처리 (매니저 이상). 한 번만 할 수 있다 */
+    /** 1차 검토 (매니저 이상). 기각하면 끝나고, 위반이면 다른 관리자의 2차 확인을 기다린다 */
     @Transactional
     public ReportDto.ReportDetail handle(UserInfo operator, Long reportId, ReportDto.HandleRequest request) {
         UserReportEntity report = userReportRepository.findForHandling(reportId).orElseThrow(() -> notFound(reportId));
-        if (report.isHandled()) {
+        if (report.getStatus() != ReportStatusCode.RECEIVED) {
             throw new ConflictException(AuthErrorCode.REPORT_ALREADY_HANDLED);
         }
         String before = report.getStatus().getDesc();
-        report.handle(request.accepted(), request.memo().trim(), operator.userId(), LocalDateTime.now(clock));
+        LocalDateTime now = LocalDateTime.now(clock);
+        String memo = request.memo().trim();
+        if (request.accepted()) {
+            report.review(request.violationCode(), points(report, request), request.sameIncidentReportId(), memo, operator.userId(), now);
+        } else {
+            report.reject(memo, operator.userId(), now);
+        }
+        return changed(report, before);
+    }
+
+    /** 위반 점수를 정한다. 같은 사건으로 묶으면 0점 */
+    private int points(UserReportEntity report, ReportDto.HandleRequest request) {
+        if (request.violationCode() == null) {
+            throw new BadRequestException(AuthErrorCode.REPORT_VIOLATION_REQUIRED);
+        }
+        if (request.sameIncidentReportId() != null) {
+            userReportRepository.findById(request.sameIncidentReportId())
+                    .filter(other -> other.getStatus() == ReportStatusCode.ACCEPTED && other.getSameIncidentReportId() == null
+                            && other.getReportedUserId().equals(report.getReportedUserId()))
+                    .orElseThrow(() -> new BadRequestException(AuthErrorCode.SAME_INCIDENT_INVALID));
+            return 0;
+        }
+        if (request.violationCode() != ReportReasonCode.OTHER) {
+            return request.violationCode().getPoints();
+        }
+        if (request.points() == null) {
+            throw new BadRequestException(AuthErrorCode.REPORT_POINTS_REQUIRED);
+        }
+        return request.points();
+    }
+
+    /** 2차 확인 (관리자 이상, 1차 검토한 사람은 안 됨). 확정하면 점수에 따라 바로 제재한다 */
+    @Transactional(isolation = Isolation.READ_COMMITTED) // 회원을 잠근 뒤에 점수를 셀 때 방금 끝난 다른 확정까지 보이게 한다
+    public ReportDto.ReportDetail confirm(UserInfo operator, Long reportId, ReportDto.ConfirmRequest request) {
+        AdminPermissions.requireAdmin(operator);
+        UserReportEntity report = userReportRepository.findForHandling(reportId).orElseThrow(() -> notFound(reportId));
+        if (report.getStatus() != ReportStatusCode.REVIEWED) {
+            throw new ConflictException(report.isClosed() ? AuthErrorCode.REPORT_ALREADY_HANDLED : AuthErrorCode.REPORT_NOT_REVIEWED);
+        }
+        if (operator.userId().equals(report.getHandledBy())) {
+            throw new ForbiddenException(AuthErrorCode.REPORT_SAME_REVIEWER);
+        }
+        String before = report.getStatus().getDesc();
+        report.confirm(request.approved(), request.memo().trim(), operator.userId(), LocalDateTime.now(clock));
+        if (request.approved() && report.getSameIncidentReportId() == null) {
+            userSanctionService.apply(report);
+        }
+        return changed(report, before);
+    }
+
+    private ReportDto.ReportDetail changed(UserReportEntity report, String before) {
         AdminActivityContext.change("상태", before, report.getStatus().getDesc());
-        userReportRepository.flush(); // 아래 조회에 처리 결과가 보이게 한다
-        return getReport(reportId);
+        userReportRepository.flush(); // 아래 조회에 바꾼 내용이 보이게 한다
+        return getReport(report.getId());
     }
 
     private static RuntimeException notFound(Long reportId) {

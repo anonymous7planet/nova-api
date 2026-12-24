@@ -6,6 +6,7 @@ import com.nova.anonymousplanet.auth.dto.v1.AdminAccountDto;
 import com.nova.anonymousplanet.auth.handler.RestExceptionHandler;
 import com.nova.anonymousplanet.auth.member.controller.v1.AdminMemberController;
 import com.nova.anonymousplanet.auth.member.service.AdminMemberService;
+import com.nova.anonymousplanet.auth.member.service.UserSanctionService;
 import com.nova.anonymousplanet.auth.service.AdminActivityService;
 import com.nova.anonymousplanet.auth.service.TokenService;
 import com.nova.anonymousplanet.auth.service.UserAuthService;
@@ -70,6 +71,7 @@ class AdminActivityRecordingTest {
     private final TokenService tokenService = mock(TokenService.class);
     private final AdminMemberService memberService = mock(AdminMemberService.class);
     private final UserSuspensionService suspensionService = mock(UserSuspensionService.class);
+    private final UserSanctionService sanctionService = mock(UserSanctionService.class);
     private final AnnotationConfigWebApplicationContext context = new AnnotationConfigWebApplicationContext();
     private MockMvc mockMvc;
 
@@ -102,6 +104,7 @@ class AdminActivityRecordingTest {
             beans.registerSingleton("tokenService", tokenService);
             beans.registerSingleton("memberService", memberService);
             beans.registerSingleton("suspensionService", suspensionService);
+            beans.registerSingleton("sanctionService", sanctionService);
         });
         context.register(Web.class, AdminAccountActivityAdvice.class, RestExceptionHandler.class,
                 AdminMemberController.class, UserAuthController.class, AdminAccountCreateController.class, ForgottenController.class, NovaAdminActivityAutoConfiguration.class);

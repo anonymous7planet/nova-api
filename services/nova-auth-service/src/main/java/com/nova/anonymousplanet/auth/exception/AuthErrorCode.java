@@ -90,6 +90,18 @@ public enum AuthErrorCode implements ErrorCode {
             "첨부할 수 없는 파일입니다. 이미지, 음성, 영상, PDF, TXT 파일만 올릴 수 있습니다.",
             "신고 첨부 파일 형식 오류 (허용하지 않는 확장자, 빈 파일, 이미지가 아닌 이미지 파일)",
             DisplayTypeCode.ALERT),
+    REPORT_VIOLATION_REQUIRED(HttpStatus.BAD_REQUEST, "AUTH-400-17",
+            "위반 항목을 선택해 주세요.",
+            "위반 항목 없는 신고 검토",
+            DisplayTypeCode.ALERT),
+    REPORT_POINTS_REQUIRED(HttpStatus.BAD_REQUEST, "AUTH-400-18",
+            "기타 위반은 점수(1~3점)를 선택해 주세요.",
+            "점수 없는 기타 위반 검토",
+            DisplayTypeCode.ALERT),
+    SAME_INCIDENT_INVALID(HttpStatus.BAD_REQUEST, "AUTH-400-19",
+            "같은 회원의 확정된 신고만 같은 사건으로 묶을 수 있습니다.",
+            "같은 사건 신고 번호 오류",
+            DisplayTypeCode.ALERT),
 
     // --- [401] 토큰 인증 ---
     TOKEN_INVALID(HttpStatus.UNAUTHORIZED, "AUTH-401-01",
@@ -138,6 +150,14 @@ public enum AuthErrorCode implements ErrorCode {
             "새 비밀번호를 정해야 로그인할 수 있습니다.",
             "초기 비밀번호를 바꾸지 않은 관리자의 로그인",
             DisplayTypeCode.ALERT),
+    USER_SUSPENDED_UNTIL(HttpStatus.FORBIDDEN, "AUTH-403-06",
+            "{}까지 이용이 정지된 회원입니다. 사유: {}",
+            "기간 정지 회원의 로그인 시도 until={}, reason={}",
+            DisplayTypeCode.ALERT),
+    REPORT_SAME_REVIEWER(HttpStatus.FORBIDDEN, "AUTH-403-07",
+            "1차 검토한 사람은 2차 확인을 할 수 없습니다.",
+            "1차 검토자의 2차 확인 시도",
+            DisplayTypeCode.ALERT),
 
     // --- [404] 리소스 없음 ---
     USER_NOT_FOUND(HttpStatus.NOT_FOUND, "AUTH-404-01",
@@ -155,6 +175,10 @@ public enum AuthErrorCode implements ErrorCode {
     REPORT_FILE_NOT_FOUND(HttpStatus.NOT_FOUND, "AUTH-404-04",
             "존재하지 않는 파일입니다.",
             "신고 첨부 파일 조회 결과 없음 fileId={}",
+            DisplayTypeCode.ALERT),
+    SANCTION_NOT_FOUND(HttpStatus.NOT_FOUND, "AUTH-404-05",
+            "존재하지 않는 제재입니다.",
+            "제재 조회 결과 없음 sanctionId={}",
             DisplayTypeCode.ALERT),
 
     // --- [409] 중복 ---
@@ -197,6 +221,14 @@ public enum AuthErrorCode implements ErrorCode {
     REPORT_ALREADY_HANDLED(HttpStatus.CONFLICT, "AUTH-409-10",
             "이미 처리한 신고입니다.",
             "처리한 신고를 다시 처리 시도",
+            DisplayTypeCode.ALERT),
+    REPORT_NOT_REVIEWED(HttpStatus.CONFLICT, "AUTH-409-11",
+            "아직 1차 검토를 하지 않은 신고입니다.",
+            "1차 검토 전 신고의 2차 확인 시도",
+            DisplayTypeCode.ALERT),
+    SANCTION_NOT_CHANGEABLE(HttpStatus.CONFLICT, "AUTH-409-12",
+            "이미 취소했거나 결정할 수 없는 제재입니다.",
+            "바꿀 수 없는 제재의 취소·결정 시도",
             DisplayTypeCode.ALERT),
 
     // --- [410] 탈퇴 ---

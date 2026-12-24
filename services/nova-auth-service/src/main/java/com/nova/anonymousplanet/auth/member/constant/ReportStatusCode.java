@@ -26,7 +26,8 @@ import lombok.RequiredArgsConstructor;
 public enum ReportStatusCode implements BaseEnum<String> {
 
     RECEIVED("RECEIVED", "접수"),
-    ACCEPTED("ACCEPTED", "인정"),
+    REVIEWED("REVIEWED", "확정 대기"),
+    ACCEPTED("ACCEPTED", "확정"),
     REJECTED("REJECTED", "기각")
     ;
 

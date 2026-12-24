@@ -3,6 +3,9 @@ package com.nova.anonymousplanet.auth.exception.user;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.core.exception.category.ForbiddenException;
 
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+
 /**
  * projectName : nova-api
  * packageName : com.nova.anonymousplanet.auth.exception.user
@@ -18,7 +21,16 @@ import com.nova.anonymousplanet.core.exception.category.ForbiddenException;
  */
 public class UserSuspendedException extends ForbiddenException {
 
-    public UserSuspendedException() {
-        super(AuthErrorCode.USER_SUSPENDED);
+    private static final DateTimeFormatter UNTIL = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+
+    /**
+     * 기간이 있는 정지(제재)는 종료일과 위반 항목을 알려 준다.
+     * 기간이 없는 정지의 사유는 관리자가 적은 메모라 알려 주지 않는다
+     */
+    public UserSuspendedException(LocalDateTime until, String reason) {
+        super(until == null ? AuthErrorCode.USER_SUSPENDED : AuthErrorCode.USER_SUSPENDED_UNTIL);
+        if (until != null) {
+            messageArgs(until.format(UNTIL), reason);
+        }
     }
 }

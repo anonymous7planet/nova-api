@@ -7,6 +7,8 @@ import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.security.activity.ActivityReason;
 import com.nova.anonymousplanet.security.xss.PlainTextSerializer;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -48,17 +50,43 @@ public record ReportDto() {
         }
     }
 
-    @Schema(description = "신고 처리 요청")
+    @Schema(description = "신고 1차 검토 요청")
     public record HandleRequest(
-            @Schema(description = "true 면 인정, false 면 기각", example = "true")
+            @Schema(description = "true 면 위반으로 보고 2차 확인으로 넘김, false 면 기각하고 끝냄", example = "true")
             @NotNull(message = "{violation.report.accepted.required}")
             Boolean accepted,
-            @Schema(description = "처리 메모 (최대 200자). 관리자 화면에만 보인다", example = "채팅 내용 확인, 정지 요청함")
+            @Schema(description = "판단 근거 또는 기각 이유 (최대 1000자). 관리자 화면에만 보인다", example = "첨부한 대화 화면에서 욕설 3회 확인")
             @NotBlank(message = "{violation.report.memo.required}")
-            @Size(max = 200, message = "{violation.report.memo.size}")
+            @Size(max = 1000, message = "{violation.report.memo.size}")
+            String memo,
+            @Schema(description = "위반 항목. accepted 가 true 면 필수이고, 신고 사유와 달라도 된다", example = "ABUSE")
+            ReportReasonCode violationCode,
+            @Schema(description = "위반 점수 (1~3). 위반 항목이 OTHER 일 때만 필수이고, 나머지는 정해진 점수를 쓴다", example = "2")
+            @Min(value = 1, message = "{violation.report.points.range}")
+            @Max(value = 3, message = "{violation.report.points.range}")
+            Integer points,
+            @Schema(description = "같은 사건으로 먼저 확정한 신고 번호 (선택). 넣으면 확정해도 점수를 더하지 않는다", example = "1")
+            Long sameIncidentReportId
+    ) implements ActivityReason {
+
+        /** 활동 기록의 사유 칸에 남는다 */
+        @Override
+        public String reason() {
+            return memo;
+        }
+    }
+
+    @Schema(description = "신고 2차 확인 요청")
+    public record ConfirmRequest(
+            @Schema(description = "true 면 확정하고 제재, false 면 1차 검토로 돌려보냄", example = "true")
+            @NotNull(message = "{violation.report.approved.required}")
+            Boolean approved,
+            @Schema(description = "확인 의견 또는 돌려보내는 이유 (최대 1000자)", example = "증거 확인함")
+            @NotBlank(message = "{violation.report.memo.required}")
+            @Size(max = 1000, message = "{violation.report.memo.size}")
             String memo
     ) implements ActivityReason {
-        /** 활동 기록의 사유 칸에 남는다 */
+
         @Override
         public String reason() {
             return memo;
@@ -72,12 +100,12 @@ public record ReportDto() {
     @Schema(description = "신고 목록의 한 줄")
     public record ReportSummary(
             @Schema(description = "신고 번호", example = "1") Long reportId,
-            @Schema(description = "처리 상태 (RECEIVED: 접수, ACCEPTED: 인정, REJECTED: 기각)", example = "RECEIVED") ReportStatusCode status,
+            @Schema(description = "처리 상태 (RECEIVED: 접수, REVIEWED: 확정 대기, ACCEPTED: 확정, REJECTED: 기각)", example = "RECEIVED") ReportStatusCode status,
             @Schema(description = "사유", example = "ABUSE") ReportReasonCode reasonCode,
             @Schema(description = "신고당한 회원") Member reported,
             @Schema(description = "신고한 회원") Member reporter,
             @Schema(description = "접수 일시", example = "2026-12-24 10:00:00") LocalDateTime reportedAt,
-            @Schema(description = "처리 일시. 처리 전이면 null", example = "2026-12-24 11:00:00") LocalDateTime handledAt
+            @Schema(description = "1차 검토 일시. 검토 전이면 null", example = "2026-12-24 11:00:00") LocalDateTime handledAt
     ) {
     }
 
@@ -87,9 +115,18 @@ public record ReportDto() {
             @JsonSerialize(using = PlainTextSerializer.class)
             @Schema(description = "신고 내용. HTML 이 아닌 일반 글자이므로 글자로만 보여 준다", example = "채팅에서 계속 욕설을 합니다.") String description,
             @JsonSerialize(using = PlainTextSerializer.class)
-            @Schema(description = "처리 메모. 글자로만 보여 준다. 처리 전이면 null", example = "채팅 내용 확인, 정지 요청함") String handledMemo,
-            @Schema(description = "처리한 관리자 아이디. 처리 전이거나 아이디가 없는 관리자면 null", example = "manager01") String handledByLoginId,
-            @Schema(description = "증거 파일 (올린 순서)") List<FileResponse> files
+            @Schema(description = "1차 검토의 판단 근거. 글자로만 보여 준다. 검토 전이면 null", example = "첨부한 대화 화면에서 욕설 3회 확인") String handledMemo,
+            @Schema(description = "1차 검토한 관리자 아이디. 검토 전이거나 아이디가 없는 관리자면 null", example = "manager01") String handledByLoginId,
+            @Schema(description = "증거 파일 (올린 순서)") List<FileResponse> files,
+            @Schema(description = "1차 검토에서 정한 위반 항목", example = "ABUSE") ReportReasonCode violationCode,
+            @Schema(description = "위반 점수. 같은 사건으로 묶었으면 0", example = "1") Integer violationPoints,
+            @Schema(description = "같은 사건으로 먼저 확정한 신고 번호", example = "1") Long sameIncidentReportId,
+            @JsonSerialize(using = PlainTextSerializer.class)
+            @Schema(description = "2차 확인 의견. 상태가 RECEIVED 인데 값이 있으면 돌려보낸 이유다. 글자로만 보여 준다", example = "증거 확인함") String confirmedMemo,
+            @Schema(description = "2차 확인한 관리자 아이디", example = "admin01") String confirmedByLoginId,
+            @Schema(description = "2차 확인 일시", example = "2026-12-25 11:00:00") LocalDateTime confirmedAt,
+            @Schema(description = "신고당한 회원의 최근 1년 위반 점수", example = "2") long currentPoints,
+            @Schema(description = "이 신고로 받은 제재. 확정 전이거나 같은 사건으로 묶었으면 null") SanctionDto.SanctionResponse sanction
     ) {
     }
 

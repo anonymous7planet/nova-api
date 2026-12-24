@@ -25,16 +25,18 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum ReportReasonCode implements BaseEnum<String> {
 
-    SPAM("SPAM", "스팸·광고"),
-    ABUSE("ABUSE", "욕설·비속어"),
-    THREAT("THREAT", "위협"),
-    SEXUAL_HARASSMENT("SEXUAL_HARASSMENT", "성희롱"),
-    FAKE_PROFILE("FAKE_PROFILE", "가짜 프로필"),
-    OTHER("OTHER", "기타")
+    SPAM("SPAM", "스팸·광고", 1),
+    ABUSE("ABUSE", "욕설·비속어", 1),
+    THREAT("THREAT", "위협", 3),
+    SEXUAL_HARASSMENT("SEXUAL_HARASSMENT", "성희롱", 3),
+    FAKE_PROFILE("FAKE_PROFILE", "가짜 프로필", 2),
+    OTHER("OTHER", "기타", 0)
     ;
 
     private final String code;
     private final String desc;
+    /** 신고가 확정됐을 때의 위반 점수. OTHER 는 1차 검토자가 1~3점을 정한다 */
+    private final int points;
 
     @Override
     public String getName() {

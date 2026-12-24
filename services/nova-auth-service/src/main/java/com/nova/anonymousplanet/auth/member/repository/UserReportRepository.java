@@ -3,6 +3,7 @@ package com.nova.anonymousplanet.auth.member.repository;
 import com.nova.anonymousplanet.auth.member.constant.ReportReasonCode;
 import com.nova.anonymousplanet.auth.member.constant.ReportStatusCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.ReportDto;
+import com.nova.anonymousplanet.auth.member.dto.v1.SanctionDto;
 import com.nova.anonymousplanet.auth.member.entity.UserReportEntity;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import jakarta.persistence.LockModeType;
@@ -37,13 +38,15 @@ public interface UserReportRepository extends JpaRepository<UserReportEntity, Lo
             select new com.nova.anonymousplanet.auth.member.repository.UserReportRepository$Row(
                 r.id, r.status, r.reasonCode, r.description, r.createdAt, r.handledAt, r.handledMemo, handler.loginId,
                 reported.uuid, reportedProfile.nickname, reported.status, reported.reportCount,
-                reporter.uuid, reporterProfile.nickname, reporter.status, reporter.reportCount)
+                reporter.uuid, reporterProfile.nickname, reporter.status, reporter.reportCount,
+                r.reportedUserId, r.violationCode, r.violationPoints, r.sameIncidentReportId, r.confirmedMemo, confirmer.loginId, r.confirmedAt)
             from UserReportEntity r
             join UserEntity reported on reported.id = r.reportedUserId
             join UserEntity reporter on reporter.id = r.reporterUserId
             left join UserProfileEntity reportedProfile on reportedProfile.user.id = r.reportedUserId
             left join UserProfileEntity reporterProfile on reporterProfile.user.id = r.reporterUserId
             left join UserEntity handler on handler.id = r.handledBy
+            left join UserEntity confirmer on confirmer.id = r.confirmedBy
             """;
 
     String CONDITION = """
@@ -77,7 +80,9 @@ public interface UserReportRepository extends JpaRepository<UserReportEntity, Lo
     record Row(Long reportId, ReportStatusCode status, ReportReasonCode reasonCode, String description,
                LocalDateTime reportedAt, LocalDateTime handledAt, String handledMemo, String handledByLoginId,
                String reportedUuid, String reportedNickname, UserStatusCode reportedStatus, Integer reportedCount,
-               String reporterUuid, String reporterNickname, UserStatusCode reporterStatus, Integer reporterCount) {
+               String reporterUuid, String reporterNickname, UserStatusCode reporterStatus, Integer reporterCount,
+               Long reportedUserId, ReportReasonCode violationCode, Integer violationPoints, Long sameIncidentReportId,
+               String confirmedMemo, String confirmedByLoginId, LocalDateTime confirmedAt) {
 
         public ReportDto.ReportSummary toSummary() {
             return new ReportDto.ReportSummary(reportId, status, reasonCode,
@@ -86,8 +91,9 @@ public interface UserReportRepository extends JpaRepository<UserReportEntity, Lo
                     reportedAt, handledAt);
         }
 
-        public ReportDto.ReportDetail toDetail(List<ReportDto.FileResponse> files) {
-            return new ReportDto.ReportDetail(toSummary(), description, handledMemo, handledByLoginId, files);
+        public ReportDto.ReportDetail toDetail(List<ReportDto.FileResponse> files, long currentPoints, SanctionDto.SanctionResponse sanction) {
+            return new ReportDto.ReportDetail(toSummary(), description, handledMemo, handledByLoginId, files,
+                    violationCode, violationPoints, sameIncidentReportId, confirmedMemo, confirmedByLoginId, confirmedAt, currentPoints, sanction);
         }
     }
 }
