@@ -1,0 +1,119 @@
+package com.nova.anonymousplanet.auth.member.service;
+
+import com.nova.anonymousplanet.auth.dto.v1.AccountDto;
+import com.nova.anonymousplanet.auth.entity.UserEntity;
+import com.nova.anonymousplanet.auth.entity.UserPrivacyEntity;
+import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
+import com.nova.anonymousplanet.auth.member.dto.v1.AdminMemberDto;
+import com.nova.anonymousplanet.auth.member.dto.v1.MemberProfileDto;
+import com.nova.anonymousplanet.auth.member.dto.v1.MemberSignupDto;
+import com.nova.anonymousplanet.auth.member.dto.v1.ProfileImageDto;
+import com.nova.anonymousplanet.auth.member.entity.UserHobbyEntity;
+import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
+import com.nova.anonymousplanet.auth.member.repository.MemberSpecifications;
+import com.nova.anonymousplanet.auth.member.repository.UserHobbyRepository;
+import com.nova.anonymousplanet.auth.member.repository.UserIntroductionRepository;
+import com.nova.anonymousplanet.auth.member.repository.UserProfileImageRepository;
+import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
+import com.nova.anonymousplanet.core.constant.UserRoleCode;
+import com.nova.anonymousplanet.core.model.response.NovaPagingResponse;
+import com.nova.anonymousplanet.core.util.MaskingUtils;
+import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
+import com.nova.anonymousplanet.persistence.util.paging.NovaPagingUtils;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+/**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.auth.member.service
+ * fileName : AdminMemberService
+ * author : Jinhong Min
+ * date : 2026-12-24
+ * description : 관리자 회원 목록·검색·상세. 정지·해제는 공통 계정 기능(UserSuspensionService)이다
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-12-24      Jinhong Min      최초 생성
+ * ==============================================
+ */
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class AdminMemberService {
+
+    private static final Sort NEWEST_FIRST = Sort.by(Sort.Direction.DESC, "id"); // 회원 번호는 가입 순서다
+
+    private final UserProfileRepository userProfileRepository;
+    private final UserHobbyRepository userHobbyRepository;
+    private final UserIntroductionRepository userIntroductionRepository;
+    private final UserProfileImageRepository userProfileImageRepository;
+    private final EncryptionProvider encryptionProvider;
+
+    /** 회원 목록 (최근 가입 순) */
+    public NovaPagingResponse<AdminMemberDto.MemberSummary> getMembers(AdminMemberDto.SearchQuery query, int page, int size) {
+        return NovaPagingUtils.from(
+                userProfileRepository.findAll(MemberSpecifications.matches(query), PageRequest.of(page, size, NEWEST_FIRST)),
+                this::toSummary);
+    }
+
+    /** 이메일 또는 휴대폰 번호가 정확히 같은 회원. 암호화해 저장하므로 해시로 비교하고, 일부만으로는 찾을 수 없다 */
+    public List<AdminMemberDto.MemberSummary> findByContact(String contact) {
+        String value = contact.trim();
+        String normalized = value.contains("@") ? value : value.replaceAll("[-\\s]", ""); // 휴대폰은 숫자만 저장한다
+        return userProfileRepository.findAll(MemberSpecifications.hasContactHash(encryptionProvider.hashForSearch(normalized)),
+                        PageRequest.of(0, 2, NEWEST_FIRST))
+                .map(this::toSummary)
+                .getContent();
+    }
+
+    /** 회원 상세. 없는 회원과 관리자 계정은 404 */
+    public AdminMemberDto.MemberDetail getMember(String userUuid) {
+        UserProfileEntity profile = userProfileRepository.findByUserUuidAndUserRole(userUuid, UserRoleCode.USER)
+                .orElseThrow(UserNotFoundException::new);
+        UserEntity user = profile.getUser();
+        Long userId = user.getId();
+        return new AdminMemberDto.MemberDetail(
+                toSummary(profile), user.getSuspendedReason(), user.getSuspendedAt(), user.getWithdrawnAt(),
+                MemberProfileDto.MyInfoResponse.of(
+                        maskedAccount(user),
+                        profile,
+                        userHobbyRepository.findByUserIdOrderByIdAsc(userId).stream().map(UserHobbyEntity::getHobby).toList(),
+                        userIntroductionRepository.findByUserIdOrderByIdAsc(userId).stream()
+                                .map(i -> new MemberSignupDto.IntroductionRequest(i.getTitle(), i.getContent()))
+                                .toList()),
+                userProfileImageRepository.findByUserIdOrderBySortOrderAsc(userId).stream()
+                        .map(ProfileImageDto.ImageResponse::from)
+                        .toList());
+    }
+
+    private AdminMemberDto.MemberSummary toSummary(UserProfileEntity profile) {
+        UserEntity user = profile.getUser();
+        return new AdminMemberDto.MemberSummary(user.getUuid(), profile.getNickname(), maskedName(user), user.getStatus(),
+                profile.getServiceMode(), profile.getGender(), profile.getBirthDate(), user.getCreatedAt(), user.getLastLoginAt(),
+                user.getReportCount());
+    }
+
+    private String maskedName(UserEntity user) {
+        return user.getPrivacy() == null ? null : MaskingUtils.name(encryptionProvider.decrypt(user.getPrivacy().getName()));
+    }
+
+    private AccountDto.AccountResponse maskedAccount(UserEntity user) {
+        UserPrivacyEntity privacy = user.getPrivacy();
+        boolean released = user.isIdentityReleased(); // 탈퇴 후 이메일·휴대폰을 비운 계정
+        return new AccountDto.AccountResponse(
+                user.getUuid(),
+                released ? null : MaskingUtils.email(encryptionProvider.decrypt(privacy.getEmail())),
+                maskedName(user),
+                released ? null : MaskingUtils.phone(encryptionProvider.decrypt(privacy.getPhoneNumber())),
+                encryptionProvider.decrypt(privacy.getCity()),
+                encryptionProvider.decrypt(privacy.getDistrict()),
+                user.getLoginProvider(),
+                new AccountDto.AgreementsResponse(user.getIsTermsAgreed(), user.getIsPrivacyAgreed(),
+                        user.getIsLocationAgreed(), user.getIsMarketingAgreed()));
+    }
+}

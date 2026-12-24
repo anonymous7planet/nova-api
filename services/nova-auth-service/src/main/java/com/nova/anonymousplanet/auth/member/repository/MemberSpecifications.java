@@ -1,0 +1,75 @@
+package com.nova.anonymousplanet.auth.member.repository;
+
+import com.nova.anonymousplanet.auth.member.dto.v1.AdminMemberDto;
+import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
+import com.nova.anonymousplanet.core.constant.UserRoleCode;
+import jakarta.persistence.criteria.Path;
+import jakarta.persistence.criteria.Predicate;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+import org.springframework.data.jpa.domain.Specification;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.auth.member.repository
+ * fileName : MemberSpecifications
+ * author : Jinhong Min
+ * date : 2026-12-24
+ * description : 관리자 회원 검색 조건. 값이 있는 조건만 AND 로 묶는다. 관리자 계정은 항상 뺀다
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-12-24      Jinhong Min      최초 생성
+ * ==============================================
+ */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
+public final class MemberSpecifications {
+
+    private static final char ESCAPE = '!';
+
+    public static Specification<UserProfileEntity> matches(AdminMemberDto.SearchQuery query) {
+        return (profile, criteria, cb) -> {
+            Path<Object> user = profile.get("user");
+            List<Predicate> conditions = new ArrayList<>();
+            conditions.add(cb.equal(user.get("role"), UserRoleCode.USER));
+            if (query.nickname() != null && !query.nickname().isBlank()) {
+                conditions.add(cb.like(profile.get("nickname"), "%" + escapeLike(query.nickname().trim()) + "%", ESCAPE));
+            }
+            if (query.status() != null) {
+                conditions.add(cb.equal(user.get("status"), query.status()));
+            }
+            if (query.gender() != null) {
+                conditions.add(cb.equal(profile.get("gender"), query.gender()));
+            }
+            if (query.serviceMode() != null) {
+                conditions.add(cb.equal(profile.get("serviceMode"), query.serviceMode()));
+            }
+            Path<LocalDateTime> joinedAt = user.get("createdAt");
+            if (query.joinedFrom() != null) {
+                conditions.add(cb.greaterThanOrEqualTo(joinedAt, query.joinedFrom().atStartOfDay()));
+            }
+            if (query.joinedTo() != null) {
+                conditions.add(cb.lessThan(joinedAt, query.joinedTo().plusDays(1).atStartOfDay())); // 끝 날짜도 포함
+            }
+            return cb.and(conditions.toArray(Predicate[]::new));
+        };
+    }
+
+    /** 이메일 또는 휴대폰의 검색용 해시가 같은 회원 */
+    public static Specification<UserProfileEntity> hasContactHash(String hash) {
+        return (profile, criteria, cb) -> {
+            Path<Object> user = profile.get("user");
+            return cb.and(cb.equal(user.get("role"), UserRoleCode.USER),
+                    cb.or(cb.equal(user.get("emailHash"), hash), cb.equal(user.get("phoneNumberHash"), hash)));
+        };
+    }
+
+    /** 검색어의 %, _ 를 글자 그대로 찾는다 */
+    static String escapeLike(String value) {
+        return value.replace("!", "!!").replace("%", "!%").replace("_", "!_");
+    }
+}

@@ -332,7 +332,8 @@ class AuthFlowIntegrationTest {
         // V3 가 추가하는 칸·제약을 지워 V3 이전 모양으로 만든다 (LIKE 는 지금 모양을 복사하므로)
         existingJdbc.execute("alter table tb_user_profile drop index uk_user_profile_nickname, drop column nickname, drop column body_type,"
                 + " drop column income_range, drop column marital_status, drop column has_children, drop column marriage_plan, drop column sibling_order");
-        existingJdbc.execute("alter table tb_user drop index uk_user_login_id, drop column login_id, drop column password_change_required_yn"); // V6·V7 이 추가하는 칸
+        existingJdbc.execute("alter table tb_user drop index uk_user_login_id, drop column login_id, drop column password_change_required_yn,"
+                + " drop column suspended_reason, drop column suspended_at"); // V6·V7·V8 이 추가하는 칸
         existingJdbc.update("insert into tb_user (email_hash, phone_number_hash, user_uuid, active_yn, location_agreed_yn, marketing_agreed_yn,"
                 + " privacy_agreed_yn, terms_agreed_yn, login_provider, report_count, role_code, status_code)"
                 + " values ('old-email', 'old-phone', 'old-uuid', 'Y', 'Y', 'N', 'Y', 'Y', 'LOCAL', 0, 'USER', 'NORMAL')");
@@ -957,6 +958,66 @@ class AuthFlowIntegrationTest {
 
         assertThat(asUser("POST", "/v1/admin/accounts/planet02/resume", null, adminId, adminUuid, asAdmin).status()).isEqualTo(200);
         assertThat(post("/v1/login/admin", Map.of("loginId", "planet02", "password", newPassword), managerPc).status()).isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("관리자 회원 관리: 조건·연락처로 찾고, 정지하면 바로 로그아웃·로그인 차단, 해제하면 다시 로그인된다")
+    void adminMembers() throws Exception {
+        signupAndActivate("target_1@example.com", "01011110091", "ci-target-1");
+        Long userId = jdbc.queryForObject("select max(user_id) from tb_user_profile", Long.class);
+        String uuid = jdbc.queryForObject("select user_uuid from tb_user where user_id = ?", String.class, userId);
+        jdbc.update("update tb_user_profile set nickname = '찾는_회원' where user_id = ?", userId);
+        String refreshToken = login("target_1@example.com", "phone").token().path("refreshToken").asString();
+
+        String keyword = java.net.URLEncoder.encode("는_회", java.nio.charset.StandardCharsets.UTF_8); // _ 는 아무 글자가 아니라 글자 그대로
+        String today = java.time.LocalDate.now().toString();
+        assertThat(memberUuids("?nickname=" + keyword + "&status=NORMAL&gender=M&serviceMode=FRIEND")).containsExactly(uuid);
+        assertThat(memberUuids("?nickname=" + keyword + "&status=SUSPENDED")).isEmpty();
+        assertThat(memberUuids("?nickname=" + keyword + "&joinedTo=2000-01-01")).isEmpty();
+        assertThat(memberUuids("?nickname=" + keyword + "&joinedFrom=2000-01-01&joinedTo=" + today)).containsExactly(uuid);
+        assertThat(memberUuids("?nickname=" + java.net.URLEncoder.encode("는%원", java.nio.charset.StandardCharsets.UTF_8))).as("% 도 글자 그대로").isEmpty();
+        assertThat(memberUuids("?size=1")).as("최근 가입 순").containsExactly(uuid);
+
+        for (String contact : List.of("target_1@example.com", "010-1111-0091")) {
+            Result found = asManager("POST", "/v1/admin/members/search", Map.of("contact", contact));
+            assertThat(found.body().path("data").size()).as(contact).isEqualTo(1);
+            assertThat(found.body().path("data").get(0).path("userUuid").asString()).isEqualTo(uuid);
+        }
+
+        String path = "/v1/admin/members/" + uuid;
+        assertThat(asManager("POST", path + "/suspend", Map.of("reason", "욕설 신고")).status()).as("매니저는 정지 불가").isEqualTo(403);
+        assertThat(asAdmin("POST", path + "/suspend", Map.of("reason", "욕설 신고")).status()).isEqualTo(200);
+        assertThat(refresh(refreshToken).status()).as("열려 있던 세션").isEqualTo(401);
+        assertThat(login("target_1@example.com", "phone").code()).isEqualTo("AUTH-403-04");
+
+        Result detail = asManager("GET", path, null);
+        assertThat(detail.status()).as("상세 응답: %s", detail.body()).isEqualTo(200);
+        JsonNode data = detail.body().path("data");
+        assertThat(data.path("summary").path("name").asString()).isEqualTo("홍*동");
+        assertThat(data.path("summary").path("status").asString()).isEqualTo("SUSPENDED");
+        assertThat(data.path("suspendedReason").asString()).isEqualTo("욕설 신고");
+        assertThat(data.path("info").path("account").path("email").asString()).isEqualTo("ta****@example.com");
+        assertThat(data.path("info").path("hobbies").size()).isEqualTo(2);
+
+        assertThat(asAdmin("POST", path + "/resume", null).status()).isEqualTo(200);
+        assertThat(login("target_1@example.com", "phone").status()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("select suspended_reason from tb_user where user_id = ?", String.class, userId)).isNull();
+    }
+
+    private List<String> memberUuids(String query) throws Exception {
+        Result result = asManager("GET", "/v1/admin/members" + query, null);
+        assertThat(result.status()).as("목록 응답: %s", result.body()).isEqualTo(200);
+        List<String> uuids = new java.util.ArrayList<>();
+        result.body().path("data").path("content").forEach(member -> uuids.add(member.path("userUuid").asString()));
+        return uuids;
+    }
+
+    private Result asManager(String method, String path, Object body) throws Exception {
+        return asUser(method, path, body, 9_001L, "test-manager", Map.of("X-User-Role", "ROLE_MANAGER"));
+    }
+
+    private Result asAdmin(String method, String path, Object body) throws Exception {
+        return asUser(method, path, body, 9_002L, "test-admin", Map.of("X-User-Role", "ROLE_ADMIN"));
     }
 
     @Test

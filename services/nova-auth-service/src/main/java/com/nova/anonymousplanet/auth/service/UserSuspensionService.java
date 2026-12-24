@@ -1,0 +1,66 @@
+package com.nova.anonymousplanet.auth.service;
+
+import com.nova.anonymousplanet.auth.entity.UserEntity;
+import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
+import com.nova.anonymousplanet.auth.repository.UserRepository;
+import com.nova.anonymousplanet.core.constant.UserRoleCode;
+import com.nova.anonymousplanet.core.constant.UserStatusCode;
+import com.nova.anonymousplanet.security.context.UserInfo;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
+
+/**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.auth.service
+ * fileName : UserSuspensionService
+ * author : Jinhong Min
+ * date : 2026-12-24
+ * description : 일반 회원 이용 정지·해제. ADMIN(슈퍼관리자)만 할 수 있다. 관리자 계정은 AdminAccountService 가 맡는다
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-12-24      Jinhong Min      최초 생성
+ * ==============================================
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class UserSuspensionService {
+
+    private final UserRepository userRepository;
+    private final TokenService tokenService;
+    private final Clock clock;
+
+    /** 정지: 로그인을 막고 모든 기기를 바로 로그아웃한다. 이미 정지 중이면 사유와 일시를 새로 적는다 */
+    @Transactional
+    public void suspend(UserInfo operator, String userUuid, String reason) {
+        UserEntity user = findMember(operator, userUuid);
+        user.suspend(reason.trim(), LocalDateTime.now(clock));
+        tokenService.logoutAll(user.getUuid());
+        log.info("회원 이용 정지 userUuid={}, operatorUuid={}", user.getUuid(), operator.userUuid());
+    }
+
+    /** 해제: 비밀번호는 쓰던 그대로다. 정지 중이 아니면 아무것도 바꾸지 않는다 */
+    @Transactional
+    public void resume(UserInfo operator, String userUuid) {
+        UserEntity user = findMember(operator, userUuid);
+        if (user.getStatus() != UserStatusCode.SUSPENDED) {
+            return;
+        }
+        user.resume();
+        log.info("회원 이용 정지 해제 userUuid={}, operatorUuid={}", user.getUuid(), operator.userUuid());
+    }
+
+    /** 없거나 탈퇴한 회원, 관리자 계정은 404 */
+    private UserEntity findMember(UserInfo operator, String userUuid) {
+        UserAuthService.requireSuperAdmin(operator);
+        return userRepository.findByUuid(userUuid)
+                .filter(user -> user.getRole() == UserRoleCode.USER && user.getStatus() != UserStatusCode.WITHDRAWN)
+                .orElseThrow(UserNotFoundException::new);
+    }
+}

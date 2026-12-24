@@ -18,6 +18,7 @@ import com.nova.anonymousplanet.auth.exception.user.DuplicateEmailException;
 import com.nova.anonymousplanet.auth.exception.user.DuplicatePhoneNumberException;
 import com.nova.anonymousplanet.auth.exception.user.LastAdminWithdrawException;
 import com.nova.anonymousplanet.core.util.RegexUtils;
+import com.nova.anonymousplanet.auth.exception.user.UserSuspendedException;
 import com.nova.anonymousplanet.auth.exception.user.UserWithdrawnException;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import java.time.Clock;
@@ -294,6 +295,11 @@ public class UserAuthService {
         // 비밀번호까지 맞은 경우에만 탈퇴했다고 알려 준다 (틀리면 위에서 LOGIN_FAILED 라 가입 여부가 드러나지 않는다)
         if (user.getStatus() == UserStatusCode.WITHDRAWN) {
             throw new UserWithdrawnException();
+        }
+
+        // 정지도 비밀번호가 맞은 회원에게만 알려 준다. 관리자 계정·관리자 로그인은 아래 LOGIN_FAILED
+        if (user.getStatus() == UserStatusCode.SUSPENDED && user.getRole() == UserRoleCode.USER && allowedRoles.contains(UserRoleCode.USER)) {
+            throw new UserSuspendedException();
         }
 
         if(!user.getStatus().isLoginAllowed()) {

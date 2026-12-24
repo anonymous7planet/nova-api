@@ -2,12 +2,19 @@ package com.nova.anonymousplanet.auth.member.repository;
 
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.core.constant.GenderCode;
+import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
+import java.util.Optional;
 
 /**
  * projectName : nova-api
@@ -22,7 +29,7 @@ import java.time.LocalDateTime;
  * 2026-12-15      Jinhong Min      최초 생성
  * ==============================================
  */
-public interface UserProfileRepository extends JpaRepository<UserProfileEntity, Long> {
+public interface UserProfileRepository extends JpaRepository<UserProfileEntity, Long>, JpaSpecificationExecutor<UserProfileEntity> {
 
     /** 닉네임 중복 검사 */
     boolean existsByNickname(String nickname);
@@ -37,4 +44,13 @@ public interface UserProfileRepository extends JpaRepository<UserProfileEntity, 
     /** 이 시각부터 가입한 회원 수. 가입하고 탈퇴한 사람도 센다 */
     @Query("select count(p) from UserProfileEntity p where p.user.createdAt >= :since")
     long countSignupsSince(@Param("since") LocalDateTime since);
+
+    /** 관리자 회원 검색. 계정과 개인정보를 함께 가져와 회원마다 다시 조회하지 않는다 */
+    @Override
+    @EntityGraph(attributePaths = {"user", "user.privacy"})
+    Page<UserProfileEntity> findAll(Specification<UserProfileEntity> condition, Pageable pageable);
+
+    /** 관리자 회원 상세 */
+    @EntityGraph(attributePaths = {"user", "user.privacy"})
+    Optional<UserProfileEntity> findByUserUuidAndUserRole(String userUuid, UserRoleCode role);
 }
