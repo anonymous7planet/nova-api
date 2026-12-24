@@ -1,6 +1,5 @@
 package com.nova.anonymousplanet.auth.member.controller.v1;
 
-import com.nova.anonymousplanet.auth.activity.AdminActivity;
 import com.nova.anonymousplanet.auth.member.dto.v1.AdminMemberDto;
 import com.nova.anonymousplanet.auth.member.service.AdminMemberService;
 import com.nova.anonymousplanet.auth.service.UserSuspensionService;
@@ -10,6 +9,7 @@ import com.nova.anonymousplanet.core.model.request.NovaRequest;
 import com.nova.anonymousplanet.core.model.response.NovaPagingResponse;
 import com.nova.anonymousplanet.core.model.response.NovaResponse;
 import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
+import com.nova.anonymousplanet.security.activity.AdminActivity;
 import com.nova.anonymousplanet.security.context.UserContext;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;

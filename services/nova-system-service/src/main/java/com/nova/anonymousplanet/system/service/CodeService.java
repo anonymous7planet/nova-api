@@ -1,6 +1,8 @@
 package com.nova.anonymousplanet.system.service;
 
 import com.nova.anonymousplanet.core.constant.*;
+import com.nova.anonymousplanet.core.constant.error.CommonErrorCode;
+import com.nova.anonymousplanet.core.exception.category.NotFoundException;
 import com.nova.anonymousplanet.sample.constant.BloodTypeCode;
 import com.nova.anonymousplanet.sample.constant.BodyTypeCode;
 import com.nova.anonymousplanet.sample.constant.EducationLevelCode;
@@ -13,12 +15,10 @@ import com.nova.anonymousplanet.sample.constant.MbtiCode;
 import com.nova.anonymousplanet.sample.constant.ReligionCode;
 import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
 import com.nova.anonymousplanet.sample.constant.SiblingOrderCode;
-import com.nova.anonymousplanet.core.constant.error.CommonErrorCode;
-import com.nova.anonymousplanet.core.exception.category.NotFoundException;
-import com.nova.anonymousplanet.system.exception.SystemErrorCode;
 import com.nova.anonymousplanet.system.dto.v1.CodeResponse;
 import com.nova.anonymousplanet.system.dto.v1.CommonCodeResponse;
 import com.nova.anonymousplanet.system.entity.CommonCodeEntity;
+import com.nova.anonymousplanet.system.exception.SystemErrorCode;
 import com.nova.anonymousplanet.system.repository.CommonCodeRepository;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
@@ -135,6 +135,7 @@ public class CodeService {
 
         // 트랜잭션이 유지되는 여기서 children에 접근하므로 에러가 나지 않습니다.
         return entities.stream()
+                .filter(CommonCodeEntity::isVisible) // 숨긴 최상위 코드는 하위 코드까지 함께 빠진다
                 .map(e -> CommonCodeResponse.from(e, lang))
                 .toList();
     }

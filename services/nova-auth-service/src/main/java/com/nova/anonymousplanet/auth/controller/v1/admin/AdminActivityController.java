@@ -1,10 +1,10 @@
 package com.nova.anonymousplanet.auth.controller.v1.admin;
 
-import com.nova.anonymousplanet.auth.activity.AdminActivity;
 import com.nova.anonymousplanet.auth.dto.v1.AdminActivityDto;
 import com.nova.anonymousplanet.auth.service.AdminActivityService;
 import com.nova.anonymousplanet.core.model.response.NovaPagingResponse;
 import com.nova.anonymousplanet.core.model.response.NovaResponse;
+import com.nova.anonymousplanet.security.activity.AdminActivity;
 import com.nova.anonymousplanet.security.context.UserContext;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -55,7 +55,7 @@ public class AdminActivityController {
             @RequestParam(required = false) @Size(max = 20) String loginId,
             @Parameter(description = "한 일 코드", example = "MEMBER_SUSPEND")
             @RequestParam(required = false) @Size(max = 50) String action,
-            @Parameter(description = "대상 (회원 uuid 또는 관리자 아이디)", example = "0f8fad5b-d9cb-469f-a165-70867728950e")
+            @Parameter(description = "대상 (회원 uuid, 관리자 아이디, 공통 코드 ID)", example = "0f8fad5b-d9cb-469f-a165-70867728950e")
             @RequestParam(required = false) @Size(max = 40) String target,
             @Parameter(description = "시작 날짜 (포함)", example = "2026-12-01")
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
@@ -79,7 +79,7 @@ public class AdminActivityController {
             @RequestParam(required = false) @Size(max = 20) String loginId,
             @Parameter(description = "한 일 코드", example = "MEMBER_SUSPEND")
             @RequestParam(required = false) @Size(max = 50) String action,
-            @Parameter(description = "대상 (회원 uuid 또는 관리자 아이디)", example = "0f8fad5b-d9cb-469f-a165-70867728950e")
+            @Parameter(description = "대상 (회원 uuid, 관리자 아이디, 공통 코드 ID)", example = "0f8fad5b-d9cb-469f-a165-70867728950e")
             @RequestParam(required = false) @Size(max = 40) String target,
             @Parameter(description = "시작 날짜 (포함)", example = "2026-12-01")
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,

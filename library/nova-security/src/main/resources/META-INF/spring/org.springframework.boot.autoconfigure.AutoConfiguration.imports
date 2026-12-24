@@ -1,3 +1,4 @@
 com.nova.anonymousplanet.security.configuration.XssAutoConfiguration
 com.nova.anonymousplanet.security.configuration.XssWebMvcAutoConfiguration
 com.nova.anonymousplanet.security.configuration.NovaSecurityAutoConfiguration
+com.nova.anonymousplanet.security.configuration.NovaAdminActivityAutoConfiguration

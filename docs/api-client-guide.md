@@ -168,6 +168,10 @@
 | POST | `/api/auth/v1/admin/members/{userUuid}/resume` | 회원 정지 해제 (관리자 이상). 본문 없음 |
 | GET | `/api/auth/v1/admin/account-limit` | 관리자 인원 제한과 지금 인원 (최고관리자만) `{maxSystem, maxAdmin, maxManager, maxAnalyst, currentSystem, currentAdmin, currentManager, currentAnalyst}` |
 | PUT | `/api/auth/v1/admin/account-limit` | 관리자 인원 제한 변경 (최고관리자만) `{maxSystem, maxAdmin, maxManager, maxAnalyst}`. 응답은 조회와 같음 |
+| GET | `/api/system/v1/admin/codes?groupCode=` | DB 공통 코드 조회 (숨긴 것 포함, 매니저 이상). `groupCode`를 비우면 모든 그룹 |
+| POST | `/api/system/v1/admin/codes` | 공통 코드 추가 (관리자 이상). `{codeId, groupCode, parentCodeId, name, nameEn, nameJa, nameZh, sortOrder}` |
+| PUT | `/api/system/v1/admin/codes/{codeId}` | 공통 코드 이름·순서 수정 (관리자 이상). `{name, nameEn, nameJa, nameZh, sortOrder}` |
+| PUT | `/api/system/v1/admin/codes/{codeId}/visibility` | 공통 코드 숨김·다시 표시 (관리자 이상). `{visible}` |
 | GET | `/api/auth/v1/admin/activity-logs` | 관리자 활동 기록 (최고관리자만). 조건(모두 선택) `loginId, action, target, from, to, page(0부터), size(기본 20, 최대 100)` |
 | GET | `/api/auth/v1/admin/activity-logs/export` | 활동 기록 CSV 파일 (최고관리자만). 조건은 조회와 같고 `page`·`size`는 없음 |
 | GET | `/api/auth/v1/admin/signup-limit` | 가입 인원 제한과 지금 인원 `{maxMale, maxFemale, maxOther, maxDaily, currentMale, currentFemale, currentOther, todayCount}` |
@@ -178,8 +182,8 @@
   | 권한 | 코드 | 할 수 있는 일 |
   |---|---|---|
   | 최고관리자 | `ROLE_SYSTEM` | 전부. 관리자 계정·관리자 인원 제한·활동 기록은 최고관리자만 |
-  | 관리자 | `ROLE_ADMIN` | 회원 정지·해제, 가입 인원 제한 변경, 매니저가 하는 일 |
-  | 매니저 | `ROLE_MANAGER` | 회원 조회, 회원의 로그인 기기 조회·강제 로그아웃, 가입 인원 제한 조회 |
+  | 관리자 | `ROLE_ADMIN` | 회원 정지·해제, 가입 인원 제한 변경, 공통 코드 추가·수정·숨김, 매니저가 하는 일 |
+  | 매니저 | `ROLE_MANAGER` | 회원 조회, 회원의 로그인 기기 조회·강제 로그아웃, 가입 인원 제한 조회, 공통 코드 조회 |
   | 분석가 | `ROLE_ANALYST` | 통계 조회 (준비 중) |
 
 - 관리자 계정의 로그인 기기 조회·강제 로그아웃은 최고관리자만 할 수 있습니다(403).
@@ -200,13 +204,20 @@
 - 회원의 실명·이메일·휴대폰은 `홍*동`처럼 가린 값입니다. 상세의 `info`는 내 정보(`/members/me`)와 모양이 같습니다. 탈퇴 후 같은 정보로 다시 가입한 예전 계정은 이메일·휴대폰이 `null`입니다.
 - 회원을 정지하면 모든 기기에서 바로 로그아웃되고, 로그인하면 비밀번호가 맞을 때만 403 `AUTH-403-04`입니다. 해제하면 쓰던 비밀번호로 로그인합니다. 매니저는 조회만 할 수 있습니다(정지·해제는 403). 없거나 탈퇴한 회원은 404 `AUTH-404-01`입니다.
 - 관리자 인원 제한은 **통째로 바뀝니다.** `maxSystem`은 꼭 보내야 하고 1~10만 됩니다. 나머지는 0 이상이고, 보내지 않거나 `null`이면 제한이 없어집니다. 처음 값은 최고관리자 10, 관리자 20, 매니저 30, 분석가 10명입니다. 탈퇴하거나 사용 중지한 관리자는 세지 않습니다. 자리가 없으면 관리자 추가·권한 변경·다시 사용이 409 `AUTH-409-08`입니다. 지금 인원보다 작게 줄여도 기존 관리자는 그대로입니다.
+- 공통 코드 관리는 DB 코드(`/codes/groups/{그룹}`)만 바꿉니다. 서버에 고정된 코드(`/codes/enums`, 성별·취미 등)는 바꿀 수 없습니다.
+  - 한 개는 `{codeId, groupCode, parentCodeId, name, nameEn, nameJa, nameZh, sortOrder, visible, children}`이고 `children`에 하위 코드가 들어갑니다. 추가·수정·숨김 응답도 바뀐 코드를 같은 모양으로 줍니다.
+  - `codeId`·`groupCode`는 대문자로 시작하는 대문자·숫자·`_` 20자 이하이고 **만든 뒤 바꿀 수 없습니다.** `parentCodeId`는 같은 그룹의 코드여야 하고, 최상위 코드면 비웁니다.
+  - 한국어(`name`)·영어(`nameEn`) 이름은 필수, 일본어·중국어는 비우면 한국어로 보입니다. 이름은 50자 이하, `sortOrder`는 0~9999입니다. 수정은 **통째로 바뀝니다.** 일본어·중국어를 보내지 않으면 지워집니다.
+  - 삭제는 없습니다. `visible: false`로 숨기면 하위 코드까지 공개 조회에서 빠지고, 이미 저장된 값은 그대로입니다.
+  - 오류: 이미 있는 코드 409 `SYSTEM-409-01`, 상위 코드가 없거나 다른 그룹 400 `SYSTEM-400-02`, 없는 코드 404 `SYSTEM-404-01`
 - 활동 기록은 관리자 API를 부르면 서버가 자동으로 남깁니다. 조회와 거절된 요청(403 등), 관리자 로그인 성공·실패도 남습니다. 화면에서 따로 보낼 것은 없습니다. 고치거나 지우는 API는 없습니다.
   - 한 줄은 `{id, occurredAt, loginId, userUuid, role, action, actionName, target, reason, changes, success, httpStatus, errorCode, method, path, ipAddress}`이고 최신 순입니다. `from`·`to`는 `2026-12-24` 모양이고 그날을 포함합니다. 최고관리자가 아니면 403입니다.
-  - `target`은 회원 uuid 또는 관리자 아이디입니다. 비밀번호·토큰·회원 찾기에 입력한 이메일과 휴대폰은 남기지 않습니다. 아이디 모양이 아닌 값으로 한 로그인 시도도 남기지 않습니다.
+  - `target`은 회원 uuid, 관리자 아이디 또는 공통 코드 ID입니다. 비밀번호·토큰·회원 찾기에 입력한 이메일과 휴대폰은 남기지 않습니다. 아이디 모양이 아닌 값으로 한 로그인 시도도 남기지 않습니다.
   - `changes`는 바꾸기 전/후 값 `[{field, before, after}]`입니다(예: `상태`, `정상 이용 중`, `이용 정지`). 바꾼 것이 없거나 실패했으면 빈 배열입니다. 비밀번호를 바꾼 일은 값 없이 `action`으로만 남습니다.
   - CSV는 한 번에 10,000건까지입니다. 넘으면 400 `AUTH-400-11`이니 기간을 줄이라고 안내하세요. 토큰이 필요하므로 링크가 아니라 요청으로 받아 파일로 저장합니다.
   - 1년이 지난 기록은 매일 새벽 4시 30분(한국 시간)에 지웁니다. 기간은 서버 설정 `nova.auth.admin-activity.retention`(기본 `365d`, 30일 이상)으로 바꿉니다.
-  - `action` 코드: `ACTIVITY_LOG_VIEW`(활동 기록 조회), `ACTIVITY_LOG_EXPORT`(활동 기록 CSV 다운로드), `MEMBER_LIST`(회원 목록 조회), `MEMBER_SEARCH`(이메일·휴대폰으로 회원 찾기), `MEMBER_VIEW`(회원 상세 조회), `MEMBER_SUSPEND`(회원 정지), `MEMBER_RESUME`(회원 정지 해제), `SIGNUP_LIMIT_VIEW`(가입 인원 제한 조회), `SIGNUP_LIMIT_CHANGE`(가입 인원 제한 변경), `ADMIN_LOGIN`(관리자 로그인), `INITIAL_PASSWORD_CHANGE`(초기 비밀번호 변경 후 로그인), `LOGOUT`(로그아웃), `LOGOUT_ALL`(모든 기기 로그아웃), `PASSWORD_CHANGE`(본인 비밀번호 변경), `ADMIN_WITHDRAW`(관리자 본인 탈퇴), `ADMIN_ROLE_CHANGE`(관리자 권한 변경), `ADMIN_DELETE`(관리자 삭제), `ADMIN_PASSWORD_RESET`(관리자 비밀번호 초기화), `SESSION_LIST`(로그인 기기 목록 조회), `SESSION_LOGOUT_ALL`(모든 기기 강제 로그아웃), `SESSION_LOGOUT`(특정 기기 강제 로그아웃), `ADMIN_LIST`(관리자 목록 조회), `ADMIN_SUSPEND`(관리자 사용 중지), `ADMIN_RESUME`(관리자 다시 사용), `ADMIN_LIMIT_VIEW`(관리자 인원 제한 조회), `ADMIN_LIMIT_CHANGE`(관리자 인원 제한 변경), `ADMIN_CREATE`(관리자 계정 추가)
+  - `action` 코드: `ACTIVITY_LOG_VIEW`(활동 기록 조회), `ACTIVITY_LOG_EXPORT`(활동 기록 CSV 다운로드), `MEMBER_LIST`(회원 목록 조회), `MEMBER_SEARCH`(이메일·휴대폰으로 회원 찾기), `MEMBER_VIEW`(회원 상세 조회), `MEMBER_SUSPEND`(회원 정지), `MEMBER_RESUME`(회원 정지 해제), `SIGNUP_LIMIT_VIEW`(가입 인원 제한 조회), `SIGNUP_LIMIT_CHANGE`(가입 인원 제한 변경), `ADMIN_LOGIN`(관리자 로그인), `INITIAL_PASSWORD_CHANGE`(초기 비밀번호 변경 후 로그인), `LOGOUT`(로그아웃), `LOGOUT_ALL`(모든 기기 로그아웃), `PASSWORD_CHANGE`(본인 비밀번호 변경), `ADMIN_WITHDRAW`(관리자 본인 탈퇴), `ADMIN_ROLE_CHANGE`(관리자 권한 변경), `ADMIN_DELETE`(관리자 삭제), `ADMIN_PASSWORD_RESET`(관리자 비밀번호 초기화), `SESSION_LIST`(로그인 기기 목록 조회), `SESSION_LOGOUT_ALL`(모든 기기 강제 로그아웃), `SESSION_LOGOUT`(특정 기기 강제 로그아웃), `ADMIN_LIST`(관리자 목록 조회), `ADMIN_SUSPEND`(관리자 사용 중지), `ADMIN_RESUME`(관리자 다시 사용), `ADMIN_LIMIT_VIEW`(관리자 인원 제한 조회), `ADMIN_LIMIT_CHANGE`(관리자 인원 제한 변경), `ADMIN_CREATE`(관리자 계정 추가), `CODE_LIST`(공통 코드 조회), `CODE_CREATE`(공통 코드 추가), `CODE_UPDATE`(공통 코드 수정), `CODE_VISIBILITY_CHANGE`(공통 코드 숨김·다시 표시)
+  - 공통 코드 관리의 기록은 다른 서비스에서 보내므로 보통 1~2초 늦게 보입니다
 - 로그인할 수 있는 마지막 최고관리자는 탈퇴·삭제·사용 중지·권한 변경을 할 수 없습니다(사용 중지한 최고관리자는 세지 않음): 409 `AUTH-409-04`.
 - 첫 관리자 계정은 서버가 켜질 때 환경 변수 `NOVA_ADMIN_LOGIN_ID`, `NOVA_ADMIN_PASSWORD`로 한 번만 만들어집니다. 비밀번호는 가입 규칙과 같습니다. 값은 저장소에 넣지 말고 실행 환경(IntelliJ 실행 설정, `.env`)에만 두세요.
 - 이메일로 만든 예전 관리자가 한 명뿐이면, `NOVA_ADMIN_LOGIN_ID`를 넣고 서버를 켤 때 그 계정에 아이디가 붙습니다(비밀번호는 그대로). 아이디 없는 관리자가 여러 명이면 붙이지 않고 경고 로그를 남기므로 `tb_user.login_id`를 직접 넣습니다.

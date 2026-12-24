@@ -1,22 +1,43 @@
 package com.nova.anonymousplanet.system.integration;
 
+import com.nova.anonymousplanet.core.constant.UserRoleCode;
+import com.nova.anonymousplanet.core.constant.UserStatusCode;
+import com.nova.anonymousplanet.messaging.producer.outbox.OutboxMessage;
+import com.nova.anonymousplanet.messaging.producer.outbox.OutboxMessageSender;
+import com.nova.anonymousplanet.security.context.UserContext;
+import com.nova.anonymousplanet.security.context.UserInfo;
+import com.nova.anonymousplanet.system.dto.v1.CommonCodeResponse;
 import com.nova.anonymousplanet.system.entity.CommonCodeEntity;
 import com.nova.anonymousplanet.system.repository.CommonCodeRepository;
+import com.nova.anonymousplanet.system.service.AdminCodeService;
+import com.nova.anonymousplanet.system.service.CodeService;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.mysql.MySQLContainer;
 
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
  * projectName : nova-api
@@ -68,6 +89,18 @@ class FlywayMigrationTest {
     @Autowired
     CommonCodeRepository commonCodeRepository;
 
+    @Autowired
+    CodeService codeService;
+
+    @Autowired
+    AdminCodeService adminCodeService;
+
+    @Autowired
+    WebApplicationContext context;
+
+    @MockitoBean // Kafka 없이 보낸 내용만 확인한다
+    OutboxMessageSender outboxMessageSender;
+
     @Test
     @DisplayName("빈 DB: 모든 SQL 이 실행되고 남은 것이 없다")
     void migratesEmptyDatabase() {
@@ -89,6 +122,36 @@ class FlywayMigrationTest {
                 .containsEntry("code_name", "축구")
                 .containsEntry("parent_code_id", "T_HOBBY")
                 .containsEntry("is_used", "Y");
+    }
+
+    @Test
+    @DisplayName("관리자 API: 추가하면 공개 조회에 순서대로 나가고, 숨기면 빠지며, 활동은 Outbox 를 거쳐 보내진다")
+    void adminCodes() throws Exception {
+        List<String> sent = new CopyOnWriteArrayList<>();
+        doAnswer(i -> sent.add(i.getArgument(0, OutboxMessage.class).payload())).when(outboxMessageSender).send(any());
+        MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(context).build();
+        UserContext.setUserInfo(new UserInfo(7L, "admin-uuid", UserRoleCode.ADMIN, UserStatusCode.NORMAL, "10.0.0.1"));
+        try {
+            for (String[] code : new String[][]{{"R_BUSAN", "부산", "2"}, {"R_SEOUL", "서울", "1"}}) {
+                mockMvc.perform(post("/v1/admin/codes").contentType(MediaType.APPLICATION_JSON).content(
+                        "{\"body\":{\"codeId\":\"%s\",\"groupCode\":\"REGION\",\"name\":\"%s\",\"nameEn\":\"City\",\"sortOrder\":%s}}".formatted((Object[]) code)))
+                        .andExpect(status().isOk());
+            }
+            assertThat(codeService.getCodeTree("REGION", "ko")).extracting(CommonCodeResponse::codeName).containsExactly("서울", "부산");
+            assertThat(jdbc.queryForMap("select created_by, created_at from tb_common_code where code_id = 'R_SEOUL'"))
+                    .containsEntry("created_by", 7L).doesNotContainValue(null);
+
+            mockMvc.perform(put("/v1/admin/codes/R_SEOUL/visibility").contentType(MediaType.APPLICATION_JSON).content("{\"body\":{\"visible\":false}}"))
+                    .andExpect(status().isOk());
+            assertThat(codeService.getCodeTree("REGION", "ko")).extracting(CommonCodeResponse::codeName).containsExactly("부산");
+            assertThat(adminCodeService.getCodes("REGION")).hasSize(2);
+        } finally {
+            UserContext.clear();
+        }
+        for (int i = 0; i < 100 && sent.size() < 3; i++) {
+            Thread.sleep(100); // OutboxRelay 가 1초마다 보낸다
+        }
+        assertThat(sent).hasSize(3).anyMatch(payload -> payload.contains("CODE_VISIBILITY_CHANGE") && payload.contains("R_SEOUL") && payload.contains("admin-uuid"));
     }
 
     @Test

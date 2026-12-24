@@ -141,7 +141,11 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
 5. `/v1/admin/**`는 `NovaAdminAccessInterceptor`가 검사합니다.
    - 사용자 정보가 없으면 401입니다.
    - 매니저 이상(SYSTEM·ADMIN·MANAGER)이 아니면 403입니다. 권한은 최고관리자 `SYSTEM` > 관리자 `ADMIN` > 매니저 `MANAGER` > 분석가 `ANALYST` 4단계입니다.
-   - 더 높은 권한이 필요한 기능은 서비스에서 `AdminPermissions`(auth)로 검사합니다. 관리자 계정·활동 기록은 최고관리자만 씁니다.
+   - 더 높은 권한이 필요한 기능은 서비스에서 `AdminPermissions`(nova-security)로 검사합니다. 관리자 계정·활동 기록은 최고관리자만 씁니다.
+
+- 관리자 API(`/v1/admin/**`)의 메서드에는 `@AdminActivity(code, name)`(nova-security)를 붙입니다. 요청이 끝나면 활동 기록이 자동으로 남습니다.
+  - 기록 표와 조회 API는 auth에만 있습니다. 다른 서비스는 Outbox로 auth에 보냅니다. 새 서비스에 관리자 API를 만들면 `tb_outbox_event` 표를 추가하고 `nova.kafka.outbox.enabled: true`를 켭니다. 켜지 않으면 기록이 남지 않습니다.
+  - 바꾸기 전/후 값은 서비스 코드에서 `AdminActivityContext.change`로 남깁니다. 비밀번호·연락처는 넣지 않습니다.
 
 - 로그인 없이 쓰는 업무 API 주소(로그인·가입·공통 코드 등)는 설정 저장소 `nova-gateway-server.yml`의 `nova.security.free-paths`에서만 관리합니다. 게이트웨이 주소 기준(`/api/{서비스}/v1/...`)으로 적습니다.
   - 헬스체크·Swagger·파비콘만 코드(`SecurityConstants.SYSTEM_FREE_PATH_PATTERNS`)에서 허용합니다.

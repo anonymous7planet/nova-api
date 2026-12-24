@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.activity;
 
+import com.nova.anonymousplanet.core.model.activity.ActivityChange;
 import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Converter;
 import tools.jackson.core.type.TypeReference;

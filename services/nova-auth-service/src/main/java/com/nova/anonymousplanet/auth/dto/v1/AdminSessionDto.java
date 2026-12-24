@@ -1,6 +1,6 @@
 package com.nova.anonymousplanet.auth.dto.v1;
 
-import com.nova.anonymousplanet.auth.activity.ActivityReason;
+import com.nova.anonymousplanet.security.activity.ActivityReason;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 

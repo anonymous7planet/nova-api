@@ -9,6 +9,7 @@ import jakarta.validation.constraints.Size;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -72,8 +73,9 @@ public class CodeController {
     @Operation(summary = "DB 공통 코드 그룹 조회", description = "취미·관심사처럼 관리자가 바꿀 수 있는 계층형 코드를 트리 구조로 돌려준다. 이름은 Accept-Language 언어로 나간다.")
     @GetMapping("/groups/{groupCode}")
     public ResponseEntity<NovaResponse<List<CommonCodeResponse>>> getGroupCodes(
-            @Parameter(description = "코드 그룹 ID", example = "HOBBY") @PathVariable @Size(max = 20) String groupCode,
-            @Parameter(description = "응답 언어 (ko, en, ja, zh)", example = "ko") @RequestHeader(name = "Accept-Language", defaultValue = "ko") String lang) {
+            @Parameter(description = "코드 그룹 ID", example = "HOBBY") @PathVariable @Size(max = 20) String groupCode) {
+        // en-US, en;q=0.9 같은 값도 지원 언어(ko·en·ja·zh) 하나로 정해진다 (NovaLocaleResolver)
+        String lang = LocaleContextHolder.getLocale().getLanguage();
         List<CommonCodeResponse> commonCodes = codeService.getCodeTree(groupCode, lang);
         return ResponseEntity.ok(NovaResponse.success(commonCodes));
     }

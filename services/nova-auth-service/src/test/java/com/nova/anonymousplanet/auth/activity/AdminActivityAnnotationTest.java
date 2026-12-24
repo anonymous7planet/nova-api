@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.activity;
 
+import com.nova.anonymousplanet.security.activity.AdminActivity;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;

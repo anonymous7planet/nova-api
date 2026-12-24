@@ -1,4 +1,4 @@
-package com.nova.anonymousplanet.auth.service;
+package com.nova.anonymousplanet.security.permission;
 
 import com.nova.anonymousplanet.core.constant.error.CommonErrorCode;
 import com.nova.anonymousplanet.core.exception.category.ForbiddenException;
@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.auth.service
+ * packageName : com.nova.anonymousplanet.security.permission
  * fileName : AdminPermissions
  * author : Jinhong Min
  * date : 2026-12-24

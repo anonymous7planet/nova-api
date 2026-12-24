@@ -56,7 +56,7 @@ nova-api/
 │   └── nova-gateway-server      # API 게이트웨이 (WebFlux). JWT 검증, 라우팅, Swagger 통합
 ├── services/                    # 비즈니스 서비스 (Servlet/MVC) — 도메인은 예시
 │   ├── nova-auth-service        # 회원가입·로그인·토큰 재발급·세션 관리
-│   ├── nova-system-service      # 공통 코드 조회
+│   ├── nova-system-service      # 공통 코드 조회·관리
 │   └── nova-notification-service# 이메일 등 알림 (Kafka 이벤트 구독)
 ├── library/                     # 공통 라이브러리 jar (auto-configuration)
 │   ├── nova-core  nova-logging  nova-client  nova-web

@@ -1,9 +1,9 @@
 package com.nova.anonymousplanet.auth.member.dto.v1;
 
-import com.nova.anonymousplanet.auth.activity.ActivityReason;
 import com.nova.anonymousplanet.core.constant.GenderCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
+import com.nova.anonymousplanet.security.activity.ActivityReason;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;

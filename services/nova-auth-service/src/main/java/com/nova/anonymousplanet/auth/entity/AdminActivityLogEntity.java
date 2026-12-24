@@ -1,8 +1,8 @@
 package com.nova.anonymousplanet.auth.entity;
 
-import com.nova.anonymousplanet.auth.activity.ActivityChange;
 import com.nova.anonymousplanet.auth.activity.ActivityChangesConverter;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
+import com.nova.anonymousplanet.core.model.activity.ActivityChange;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
