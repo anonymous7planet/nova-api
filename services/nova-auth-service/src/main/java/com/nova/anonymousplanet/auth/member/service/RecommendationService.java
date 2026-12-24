@@ -1,0 +1,201 @@
+package com.nova.anonymousplanet.auth.member.service;
+
+import com.nova.anonymousplanet.auth.entity.UserPrivacyEntity;
+import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
+import com.nova.anonymousplanet.auth.member.dto.v1.MemberSignupDto;
+import com.nova.anonymousplanet.auth.member.dto.v1.ProfileImageDto;
+import com.nova.anonymousplanet.auth.member.dto.v1.RecommendationDto;
+import com.nova.anonymousplanet.auth.member.entity.UserHobbyEntity;
+import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
+import com.nova.anonymousplanet.auth.member.entity.UserProfileImageEntity;
+import com.nova.anonymousplanet.auth.member.entity.UserRecommendationEntity;
+import com.nova.anonymousplanet.auth.member.repository.UserHobbyRepository;
+import com.nova.anonymousplanet.auth.member.repository.UserIntroductionRepository;
+import com.nova.anonymousplanet.auth.member.repository.UserProfileImageRepository;
+import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
+import com.nova.anonymousplanet.auth.member.repository.UserRecommendationRepository;
+import com.nova.anonymousplanet.auth.repository.UserRepository;
+import com.nova.anonymousplanet.core.constant.GenderCode;
+import com.nova.anonymousplanet.core.constant.UserRoleCode;
+import com.nova.anonymousplanet.core.constant.UserStatusCode;
+import com.nova.anonymousplanet.core.constant.YesNoCode;
+import com.nova.anonymousplanet.sample.constant.HobbyCode;
+import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Limit;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.Period;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.auth.member.service
+ * fileName : RecommendationService
+ * author : Jinhong Min
+ * date : 2026-12-24
+ * description : 회원 소개. 그날 처음 부를 때 이성 3명을 뽑아 저장하고, 같은 날에는 같은 회원을 준다
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-12-24      Jinhong Min      최초 생성
+ * ==============================================
+ */
+@Service
+@RequiredArgsConstructor
+public class RecommendationService {
+
+    static final int DAILY_COUNT = 3;
+    /** 한 회원을 하루에 이만큼 소개했으면 다른 회원을 먼저 소개한다 (인기 있는 회원에게 쏠리지 않게) */
+    static final int DAILY_EXPOSURE_LIMIT = 10;
+    /** 점수를 계산할 회원 수. 최근에 로그인한 회원부터 */
+    private static final int CANDIDATE_LIMIT = 500;
+    private static final ZoneId DAY_ZONE = ZoneId.of("Asia/Seoul");
+
+    private final UserRecommendationRepository recommendationRepository;
+    private final UserProfileRepository userProfileRepository;
+    private final UserRepository userRepository;
+    private final UserHobbyRepository userHobbyRepository;
+    private final UserIntroductionRepository userIntroductionRepository;
+    private final UserProfileImageRepository userProfileImageRepository;
+    private final EncryptionProvider encryptionProvider;
+    private final Clock clock;
+
+    /** 오늘 소개된 회원. 소개할 회원이 모자라면 3명보다 적다. 소개한 뒤 정지·탈퇴·차단된 회원은 빠진다 */
+    @Transactional
+    public List<RecommendationDto.CardResponse> getToday(Long userId) {
+        // 잠금을 가장 먼저 잡아야, 기다린 쪽이 앞에서 저장한 소개를 볼 수 있다
+        UserProfileEntity me = userProfileRepository.findForUpdate(userId).orElseThrow(UserNotFoundException::new);
+        List<UserRecommendationEntity> today = recommendationRepository.findByUserIdAndRecommendedOnOrderBySortOrderAsc(userId, today());
+        if (today.isEmpty()) {
+            today = recommend(me);
+        }
+        return toCards(userId, today);
+    }
+
+    /** 소개된 회원의 프로필. 나에게 소개되지 않았거나 지금 볼 수 없는 회원이면 404 */
+    @Transactional
+    public RecommendationDto.ProfileResponse getProfile(Long userId, String targetUuid) {
+        UserRecommendationEntity recommendation = userRepository.findByUuid(targetUuid)
+                .flatMap(target -> recommendationRepository.findByUserIdAndTargetUserId(userId, target.getId()))
+                .orElseThrow(UserNotFoundException::new);
+        RecommendationDto.CardResponse card = toCards(userId, List.of(recommendation)).stream()
+                .findFirst().orElseThrow(UserNotFoundException::new);
+        recommendation.markViewed(LocalDateTime.now(clock));
+
+        Long targetId = recommendation.getTargetUserId();
+        return new RecommendationDto.ProfileResponse(card,
+                userProfileImageRepository.findByUserIdOrderBySortOrderAsc(targetId).stream().map(ProfileImageDto.ImageResponse::from).toList(),
+                userHobbyRepository.findByUserIdOrderByIdAsc(targetId).stream().map(UserHobbyEntity::getHobby).toList(),
+                userIntroductionRepository.findByUserIdOrderByIdAsc(targetId).stream()
+                        .map(i -> new MemberSignupDto.IntroductionRequest(i.getTitle(), i.getContent())).toList());
+    }
+
+    /** 점수가 높은 회원으로 채우되, 마지막 한 명은 점수와 상관없이 뽑는다. 점수가 낮은 회원의 반응도 있어야 나중에 학습할 수 있다 */
+    private List<UserRecommendationEntity> recommend(UserProfileEntity me) {
+        GenderCode gender = opposite(me.getGender());
+        if (gender == null) {
+            return List.of();
+        }
+        List<UserProfileEntity> profiles = recommendationRepository.findCandidates(
+                me.getId(), gender, UserRoleCode.USER, UserStatusCode.NORMAL, Limit.of(CANDIDATE_LIMIT));
+        if (profiles.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> ids = profiles.stream().map(UserProfileEntity::getId).collect(Collectors.toCollection(HashSet::new));
+        ids.add(me.getId());
+        Map<Long, Set<HobbyCode>> hobbies = hobbiesOf(ids);
+        Set<Long> crowded = Set.copyOf(recommendationRepository.findTargetsShownAtLeast(today(), DAILY_EXPOSURE_LIMIT));
+
+        Set<HobbyCode> myHobbies = hobbies.getOrDefault(me.getId(), Set.of());
+        MatchScore.Region myRegion = regionOf(me);
+        List<Candidate> candidates = profiles.stream()
+                .map(p -> new Candidate(p.getId(), crowded.contains(p.getId()),
+                        MatchScore.of(me, myHobbies, myRegion, p, hobbies.getOrDefault(p.getId(), Set.of()), regionOf(p))))
+                .collect(Collectors.toCollection(ArrayList::new));
+        Collections.shuffle(candidates); // 점수가 같으면 무작위
+        candidates.sort(Comparator.comparing(Candidate::crowded).thenComparing(c -> -c.score().total()));
+
+        List<Candidate> picked = new ArrayList<>(candidates.subList(0, Math.min(DAILY_COUNT, candidates.size())));
+        List<Candidate> rest = candidates.stream().skip(DAILY_COUNT - 1L).filter(c -> !c.crowded()).toList();
+        boolean random = candidates.size() > DAILY_COUNT && rest.size() > 1;
+        if (random) {
+            picked.set(DAILY_COUNT - 1, rest.get((int) (Math.random() * rest.size())));
+        }
+        List<UserRecommendationEntity> recommendations = new ArrayList<>();
+        for (int i = 0; i < picked.size(); i++) {
+            recommendations.add(UserRecommendationEntity.create(me.getId(), picked.get(i).userId(), today(), i + 1,
+                    picked.get(i).score(), random && i == DAILY_COUNT - 1));
+        }
+        return recommendationRepository.saveAll(recommendations);
+    }
+
+    private List<RecommendationDto.CardResponse> toCards(Long userId, List<UserRecommendationEntity> recommendations) {
+        if (recommendations.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> ids = recommendations.stream().map(UserRecommendationEntity::getTargetUserId).collect(Collectors.toCollection(HashSet::new));
+        Map<Long, UserProfileEntity> profiles = recommendationRepository.findVisible(userId, ids, UserStatusCode.NORMAL).stream()
+                .collect(Collectors.toMap(UserProfileEntity::getId, Function.identity()));
+        Map<Long, ProfileImageDto.ImageResponse> images = userProfileImageRepository.findByUserIdInAndIsMain(ids, YesNoCode.YES).stream()
+                .collect(Collectors.toMap((UserProfileImageEntity image) -> image.getUser().getId(), ProfileImageDto.ImageResponse::from, (a, b) -> a));
+        ids.add(userId);
+        Map<Long, Set<HobbyCode>> hobbies = hobbiesOf(ids);
+        Set<HobbyCode> mine = hobbies.getOrDefault(userId, Set.of());
+        return recommendations.stream()
+                .filter(r -> profiles.containsKey(r.getTargetUserId()))
+                .map(r -> {
+                    UserProfileEntity target = profiles.get(r.getTargetUserId());
+                    return new RecommendationDto.CardResponse(target.getUser().getUuid(), target.getNickname(), age(target.getBirthDate()),
+                            regionOf(target).city(),
+                            images.get(target.getId()),
+                            hobbies.getOrDefault(target.getId(), Set.of()).stream().filter(mine::contains).sorted().toList(),
+                            r.getTotalScore());
+                })
+                .toList();
+    }
+
+    private Map<Long, Set<HobbyCode>> hobbiesOf(Collection<Long> userIds) {
+        return userHobbyRepository.findByUserIdIn(userIds).stream().collect(Collectors.groupingBy(
+                hobby -> hobby.getUser().getId(), Collectors.mapping(UserHobbyEntity::getHobby, Collectors.toSet())));
+    }
+
+    private MatchScore.Region regionOf(UserProfileEntity profile) {
+        UserPrivacyEntity privacy = profile.getUser().getPrivacy();
+        return privacy == null ? new MatchScore.Region(null, null)
+                : new MatchScore.Region(encryptionProvider.decrypt(privacy.getCity()), encryptionProvider.decrypt(privacy.getDistrict()));
+    }
+
+    private Integer age(LocalDate birthDate) {
+        return birthDate == null ? null : Period.between(birthDate, today()).getYears();
+    }
+
+    private LocalDate today() {
+        return LocalDate.now(clock.withZone(DAY_ZONE));
+    }
+
+    /** 이성만 소개한다. 성별이 기타이거나 없으면 소개하지 않는다 */
+    private static GenderCode opposite(GenderCode gender) {
+        if (gender == GenderCode.MALE) {
+            return GenderCode.FEMALE;
+        }
+        return gender == GenderCode.FEMALE ? GenderCode.MALE : null;
+    }
+
+    private record Candidate(Long userId, boolean crowded, MatchScore score) {
+    }
+}

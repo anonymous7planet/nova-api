@@ -78,6 +78,10 @@ public enum AuthErrorCode implements ErrorCode {
             "본인은 신고할 수 없습니다.",
             "본인 신고 시도",
             DisplayTypeCode.ALERT),
+    SELF_BLOCK(HttpStatus.BAD_REQUEST, "AUTH-400-14",
+            "본인은 차단할 수 없습니다.",
+            "본인 차단 시도",
+            DisplayTypeCode.ALERT),
 
     // --- [401] 토큰 인증 ---
     TOKEN_INVALID(HttpStatus.UNAUTHORIZED, "AUTH-401-01",

@@ -1062,6 +1062,74 @@ class AuthFlowIntegrationTest {
         assertThat(jdbc.queryForObject("select report_count from tb_user where user_uuid = ?", Integer.class, targetUuid)).isEqualTo(2);
     }
 
+    /** 가입시키고 회원 번호를 돌려준다. 사는 곳·나이·관심사가 다른 테스트의 회원과 겹치지 않는다 */
+    private Long signupForMatch(String key, String phone, String gender) throws Exception {
+        Map<String, Object> body = signupBody(key + "@example.com", phone, "ci-" + key);
+        body.putAll(Map.of("gender", gender, "birthDate", "1980-05-05", "city", "제주", "district", "서귀포시",
+                "hobbies", List.of("WINE", "ART", "PET", "GAME")));
+        Result result = post("/v1/signup", body, Map.of("X-Device-Id", "d"));
+        assertThat(result.status()).as("가입 응답: %s", result.body()).isEqualTo(200);
+        return jdbc.queryForObject("select max(user_id) from tb_user_profile", Long.class);
+    }
+
+    @Test
+    @DisplayName("회원 소개: 동시에 불러도 같은 이성 3명이 나오고, 소개된 회원의 프로필만 보이며, 차단하면 서로 사라진다")
+    void recommendations() throws Exception {
+        Long meId = signupForMatch("match-me", "01011110301", "F");
+        Long bestId = signupForMatch("match-best-1", "01011110302", "M");
+        signupForMatch("match-best-2", "01011110303", "M");
+        signupForMatch("match-best-3", "01011110304", "M");
+        Long sameGenderId = signupForMatch("match-same-gender", "01011110305", "F");
+        String me = uuidOf(meId);
+        String sameGender = uuidOf(sameGenderId);
+        Map<String, String> asMember = Map.of("X-User-Role", "ROLE_USER");
+
+        List<String> bodies = new java.util.ArrayList<>();
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(5)) {
+            var calls = java.util.stream.IntStream.range(0, 5)
+                    .mapToObj(i -> pool.submit(() -> asUser("GET", "/v1/recommendations", null, meId, me, asMember))).toList();
+            for (var call : calls) {
+                assertThat(call.get().status()).as("소개 응답: %s", call.get().body()).isEqualTo(200);
+                bodies.add(call.get().body().path("data").toString());
+            }
+        }
+        assertThat(bodies).as("모두 같은 3명").containsOnly(bodies.getFirst());
+        assertThat(jdbc.queryForObject("select count(*) from tb_user_recommendation where user_id = ?", Integer.class, meId)).isEqualTo(3);
+        assertThat(jdbc.queryForList("select p.gender from tb_user_recommendation r join tb_user_profile p on p.user_id = r.target_user_id where r.user_id = ?",
+                String.class, meId)).containsOnly("M");
+
+        JsonNode first = JSON.readTree(bodies.getFirst()).get(0);
+        assertThat(first.path("score").asInt()).as("모두 같은 회원이 먼저").isEqualTo(100);
+        assertThat(first.path("commonHobbies").size()).isEqualTo(4);
+        assertThat(first.path("city").asString()).isEqualTo("제주");
+        String target = first.path("userUuid").asString();
+        Long targetId = jdbc.queryForObject("select user_id from tb_user where user_uuid = ?", Long.class, target);
+        assertThat(targetId).isBetween(bestId, bestId + 2);
+
+        String path = "/v1/recommendations/";
+        Result profile = asUser("GET", path + target, null, meId, me, asMember);
+        assertThat(profile.status()).as("프로필 응답: %s", profile.body()).isEqualTo(200);
+        assertThat(profile.body().path("data").path("introductions").size()).isEqualTo(2);
+        assertThat(profile.body().toString()).as("실명·구/군·생년월일·점수 내역은 없다")
+                .doesNotContain("홍길동", "서귀포시", "1980-05-05", "regionScore");
+        assertThat(jdbc.queryForObject("select count(*) from tb_user_recommendation where user_id = ? and viewed_at is not null", Integer.class, meId)).isEqualTo(1);
+        assertThat(asUser("GET", path + sameGender, null, meId, me, asMember).status()).as("소개되지 않은 회원").isEqualTo(404);
+        assertThat(asUser("GET", path + me, null, targetId, target, asMember).status()).as("상대에게는 내가 소개되지 않았다").isEqualTo(404);
+
+        assertThat(asUser("POST", "/v1/blocks", Map.of("userUuid", target), meId, me, asMember).status()).isEqualTo(200);
+        assertThat(asUser("GET", "/v1/blocks", null, meId, me, asMember).body().path("data").get(0).path("userUuid").asString()).isEqualTo(target);
+        assertThat(asUser("GET", path + target, null, meId, me, asMember).status()).as("차단하면 볼 수 없다").isEqualTo(404);
+        assertThat(asUser("GET", "/v1/recommendations", null, meId, me, asMember).body().path("data").size()).as("다시 채우지 않는다").isEqualTo(2);
+        Result theirs = asUser("GET", "/v1/recommendations", null, targetId, target, asMember);
+        assertThat(theirs.body().path("data").toString()).as("차단당한 쪽에도 소개되지 않는다").contains(sameGender).doesNotContain(me);
+        assertThat(asUser("DELETE", "/v1/blocks/" + target, null, meId, me, asMember).status()).isEqualTo(200);
+        assertThat(asUser("GET", path + target, null, meId, me, asMember).status()).as("풀면 다시 보인다").isEqualTo(200);
+    }
+
+    private String uuidOf(Long userId) {
+        return jdbc.queryForObject("select user_uuid from tb_user where user_id = ?", String.class, userId);
+    }
+
     @Test
     @DisplayName("관리자 인원 제한: 동시에 추가해도 넘지 않고, 중지하면 자리가 나며, 자리가 차면 다시 사용할 수 없다")
     void adminAccountLimit() throws Exception {
