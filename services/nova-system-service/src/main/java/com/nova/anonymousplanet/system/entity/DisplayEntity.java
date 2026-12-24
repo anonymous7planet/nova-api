@@ -167,7 +167,7 @@ public class DisplayEntity extends BaseEntity {
     }
 
     /** 그 언어의 글자가 없으면 한국어 */
-    private static String pick(String lang, String ko, String en, String ja, String zh) {
+    static String pick(String lang, String ko, String en, String ja, String zh) {
         String text = switch (lang) {
             case "en" -> en;
             case "ja" -> ja;

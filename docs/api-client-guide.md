@@ -177,6 +177,11 @@
 | POST | `/api/system/v1/admin/displays` | 팝업·배너 등록 (관리자 이상). **꺼진 상태로** 등록 |
 | PUT | `/api/system/v1/admin/displays/{displayId}` | 팝업·배너 수정 (관리자 이상). 켜짐 여부만 빼고 통째로 바뀜 |
 | PUT | `/api/system/v1/admin/displays/{displayId}/visibility` | 팝업·배너 끄기·다시 켜기 (관리자 이상). `{visible}` |
+| GET | `/api/system/v1/admin/notices?site=&status=&page=&size=` | 공지사항 목록 (숨긴 것 포함, 매니저 이상). 조건은 모두 선택 |
+| GET | `/api/system/v1/admin/notices/{noticeId}` | 공지사항 상세 (매니저 이상) |
+| POST | `/api/system/v1/admin/notices` | 공지사항 등록 (관리자 이상). **숨긴 상태로** 등록 |
+| PUT | `/api/system/v1/admin/notices/{noticeId}` | 공지사항 수정 (관리자 이상). 공개 여부만 빼고 통째로 바뀜 |
+| PUT | `/api/system/v1/admin/notices/{noticeId}/visibility` | 공지사항 숨김·공개 (관리자 이상). `{visible}` |
 | GET | `/api/auth/v1/admin/activity-logs` | 관리자 활동 기록 (최고관리자만). 조건(모두 선택) `loginId, action, target, from, to, page(0부터), size(기본 20, 최대 100)` |
 | GET | `/api/auth/v1/admin/activity-logs/export` | 활동 기록 CSV 파일 (최고관리자만). 조건은 조회와 같고 `page`·`size`는 없음 |
 | GET | `/api/auth/v1/admin/statistics/members` | 회원 현황 (분석가 포함 모든 관리자) `{todaySignups, yesterdaySignups, totalMembers, suspendedMembers, recentLoginMembers, genders, ageGroups, serviceModes}` |
@@ -192,8 +197,8 @@
   | 권한 | 코드 | 할 수 있는 일 |
   |---|---|---|
   | 최고관리자 | `ROLE_SYSTEM` | 전부. 관리자 계정·관리자 인원 제한·활동 기록은 최고관리자만 |
-  | 관리자 | `ROLE_ADMIN` | 회원 정지·해제, 가입 인원 제한 변경, 공통 코드 추가·수정·숨김, 팝업·배너 등록·수정·끄기, 매니저가 하는 일 |
-  | 매니저 | `ROLE_MANAGER` | 회원 조회, 회원의 로그인 기기 조회·강제 로그아웃, 가입 인원 제한 조회, 공통 코드 조회, 팝업·배너 조회 |
+  | 관리자 | `ROLE_ADMIN` | 회원 정지·해제, 가입 인원 제한 변경, 공통 코드 추가·수정·숨김, 팝업·배너 등록·수정·끄기, 공지사항 등록·수정·숨김, 매니저가 하는 일 |
+  | 매니저 | `ROLE_MANAGER` | 회원 조회, 회원의 로그인 기기 조회·강제 로그아웃, 가입 인원 제한 조회, 공통 코드 조회, 팝업·배너 조회, 공지사항 조회 |
   | 분석가 | `ROLE_ANALYST` | 통계 조회 |
 
 - 관리자 계정의 로그인 기기 조회·강제 로그아웃은 최고관리자만 할 수 있습니다(403).
@@ -231,14 +236,18 @@
   - 팝업은 최대 3개, 띠 배너는 최대 2개이고 보여 줄 순서대로 옵니다. 팝업은 앞에서부터 하나씩 띄웁니다. 글자는 `Accept-Language` 언어로 옵니다.
   - 서버는 로그인 여부를 확인하지 않으므로 화면이 `loggedIn`으로 알려 줍니다. 누구나 볼 수 있으니 비밀 내용은 넣지 않습니다.
   - 다른 응답과 달리 팝업·배너의 글자와 링크는 `&`, `<` 등을 바꾸지 않은 원래 글자입니다. **HTML로 넣지 말고 글자로만** 보여 주세요. "오늘 하루 보지 않기"는 `displayId`로 브라우저에 저장합니다.
+- 공지사항의 값은 `{site, title, titleEn, titleJa, titleZh, content, contentEn, contentJa, contentZh, pinned, publishAt}`입니다. 관리자 응답에는 `noticeId`, `siteName`, `status`, `visible`이 더 있습니다.
+  - 제목(100자)·본문(5,000자)은 한국어·영어 필수, 일본어·중국어는 비우면 한국어로 보입니다. 글자 규칙(HTML 불가, 글자로만 보여 주기)은 팝업·배너와 같습니다.
+  - `publishAt`은 **한국 시간** `2026-12-24 10:00:00` 모양입니다. 미래로 넣으면 그 시각부터 보입니다(예약). `status`: `HIDDEN`(숨김), `SCHEDULED`(예약), `ACTIVE`(게시 중). 삭제는 없고 숨김만 있습니다.
+- 화면에서는 로그인 없이 `GET /api/system/v1/notices?site=NOVA_APP&page=&size=`(목록: `{noticeId, title, pinned, publishAt}`, 고정한 것 먼저 → 최근 게시 순)와 `GET /api/system/v1/notices/{noticeId}`(상세: `content` 추가)를 씁니다. 글자는 `Accept-Language` 언어로 옵니다. 없거나 숨겼거나 게시 전이면 404 `SYSTEM-404-04`입니다.
 - 활동 기록은 관리자 API를 부르면 서버가 자동으로 남깁니다. 조회와 거절된 요청(403 등), 관리자 로그인 성공·실패도 남습니다. 화면에서 따로 보낼 것은 없습니다. 고치거나 지우는 API는 없습니다.
   - 한 줄은 `{id, occurredAt, loginId, userUuid, role, action, actionName, target, reason, changes, success, httpStatus, errorCode, method, path, ipAddress}`이고 최신 순입니다. `from`·`to`는 `2026-12-24` 모양이고 그날을 포함합니다. 최고관리자가 아니면 403입니다.
-  - `target`은 회원 uuid, 관리자 아이디, 공통 코드 ID 또는 팝업·배너 번호입니다. 비밀번호·토큰·회원 찾기에 입력한 이메일과 휴대폰은 남기지 않습니다. 아이디 모양이 아닌 값으로 한 로그인 시도도 남기지 않습니다.
+  - `target`은 회원 uuid, 관리자 아이디, 공통 코드 ID, 팝업·배너 번호 또는 공지사항 번호입니다. 비밀번호·토큰·회원 찾기에 입력한 이메일과 휴대폰은 남기지 않습니다. 아이디 모양이 아닌 값으로 한 로그인 시도도 남기지 않습니다.
   - `changes`는 바꾸기 전/후 값 `[{field, before, after}]`입니다(예: `상태`, `정상 이용 중`, `이용 정지`). 바꾼 것이 없거나 실패했으면 빈 배열입니다. 비밀번호를 바꾼 일은 값 없이 `action`으로만 남습니다.
   - CSV는 한 번에 10,000건까지입니다. 넘으면 400 `AUTH-400-11`이니 기간을 줄이라고 안내하세요. 토큰이 필요하므로 링크가 아니라 요청으로 받아 파일로 저장합니다.
   - 1년이 지난 기록은 매일 새벽 4시 30분(한국 시간)에 지웁니다. 기간은 서버 설정 `nova.auth.admin-activity.retention`(기본 `365d`, 30일 이상)으로 바꿉니다.
-  - `action` 코드: `ACTIVITY_LOG_VIEW`(활동 기록 조회), `ACTIVITY_LOG_EXPORT`(활동 기록 CSV 다운로드), `MEMBER_LIST`(회원 목록 조회), `MEMBER_SEARCH`(이메일·휴대폰으로 회원 찾기), `MEMBER_VIEW`(회원 상세 조회), `MEMBER_SUSPEND`(회원 정지), `MEMBER_RESUME`(회원 정지 해제), `SIGNUP_LIMIT_VIEW`(가입 인원 제한 조회), `SIGNUP_LIMIT_CHANGE`(가입 인원 제한 변경), `ADMIN_LOGIN`(관리자 로그인), `INITIAL_PASSWORD_CHANGE`(초기 비밀번호 변경 후 로그인), `LOGOUT`(로그아웃), `LOGOUT_ALL`(모든 기기 로그아웃), `PASSWORD_CHANGE`(본인 비밀번호 변경), `ADMIN_WITHDRAW`(관리자 본인 탈퇴), `ADMIN_ROLE_CHANGE`(관리자 권한 변경), `ADMIN_DELETE`(관리자 삭제), `ADMIN_PASSWORD_RESET`(관리자 비밀번호 초기화), `SESSION_LIST`(로그인 기기 목록 조회), `SESSION_LOGOUT_ALL`(모든 기기 강제 로그아웃), `SESSION_LOGOUT`(특정 기기 강제 로그아웃), `ADMIN_LIST`(관리자 목록 조회), `ADMIN_SUSPEND`(관리자 사용 중지), `ADMIN_RESUME`(관리자 다시 사용), `ADMIN_LIMIT_VIEW`(관리자 인원 제한 조회), `ADMIN_LIMIT_CHANGE`(관리자 인원 제한 변경), `ADMIN_CREATE`(관리자 계정 추가), `CODE_LIST`(공통 코드 조회), `CODE_CREATE`(공통 코드 추가), `CODE_UPDATE`(공통 코드 수정), `CODE_VISIBILITY_CHANGE`(공통 코드 숨김·다시 표시), `DISPLAY_LIST`(팝업·배너 목록 조회), `DISPLAY_VIEW`(팝업·배너 상세 조회), `DISPLAY_CREATE`(팝업·배너 등록), `DISPLAY_UPDATE`(팝업·배너 수정), `DISPLAY_VISIBILITY_CHANGE`(팝업·배너 끄기·다시 켜기)
-  - 공통 코드와 팝업·배너 관리의 기록은 다른 서비스에서 보내므로 보통 1~2초 늦게 보입니다
+  - `action` 코드: `ACTIVITY_LOG_VIEW`(활동 기록 조회), `ACTIVITY_LOG_EXPORT`(활동 기록 CSV 다운로드), `MEMBER_LIST`(회원 목록 조회), `MEMBER_SEARCH`(이메일·휴대폰으로 회원 찾기), `MEMBER_VIEW`(회원 상세 조회), `MEMBER_SUSPEND`(회원 정지), `MEMBER_RESUME`(회원 정지 해제), `SIGNUP_LIMIT_VIEW`(가입 인원 제한 조회), `SIGNUP_LIMIT_CHANGE`(가입 인원 제한 변경), `ADMIN_LOGIN`(관리자 로그인), `INITIAL_PASSWORD_CHANGE`(초기 비밀번호 변경 후 로그인), `LOGOUT`(로그아웃), `LOGOUT_ALL`(모든 기기 로그아웃), `PASSWORD_CHANGE`(본인 비밀번호 변경), `ADMIN_WITHDRAW`(관리자 본인 탈퇴), `ADMIN_ROLE_CHANGE`(관리자 권한 변경), `ADMIN_DELETE`(관리자 삭제), `ADMIN_PASSWORD_RESET`(관리자 비밀번호 초기화), `SESSION_LIST`(로그인 기기 목록 조회), `SESSION_LOGOUT_ALL`(모든 기기 강제 로그아웃), `SESSION_LOGOUT`(특정 기기 강제 로그아웃), `ADMIN_LIST`(관리자 목록 조회), `ADMIN_SUSPEND`(관리자 사용 중지), `ADMIN_RESUME`(관리자 다시 사용), `ADMIN_LIMIT_VIEW`(관리자 인원 제한 조회), `ADMIN_LIMIT_CHANGE`(관리자 인원 제한 변경), `ADMIN_CREATE`(관리자 계정 추가), `CODE_LIST`(공통 코드 조회), `CODE_CREATE`(공통 코드 추가), `CODE_UPDATE`(공통 코드 수정), `CODE_VISIBILITY_CHANGE`(공통 코드 숨김·다시 표시), `DISPLAY_LIST`(팝업·배너 목록 조회), `DISPLAY_VIEW`(팝업·배너 상세 조회), `DISPLAY_CREATE`(팝업·배너 등록), `DISPLAY_UPDATE`(팝업·배너 수정), `DISPLAY_VISIBILITY_CHANGE`(팝업·배너 끄기·다시 켜기), `NOTICE_LIST`(공지사항 목록 조회), `NOTICE_VIEW`(공지사항 상세 조회), `NOTICE_CREATE`(공지사항 등록), `NOTICE_UPDATE`(공지사항 수정), `NOTICE_VISIBILITY_CHANGE`(공지사항 숨김·공개)
+  - 공통 코드, 팝업·배너, 공지사항 관리의 기록은 다른 서비스에서 보내므로 보통 1~2초 늦게 보입니다
 - 로그인할 수 있는 마지막 최고관리자는 탈퇴·삭제·사용 중지·권한 변경을 할 수 없습니다(사용 중지한 최고관리자는 세지 않음): 409 `AUTH-409-04`.
 - 첫 관리자 계정은 서버가 켜질 때 환경 변수 `NOVA_ADMIN_LOGIN_ID`, `NOVA_ADMIN_PASSWORD`로 한 번만 만들어집니다. 비밀번호는 가입 규칙과 같습니다. 값은 저장소에 넣지 말고 실행 환경(IntelliJ 실행 설정, `.env`)에만 두세요.
 - 이메일로 만든 예전 관리자가 한 명뿐이면, `NOVA_ADMIN_LOGIN_ID`를 넣고 서버를 켤 때 그 계정에 아이디가 붙습니다(비밀번호는 그대로). 아이디 없는 관리자가 여러 명이면 붙이지 않고 경고 로그를 남기므로 `tb_user.login_id`를 직접 넣습니다.

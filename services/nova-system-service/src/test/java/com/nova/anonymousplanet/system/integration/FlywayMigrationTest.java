@@ -213,6 +213,41 @@ class FlywayMigrationTest {
     }
 
     @Test
+    @DisplayName("공지사항: 공개하고 게시 일시가 된 것만 고정·최신 순으로 나가고, 긴 본문과 특수문자를 지킨다")
+    void notices() throws Exception {
+        MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(context).build();
+        LocalDateTime now = LocalDateTime.now(ZoneId.of("Asia/Seoul")).truncatedTo(ChronoUnit.SECONDS);
+        DateTimeFormatter format = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+        String content = "😀 a & b\n" + "가".repeat(4990);
+        UserContext.setUserInfo(new UserInfo(7L, "admin-uuid", UserRoleCode.ADMIN, UserStatusCode.NORMAL, "10.0.0.1"));
+        try {
+            Object[][] rows = {{false, now.minusDays(2)}, {true, now.minusDays(3)}, {false, now.minusDays(1)}, {true, now.plusDays(1)}, {false, now.minusDays(1)}};
+            for (int i = 0; i < rows.length; i++) {
+                mockMvc.perform(post("/v1/admin/notices").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"body":{"site":"NOVA_APP","title":"N%d & <b>","titleEn":"E","content":"%s","contentEn":"C","pinned":%s,"publishAt":"%s"}}"""
+                        .formatted(i, content.replace("\n", "\\n"), rows[i][0], format.format((LocalDateTime) rows[i][1])))).andExpect(status().isOk());
+            }
+            List<Long> ids = jdbc.queryForList("select notice_id from tb_notice order by notice_id", Long.class);
+            for (Long id : ids.subList(0, 4)) { // 마지막 것은 숨긴 채로 둔다
+                mockMvc.perform(put("/v1/admin/notices/" + id + "/visibility").contentType(MediaType.APPLICATION_JSON).content("{\"body\":{\"visible\":true}}"))
+                        .andExpect(status().isOk());
+            }
+
+            mockMvc.perform(get("/v1/notices?site=NOVA_APP")).andExpect(status().isOk())
+                    .andExpect(jsonPath("$..title").value(contains("N1 & <b>", "N2 & <b>", "N0 & <b>")));
+            mockMvc.perform(get("/v1/notices/" + ids.get(0))).andExpect(status().isOk()).andExpect(jsonPath("$..content").value(contains(content)));
+            mockMvc.perform(get("/v1/notices/" + ids.get(3))).andExpect(status().isNotFound());
+            mockMvc.perform(get("/v1/notices/" + ids.get(4))).andExpect(status().isNotFound());
+            for (String[] expected : new String[][]{{"ACTIVE", "3"}, {"SCHEDULED", "1"}, {"HIDDEN", "1"}}) {
+                mockMvc.perform(get("/v1/admin/notices?site=NOVA_APP&status=" + expected[0]))
+                        .andExpect(jsonPath("$..noticeId").value(hasSize(Integer.parseInt(expected[1]))));
+            }
+        } finally {
+            UserContext.clear();
+        }
+    }
+
+    @Test
     @DisplayName("JPA 로 만든 기존 DB: baseline-on-migrate 면 V1 을 건너뛰고 데이터를 지킨다")
     void keepsExistingDatabase() {
         // 로컬 DB 와 같은 상황: Flyway 기록 없이 테이블과 데이터만 있다 (다른 테스트와 섞이지 않게 DB 를 따로 쓴다)
