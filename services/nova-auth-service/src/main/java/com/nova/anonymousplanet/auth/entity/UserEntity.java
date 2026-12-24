@@ -9,6 +9,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
@@ -28,6 +29,7 @@ import java.time.LocalDateTime;
  * ==============================================
  */
 @Entity
+@DynamicUpdate // 바뀐 칸만 저장한다. 신고 횟수는 DB 에서 바로 더하므로(UserReportRepository) 읽어 둔 옛 값으로 덮어쓰면 안 된다
 @Table(name = "tb_user", indexes = {
         @Index(name = "idx_user_uuid", columnList = "user_uuid"),
         @Index(name = "idx_user_email_hash", columnList = "email_hash"), // 중복 검사 및 조회를 위해서 index추가
@@ -333,13 +335,6 @@ public class UserEntity extends BaseEntity implements Serializable {
     /** 이메일·휴대폰을 풀어 준 탈퇴 계정인지. true 면 개인정보의 이메일·휴대폰이 암호문이 아니라 복호화할 수 없다 */
     public boolean isIdentityReleased() {
         return releasedValue().equals(this.emailHash);
-    }
-
-    /**
-     * 신고 카운트 증가
-     */
-    public void increaseReportCount() {
-        this.reportCount++;
     }
 
     /**

@@ -1,0 +1,108 @@
+package com.nova.anonymousplanet.auth.member.service;
+
+import com.nova.anonymousplanet.auth.entity.UserEntity;
+import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
+import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
+import com.nova.anonymousplanet.auth.member.constant.ReportReasonCode;
+import com.nova.anonymousplanet.auth.member.dto.v1.ReportDto;
+import com.nova.anonymousplanet.auth.member.entity.UserReportEntity;
+import com.nova.anonymousplanet.auth.member.repository.UserReportRepository;
+import com.nova.anonymousplanet.auth.repository.UserRepository;
+import com.nova.anonymousplanet.core.constant.UserRoleCode;
+import com.nova.anonymousplanet.core.constant.UserStatusCode;
+import com.nova.anonymousplanet.core.exception.category.BadRequestException;
+import com.nova.anonymousplanet.core.exception.category.ConflictException;
+import com.nova.anonymousplanet.core.exception.category.ForbiddenException;
+import com.nova.anonymousplanet.core.exception.category.NotFoundException;
+import com.nova.anonymousplanet.core.constant.error.CommonErrorCode;
+import com.nova.anonymousplanet.core.model.response.NovaPagingResponse;
+import com.nova.anonymousplanet.persistence.util.paging.NovaPagingUtils;
+import com.nova.anonymousplanet.security.activity.AdminActivityContext;
+import com.nova.anonymousplanet.security.context.UserInfo;
+import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
+
+/**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.auth.member.service
+ * fileName : UserReportService
+ * author : Jinhong Min
+ * date : 2026-12-24
+ * description : 회원 신고 접수와 처리. 처리는 결과만 남기고 회원을 정지하지 않는다 (정지는 UserSuspensionService, 관리자 이상)
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-12-24      Jinhong Min      최초 생성
+ * ==============================================
+ */
+@Service
+@RequiredArgsConstructor
+public class UserReportService {
+
+    private final UserReportRepository userReportRepository;
+    private final UserRepository userRepository;
+    private final Clock clock;
+
+    /** 신고 접수. 신고당한 회원에게는 알리지 않는다 */
+    @Transactional
+    public void report(Long reporterUserId, ReportDto.CreateRequest request) {
+        userRepository.findById(reporterUserId)
+                .filter(user -> user.getRole() == UserRoleCode.USER)
+                .orElseThrow(() -> new ForbiddenException(CommonErrorCode.AUTH_FORBIDDEN)); // 관리자 계정은 신고할 수 없다
+        UserEntity reported = userRepository.findByUuid(request.reportedUserUuid())
+                .filter(user -> user.getRole() == UserRoleCode.USER && user.getStatus() != UserStatusCode.WITHDRAWN)
+                .orElseThrow(UserNotFoundException::new);
+        if (reported.getId().equals(reporterUserId)) {
+            throw new BadRequestException(AuthErrorCode.SELF_REPORT);
+        }
+        if (request.reasonCode() == ReportReasonCode.OTHER && request.description() == null) {
+            throw new BadRequestException(AuthErrorCode.REPORT_DESCRIPTION_REQUIRED);
+        }
+        if (userReportRepository.existsByOpenKey(UserReportEntity.openKey(reporterUserId, reported.getId()))) {
+            throw new ConflictException(AuthErrorCode.REPORT_ALREADY_RECEIVED);
+        }
+        try {
+            userReportRepository.saveAndFlush(
+                    UserReportEntity.create(reporterUserId, reported.getId(), request.reasonCode(), request.description()));
+        } catch (DataIntegrityViolationException e) { // 확인과 저장 사이에 같은 신고가 먼저 저장된 경우
+            throw new ConflictException(AuthErrorCode.REPORT_ALREADY_RECEIVED);
+        }
+        userReportRepository.increaseReportCount(reported.getId());
+    }
+
+    @Transactional(readOnly = true)
+    public NovaPagingResponse<ReportDto.ReportSummary> getReports(ReportDto.SearchQuery query, int page, int size) {
+        return NovaPagingUtils.from(
+                userReportRepository.search(query.status(), query.reasonCode(), query.reportedUserUuid(), PageRequest.of(page, size)),
+                UserReportRepository.Row::toSummary);
+    }
+
+    @Transactional(readOnly = true)
+    public ReportDto.ReportDetail getReport(Long reportId) {
+        return userReportRepository.findRow(reportId).map(UserReportRepository.Row::toDetail).orElseThrow(() -> notFound(reportId));
+    }
+
+    /** 신고 처리 (매니저 이상). 한 번만 할 수 있다 */
+    @Transactional
+    public ReportDto.ReportDetail handle(UserInfo operator, Long reportId, ReportDto.HandleRequest request) {
+        UserReportEntity report = userReportRepository.findForHandling(reportId).orElseThrow(() -> notFound(reportId));
+        if (report.isHandled()) {
+            throw new ConflictException(AuthErrorCode.REPORT_ALREADY_HANDLED);
+        }
+        String before = report.getStatus().getDesc();
+        report.handle(request.accepted(), request.memo().trim(), operator.userId(), LocalDateTime.now(clock));
+        AdminActivityContext.change("상태", before, report.getStatus().getDesc());
+        userReportRepository.flush(); // 아래 조회에 처리 결과가 보이게 한다
+        return getReport(reportId);
+    }
+
+    private static RuntimeException notFound(Long reportId) {
+        return new NotFoundException(AuthErrorCode.REPORT_NOT_FOUND).messageArgs(reportId);
+    }
+}

@@ -70,6 +70,14 @@ public enum AuthErrorCode implements ErrorCode {
             "한 번에 10,000건까지 받을 수 있습니다. 기간을 줄여주세요.",
             "관리자 활동 기록 다운로드 건수 초과",
             DisplayTypeCode.ALERT),
+    REPORT_DESCRIPTION_REQUIRED(HttpStatus.BAD_REQUEST, "AUTH-400-12",
+            "신고 내용을 입력해 주세요.",
+            "기타 사유 신고에 내용 없음",
+            DisplayTypeCode.ALERT),
+    SELF_REPORT(HttpStatus.BAD_REQUEST, "AUTH-400-13",
+            "본인은 신고할 수 없습니다.",
+            "본인 신고 시도",
+            DisplayTypeCode.ALERT),
 
     // --- [401] 토큰 인증 ---
     TOKEN_INVALID(HttpStatus.UNAUTHORIZED, "AUTH-401-01",
@@ -128,6 +136,10 @@ public enum AuthErrorCode implements ErrorCode {
             "사용자의 프로필 이미지를 찾을 수 없습니다.",
             "프로필 이미지 조회 결과 없음",
             DisplayTypeCode.ALERT),
+    REPORT_NOT_FOUND(HttpStatus.NOT_FOUND, "AUTH-404-03",
+            "존재하지 않는 신고입니다.",
+            "신고 조회 결과 없음 reportId={}",
+            DisplayTypeCode.ALERT),
 
     // --- [409] 중복 ---
     EMAIL_ALREADY_EXISTS(HttpStatus.CONFLICT, "AUTH-409-01",
@@ -161,6 +173,14 @@ public enum AuthErrorCode implements ErrorCode {
     ADMIN_ACCOUNT_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "AUTH-409-08",
             "이 권한의 관리자 인원이 가득 찼습니다.",
             "관리자 권한별 인원 제한 초과",
+            DisplayTypeCode.ALERT),
+    REPORT_ALREADY_RECEIVED(HttpStatus.CONFLICT, "AUTH-409-09",
+            "이미 신고한 회원입니다. 처리가 끝난 뒤 다시 신고할 수 있습니다.",
+            "처리 전 중복 신고",
+            DisplayTypeCode.ALERT),
+    REPORT_ALREADY_HANDLED(HttpStatus.CONFLICT, "AUTH-409-10",
+            "이미 처리한 신고입니다.",
+            "처리한 신고를 다시 처리 시도",
             DisplayTypeCode.ALERT),
 
     // --- [410] 탈퇴 ---
