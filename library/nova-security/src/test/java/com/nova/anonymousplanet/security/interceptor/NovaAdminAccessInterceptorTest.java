@@ -11,9 +11,11 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.web.servlet.HandlerMapping;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -54,6 +56,29 @@ class NovaAdminAccessInterceptorTest {
 
         ForbiddenException e = assertThrows(ForbiddenException.class, () -> interceptor.preHandle(request, response, new Object()));
         assertEquals(CommonErrorCode.AUTH_FORBIDDEN, e.getErrorCode());
+    }
+
+    @ParameterizedTest(name = "{0} {1} {2} → 통과 {3}")
+    @CsvSource({
+            "ANALYST, GET, /v1/admin/statistics/members, true",
+            "ANALYST, POST, /v1/admin/statistics/members, false",
+            "ANALYST, GET, /v1/admin/statistics-secret, false",
+            "ANALYST, GET, /v1/admin/members/{userUuid}, false",
+            "USER, GET, /v1/admin/statistics/members, false",
+            "MANAGER, GET, /v1/admin/statistics/members, true"
+    })
+    @DisplayName("분석가는 통계 조회(GET)만 통과한다")
+    void analystViewsStatisticsOnly(UserRoleCode role, String method, String api, boolean passes) {
+        login(role);
+        // 요청 주소는 통계처럼 꾸며도, 실제로 고른 API로 판단한다
+        MockHttpServletRequest statistics = new MockHttpServletRequest(method, "/v1/admin/statistics/../members/u-1");
+        statistics.setAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE, api);
+
+        if (passes) {
+            assertTrue(interceptor.preHandle(statistics, response, new Object()));
+        } else {
+            assertThrows(ForbiddenException.class, () -> interceptor.preHandle(statistics, response, new Object()));
+        }
     }
 
     @Test

@@ -39,6 +39,11 @@ public record UserInfo(
         return isAdminOrAbove() || userRole == UserRoleCode.MANAGER;
     }
 
+    /** 분석가. 통계 조회만 할 수 있다 */
+    public boolean isAnalyst() {
+        return userRole == UserRoleCode.ANALYST;
+    }
+
     public boolean isUser() {
         return userRole == UserRoleCode.USER;
     }

@@ -1145,6 +1145,56 @@ class AuthFlowIntegrationTest {
     }
 
     @Test
+    @DisplayName("회원 통계: 분석가도 보고, 가입·정지·탈퇴가 숫자에 맞게 반영되며, 관리자는 세지 않는다. 분석가는 다른 관리자 API는 403")
+    void memberStatistics() throws Exception {
+        JsonNode before = statistics("/members");
+        signupAndActivate("stat_1@example.com", "01011110201", "ci-stat-1");
+        Long first = jdbc.queryForObject("select max(user_id) from tb_user_profile", Long.class);
+        signupAndActivate("stat_2@example.com", "01011110202", "ci-stat-2");
+        Long second = jdbc.queryForObject("select max(user_id) from tb_user_profile", Long.class);
+        jdbc.update("update tb_user set status_code = 'SUSPENDED', last_login_at = '2020-01-01' where user_id = ?", first);
+        jdbc.update("update tb_user set status_code = 'WITHDRAWN' where user_id = ?", second);
+
+        JsonNode after = statistics("/members");
+        assertThat(increase(before, after, "todaySignups")).as("탈퇴한 사람도 가입자로 센다").isEqualTo(2);
+        assertThat(increase(before, after, "totalMembers")).isEqualTo(1);
+        assertThat(increase(before, after, "suspendedMembers")).isEqualTo(1);
+        assertThat(increase(before, after, "recentLoginMembers")).isZero();
+        assertThat(after.path("totalMembers").asLong()).isEqualTo(jdbc.queryForObject(
+                "select count(*) from tb_user where role_code = 'ROLE_USER' and status_code <> 'WITHDRAWN'", Long.class));
+        for (String group : List.of("genders", "ageGroups", "serviceModes")) {
+            long sum = 0;
+            for (JsonNode row : after.path(group)) {
+                sum += row.path("count").asLong();
+            }
+            assertThat(sum).as(group).isEqualTo(after.path("totalMembers").asLong());
+        }
+
+        jdbc.update("update tb_user set created_at = date_sub(created_at, interval 3 day) where user_id = ?", first);
+        JsonNode days = statistics("/signups?days=7");
+        assertThat(days.size()).isEqualTo(7);
+        assertThat(days.get(3).path("count").asLong()).as("3일 전").isPositive();
+        assertThat(days.get(6).path("count").asLong()).as("오늘").isEqualTo(statistics("/members").path("todaySignups").asLong());
+
+        assertThat(asAnalyst("/v1/admin/members").status()).isEqualTo(403);
+        assertThat(asAnalyst("/v1/admin/signup-limit").status()).isEqualTo(403);
+    }
+
+    private JsonNode statistics(String path) throws Exception {
+        Result result = asAnalyst("/v1/admin/statistics" + path);
+        assertThat(result.status()).as("통계 응답: %s", result.body()).isEqualTo(200);
+        return result.body().path("data");
+    }
+
+    private Result asAnalyst(String path) throws Exception {
+        return asUser("GET", path, null, 9_004L, "test-analyst", Map.of("X-User-Role", "ROLE_ANALYST"));
+    }
+
+    private static long increase(JsonNode before, JsonNode after, String field) {
+        return after.path(field).asLong() - before.path(field).asLong();
+    }
+
+    @Test
     @DisplayName("관리자 권한 변경·삭제: 바뀌면 세션이 끊기고 새 권한으로 로그인되며, 서로를 동시에 내려도 최고관리자 한 명은 남는다")
     void adminRoleChangeAndDelete() throws Exception {
         Map<String, String> pc = Map.of("X-Device-Id", "role-pc");

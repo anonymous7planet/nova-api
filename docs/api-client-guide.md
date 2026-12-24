@@ -174,17 +174,22 @@
 | PUT | `/api/system/v1/admin/codes/{codeId}/visibility` | 공통 코드 숨김·다시 표시 (관리자 이상). `{visible}` |
 | GET | `/api/auth/v1/admin/activity-logs` | 관리자 활동 기록 (최고관리자만). 조건(모두 선택) `loginId, action, target, from, to, page(0부터), size(기본 20, 최대 100)` |
 | GET | `/api/auth/v1/admin/activity-logs/export` | 활동 기록 CSV 파일 (최고관리자만). 조건은 조회와 같고 `page`·`size`는 없음 |
+| GET | `/api/auth/v1/admin/statistics/members` | 회원 현황 (분석가 포함 모든 관리자) `{todaySignups, yesterdaySignups, totalMembers, suspendedMembers, recentLoginMembers, genders, ageGroups, serviceModes}` |
+| GET | `/api/auth/v1/admin/statistics/signups?days=30` | 일별 가입 추이 (분석가 포함 모든 관리자). `days`는 `7, 30, 90` 중 하나(기본 30). `[{date, count}]`, 오래된 날부터 |
 | GET | `/api/auth/v1/admin/signup-limit` | 가입 인원 제한과 지금 인원 `{maxMale, maxFemale, maxOther, maxDaily, currentMale, currentFemale, currentOther, todayCount}` |
 | PUT | `/api/auth/v1/admin/signup-limit` | 가입 인원 제한 변경 (관리자 이상) `{maxMale, maxFemale, maxOther, maxDaily}`. 응답은 조회와 같음 |
 
-- 관리자 권한은 4단계입니다. 모자라면 403이고, 분석가는 아직 통계 API가 없어 로그인과 본인 비밀번호 변경만 됩니다(`/v1/admin/**`는 모두 403).
+- 회원 통계는 일반 회원만 셉니다. 가입자 수는 가입하고 탈퇴한 사람도 세고, 나머지 숫자는 탈퇴한 회원을 뺍니다. 하루는 한국 시간 0시부터입니다.
+- `genders`·`ageGroups`·`serviceModes`는 `[{code, count}]`이고 회원이 없는 항목도 0으로 들어 있습니다. 연령대 코드는 `UNDER_20, 20S, 30S, 40S, 50S, OVER_60`(만 나이)입니다. 값을 정하지 않은 회원이 있을 때만 끝에 `UNKNOWN`이 붙습니다.
+- `recentLoginMembers`는 최근 7일 안에 **직접 로그인한** 회원 수입니다. 자동 로그인(토큰 재발급)은 세지 않으므로 실제 이용자보다 적을 수 있습니다. 화면에는 "활성 회원"이 아니라 "최근 로그인 회원"으로 적으세요.
+- 관리자 권한은 4단계입니다. 모자라면 403이고, 분석가는 통계 조회(`/v1/admin/statistics/**`)와 본인 비밀번호 변경만 됩니다(나머지 `/v1/admin/**`는 403).
 
   | 권한 | 코드 | 할 수 있는 일 |
   |---|---|---|
   | 최고관리자 | `ROLE_SYSTEM` | 전부. 관리자 계정·관리자 인원 제한·활동 기록은 최고관리자만 |
   | 관리자 | `ROLE_ADMIN` | 회원 정지·해제, 가입 인원 제한 변경, 공통 코드 추가·수정·숨김, 매니저가 하는 일 |
   | 매니저 | `ROLE_MANAGER` | 회원 조회, 회원의 로그인 기기 조회·강제 로그아웃, 가입 인원 제한 조회, 공통 코드 조회 |
-  | 분석가 | `ROLE_ANALYST` | 통계 조회 (준비 중) |
+  | 분석가 | `ROLE_ANALYST` | 통계 조회 |
 
 - 관리자 계정의 로그인 기기 조회·강제 로그아웃은 최고관리자만 할 수 있습니다(403).
 - 가입 인원 제한은 **통째로 바뀝니다.** 보내지 않거나 `null`인 항목은 제한이 없어지고, `0`이면 가입을 받지 않습니다. 성별 "기타"(`maxOther`)도 함께 정하세요. 비우면 기타를 골라 정원을 피할 수 있습니다.

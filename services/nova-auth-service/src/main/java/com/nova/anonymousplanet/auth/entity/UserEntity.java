@@ -33,7 +33,8 @@ import java.time.LocalDateTime;
         @Index(name = "idx_user_email_hash", columnList = "email_hash"), // 중복 검사 및 조회를 위해서 index추가
         @Index(name = "idx_user_phone_hash", columnList = "phone_number_hash"), // 중복 검사 및 조회를 위해서 index추가
         @Index(name = "idx_user_last_login", columnList = "last_login_at"), // 활동 유저 우선 조회를 위해서 index추가
-        @Index(name = "idx_user_status", columnList = "status_code")
+        @Index(name = "idx_user_status", columnList = "status_code"),
+        @Index(name = "idx_user_created_at", columnList = "created_at") // 가입자 수를 날짜로 셀 때 사용
 })
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
