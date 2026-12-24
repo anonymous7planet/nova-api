@@ -3,6 +3,7 @@ package com.nova.anonymousplanet.auth.member.controller.v1;
 import com.nova.anonymousplanet.auth.member.constant.ReportReasonCode;
 import com.nova.anonymousplanet.auth.member.constant.ReportStatusCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.ReportDto;
+import com.nova.anonymousplanet.auth.member.service.UserReportFileService;
 import com.nova.anonymousplanet.auth.member.service.UserReportService;
 import com.nova.anonymousplanet.core.model.request.NovaRequest;
 import com.nova.anonymousplanet.core.model.response.NovaPagingResponse;
@@ -17,6 +18,10 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,6 +30,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.nio.charset.StandardCharsets;
 
 /**
  * projectName : nova-api
@@ -46,6 +53,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminReportController {
 
     private final UserReportService userReportService;
+    private final UserReportFileService userReportFileService;
 
     @Operation(summary = "신고 목록 조회", description = "나중에 접수한 것부터 돌려준다. 조건은 모두 선택이고 함께 쓰면 모두 맞는 것만 나온다. 매니저 이상.")
     @AdminActivity(code = "REPORT_LIST", name = "신고 목록 조회")
@@ -71,6 +79,24 @@ public class AdminReportController {
     public ResponseEntity<NovaResponse<ReportDto.ReportDetail>> getReport(
             @Parameter(description = "신고 번호", example = "1") @PathVariable Long reportId) {
         return ResponseEntity.ok(NovaResponse.success(userReportService.getReport(reportId)));
+    }
+
+    /** 파일 받기. 응답 본문이 파일이다 (NovaResponse 로 감싸지 않는다) */
+    @Operation(summary = "신고 증거 파일 받기",
+            description = "상세의 files[].url 로 부른다. 이미지 표시와 내려받기에 함께 쓴다. 없는 파일이면 404(AUTH-404-04). 매니저 이상.")
+    @AdminActivity(code = "REPORT_FILE_VIEW", name = "신고 증거 파일 보기")
+    @GetMapping("/{reportId}/files/{fileId}")
+    public ResponseEntity<byte[]> getFile(
+            @Parameter(description = "신고 번호", example = "1") @PathVariable Long reportId,
+            @Parameter(description = "파일 번호", example = "1") @PathVariable Long fileId) {
+        ReportDto.FileContent file = userReportFileService.load(reportId, fileId);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(file.contentType()))
+                .header(HttpHeaders.CONTENT_DISPOSITION, // 주소를 바로 열어도 브라우저가 실행하지 않고 내려받게 한다
+                        ContentDisposition.attachment().filename(file.fileName(), StandardCharsets.UTF_8).build().toString())
+                .header("X-Content-Type-Options", "nosniff")
+                .cacheControl(CacheControl.noStore()) // 증거 파일은 브라우저에 남기지 않는다
+                .body(file.content());
     }
 
     @Operation(summary = "신고 처리",

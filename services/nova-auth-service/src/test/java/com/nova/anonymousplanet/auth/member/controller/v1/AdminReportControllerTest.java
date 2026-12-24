@@ -4,6 +4,7 @@ import com.nova.anonymousplanet.auth.handler.RestExceptionHandler;
 import com.nova.anonymousplanet.auth.member.constant.ReportReasonCode;
 import com.nova.anonymousplanet.auth.member.constant.ReportStatusCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.ReportDto;
+import com.nova.anonymousplanet.auth.member.service.UserReportFileService;
 import com.nova.anonymousplanet.auth.member.service.UserReportService;
 import com.nova.anonymousplanet.security.activity.AdminActivity;
 import org.junit.jupiter.api.DisplayName;
@@ -12,6 +13,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -20,12 +22,18 @@ import java.lang.reflect.Method;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -44,7 +52,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AdminReportControllerTest {
 
     private final UserReportService service = mock(UserReportService.class);
-    private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new AdminReportController(service), new UserReportController(service))
+    private final UserReportFileService files = mock(UserReportFileService.class);
+    private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new AdminReportController(service, files), new UserReportController(service))
             .setControllerAdvice(new RestExceptionHandler()).build();
 
     private void send(String url, String body, int status) throws Exception {
@@ -82,13 +91,30 @@ class AdminReportControllerTest {
     }
 
     @Test
-    @DisplayName("신고: 상대와 사유가 필요하고 내용은 1000자까지")
-    void invalidReport() throws Exception {
-        for (String body : new String[]{"{\"reasonCode\":\"SPAM\"}", "{\"reportedUserUuid\":\"u\"}", "{\"reportedUserUuid\":\"u\",\"reasonCode\":\"NONE\"}",
-                "{\"reportedUserUuid\":\"u\",\"reasonCode\":\"SPAM\",\"description\":\"" + "가".repeat(1001) + "\"}"}) {
-            send("/v1/reports", body, 400);
-        }
-        verifyNoInteractions(service);
+    @DisplayName("신고: multipart 로 받고, 상대와 사유가 필요하며 내용은 1000자까지")
+    void report() throws Exception {
+        MockMultipartFile file = new MockMultipartFile("files", "a.txt", "text/plain", new byte[]{1});
+        mockMvc.perform(multipart("/v1/reports").file(file).file(file).param("reportedUserUuid", "u").param("reasonCode", "SPAM").param("description", " 내용 "))
+                .andExpect(status().isOk());
+        verify(service).report(any(), eq(new ReportDto.CreateRequest("u", ReportReasonCode.SPAM, "내용")), argThat(list -> list.size() == 2));
+
+        mockMvc.perform(multipart("/v1/reports").file(file).param("reasonCode", "SPAM")).andExpect(status().isBadRequest());
+        mockMvc.perform(multipart("/v1/reports").file(file).param("reportedUserUuid", "u")).andExpect(status().isBadRequest());
+        mockMvc.perform(multipart("/v1/reports").file(file).param("reportedUserUuid", "u").param("reasonCode", "NONE")).andExpect(status().isBadRequest());
+        mockMvc.perform(multipart("/v1/reports").file(file).param("reportedUserUuid", "u").param("reasonCode", "SPAM").param("description", "가".repeat(1001)))
+                .andExpect(status().isBadRequest());
+        verifyNoMoreInteractions(service);
+    }
+
+    @Test
+    @DisplayName("증거 파일은 원래 이름으로 내려받게 하고, 브라우저가 형식을 추측하거나 저장하지 않게 한다")
+    void file() throws Exception {
+        when(files.load(7L, 3L)).thenReturn(new ReportDto.FileContent("대화.png", "image/png", new byte[]{1, 2}));
+        mockMvc.perform(get("/v1/admin/reports/7/files/3")).andExpect(status().isOk())
+                .andExpect(content().contentType("image/png")).andExpect(content().bytes(new byte[]{1, 2}))
+                .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.startsWith("attachment;")))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("Cache-Control", "no-store"));
     }
 
     @Test

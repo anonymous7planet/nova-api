@@ -82,6 +82,14 @@ public enum AuthErrorCode implements ErrorCode {
             "본인은 차단할 수 없습니다.",
             "본인 차단 시도",
             DisplayTypeCode.ALERT),
+    REPORT_FILE_COUNT(HttpStatus.BAD_REQUEST, "AUTH-400-15",
+            "증거 파일을 1~5개 첨부해 주세요.",
+            "신고 첨부 파일 개수 오류",
+            DisplayTypeCode.ALERT),
+    REPORT_FILE_INVALID(HttpStatus.BAD_REQUEST, "AUTH-400-16",
+            "첨부할 수 없는 파일입니다. 이미지, 음성, 영상, PDF, TXT 파일만 올릴 수 있습니다.",
+            "신고 첨부 파일 형식 오류 (허용하지 않는 확장자, 빈 파일, 이미지가 아닌 이미지 파일)",
+            DisplayTypeCode.ALERT),
 
     // --- [401] 토큰 인증 ---
     TOKEN_INVALID(HttpStatus.UNAUTHORIZED, "AUTH-401-01",
@@ -143,6 +151,10 @@ public enum AuthErrorCode implements ErrorCode {
     REPORT_NOT_FOUND(HttpStatus.NOT_FOUND, "AUTH-404-03",
             "존재하지 않는 신고입니다.",
             "신고 조회 결과 없음 reportId={}",
+            DisplayTypeCode.ALERT),
+    REPORT_FILE_NOT_FOUND(HttpStatus.NOT_FOUND, "AUTH-404-04",
+            "존재하지 않는 파일입니다.",
+            "신고 첨부 파일 조회 결과 없음 fileId={}",
             DisplayTypeCode.ALERT),
 
     // --- [409] 중복 ---

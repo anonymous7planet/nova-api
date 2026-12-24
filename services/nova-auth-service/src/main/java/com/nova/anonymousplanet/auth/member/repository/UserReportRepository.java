@@ -15,6 +15,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -85,8 +86,8 @@ public interface UserReportRepository extends JpaRepository<UserReportEntity, Lo
                     reportedAt, handledAt);
         }
 
-        public ReportDto.ReportDetail toDetail() {
-            return new ReportDto.ReportDetail(toSummary(), description, handledMemo, handledByLoginId);
+        public ReportDto.ReportDetail toDetail(List<ReportDto.FileResponse> files) {
+            return new ReportDto.ReportDetail(toSummary(), description, handledMemo, handledByLoginId, files);
         }
     }
 }

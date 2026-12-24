@@ -24,9 +24,11 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * projectName : nova-api
@@ -47,11 +49,12 @@ public class UserReportService {
 
     private final UserReportRepository userReportRepository;
     private final UserRepository userRepository;
+    private final UserReportFileService userReportFileService;
     private final Clock clock;
 
-    /** 신고 접수. 신고당한 회원에게는 알리지 않는다 */
+    /** 신고 접수. 증거 파일이 1개 이상 있어야 한다. 신고당한 회원에게는 알리지 않는다 */
     @Transactional
-    public void report(Long reporterUserId, ReportDto.CreateRequest request) {
+    public void report(Long reporterUserId, ReportDto.CreateRequest request, List<MultipartFile> files) {
         userRepository.findById(reporterUserId)
                 .filter(user -> user.getRole() == UserRoleCode.USER)
                 .orElseThrow(() -> new ForbiddenException(CommonErrorCode.AUTH_FORBIDDEN)); // 관리자 계정은 신고할 수 없다
@@ -64,15 +67,18 @@ public class UserReportService {
         if (request.reasonCode() == ReportReasonCode.OTHER && request.description() == null) {
             throw new BadRequestException(AuthErrorCode.REPORT_DESCRIPTION_REQUIRED);
         }
+        List<UserReportFileService.CheckedFile> checkedFiles = userReportFileService.check(files);
         if (userReportRepository.existsByOpenKey(UserReportEntity.openKey(reporterUserId, reported.getId()))) {
             throw new ConflictException(AuthErrorCode.REPORT_ALREADY_RECEIVED);
         }
+        UserReportEntity report;
         try {
-            userReportRepository.saveAndFlush(
+            report = userReportRepository.saveAndFlush(
                     UserReportEntity.create(reporterUserId, reported.getId(), request.reasonCode(), request.description()));
         } catch (DataIntegrityViolationException e) { // 확인과 저장 사이에 같은 신고가 먼저 저장된 경우
             throw new ConflictException(AuthErrorCode.REPORT_ALREADY_RECEIVED);
         }
+        userReportFileService.save(report.getId(), checkedFiles);
         userReportRepository.increaseReportCount(reported.getId());
     }
 
@@ -85,7 +91,8 @@ public class UserReportService {
 
     @Transactional(readOnly = true)
     public ReportDto.ReportDetail getReport(Long reportId) {
-        return userReportRepository.findRow(reportId).map(UserReportRepository.Row::toDetail).orElseThrow(() -> notFound(reportId));
+        return userReportRepository.findRow(reportId).orElseThrow(() -> notFound(reportId))
+                .toDetail(userReportFileService.getFiles(reportId));
     }
 
     /** 신고 처리 (매니저 이상). 한 번만 할 수 있다 */
