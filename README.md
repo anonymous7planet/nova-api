@@ -87,6 +87,7 @@ nova-api/
 
 인프라(MySQL·Redis·Kafka)는 Docker로, 서비스는 IntelliJ에서 `local` 프로필로 실행합니다.
 자세한 방법은 **[docker/local/README.md](docker/local/README.md)** 를 보세요.
+화면 확인용 샘플 회원·관리자를 넣는 방법도 그 문서의 "샘플 데이터 넣기"에 있습니다.
 
 ```powershell
 # 1) 인프라 실행 (docker/local 폴더)
