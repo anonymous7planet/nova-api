@@ -36,7 +36,8 @@ import java.time.LocalDateTime;
         uniqueConstraints = @UniqueConstraint(name = "uk_user_recommendation_user_target", columnNames = {"user_id", "target_user_id"}),
         indexes = {
                 @Index(name = "idx_user_recommendation_user_date", columnList = "user_id, recommended_on"),
-                @Index(name = "idx_user_recommendation_date_target", columnList = "recommended_on, target_user_id")
+                @Index(name = "idx_user_recommendation_date_target", columnList = "recommended_on, target_user_id"),
+                @Index(name = "idx_user_recommendation_manual", columnList = "manual_matching_id")
         })
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -86,6 +87,9 @@ public class UserRecommendationEntity extends BaseEntity {
     @Column(name = "random_yn", nullable = false, updatable = false, length = 1, comment = "점수와 상관없이 뽑았는지 여부")
     private YesNoCode isRandom;
 
+    @Column(name = "manual_matching_id", updatable = false, comment = "수동 매칭 번호. 자동 소개면 비어 있음")
+    private Long manualMatchingId;
+
     @Column(name = "viewed_at", comment = "프로필을 처음 본 일시")
     private LocalDateTime viewedAt;
 
@@ -106,6 +110,18 @@ public class UserRecommendationEntity extends BaseEntity {
         recommendation.weightId = weightId;
         recommendation.isRandom = random ? YesNoCode.YES : YesNoCode.NO;
         return recommendation;
+    }
+
+    /** 관리자가 이어 준 소개 */
+    public static UserRecommendationEntity createManual(Long userId, Long targetUserId, LocalDate recommendedOn, int sortOrder,
+                                                        MatchScore score, Long weightId, Long manualMatchingId) {
+        UserRecommendationEntity recommendation = create(userId, targetUserId, recommendedOn, sortOrder, score, weightId, false);
+        recommendation.manualMatchingId = manualMatchingId;
+        return recommendation;
+    }
+
+    public boolean isManual() {
+        return manualMatchingId != null;
     }
 
     /** 처음 본 시각만 남긴다 */

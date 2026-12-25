@@ -26,25 +26,26 @@ import java.util.List;
  */
 public interface MatchingStatisticsRepository extends Repository<FriendRequestEntity, Long> {
 
-    /** 이 날부터 소개한 기록을 점수별로 센다. 요청과 친구는 소개받은 회원이 보낸 요청만 본다 */
+    /** 이 날부터 소개한 기록을 점수별로 센다. manual 이 true 면 관리자가 이어 준 소개만, false 면 자동 소개만. 요청과 친구는 소개받은 회원이 보낸 요청만 본다 */
     @Query("""
             select new com.nova.anonymousplanet.auth.member.repository.MatchingStatisticsRepository$ScoreCount(
                 r.totalScore, count(r), count(r.viewedAt), count(f.id), count(f.acceptedAt))
             from UserRecommendationEntity r
             left join FriendRequestEntity f on f.requesterUserId = r.userId and f.receiverUserId = r.targetUserId
             where r.recommendedOn >= :from
+              and ((:manual = true and r.manualMatchingId is not null) or (:manual = false and r.manualMatchingId is null))
             group by r.totalScore
             """)
-    List<ScoreCount> countByScore(@Param("from") LocalDate from);
+    List<ScoreCount> countByScore(@Param("from") LocalDate from, @Param("manual") boolean manual);
 
-    /** 이 날부터 소개한 기록을 점수 비율별로 센다. 최근 비율부터 */
+    /** 이 날부터 소개한 기록을 점수 비율별로 센다. 관리자가 이어 준 소개는 비율의 효과가 아니므로 뺀다. 최근 비율부터 */
     @Query("""
             select new com.nova.anonymousplanet.auth.member.repository.MatchingStatisticsRepository$WeightCount(
                 w, count(r), count(r.viewedAt), count(f.id), count(f.acceptedAt))
             from UserRecommendationEntity r
             join MatchingWeightEntity w on w.id = r.weightId
             left join FriendRequestEntity f on f.requesterUserId = r.userId and f.receiverUserId = r.targetUserId
-            where r.recommendedOn >= :from
+            where r.recommendedOn >= :from and r.manualMatchingId is null
             group by w
             order by w.id desc
             """)

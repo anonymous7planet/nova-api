@@ -92,14 +92,14 @@ public class RecommendationService {
     private final EncryptionProvider encryptionProvider;
     private final Clock clock;
 
-    /** 오늘 소개된 회원. 소개할 회원이 모자라면 3명보다 적다. 소개한 뒤 정지·탈퇴했거나 차단·신고한 회원은 빠진다 */
+    /** 오늘 소개된 회원. 자동 소개 3명 뒤에 관리자가 이어 준 회원이 붙는다. 소개할 회원이 모자라면 3명보다 적다. 소개한 뒤 정지·탈퇴했거나 차단·신고한 회원은 빠진다 */
     @Transactional
     public List<RecommendationDto.CardResponse> getToday(Long userId) {
         // 잠금을 가장 먼저 잡아야, 기다린 쪽이 앞에서 저장한 소개를 볼 수 있다
         UserProfileEntity me = userProfileRepository.findForUpdate(userId).orElseThrow(UserNotFoundException::new);
-        List<UserRecommendationEntity> today = recommendationRepository.findByUserIdAndRecommendedOnOrderBySortOrderAsc(userId, today());
-        if (today.isEmpty()) {
-            today = recommend(me);
+        List<UserRecommendationEntity> today = new ArrayList<>(recommendationRepository.findByUserIdAndRecommendedOnOrderBySortOrderAsc(userId, today()));
+        if (today.stream().allMatch(UserRecommendationEntity::isManual)) { // 관리자가 이어 준 날에도 자동 소개는 그대로 나온다
+            today.addAll(0, recommend(me));
         }
         return toCards(userId, today);
     }
@@ -133,37 +133,17 @@ public class RecommendationService {
      * 마지막 한 명은 점수와 상관없이 뽑는다. 점수가 낮은 회원의 반응도 있어야 나중에 학습할 수 있다
      */
     private List<UserRecommendationEntity> recommend(UserProfileEntity me) {
-        GenderCode gender = opposite(me.getGender());
-        LocalDate adultUntil = today().minusYears(SignupAgeProperties.ADULT_AGE);
-        // 나이 제한이 생기기 전에 가입한 만 19세 미만 회원은 누구와도 소개하지 않는다
-        if (gender == null || me.getBirthDate() == null || me.getBirthDate().isAfter(adultUntil)) {
+        if (!isMatchable(me)) {
             return List.of();
         }
         PreferenceDto.Preference wanted = userIdealRepository.findById(me.getId()).map(UserIdealEntity::getPreference).orElse(PreferenceDto.Preference.NONE);
-        LocalDate bornAfter = wanted.maxAge() == null ? null : today().minusYears(wanted.maxAge() + 1L);
-        LocalDate bornUntil = wanted.minAge() == null ? adultUntil : today().minusYears(wanted.minAge());
-        List<UserProfileEntity> profiles = recommendationRepository.findCandidates(
-                me.getId(), me.getServiceMode(), gender, UserRoleCode.USER, UserStatusCode.NORMAL, bornAfter, bornUntil, Limit.of(CANDIDATE_LIMIT));
+        List<UserProfileEntity> profiles = recommendationRepository.findCandidates(me.getId(), me.getServiceMode(), opposite(me.getGender()),
+                UserRoleCode.USER, UserStatusCode.NORMAL, bornAfter(wanted), bornUntil(wanted), Limit.of(CANDIDATE_LIMIT));
         if (profiles.isEmpty()) {
             return List.of();
         }
-        Set<Long> ids = profiles.stream().map(UserProfileEntity::getId).collect(Collectors.toCollection(HashSet::new));
-        ids.add(me.getId());
-        Map<Long, Set<HobbyCode>> hobbies = hobbiesOf(ids);
-        Set<Long> crowded = Set.copyOf(recommendationRepository.findTargetsShownAtLeast(today(), DAILY_EXPOSURE_LIMIT));
-
-        Map<Long, SurveyMatch> surveys = surveysWith(me.getId(), profiles);
-        Set<HobbyCode> myHobbies = hobbies.getOrDefault(me.getId(), Set.of());
-        MatchScore.Region myRegion = regionOf(me);
         MatchingWeightEntity weight = matchingWeightRepository.getCurrent();
-        List<Candidate> candidates = profiles.stream()
-                .map(p -> {
-                    MatchScore.Region region = regionOf(p);
-                    Set<HobbyCode> theirs = hobbies.getOrDefault(p.getId(), Set.of());
-                    return new Candidate(p.getId(), crowded.contains(p.getId()), PreferenceMatch.count(wanted, p, theirs, region.city()),
-                            MatchScore.of(me, myHobbies, myRegion, p, theirs, region, surveys.getOrDefault(p.getId(), SurveyMatch.NONE), weight));
-                })
-                .collect(Collectors.toCollection(ArrayList::new));
+        List<Candidate> candidates = score(me, wanted, profiles, weight);
         Collections.shuffle(candidates); // 점수가 같으면 무작위
         candidates.sort(Comparator.comparing(Candidate::crowded).thenComparing(c -> -c.matched()).thenComparing(c -> -c.score().total()));
 
@@ -180,6 +160,77 @@ public class RecommendationService {
                     picked.get(i).score(), weight.getId(), random && i == DAILY_COUNT - 1));
         }
         return recommendationRepository.saveAll(recommendations);
+    }
+
+    /** 지금 다른 회원에게 소개할 수 있는 회원인지. 정지·탈퇴·승인 대기, 만 19세 미만, 성별이 기타인 회원은 안 된다 */
+    public boolean isRecommendable(UserProfileEntity member) {
+        return member.getUser().getRole() == UserRoleCode.USER && member.getUser().getStatus() == UserStatusCode.NORMAL && isMatchable(member);
+    }
+
+    /** 관리자가 me 와 이어 줄 수 있는 회원. 이상형의 나이는 두 회원 모두 지킨다. 점수가 높은 회원부터. targetId 를 주면 그 회원만 확인한다 */
+    @Transactional(readOnly = true)
+    public List<Candidate> findManualCandidates(UserProfileEntity me, Long targetId) {
+        PreferenceDto.Preference wanted = userIdealRepository.findById(me.getId()).map(UserIdealEntity::getPreference).orElse(PreferenceDto.Preference.NONE);
+        List<UserProfileEntity> profiles = recommendationRepository.findManualCandidates(me.getId(), me.getServiceMode(), opposite(me.getGender()),
+                UserRoleCode.USER, UserStatusCode.NORMAL, bornAfter(wanted), bornUntil(wanted), targetId, Limit.of(CANDIDATE_LIMIT));
+        Map<Long, PreferenceDto.Preference> theirs = userIdealRepository.findAllById(profiles.stream().map(UserProfileEntity::getId).toList()).stream()
+                .collect(Collectors.toMap(UserIdealEntity::getUserId, UserIdealEntity::getPreference));
+        int myAge = age(me.getBirthDate());
+        List<UserProfileEntity> mutual = profiles.stream().filter(p -> isWantedAge(theirs.get(p.getId()), myAge)).toList();
+        if (mutual.isEmpty()) {
+            return List.of();
+        }
+        List<Candidate> candidates = score(me, wanted, mutual, matchingWeightRepository.getCurrent());
+        candidates.sort(Comparator.comparing((Candidate c) -> -c.score().total()).thenComparing(c -> -c.userId())); // 페이지를 넘겨도 순서가 같아야 한다
+        return candidates;
+    }
+
+    /** 관리자가 이어 준 회원을 오늘 소개의 맨 뒤에 넣는다 */
+    @Transactional
+    public void introduce(Long userId, Long targetId, Candidate candidate, Long manualMatchingId) {
+        long manual = recommendationRepository.findByUserIdAndRecommendedOnOrderBySortOrderAsc(userId, today()).stream()
+                .filter(UserRecommendationEntity::isManual).count();
+        recommendationRepository.save(UserRecommendationEntity.createManual(userId, targetId, today(), DAILY_COUNT + (int) manual + 1,
+                candidate.score(), candidate.weightId(), manualMatchingId));
+    }
+
+    private List<Candidate> score(UserProfileEntity me, PreferenceDto.Preference wanted, List<UserProfileEntity> profiles, MatchingWeightEntity weight) {
+        Set<Long> ids = profiles.stream().map(UserProfileEntity::getId).collect(Collectors.toCollection(HashSet::new));
+        ids.add(me.getId());
+        Map<Long, Set<HobbyCode>> hobbies = hobbiesOf(ids);
+        Set<Long> crowded = Set.copyOf(recommendationRepository.findTargetsShownAtLeast(today(), DAILY_EXPOSURE_LIMIT));
+        Map<Long, SurveyMatch> surveys = surveysWith(me.getId(), profiles);
+        Set<HobbyCode> myHobbies = hobbies.getOrDefault(me.getId(), Set.of());
+        MatchScore.Region myRegion = regionOf(me);
+        return profiles.stream()
+                .map(p -> {
+                    MatchScore.Region region = regionOf(p);
+                    Set<HobbyCode> theirs = hobbies.getOrDefault(p.getId(), Set.of());
+                    return new Candidate(p, region.city(), crowded.contains(p.getId()), PreferenceMatch.count(wanted, p, theirs, region.city()),
+                            MatchScore.of(me, myHobbies, myRegion, p, theirs, region, surveys.getOrDefault(p.getId(), SurveyMatch.NONE), weight), weight.getId());
+                })
+                .collect(Collectors.toCollection(ArrayList::new));
+    }
+
+    /** 나이 제한이 생기기 전에 가입한 만 19세 미만 회원은 누구와도 소개하지 않는다 */
+    private boolean isMatchable(UserProfileEntity member) {
+        return opposite(member.getGender()) != null && member.getBirthDate() != null && !member.getBirthDate().isAfter(adultUntil());
+    }
+
+    private LocalDate adultUntil() {
+        return today().minusYears(SignupAgeProperties.ADULT_AGE);
+    }
+
+    private LocalDate bornAfter(PreferenceDto.Preference wanted) {
+        return wanted.maxAge() == null ? null : today().minusYears(wanted.maxAge() + 1L);
+    }
+
+    private LocalDate bornUntil(PreferenceDto.Preference wanted) {
+        return wanted.minAge() == null ? adultUntil() : today().minusYears(wanted.minAge());
+    }
+
+    private static boolean isWantedAge(PreferenceDto.Preference wanted, int age) {
+        return wanted == null || ((wanted.minAge() == null || age >= wanted.minAge()) && (wanted.maxAge() == null || age <= wanted.maxAge()));
     }
 
     private List<RecommendationDto.CardResponse> toCards(Long userId, List<UserRecommendationEntity> recommendations) {
@@ -241,7 +292,8 @@ public class RecommendationService {
                 : new MatchScore.Region(encryptionProvider.decrypt(privacy.getCity()), encryptionProvider.decrypt(privacy.getDistrict()));
     }
 
-    private Integer age(LocalDate birthDate) {
+    /** 한국 날짜로 센 만 나이 */
+    public Integer age(LocalDate birthDate) {
         return birthDate == null ? null : Period.between(birthDate, today()).getYears();
     }
 
@@ -257,6 +309,10 @@ public class RecommendationService {
         return gender == GenderCode.FEMALE ? GenderCode.MALE : null;
     }
 
-    private record Candidate(Long userId, boolean crowded, int matched, MatchScore score) {
+    public record Candidate(UserProfileEntity profile, String city, boolean crowded, int matched, MatchScore score, Long weightId) {
+
+        public Long userId() {
+            return profile.getId();
+        }
     }
 }

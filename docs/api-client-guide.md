@@ -178,7 +178,7 @@
 
 | 메서드 | 주소 | 내용 |
 |---|---|---|
-| GET | `/api/auth/v1/recommendations` | 오늘 소개된 회원. 최대 3명 `[{userUuid, nickname, age, city, mainImage, commonHobbies, score, similarCategories}]` |
+| GET | `/api/auth/v1/recommendations` | 오늘 소개된 회원. 보통 3명이고 더 많을 수 있음 `[{userUuid, nickname, age, city, mainImage, commonHobbies, score, similarCategories}]` |
 | GET | `/api/auth/v1/recommendations/{userUuid}` | 소개된 회원의 프로필 `{summary, images, hobbies, introductions}` |
 | POST | `/api/auth/v1/friend-requests` | 친구 요청 보내기. `{userUuid}` → `{requestId, status}` |
 | GET | `/api/auth/v1/friend-requests?direction=` | 친구 요청 목록. `RECEIVED`(받은 것) 또는 `SENT`(보낸 것) `[{requestId, member, status, requestedAt, expiresAt}]` |
@@ -220,7 +220,7 @@
   - 하나 고르기(`Y`/`N`): `smoker`, `drinker`, `hasChildren`
 - **나이만 꼭 지키고**, 나머지는 맞는 조건이 많은 회원부터 소개합니다. 조건에 맞지 않는 회원도 나올 수 있으므로 화면에 "먼저 소개해 드려요"처럼 안내해 주세요.
 - 이상형을 바꿔도 이미 나온 오늘의 소개는 바뀌지 않습니다. 다음 날 소개부터 반영됩니다.
-- 소개할 회원이 모자라면 3명보다 적거나 빈 배열입니다. 성별이 기타(`O`)인 회원에게는 아직 소개하지 않으므로 빈 배열입니다.
+- 하루 3명이 기본이고, 따로 추가된 소개가 있으면 4명 이상일 수 있으니 받은 만큼 모두 보여 주세요. 소개할 회원이 모자라면 3명보다 적거나 빈 배열입니다. 성별이 기타(`O`)인 회원에게는 아직 소개하지 않으므로 빈 배열입니다.
 - `score`(0~100)는 관심사, 나이, 사는 곳, 생활 습관을 더한 "잘 맞는 정도"입니다. 성사 확률이 아니므로 "매칭 확률"로 표시하지 마세요.
   - 맞선에서 두 회원이 함께 답한 설문 문항이 5개 이상이면 설문으로 점수를 올리거나 내립니다. 답이 반보다 많이 비슷하면 오르고, 적게 비슷하면 내려갑니다. 바뀌는 폭은 5개면 최대 10%, 30개부터 최대 40%입니다. 5개보다 적으면 설문은 빼고 계산합니다.
   - `similarCategories`는 설문에서 생각이 비슷한 분류 코드(최대 3개, 비슷한 것부터)입니다. "돈에 대한 생각이 비슷해요"처럼 보여 주세요. 상대가 고른 답은 알려 주지 않습니다. 함께 답한 문항이 분류마다 3개 이상일 때만 나오고, 없으면 빈 목록입니다. 분류 이름은 아래 맞선 설문 문항의 `category`와 같습니다.
@@ -239,8 +239,9 @@
   | `SIGNUP_APPROVED`, `SIGNUP_REJECTED` | 가입 승인·반려. 반려 사유는 `/members/me/approval` | 없음(`null`) |
   | `SANCTIONED` | 제재를 받음. 내용은 `/members/me/sanctions` | 제재 번호 |
   | `INQUIRY_ANSWERED` | 내 문의에 답변이 달림 | 문의 번호 |
+  | `NEW_RECOMMENDATION` | 새로운 회원이 소개됨. `member`의 프로필을 열 수 있음 | 없음(`null`) |
 
-  - `member`는 친구 알림에만 있습니다. 정지·탈퇴했거나 차단·신고한 회원의 알림은 목록과 `unreadCount`에서 빠집니다.
+  - `member`는 친구 알림과 소개 알림에만 있습니다. 정지·탈퇴했거나 차단·신고한 회원의 알림은 목록과 `unreadCount`에서 빠집니다.
   - 더 보려면 `nextBefore`를 `before`에 넣습니다. `null`이면 끝입니다. 빠진 알림 때문에 한 번에 `size`보다 적게 올 수 있으므로 개수로 끝을 판단하지 마세요.
   - 새 채팅은 알림함에 없습니다. 채팅방 목록의 `unreadCount`를 쓰세요. 친구 요청 거절도 알리지 않습니다.
   - 모르는 `type`이 오면 그 알림만 건너뛰세요. 나중에 종류가 늘어납니다. 90일이 지난 알림은 지워집니다.
@@ -297,6 +298,9 @@
 | GET | `/api/auth/v1/admin/members/{userUuid}/memos?page=&size=` | 회원 메모 목록 (매니저 이상, 최근 순). 한 줄은 `{memoId, content, writtenBy, writtenAt, deletable}` |
 | POST | `/api/auth/v1/admin/members/{userUuid}/memos` | 회원 메모 쓰기 (매니저 이상). `{content}`(500자). 응답은 목록의 한 줄과 같음 |
 | DELETE | `/api/auth/v1/admin/members/{userUuid}/memos/{memoId}` | 회원 메모 삭제 (쓴 사람과 최고관리자만) |
+| GET | `/api/auth/v1/admin/members/{userUuid}/matching-candidates?page=&size=` | 수동 매칭 후보 (매니저 이상, 점수가 높은 순서). 한 줄은 `{userUuid, nickname, age, city, score: {total, hobby, age, region, lifestyle, survey, surveyCount}, introduced}` |
+| POST | `/api/auth/v1/admin/manual-matchings` | 두 회원 소개 (매니저 이상). `{userUuid, targetUserUuid, reason}`(이유 500자). 응답은 기록의 한 줄과 같음 |
+| GET | `/api/auth/v1/admin/manual-matchings?page=&size=` | 수동 매칭 기록 (매니저 이상, 최근 순). 한 줄은 `{manualMatchingId, members: [{userUuid, nickname, introduced, viewed, requested}], score, reason, friends, matchedBy, matchedAt}` |
 | POST | `/api/auth/v1/admin/members/{userUuid}/suspend` | 회원 정지 (관리자 이상). 본문 `{reason}` |
 | POST | `/api/auth/v1/admin/members/{userUuid}/resume` | 회원 정지 해제 (관리자 이상). 본문 없음 |
 | POST | `/api/auth/v1/admin/members/{userUuid}/approve` | 가입 승인 (매니저 이상). 본문 없음 |
@@ -355,7 +359,7 @@
 | GET | `/api/auth/v1/admin/activity-logs/export` | 활동 기록 CSV 파일 (최고관리자만). 조건은 조회와 같고 `page`·`size`는 없음 |
 | GET | `/api/auth/v1/admin/statistics/members` | 회원 현황 (분석가 포함 모든 관리자) `{todaySignups, yesterdaySignups, totalMembers, suspendedMembers, recentLoginMembers, genders, ageGroups, serviceModes}` |
 | GET | `/api/auth/v1/admin/statistics/signups?days=30` | 일별 가입 추이 (분석가 포함 모든 관리자). `days`는 `7, 30, 90` 중 하나(기본 30). `[{date, count}]`, 오래된 날부터 |
-| GET | `/api/auth/v1/admin/statistics/matching?days=30` | 매칭 현황 (분석가 포함 모든 관리자). `{recommendations, friendRequests, scores}` |
+| GET | `/api/auth/v1/admin/statistics/matching?days=30` | 매칭 현황 (분석가 포함 모든 관리자). `{recommendations, manualRecommendations, friendRequests, scores}` |
 | GET | `/api/auth/v1/admin/statistics/matching/daily?days=30` | 일별 매칭 추이 (분석가 포함 모든 관리자). `[{date, recommendations, requests, friends}]`, 오래된 날부터 |
 | GET | `/api/auth/v1/admin/statistics/matching/weights?days=30` | 점수 비율별 매칭 결과 (분석가 포함 모든 관리자). `[{weight, recommendations, viewed, requests, friends, viewRate, requestRate, friendRate}]`, 최근 비율부터 |
 | GET | `/api/auth/v1/admin/statistics/surveys?category=&visible=&page=&size=` | 설문 문항별 통계 (분석가 포함 모든 관리자). 조건은 모두 선택, 회원에게 묻는 순서 |
@@ -366,12 +370,18 @@
 
 - 회원 통계는 일반 회원만 셉니다. 가입자 수는 가입하고 탈퇴한 사람도 세고, 나머지 숫자는 탈퇴한 회원을 뺍니다. 하루는 한국 시간 0시부터입니다.
 - 매칭 통계는 탈퇴한 회원의 기록도 셉니다. `days`는 오늘을 포함해 `7, 30, 90` 중 하나(기본 30)입니다.
-  - `recommendations`: `{total, viewed, requested, viewRate, requestRate}`. 기간 안에 소개한 것 중 프로필을 본 수와 친구 요청을 보낸 수입니다.
+  - `recommendations`: `{total, viewed, requested, viewRate, requestRate}`. 기간 안에 자동으로 소개한 것 중 프로필을 본 수와 친구 요청을 보낸 수입니다. `scores`와 점수 비율별 결과도 자동 소개만 셉니다.
+  - `manualRecommendations`: 관리자가 이어 준 소개이고 모양은 `recommendations`와 같습니다. 두 회원에게 소개하면 2로 셉니다. 일별 추이의 `recommendations`는 자동과 수동을 더한 수입니다.
   - `friendRequests`: `{total, accepted, rejected, pending, expired, cancelled, separated, acceptanceRate}`. 기간 안에 보낸 요청의 지금 결과이고, 6가지를 더하면 `total`입니다. 수락률은 `pending`을 빼고 계산합니다.
   - `scores`: 점수 구간 10개 `[{from, to, recommendations, requests, friends}]`. 구간은 0~9, 10~19, … 90~100입니다.
   - 비율은 퍼센트(소수 첫째 자리)이고, 계산할 기록이 없으면 `null`입니다. 0%로 표시하지 마세요.
   - `friendRequests.total`과 `recommendations.requested`는 다를 수 있습니다. 앞은 요청을 보낸 날, 뒤는 소개한 날이 기준입니다.
   - 점수 비율별 결과의 `weight`는 소개 점수 비율 조회와 같은 모양입니다. 기간 안에 쓰지 않은 비율은 나오지 않습니다. 소개한 수가 적으면 우연히 차이가 날 수 있으니 수도 함께 보여 주세요.
+- 수동 매칭은 두 회원을 서로의 오늘 소개에 넣고 알림을 보냅니다. 친구 요청과 수락은 회원이 직접 합니다.
+  - 후보는 자동 소개와 같은 조건(같은 서비스, 이성, 만 19세 이상, 정지·승인 대기·차단·신고·친구 요청 없음)에 맞고 **두 회원이 원하는 나이에도 서로 맞는** 회원입니다. 최근에 로그인한 500명 안에서 고릅니다.
+  - `introduced`가 `true`인 후보는 한쪽에게 이미 소개된 사이라, 소개받지 못한 쪽에만 새로 소개됩니다. 서로 소개된 사이는 후보에 없습니다.
+  - 고른 회원 자체를 소개할 수 없으면(정지, 승인 대기, 만 19세 미만, 성별 기타) 409 `AUTH-409-24`, 후보가 아닌 회원과 이으면 409 `AUTH-409-25`입니다.
+  - 기록의 `introduced`는 이번에 소개받았는지, `viewed`는 이번 소개로 프로필을 봤는지, `requested`는 친구 요청을 보냈는지, `friends`는 친구가 된 적이 있는지입니다. `reason`과 `nickname`은 탈퇴 후 개인정보를 지우면 `null`입니다.
 - 소개 점수 비율은 회원을 소개할 때 관심사(`hobby`), 나이(`age`), 사는 곳(`region`), 생활 습관(`lifestyle`)을 얼마나 볼지 정합니다. **네 값을 모두 보내고 더해서 100**이어야 합니다. 아니면 400 `AUTH-400-23`입니다. 처음 값은 40, 25, 20, 15입니다.
   - 다음 소개부터 적용되고 이미 나온 소개의 점수는 바뀌지 않습니다. 0으로 정한 항목은 점수에 넣지 않습니다. 맞선 설문은 이 점수를 올리거나 내리는 방식이라 비율에 들어 있지 않습니다.
 - `genders`·`ageGroups`·`serviceModes`는 `[{code, count}]`이고 회원이 없는 항목도 0으로 들어 있습니다. 연령대 코드는 `UNDER_20, 20S, 30S, 40S, 50S, OVER_60`(만 나이)입니다. 값을 정하지 않은 회원이 있을 때만 끝에 `UNKNOWN`이 붙습니다.
@@ -404,7 +414,7 @@
   |---|---|---|
   | 최고관리자 | `ROLE_SYSTEM` | 전부. 관리자 계정·관리자 인원 제한·활동 기록은 최고관리자만 |
   | 관리자 | `ROLE_ADMIN` | 회원 정지·해제, 신고 2차 확인, 제재 취소, 가입 인원 제한 변경, 소개 점수 비율 변경, 가입 승인제 켜기·끄기, 공통 코드 추가·수정·숨김, 팝업·배너 등록·수정·끄기, 공지사항 등록·수정·숨김·삭제, 매니저가 하는 일 |
-  | 매니저 | `ROLE_MANAGER` | 회원 조회, 가입 승인·반려, 가입 승인제 설정 조회, 회원의 로그인 기기 조회·강제 로그아웃, 가입 인원 제한 조회, 소개 점수 비율 조회, 공통 코드 조회, 팝업·배너 조회, 공지사항 조회, 신고 조회·1차 검토, 제재 조회, 고객센터 문의 조회·답변 |
+  | 매니저 | `ROLE_MANAGER` | 회원 조회, 가입 승인·반려, 가입 승인제 설정 조회, 회원의 로그인 기기 조회·강제 로그아웃, 수동 매칭, 가입 인원 제한 조회, 소개 점수 비율 조회, 공통 코드 조회, 팝업·배너 조회, 공지사항 조회, 신고 조회·1차 검토, 제재 조회, 고객센터 문의 조회·답변 |
   | 분석가 | `ROLE_ANALYST` | 통계 조회 |
 
 - 관리자 계정의 로그인 기기 조회·강제 로그아웃은 최고관리자만 할 수 있습니다(403).
@@ -485,7 +495,7 @@
   - `changes`는 바꾸기 전/후 값 `[{field, before, after}]`입니다(예: `상태`, `정상 이용 중`, `이용 정지`). 바꾼 것이 없거나 실패했으면 빈 배열입니다. 비밀번호를 바꾼 일은 값 없이 `action`으로만 남습니다.
   - CSV는 한 번에 10,000건까지입니다. 넘으면 400 `AUTH-400-11`이니 기간을 줄이라고 안내하세요. 토큰이 필요하므로 링크가 아니라 요청으로 받아 파일로 저장합니다.
   - 1년이 지난 기록은 매일 새벽 4시 30분(한국 시간)에 지웁니다. 기간은 서버 설정 `nova.auth.admin-activity.retention`(기본 `365d`, 30일 이상)으로 바꿉니다.
-  - `action` 코드: `ACTIVITY_LOG_VIEW`(활동 기록 조회), `ACTIVITY_LOG_EXPORT`(활동 기록 CSV 다운로드), `MEMBER_LIST`(회원 목록 조회), `MEMBER_SEARCH`(이메일·휴대폰으로 회원 찾기), `MEMBER_VIEW`(회원 상세 조회), `MEMBER_MEMO_LIST`(회원 메모 목록 조회), `MEMBER_MEMO_CREATE`(회원 메모 쓰기), `MEMBER_MEMO_DELETE`(회원 메모 삭제), `GUEST_INQUIRY_LIST`(비회원 문의 목록 조회), `GUEST_INQUIRY_VIEW`(비회원 문의 상세 조회), `GUEST_INQUIRY_ANSWER`(비회원 문의 답변), `SURVEY_QUESTION_LIST`(설문 문항 목록 조회), `SURVEY_QUESTION_VIEW`(설문 문항 상세 조회), `SURVEY_QUESTION_CREATE`(설문 문항 등록), `SURVEY_QUESTION_UPDATE`(설문 문항 수정), `SURVEY_QUESTION_ORDER_CHANGE`(설문 문항 순서 변경), `SURVEY_QUESTION_MATCHING_CHANGE`(설문 문항 매칭 설정 변경), `SURVEY_QUESTION_VISIBILITY_CHANGE`(설문 문항 숨김·공개), `SURVEY_STATISTICS_VIEW`(설문 통계 조회), `MATCHING_STATISTICS_VIEW`(매칭 통계 조회), `MATCHING_DAILY_STATISTICS_VIEW`(일별 매칭 추이 조회), `TODO_VIEW`(할 일 개수 조회), `MEMBER_SUSPEND`(회원 정지), `MEMBER_RESUME`(회원 정지 해제), `MEMBER_APPROVE`(가입 승인), `MEMBER_REJECT`(가입 반려), `SIGNUP_APPROVAL_SETTING_VIEW`(가입 승인제 설정 조회), `SIGNUP_APPROVAL_SETTING_CHANGE`(가입 승인제 설정 변경), `REPORT_LIST`(신고 목록 조회), `REPORT_VIEW`(신고 상세 조회), `REPORT_FILE_VIEW`(신고 증거 파일 보기), `REPORT_CHAT_VIEW`(신고된 대화 보기), `REPORT_CHAT_IMAGE_VIEW`(신고된 대화의 사진 보기), `REPORT_HANDLE`(신고 1차 검토), `REPORT_CONFIRM`(신고 2차 확인), `SANCTION_LIST`(제재 목록 조회), `SANCTION_CANCEL`(제재 취소), `SANCTION_PERMANENT`(영구 정지 결정), `SIGNUP_LIMIT_VIEW`(가입 인원 제한 조회), `SIGNUP_LIMIT_CHANGE`(가입 인원 제한 변경), `MATCHING_WEIGHT_VIEW`(소개 점수 비율 조회), `MATCHING_WEIGHT_CHANGE`(소개 점수 비율 변경), `MATCHING_WEIGHT_STATISTICS_VIEW`(점수 비율별 매칭 결과 조회), `ADMIN_LOGIN`(관리자 로그인), `INITIAL_PASSWORD_CHANGE`(초기 비밀번호 변경 후 로그인), `LOGOUT`(로그아웃), `LOGOUT_ALL`(모든 기기 로그아웃), `PASSWORD_CHANGE`(본인 비밀번호 변경), `ADMIN_WITHDRAW`(관리자 본인 탈퇴), `ADMIN_ROLE_CHANGE`(관리자 권한 변경), `ADMIN_DELETE`(관리자 삭제), `ADMIN_PASSWORD_RESET`(관리자 비밀번호 초기화), `SESSION_LIST`(로그인 기기 목록 조회), `SESSION_LOGOUT_ALL`(모든 기기 강제 로그아웃), `SESSION_LOGOUT`(특정 기기 강제 로그아웃), `ADMIN_LIST`(관리자 목록 조회), `ADMIN_SUSPEND`(관리자 사용 중지), `ADMIN_RESUME`(관리자 다시 사용), `ADMIN_LIMIT_VIEW`(관리자 인원 제한 조회), `ADMIN_LIMIT_CHANGE`(관리자 인원 제한 변경), `ADMIN_CREATE`(관리자 계정 추가), `CODE_LIST`(공통 코드 조회), `CODE_CREATE`(공통 코드 추가), `CODE_UPDATE`(공통 코드 수정), `CODE_VISIBILITY_CHANGE`(공통 코드 숨김·다시 표시), `DISPLAY_LIST`(팝업·배너 목록 조회), `DISPLAY_VIEW`(팝업·배너 상세 조회), `DISPLAY_CREATE`(팝업·배너 등록), `DISPLAY_UPDATE`(팝업·배너 수정), `DISPLAY_VISIBILITY_CHANGE`(팝업·배너 끄기·다시 켜기), `NOTICE_LIST`(공지사항 목록 조회), `NOTICE_VIEW`(공지사항 상세 조회), `NOTICE_CREATE`(공지사항 등록), `NOTICE_UPDATE`(공지사항 수정), `NOTICE_VISIBILITY_CHANGE`(공지사항 숨김·공개), `FAQ_LIST`(FAQ 목록 조회), `FAQ_VIEW`(FAQ 상세 조회), `FAQ_CREATE`(FAQ 등록), `FAQ_UPDATE`(FAQ 수정), `FAQ_VISIBILITY_CHANGE`(FAQ 숨김·공개), `FAQ_DELETE`(FAQ 삭제), `NOTICE_DELETE`(공지사항 삭제)
+  - `action` 코드: `ACTIVITY_LOG_VIEW`(활동 기록 조회), `ACTIVITY_LOG_EXPORT`(활동 기록 CSV 다운로드), `MEMBER_LIST`(회원 목록 조회), `MEMBER_SEARCH`(이메일·휴대폰으로 회원 찾기), `MEMBER_VIEW`(회원 상세 조회), `MEMBER_MEMO_LIST`(회원 메모 목록 조회), `MEMBER_MEMO_CREATE`(회원 메모 쓰기), `MEMBER_MEMO_DELETE`(회원 메모 삭제), `MANUAL_MATCHING_CANDIDATES`(수동 매칭 후보 조회), `MANUAL_MATCHING_CREATE`(두 회원 소개), `MANUAL_MATCHING_LIST`(수동 매칭 기록 조회), `GUEST_INQUIRY_LIST`(비회원 문의 목록 조회), `GUEST_INQUIRY_VIEW`(비회원 문의 상세 조회), `GUEST_INQUIRY_ANSWER`(비회원 문의 답변), `SURVEY_QUESTION_LIST`(설문 문항 목록 조회), `SURVEY_QUESTION_VIEW`(설문 문항 상세 조회), `SURVEY_QUESTION_CREATE`(설문 문항 등록), `SURVEY_QUESTION_UPDATE`(설문 문항 수정), `SURVEY_QUESTION_ORDER_CHANGE`(설문 문항 순서 변경), `SURVEY_QUESTION_MATCHING_CHANGE`(설문 문항 매칭 설정 변경), `SURVEY_QUESTION_VISIBILITY_CHANGE`(설문 문항 숨김·공개), `SURVEY_STATISTICS_VIEW`(설문 통계 조회), `MATCHING_STATISTICS_VIEW`(매칭 통계 조회), `MATCHING_DAILY_STATISTICS_VIEW`(일별 매칭 추이 조회), `TODO_VIEW`(할 일 개수 조회), `MEMBER_SUSPEND`(회원 정지), `MEMBER_RESUME`(회원 정지 해제), `MEMBER_APPROVE`(가입 승인), `MEMBER_REJECT`(가입 반려), `SIGNUP_APPROVAL_SETTING_VIEW`(가입 승인제 설정 조회), `SIGNUP_APPROVAL_SETTING_CHANGE`(가입 승인제 설정 변경), `REPORT_LIST`(신고 목록 조회), `REPORT_VIEW`(신고 상세 조회), `REPORT_FILE_VIEW`(신고 증거 파일 보기), `REPORT_CHAT_VIEW`(신고된 대화 보기), `REPORT_CHAT_IMAGE_VIEW`(신고된 대화의 사진 보기), `REPORT_HANDLE`(신고 1차 검토), `REPORT_CONFIRM`(신고 2차 확인), `SANCTION_LIST`(제재 목록 조회), `SANCTION_CANCEL`(제재 취소), `SANCTION_PERMANENT`(영구 정지 결정), `SIGNUP_LIMIT_VIEW`(가입 인원 제한 조회), `SIGNUP_LIMIT_CHANGE`(가입 인원 제한 변경), `MATCHING_WEIGHT_VIEW`(소개 점수 비율 조회), `MATCHING_WEIGHT_CHANGE`(소개 점수 비율 변경), `MATCHING_WEIGHT_STATISTICS_VIEW`(점수 비율별 매칭 결과 조회), `ADMIN_LOGIN`(관리자 로그인), `INITIAL_PASSWORD_CHANGE`(초기 비밀번호 변경 후 로그인), `LOGOUT`(로그아웃), `LOGOUT_ALL`(모든 기기 로그아웃), `PASSWORD_CHANGE`(본인 비밀번호 변경), `ADMIN_WITHDRAW`(관리자 본인 탈퇴), `ADMIN_ROLE_CHANGE`(관리자 권한 변경), `ADMIN_DELETE`(관리자 삭제), `ADMIN_PASSWORD_RESET`(관리자 비밀번호 초기화), `SESSION_LIST`(로그인 기기 목록 조회), `SESSION_LOGOUT_ALL`(모든 기기 강제 로그아웃), `SESSION_LOGOUT`(특정 기기 강제 로그아웃), `ADMIN_LIST`(관리자 목록 조회), `ADMIN_SUSPEND`(관리자 사용 중지), `ADMIN_RESUME`(관리자 다시 사용), `ADMIN_LIMIT_VIEW`(관리자 인원 제한 조회), `ADMIN_LIMIT_CHANGE`(관리자 인원 제한 변경), `ADMIN_CREATE`(관리자 계정 추가), `CODE_LIST`(공통 코드 조회), `CODE_CREATE`(공통 코드 추가), `CODE_UPDATE`(공통 코드 수정), `CODE_VISIBILITY_CHANGE`(공통 코드 숨김·다시 표시), `DISPLAY_LIST`(팝업·배너 목록 조회), `DISPLAY_VIEW`(팝업·배너 상세 조회), `DISPLAY_CREATE`(팝업·배너 등록), `DISPLAY_UPDATE`(팝업·배너 수정), `DISPLAY_VISIBILITY_CHANGE`(팝업·배너 끄기·다시 켜기), `NOTICE_LIST`(공지사항 목록 조회), `NOTICE_VIEW`(공지사항 상세 조회), `NOTICE_CREATE`(공지사항 등록), `NOTICE_UPDATE`(공지사항 수정), `NOTICE_VISIBILITY_CHANGE`(공지사항 숨김·공개), `FAQ_LIST`(FAQ 목록 조회), `FAQ_VIEW`(FAQ 상세 조회), `FAQ_CREATE`(FAQ 등록), `FAQ_UPDATE`(FAQ 수정), `FAQ_VISIBILITY_CHANGE`(FAQ 숨김·공개), `FAQ_DELETE`(FAQ 삭제), `NOTICE_DELETE`(공지사항 삭제)
   - 공통 코드, 팝업·배너, 공지사항 관리의 기록은 다른 서비스에서 보내므로 보통 1~2초 늦게 보입니다
 - 로그인할 수 있는 마지막 최고관리자는 탈퇴·삭제·사용 중지·권한 변경을 할 수 없습니다(사용 중지한 최고관리자는 세지 않음): 409 `AUTH-409-04`.
 - 첫 관리자 계정은 서버가 켜질 때 환경 변수 `NOVA_ADMIN_LOGIN_ID`, `NOVA_ADMIN_PASSWORD`로 한 번만 만들어집니다. 비밀번호는 가입 규칙과 같습니다. 값은 저장소에 넣지 말고 실행 환경(IntelliJ 실행 설정, `.env`)에만 두세요.

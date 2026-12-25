@@ -39,7 +39,7 @@ public class RecommendationController {
     private final RecommendationService recommendationService;
 
     @Operation(summary = "오늘 소개된 회원",
-            description = "이성 회원을 하루 최대 3명 소개한다. 한국 시간으로 날짜가 바뀌기 전에는 같은 회원이 나온다. "
+            description = "이성 회원을 하루 최대 3명 소개한다. 따로 추가된 소개가 있으면 더 많을 수 있다. 한국 시간으로 날짜가 바뀌기 전에는 같은 회원이 나온다. "
                     + "소개할 회원이 모자라거나, 소개한 회원이 정지·탈퇴했거나 차단·신고한 사이가 되면 3명보다 적을 수 있다.")
     @GetMapping
     public ResponseEntity<NovaResponse<List<RecommendationDto.CardResponse>>> getToday(
