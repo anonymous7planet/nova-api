@@ -34,7 +34,7 @@ public class AdminTodoController {
     private final AdminTodoService adminTodoService;
 
     @Operation(summary = "할 일 개수 조회",
-            description = "검토·확인을 기다리는 신고, 가입 승인 대기, 영구 정지 검토의 개수. 회원 정보는 없다. 매니저 이상.")
+            description = "검토·확인을 기다리는 신고, 가입 승인 대기, 영구 정지 검토, 답변하지 않은 문의의 개수. 회원 정보는 없다. 매니저 이상.")
     @AdminActivity(code = "TODO_VIEW", name = "할 일 개수 조회")
     @GetMapping
     public ResponseEntity<NovaResponse<AdminTodoDto.TodoResponse>> getTodos() {

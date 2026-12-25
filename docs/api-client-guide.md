@@ -168,7 +168,7 @@
 - 이름·휴대폰·생년월일·성별·이메일은 바꿀 수 없습니다(보내도 무시). 다른 회원과 같은 닉네임이면 409 `AUTH-409-03`.
 - 비밀번호를 바꾸면 **다른 기기는 모두 로그아웃**되고, 응답 `data.tokenInfo`의 새 토큰으로 이 기기의 로그인을 이어 갑니다(저장된 토큰을 바꿔 두세요).
 - 탈퇴: 바로 상태가 탈퇴로 바뀌고 **모든 기기가 로그아웃**됩니다(저장된 토큰을 지우세요). 이후 로그인은 410 `AUTH-410-01`, 같은 이메일·휴대폰·CI로 가입하면 403 `AUTH-403-01`. 재가입 허용 기간은 서버 설정 `nova.auth.withdrawal.rejoin-after`(예: `30d`, 비우면 재가입 불가)로 정합니다.
-  - 서버 설정 `nova.auth.withdrawal.purge-after`(예: `6m` = 6개월, 비우면 지우지 않음)가 지나면 매일 새벽에 이름·연락처·프로필·사진·채팅·알림을 **되돌릴 수 없게 지웁니다**. 그 뒤에는 같은 정보로 새로 가입할 수 있습니다. 단, 영구 정지이거나 제재 점수가 유효하면(2년) 가입할 수 없습니다. 신고 기록과 증거는 남습니다.
+  - 서버 설정 `nova.auth.withdrawal.purge-after`(예: `6m` = 6개월, 비우면 지우지 않음)가 지나면 매일 새벽에 이름·연락처·프로필·사진·채팅·알림·문의를 **되돌릴 수 없게 지웁니다**. 그 뒤에는 같은 정보로 새로 가입할 수 있습니다. 단, 영구 정지이거나 제재 점수가 유효하면(2년) 가입할 수 없습니다. 신고 기록과 증거는 남습니다.
 - 비밀번호 오류: 지금 비밀번호가 틀리면 `AUTH-400-06`(로그인 실패 횟수에 들어가 5번이면 `AUTH-423-01`), 새 비밀번호가 지금과 같으면 `AUTH-400-07`.
 
 ### 회원 소개·친구·차단 (로그인 필요)
@@ -192,6 +192,10 @@
 | POST | `/api/auth/v1/chat-rooms/{roomId}/read` | 읽음 처리. `{messageId}` |
 | GET | `/api/auth/v1/notifications?before=&size=` | 알림함 `{notifications: [{notificationId, type, member, referenceId, read, notifiedAt}], unreadCount, nextBefore}` |
 | POST | `/api/auth/v1/notifications/read` | 알림 읽음 처리. `{notificationId}`까지 모두 읽음 |
+| POST | `/api/auth/v1/inquiries` | 고객센터에 문의하기. **`multipart/form-data`**로 `category`, `title`(100자), `content`(2000자), `files`(선택, 3개까지) |
+| GET | `/api/auth/v1/inquiries?page=&size=` | 내 문의 목록 (최근 순). 한 줄은 `{inquiryId, category, title, status, inquiredAt, answeredAt}` |
+| GET | `/api/auth/v1/inquiries/{inquiryId}` | 내 문의 상세 `{summary, content, files, answer}` |
+| GET | `/api/auth/v1/inquiries/{inquiryId}/files/{fileId}` | 내 문의의 첨부 파일. 응답 본문이 파일 |
 | GET | `/api/auth/v1/blocks` | 내가 차단한 회원 `[{userUuid, nickname, blockedAt}]` |
 | POST | `/api/auth/v1/blocks` | 회원 차단. `{userUuid}` |
 | DELETE | `/api/auth/v1/blocks/{userUuid}` | 차단 해제 |
@@ -222,11 +226,18 @@
   | `FRIEND_ACCEPTED` | 내 요청이 수락됨 | 채팅방 번호 |
   | `SIGNUP_APPROVED`, `SIGNUP_REJECTED` | 가입 승인·반려. 반려 사유는 `/members/me/approval` | 없음(`null`) |
   | `SANCTIONED` | 제재를 받음. 내용은 `/members/me/sanctions` | 제재 번호 |
+  | `INQUIRY_ANSWERED` | 내 문의에 답변이 달림 | 문의 번호 |
 
   - `member`는 친구 알림에만 있습니다. 정지·탈퇴했거나 차단·신고한 회원의 알림은 목록과 `unreadCount`에서 빠집니다.
   - 더 보려면 `nextBefore`를 `before`에 넣습니다. `null`이면 끝입니다. 빠진 알림 때문에 한 번에 `size`보다 적게 올 수 있으므로 개수로 끝을 판단하지 마세요.
   - 새 채팅은 알림함에 없습니다. 채팅방 목록의 `unreadCount`를 쓰세요. 친구 요청 거절도 알리지 않습니다.
   - 모르는 `type`이 오면 그 알림만 건너뛰세요. 나중에 종류가 늘어납니다. 90일이 지난 알림은 지워집니다.
+- 고객센터 문의: 종류(`category`)는 `ACCOUNT`(계정), `MATCHING`(매칭·채팅), `REPORT`(신고·제재), `ERROR`(오류), `OTHER`(기타)이고, 상태(`status`)는 `RECEIVED`(접수), `ANSWERED`(답변 완료)입니다.
+  - 가입 승인을 기다리는 회원도 문의할 수 있습니다. 로그인하지 못하는 회원은 아직 문의할 수 없습니다.
+  - 하루에 5개까지이고(한국 시간 0시부터) 넘으면 429 `AUTH-429-02`입니다. 추가 질문은 새 문의로 받습니다. 고치거나 지울 수 없습니다.
+  - 첨부 파일은 선택이고 3개까지, 개당 10MB까지입니다. 넘으면 400 `AUTH-400-21`, 받을 수 없는 형식이면 400 `AUTH-400-16`입니다. 형식은 회원 신고의 증거 파일과 같습니다.
+  - `files`는 `[{fileId, fileName, image, size, url}]`이고, `url`은 토큰을 함께 보내 받습니다. 제목·내용·답변은 원래 글자이므로 **HTML로 넣지 말고 글자로만** 보여 주세요.
+  - 답변이 달리면 알림함에 `INQUIRY_ANSWERED`가 옵니다. 내 문의가 아니거나 없으면 404 `AUTH-404-09`입니다.
 - 채팅방은 친구가 되면 자동으로 생깁니다. 만드는 API는 없습니다.
   - 대화 보기: 처음에는 조건 없이 최근 50개, 위로 올리면 `before`에 가장 오래된 `messageId`, 새 대화는 `after`에 가장 최근 `messageId`(대화가 없으면 0)를 보냅니다. `messages`는 항상 오래된 것부터입니다.
   - 새 대화는 **채팅 화면이 보이는 동안만 3초마다** `after`로 확인하세요. 다른 화면으로 가거나 앱이 뒤로 가면 멈춥니다. `hasMore`가 `true`면 바로 이어서 조회합니다.
@@ -263,7 +274,7 @@
 | POST | `/api/auth/v1/admin/members/{userUuid}/reject` | 가입 반려 (매니저 이상). 본문 `{reason}`(200자). 사유가 회원에게 보임 |
 | GET | `/api/auth/v1/admin/signup-approval` | 가입 승인제 설정 (매니저 이상) `{required}` |
 | PUT | `/api/auth/v1/admin/signup-approval` | 가입 승인제 켜기·끄기 (관리자 이상) `{required}`. 응답은 조회와 같음 |
-| GET | `/api/auth/v1/admin/todos` | 지금 처리할 일의 개수 (매니저 이상) `{receivedReports, reviewedReports, waitingApprovals, permanentReviews}` |
+| GET | `/api/auth/v1/admin/todos` | 지금 처리할 일의 개수 (매니저 이상) `{receivedReports, reviewedReports, waitingApprovals, permanentReviews, unansweredInquiries}` |
 | GET | `/api/auth/v1/admin/reports?status=&reasonCode=&reportedUserUuid=&page=&size=` | 신고 목록 (매니저 이상). 조건은 모두 선택 |
 | GET | `/api/auth/v1/admin/reports/{reportId}` | 신고 상세. 내용, 증거 파일, 1차 검토, 2차 확인, 받은 제재 (매니저 이상) |
 | GET | `/api/auth/v1/admin/reports/{reportId}/files/{fileId}` | 신고 증거 파일 (매니저 이상). 응답 본문이 파일 |
@@ -274,6 +285,10 @@
 | GET | `/api/auth/v1/admin/sanctions?userUuid=&type=&page=&size=` | 제재 목록 (매니저 이상). 조건은 모두 선택 |
 | POST | `/api/auth/v1/admin/sanctions/{sanctionId}/cancel` | 제재 취소 (관리자 이상, 영구 정지는 최고관리자만). `{reason}` |
 | POST | `/api/auth/v1/admin/sanctions/{sanctionId}/permanent` | 영구 정지 결정 (최고관리자만). `{permanent, reason}` |
+| GET | `/api/auth/v1/admin/inquiries?status=&category=&from=&to=&page=&size=` | 고객센터 문의 목록 (매니저 이상). 조건은 모두 선택. 한 줄은 `{inquiry, member, overdue}` |
+| GET | `/api/auth/v1/admin/inquiries/{inquiryId}` | 문의 상세 (매니저 이상) `{inquiry, member, overdue, answeredBy}` |
+| GET | `/api/auth/v1/admin/inquiries/{inquiryId}/files/{fileId}` | 문의 첨부 파일 (매니저 이상). 응답 본문이 파일 |
+| POST | `/api/auth/v1/admin/inquiries/{inquiryId}/answer` | 문의 답변 (매니저 이상). `{answer}`(2000자). 응답은 상세와 같음 |
 | GET | `/api/auth/v1/admin/account-limit` | 관리자 인원 제한과 지금 인원 (최고관리자만) `{maxSystem, maxAdmin, maxManager, maxAnalyst, currentSystem, currentAdmin, currentManager, currentAnalyst}` |
 | PUT | `/api/auth/v1/admin/account-limit` | 관리자 인원 제한 변경 (최고관리자만) `{maxSystem, maxAdmin, maxManager, maxAnalyst}`. 응답은 조회와 같음 |
 | GET | `/api/system/v1/admin/codes?groupCode=` | DB 공통 코드 조회 (숨긴 것 포함, 매니저 이상). `groupCode`를 비우면 모든 그룹 |
@@ -313,13 +328,17 @@
   - `receivedReports`는 1차 검토, `reviewedReports`는 2차 확인(관리자 이상)을 기다리는 신고입니다. 목록은 `/admin/reports?status=RECEIVED`, `REVIEWED`입니다.
   - `waitingApprovals`는 가입 승인 대기 회원이고 반려한 회원은 뺍니다. 가입 승인제를 꺼도 남은 회원은 셉니다. 목록은 `/admin/members?approval=WAITING`입니다.
   - `permanentReviews`는 최고관리자의 영구 정지 결정을 기다리는 제재입니다. 취소한 제재는 세지 않으므로 `/admin/sanctions?type=PERMANENT_REVIEW` 목록보다 적을 수 있습니다.
+  - `unansweredInquiries`는 답변하지 않은 고객센터 문의입니다. 목록은 `/admin/inquiries?status=RECEIVED`입니다.
+- 문의 목록은 답변하지 않은 것이 오래 기다린 순서로 먼저 나오고, 그 뒤에 답변한 것이 최근 순서로 나옵니다. `from`·`to`는 문의한 날짜이고 그날을 포함합니다.
+  - 24시간이 지나도록 답변하지 않으면 `overdue`가 `true`입니다. `inquiry`는 회원 화면의 목록 한 줄(목록)이나 상세(상세)와 같은 모양입니다.
+  - 답변은 **한 번만 할 수 있고 고칠 수 없으므로** 보내기 전에 확인 창을 띄워 주세요. 다른 관리자가 먼저 답했으면 409 `AUTH-409-18`입니다.
 - 관리자 권한은 4단계입니다. 모자라면 403이고, 분석가는 통계 조회(`/v1/admin/statistics/**`)와 본인 비밀번호 변경만 됩니다(나머지 `/v1/admin/**`는 403).
 
   | 권한 | 코드 | 할 수 있는 일 |
   |---|---|---|
   | 최고관리자 | `ROLE_SYSTEM` | 전부. 관리자 계정·관리자 인원 제한·활동 기록은 최고관리자만 |
   | 관리자 | `ROLE_ADMIN` | 회원 정지·해제, 신고 2차 확인, 제재 취소, 가입 인원 제한 변경, 가입 승인제 켜기·끄기, 공통 코드 추가·수정·숨김, 팝업·배너 등록·수정·끄기, 공지사항 등록·수정·숨김·삭제, 매니저가 하는 일 |
-  | 매니저 | `ROLE_MANAGER` | 회원 조회, 가입 승인·반려, 가입 승인제 설정 조회, 회원의 로그인 기기 조회·강제 로그아웃, 가입 인원 제한 조회, 공통 코드 조회, 팝업·배너 조회, 공지사항 조회, 신고 조회·1차 검토, 제재 조회 |
+  | 매니저 | `ROLE_MANAGER` | 회원 조회, 가입 승인·반려, 가입 승인제 설정 조회, 회원의 로그인 기기 조회·강제 로그아웃, 가입 인원 제한 조회, 공통 코드 조회, 팝업·배너 조회, 공지사항 조회, 신고 조회·1차 검토, 제재 조회, 고객센터 문의 조회·답변 |
   | 분석가 | `ROLE_ANALYST` | 통계 조회 |
 
 - 관리자 계정의 로그인 기기 조회·강제 로그아웃은 최고관리자만 할 수 있습니다(403).

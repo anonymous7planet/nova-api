@@ -5,6 +5,7 @@ import com.nova.anonymousplanet.auth.member.constant.SanctionTypeCode;
 import com.nova.anonymousplanet.auth.member.constant.SignupApprovalCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.AdminMemberDto;
 import com.nova.anonymousplanet.auth.member.dto.v1.AdminTodoDto;
+import com.nova.anonymousplanet.auth.member.repository.InquiryRepository;
 import com.nova.anonymousplanet.auth.member.repository.MemberSpecifications;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserReportRepository;
@@ -37,6 +38,7 @@ public class AdminTodoService {
     private final UserReportRepository userReportRepository;
     private final UserProfileRepository userProfileRepository;
     private final UserSanctionRepository userSanctionRepository;
+    private final InquiryRepository inquiryRepository;
 
     @Transactional(readOnly = true)
     public AdminTodoDto.TodoResponse getTodos() {
@@ -44,6 +46,7 @@ public class AdminTodoService {
                 userReportRepository.countByStatus(ReportStatusCode.RECEIVED),
                 userReportRepository.countByStatus(ReportStatusCode.REVIEWED),
                 userProfileRepository.count(MemberSpecifications.matches(WAITING)),
-                userSanctionRepository.countByTypeAndCancelledAtIsNull(SanctionTypeCode.PERMANENT_REVIEW));
+                userSanctionRepository.countByTypeAndCancelledAtIsNull(SanctionTypeCode.PERMANENT_REVIEW),
+                inquiryRepository.countByAnsweredAtIsNull());
     }
 }
