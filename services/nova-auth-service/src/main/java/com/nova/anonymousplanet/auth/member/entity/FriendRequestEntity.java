@@ -32,7 +32,11 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name = "tb_friend_request",
         uniqueConstraints = @UniqueConstraint(name = "uk_friend_request_users", columnNames = {"requester_user_id", "receiver_user_id"}),
-        indexes = @Index(name = "idx_friend_request_receiver", columnList = "receiver_user_id, status_code"))
+        indexes = {
+                @Index(name = "idx_friend_request_receiver", columnList = "receiver_user_id, status_code"),
+                @Index(name = "idx_friend_request_requested_at", columnList = "requested_at"),
+                @Index(name = "idx_friend_request_accepted_at", columnList = "accepted_at")
+        })
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class FriendRequestEntity extends BaseEntity {
