@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 /**
@@ -25,6 +26,7 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 @EnableConfigurationProperties(InitialAdminProperties.class)
+@Order(1) // 샘플 데이터(2)보다 먼저. 샘플 최고관리자가 먼저 생기면 첫 관리자를 만들지 않는다
 public class InitialAdminInitializer implements ApplicationRunner {
 
     private final InitialAdminProperties properties;
