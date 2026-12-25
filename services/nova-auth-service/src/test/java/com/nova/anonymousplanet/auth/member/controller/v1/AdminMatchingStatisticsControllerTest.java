@@ -44,6 +44,8 @@ class AdminMatchingStatisticsControllerTest {
         mockMvc.perform(get(PATH + "/daily")).andExpect(status().isOk());
         verify(service).getSummary(30);
         verify(service).getDaily(30);
+        mockMvc.perform(get(PATH + "/weights")).andExpect(status().isOk());
+        verify(service).getByWeight(30);
         mockMvc.perform(get(PATH + "?days=7")).andExpect(status().isOk());
         mockMvc.perform(get(PATH + "/daily?days=90")).andExpect(status().isOk());
         verify(service).getSummary(7);
@@ -56,6 +58,7 @@ class AdminMatchingStatisticsControllerTest {
     void invalidDays(String days) throws Exception {
         mockMvc.perform(get(PATH).param("days", days)).andExpect(status().isBadRequest());
         mockMvc.perform(get(PATH + "/daily").param("days", days)).andExpect(status().isBadRequest());
+        mockMvc.perform(get(PATH + "/weights").param("days", days)).andExpect(status().isBadRequest());
         verifyNoInteractions(service);
     }
 }

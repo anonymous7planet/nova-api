@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.auth.member.dto.v1.MatchingWeightDto;
+import com.nova.anonymousplanet.auth.member.entity.MatchingWeightEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.core.constant.YesNoCode;
 import com.nova.anonymousplanet.sample.constant.HobbyCode;
@@ -31,6 +33,25 @@ import static org.mockito.Mockito.when;
  */
 class MatchScoreTest {
 
+    private static MatchingWeightEntity weight(int hobby, int age, int region, int lifestyle) {
+        return MatchingWeightEntity.create(new MatchingWeightDto.UpdateRequest(hobby, age, region, lifestyle));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"40, 25, 20, 15, 10, 22, 10, 5", "25, 25, 35, 15, 6, 22, 18, 5", "0, 0, 100, 0, 0, 0, 50, 0", "33, 33, 33, 1, 8, 29, 17, 0"})
+    @DisplayName("비율을 바꾸면 항목마다 만점이 비율에 맞게 바뀐다 (관심사 1/4, 나이 22/25, 사는 곳 1/2, 생활 습관 1/3)")
+    void weights(int hobby, int age, int region, int lifestyle, int hobbyScore, int ageScore, int regionScore, int lifestyleScore) {
+        UserProfileEntity me = mock(UserProfileEntity.class);
+        when(me.getBirthDate()).thenReturn(LocalDate.of(1990, 1, 1));
+        when(me.getReligion()).thenReturn(ReligionCode.NONE);
+        UserProfileEntity target = mock(UserProfileEntity.class);
+        when(target.getBirthDate()).thenReturn(LocalDate.of(1991, 1, 1));
+        when(target.getReligion()).thenReturn(ReligionCode.NONE);
+        assertThat(MatchScore.of(me, Set.of(HobbyCode.PET), new MatchScore.Region("서울", "강남구"), target, Set.of(HobbyCode.PET), new MatchScore.Region("서울", "중구"),
+                SurveyMatch.NONE, weight(hobby, age, region, lifestyle)))
+                .isEqualTo(new MatchScore(hobbyScore, ageScore, regionScore, lifestyleScore, SurveyMatch.NONE));
+    }
+
     @Test
     @DisplayName("모두 같으면 100점, 아무 값도 없으면 0점")
     void total() {
@@ -40,13 +61,13 @@ class MatchScoreTest {
         when(profile.getIsDrinker()).thenReturn(YesNoCode.YES);
         when(profile.getReligion()).thenReturn(ReligionCode.NONE);
         Set<HobbyCode> hobbies = Set.of(HobbyCode.TRAVEL, HobbyCode.MOVIE, HobbyCode.CAFE, HobbyCode.GAME, HobbyCode.PET);
-        MatchScore score = MatchScore.of(profile, hobbies, new MatchScore.Region("서울", "강남구"), profile, hobbies, new MatchScore.Region("서울", "강남구"), SurveyMatch.NONE);
+        MatchScore score = MatchScore.of(profile, hobbies, new MatchScore.Region("서울", "강남구"), profile, hobbies, new MatchScore.Region("서울", "강남구"), SurveyMatch.NONE, weight(40, 25, 20, 15));
         assertThat(score).isEqualTo(new MatchScore(40, 25, 20, 15, SurveyMatch.NONE));
         assertThat(score.total()).isEqualTo(100);
 
         UserProfileEntity empty = mock(UserProfileEntity.class);
         MatchScore.Region nowhere = new MatchScore.Region(null, null);
-        assertThat(MatchScore.of(empty, Set.of(), nowhere, empty, Set.of(), nowhere, SurveyMatch.NONE).total()).isZero();
+        assertThat(MatchScore.of(empty, Set.of(), nowhere, empty, Set.of(), nowhere, SurveyMatch.NONE, weight(40, 25, 20, 15)).total()).isZero();
     }
 
     @Test

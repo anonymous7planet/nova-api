@@ -6,11 +6,14 @@ import com.nova.anonymousplanet.auth.entity.UserPrivacyEntity;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.auth.member.constant.SurveyCategoryCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.SurveyQuestionDto;
+import com.nova.anonymousplanet.auth.member.dto.v1.MatchingWeightDto;
+import com.nova.anonymousplanet.auth.member.entity.MatchingWeightEntity;
 import com.nova.anonymousplanet.auth.member.entity.SurveyAnswerEntity;
 import com.nova.anonymousplanet.auth.member.entity.SurveyQuestionEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserRecommendationEntity;
 import com.nova.anonymousplanet.auth.member.repository.FriendRequestRepository;
+import com.nova.anonymousplanet.auth.member.repository.MatchingWeightRepository;
 import com.nova.anonymousplanet.auth.member.repository.SurveyAnswerRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserHobbyRepository;
 import com.nova.anonymousplanet.auth.member.dto.v1.PreferenceDto;
@@ -79,16 +82,36 @@ class RecommendationServiceTest {
     private final UserRepository users = mock(UserRepository.class);
     private final UserIdealRepository ideals = mock(UserIdealRepository.class);
     private final SurveyAnswerRepository surveyAnswers = mock(SurveyAnswerRepository.class);
+    private final MatchingWeightRepository weights = mock(MatchingWeightRepository.class);
     private final EncryptionProvider encryption = mock(EncryptionProvider.class);
     private final RecommendationService service = new RecommendationService(recommendations, profiles, mock(FriendRequestRepository.class), users, ideals, mock(UserHobbyRepository.class),
-            mock(UserIntroductionRepository.class), mock(UserProfileImageRepository.class), surveyAnswers, encryption, CLOCK);
+            mock(UserIntroductionRepository.class), mock(UserProfileImageRepository.class), surveyAnswers, weights, encryption, CLOCK);
     private final List<UserRecommendationEntity> saved = new ArrayList<>();
 
     @BeforeEach
     void setUp() {
+        useWeight(1L, 40, 25, 20, 15);
         when(recommendations.saveAll(any())).thenAnswer(call -> {
             call.<Iterable<UserRecommendationEntity>>getArgument(0).forEach(saved::add);
             return saved;
+        });
+    }
+
+    private void useWeight(Long id, int hobby, int age, int region, int lifestyle) {
+        MatchingWeightEntity weight = MatchingWeightEntity.create(new MatchingWeightDto.UpdateRequest(hobby, age, region, lifestyle));
+        ReflectionTestUtils.setField(weight, "id", id);
+        when(weights.getCurrent()).thenReturn(weight);
+    }
+
+    @Test
+    @DisplayName("지금 비율로 점수를 계산하고, 어떤 비율을 썼는지 남긴다")
+    void usesCurrentWeight() {
+        useWeight(7L, 0, 100, 0, 0);
+        candidates(GenderCode.MALE, GenderCode.FEMALE, 1);
+        service.getToday(0L);
+        assertThat(saved).singleElement().satisfies(recommendation -> {
+            assertThat(recommendation.getWeightId()).isEqualTo(7L);
+            assertThat(recommendation.getTotalScore()).as("한 살 차이 22/25").isEqualTo(88);
         });
     }
 
@@ -259,7 +282,7 @@ class RecommendationServiceTest {
         candidates(GenderCode.MALE, GenderCode.FEMALE, 1);
         MatchScore score = new MatchScore(10, 5, 10, 5, SurveyMatch.NONE);
         List<UserRecommendationEntity> today = List.of(
-                UserRecommendationEntity.create(0L, 9L, TODAY, 1, score, false), UserRecommendationEntity.create(0L, 1L, TODAY, 2, score, false));
+                UserRecommendationEntity.create(0L, 9L, TODAY, 1, score, 1L, false), UserRecommendationEntity.create(0L, 1L, TODAY, 2, score, 1L, false));
         when(recommendations.findByUserIdAndRecommendedOnOrderBySortOrderAsc(0L, TODAY)).thenReturn(today);
         when(recommendations.findBetween(eq(0L), any())).thenReturn(today);
         assertThat(service.getToday(0L)).singleElement().satisfies(card -> {

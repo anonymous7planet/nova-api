@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.auth.member.entity.MatchingWeightEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.sample.constant.HobbyCode;
 
@@ -13,7 +14,7 @@ import java.util.Set;
  * fileName : MatchScore
  * author : Jinhong Min
  * date : 2026-12-24
- * description : 두 회원이 잘 맞는 정도 (100점). 관심사 40 + 나이 25 + 사는 곳 20 + 생활 습관 15. 맞선은 설문으로 올리거나 내린다. 비율은 시작값이고, 소개 기록이 쌓이면 조정한다
+ * description : 두 회원이 잘 맞는 정도 (100점). 관심사·나이·사는 곳·생활 습관을 관리자가 정한 비율(MatchingWeightEntity)로 더한다. 맞선은 설문으로 올리거나 내린다
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
@@ -22,18 +23,30 @@ import java.util.Set;
  */
 public record MatchScore(int hobby, int age, int region, int lifestyle, SurveyMatch survey) {
 
+    /** 비율을 곱하기 전의 만점 */
+    private static final int MAX_HOBBY = 40;
+    private static final int MAX_AGE = 25;
+    private static final int MAX_REGION = 20;
+    private static final int MAX_LIFESTYLE = 15;
+
     /** 사는 곳. DB 값은 암호문이라 같은 곳이어도 서로 다르므로, 복호화한 값을 넣어야 한다 */
     public record Region(String city, String district) {
     }
 
     public static MatchScore of(UserProfileEntity me, Set<HobbyCode> myHobbies, Region myRegion,
-                                UserProfileEntity target, Set<HobbyCode> targetHobbies, Region targetRegion, SurveyMatch survey) {
+                                UserProfileEntity target, Set<HobbyCode> targetHobbies, Region targetRegion, SurveyMatch survey,
+                                MatchingWeightEntity weight) {
         return new MatchScore(
-                hobbyScore(myHobbies, targetHobbies),
-                ageScore(me.getBirthDate(), target.getBirthDate()),
-                regionScore(myRegion, targetRegion),
-                same(me.getIsSmoker(), target.getIsSmoker()) + same(me.getIsDrinker(), target.getIsDrinker())
-                        + same(me.getReligion(), target.getReligion()), survey);
+                weigh(hobbyScore(myHobbies, targetHobbies), MAX_HOBBY, weight.getHobby()),
+                weigh(ageScore(me.getBirthDate(), target.getBirthDate()), MAX_AGE, weight.getAge()),
+                weigh(regionScore(myRegion, targetRegion), MAX_REGION, weight.getRegion()),
+                weigh(same(me.getIsSmoker(), target.getIsSmoker()) + same(me.getIsDrinker(), target.getIsDrinker())
+                        + same(me.getReligion(), target.getReligion()), MAX_LIFESTYLE, weight.getLifestyle()), survey);
+    }
+
+    /** 만점이 max 인 점수를 만점이 비율인 점수로 바꾼다. 네 비율을 더하면 100이므로 총점은 100을 넘지 않는다 */
+    private static int weigh(int score, int max, int weight) {
+        return Math.round((float) score * weight / max);
     }
 
     /**
