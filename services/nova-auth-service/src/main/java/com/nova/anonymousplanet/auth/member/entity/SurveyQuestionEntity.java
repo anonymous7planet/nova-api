@@ -1,0 +1,122 @@
+package com.nova.anonymousplanet.auth.member.entity;
+
+import com.nova.anonymousplanet.auth.member.constant.SurveyCategoryCode;
+import com.nova.anonymousplanet.auth.member.dto.v1.SurveyQuestionDto;
+import com.nova.anonymousplanet.core.constant.YesNoCode;
+import com.nova.anonymousplanet.persistence.common.BaseEntity;
+import jakarta.persistence.AttributeConverter;
+import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
+import jakarta.persistence.Converter;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Index;
+import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.util.List;
+
+/**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.auth.member.entity
+ * fileName : SurveyQuestionEntity
+ * author : Jinhong Min
+ * date : 2026-12-25
+ * description : 맞선 설문 문항. 보기는 문항과 늘 함께 읽으므로 JSON 으로 저장한다
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-12-25      Jinhong Min      최초 생성
+ * ==============================================
+ */
+@Entity
+@Table(name = "tb_survey_question", indexes = @Index(name = "idx_survey_question_order", columnList = "sort_order, question_id"))
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class SurveyQuestionEntity extends BaseEntity {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "question_id")
+    private Long id;
+
+    @Column(name = "category_code", nullable = false, length = 20, comment = "분류 (MARRIAGE, DATING, MONEY 등)")
+    private SurveyCategoryCode category;
+
+    @Column(name = "question", nullable = false, length = 200, comment = "질문 (한국어)")
+    private String question;
+
+    @Column(name = "question_en", nullable = false, length = 200, comment = "질문 (영어)")
+    private String questionEn;
+
+    @Column(name = "question_ja", length = 200, comment = "질문 (일본어)")
+    private String questionJa;
+
+    @Column(name = "question_zh", length = 200, comment = "질문 (중국어)")
+    private String questionZh;
+
+    @Convert(converter = ChoicesConverter.class)
+    @Column(name = "choices", nullable = false, length = 4000, comment = "보기 2~4개 (JSON). 보기 번호는 1부터 차례대로")
+    private List<SurveyQuestionDto.Choice> choices;
+
+    @Column(name = "sort_order", nullable = false, comment = "묻는 순서 (작은 수가 먼저)")
+    private Integer sortOrder;
+
+    @Column(name = "visible_yn", nullable = false, length = 1, comment = "공개 여부 (Y/N)")
+    private YesNoCode visible;
+
+    /** 새로 만들면 숨긴 상태다. 확인한 뒤 공개한다 */
+    public static SurveyQuestionEntity create(SurveyQuestionDto.SaveRequest request, int sortOrder) {
+        SurveyQuestionEntity entity = new SurveyQuestionEntity();
+        entity.sortOrder = sortOrder;
+        entity.visible = YesNoCode.NO;
+        entity.update(request);
+        return entity;
+    }
+
+    /** 순서와 공개 여부만 빼고 통째로 바꾼다 */
+    public void update(SurveyQuestionDto.SaveRequest request) {
+        this.category = request.category();
+        this.question = request.question();
+        this.questionEn = request.questionEn();
+        this.questionJa = request.questionJa();
+        this.questionZh = request.questionZh();
+        this.choices = List.copyOf(request.choices());
+    }
+
+    public void changeOrder(int sortOrder) {
+        this.sortOrder = sortOrder;
+    }
+
+    public void changeVisibility(boolean visible) {
+        this.visible = visible ? YesNoCode.YES : YesNoCode.NO;
+    }
+
+    public boolean isVisible() {
+        return visible == YesNoCode.YES;
+    }
+
+    @Converter
+    static class ChoicesConverter implements AttributeConverter<List<SurveyQuestionDto.Choice>, String> {
+
+        private static final JsonMapper JSON = JsonMapper.builder().build();
+        private static final TypeReference<List<SurveyQuestionDto.Choice>> TYPE = new TypeReference<>() {
+        };
+
+        @Override
+        public String convertToDatabaseColumn(List<SurveyQuestionDto.Choice> choices) {
+            return choices == null ? null : JSON.writeValueAsString(choices);
+        }
+
+        @Override
+        public List<SurveyQuestionDto.Choice> convertToEntityAttribute(String json) {
+            return json == null ? null : JSON.readValue(json, TYPE);
+        }
+    }
+}

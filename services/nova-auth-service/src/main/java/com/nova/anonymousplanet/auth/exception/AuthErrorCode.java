@@ -102,6 +102,10 @@ public enum AuthErrorCode implements ErrorCode {
             "파일은 3개까지 첨부할 수 있습니다.",
             "문의 첨부 파일 개수 오류",
             DisplayTypeCode.ALERT),
+    SURVEY_CHOICE_DUPLICATED(HttpStatus.BAD_REQUEST, "AUTH-400-22",
+            "같은 보기가 있습니다. 보기를 서로 다르게 입력해 주세요.",
+            "설문 문항의 보기 중복",
+            DisplayTypeCode.ALERT),
     SERVICE_MODE_NOT_SELECTABLE(HttpStatus.BAD_REQUEST, "AUTH-400-20",
             "지금 나이에는 고를 수 없는 서비스입니다.",
             "나이에 맞지 않는 서비스 선택",
@@ -219,6 +223,10 @@ public enum AuthErrorCode implements ErrorCode {
     GUEST_INQUIRY_MISMATCH(HttpStatus.NOT_FOUND, "AUTH-404-11",
             "접수 번호 또는 비밀번호가 맞지 않습니다.",
             "비회원 문의 접수 번호 또는 비밀번호 불일치",
+            DisplayTypeCode.ALERT),
+    SURVEY_QUESTION_NOT_FOUND(HttpStatus.NOT_FOUND, "AUTH-404-12",
+            "존재하지 않는 설문 문항입니다.",
+            "설문 문항 없음: {0}",
             DisplayTypeCode.ALERT),
 
     // --- [409] 중복 ---
