@@ -1,0 +1,117 @@
+package com.nova.anonymousplanet.auth.member.service;
+
+import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
+import com.nova.anonymousplanet.auth.member.dto.v1.SurveyQuestionDto;
+import com.nova.anonymousplanet.auth.member.entity.SurveyQuestionEntity;
+import com.nova.anonymousplanet.auth.member.repository.SurveyQuestionRepository;
+import com.nova.anonymousplanet.core.exception.category.BadRequestException;
+import com.nova.anonymousplanet.core.exception.category.NotFoundException;
+import com.nova.anonymousplanet.core.model.response.NovaPagingResponse;
+import com.nova.anonymousplanet.persistence.util.paging.NovaPagingUtils;
+import com.nova.anonymousplanet.security.activity.AdminActivityContext;
+import com.nova.anonymousplanet.security.context.UserInfo;
+import com.nova.anonymousplanet.security.permission.AdminPermissions;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.auth.member.service
+ * fileName : SurveyQuestionService
+ * author : Jinhong Min
+ * date : 2026-12-25
+ * description : 맞선 설문 문항 관리. 조회는 매니저 이상, 바꾸는 것은 관리자 이상
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-12-25      Jinhong Min      최초 생성
+ * ==============================================
+ */
+@Service
+@RequiredArgsConstructor
+public class SurveyQuestionService {
+
+    /** 새 문항은 맨 뒤에 넣는다. 사이에 다른 문항을 끼울 수 있게 띄워 둔다 */
+    static final int ORDER_STEP = 10;
+
+    private final SurveyQuestionRepository surveyQuestionRepository;
+
+    @Transactional(readOnly = true)
+    public NovaPagingResponse<SurveyQuestionDto.QuestionResponse> getQuestions(SurveyQuestionDto.SearchRequest request) {
+        return NovaPagingUtils.from(surveyQuestionRepository.search(request.category(), request.visibleCode(),
+                PageRequest.of(request.page(), request.size())), SurveyQuestionDto.QuestionResponse::of);
+    }
+
+    @Transactional(readOnly = true)
+    public SurveyQuestionDto.QuestionResponse getQuestion(Long questionId) {
+        return SurveyQuestionDto.QuestionResponse.of(find(questionId));
+    }
+
+    /** 숨긴 상태로 맨 뒤에 등록한다 */
+    @Transactional
+    public SurveyQuestionDto.QuestionResponse create(UserInfo operator, SurveyQuestionDto.SaveRequest request) {
+        AdminPermissions.requireAdmin(operator);
+        requireDistinctChoices(request.choices());
+        SurveyQuestionEntity question = surveyQuestionRepository.save(
+                SurveyQuestionEntity.create(request, surveyQuestionRepository.findLastOrder() + ORDER_STEP));
+        AdminActivityContext.target(String.valueOf(question.getId()));
+        AdminActivityContext.change("질문", null, question.getQuestion());
+        return SurveyQuestionDto.QuestionResponse.of(question);
+    }
+
+    @Transactional
+    public SurveyQuestionDto.QuestionResponse update(UserInfo operator, Long questionId, SurveyQuestionDto.SaveRequest request) {
+        AdminPermissions.requireAdmin(operator);
+        requireDistinctChoices(request.choices());
+        SurveyQuestionEntity question = find(questionId);
+        AdminActivityContext.change("분류", question.getCategory().getDesc(), request.category().getDesc());
+        AdminActivityContext.change("질문", question.getQuestion(), request.question());
+        AdminActivityContext.change("보기", text(question.getChoices()), text(request.choices()));
+        question.update(request);
+        return SurveyQuestionDto.QuestionResponse.of(question);
+    }
+
+    @Transactional
+    public SurveyQuestionDto.QuestionResponse changeOrder(UserInfo operator, Long questionId, int sortOrder) {
+        AdminPermissions.requireAdmin(operator);
+        SurveyQuestionEntity question = find(questionId);
+        AdminActivityContext.change("순서", String.valueOf(question.getSortOrder()), String.valueOf(sortOrder));
+        question.changeOrder(sortOrder);
+        return SurveyQuestionDto.QuestionResponse.of(question);
+    }
+
+    @Transactional
+    public SurveyQuestionDto.QuestionResponse changeVisibility(UserInfo operator, Long questionId, boolean visible) {
+        AdminPermissions.requireAdmin(operator);
+        SurveyQuestionEntity question = find(questionId);
+        AdminActivityContext.change("상태", question.isVisible() ? "공개" : "숨김", visible ? "공개" : "숨김");
+        question.changeVisibility(visible);
+        return SurveyQuestionDto.QuestionResponse.of(question);
+    }
+
+    /** 같은 보기가 둘이면 무엇을 골랐는지 비교할 수 없다 */
+    private static void requireDistinctChoices(List<SurveyQuestionDto.Choice> choices) {
+        if (hasDuplicate(choices, SurveyQuestionDto.Choice::text) || hasDuplicate(choices, SurveyQuestionDto.Choice::textEn)) {
+            throw new BadRequestException(AuthErrorCode.SURVEY_CHOICE_DUPLICATED);
+        }
+    }
+
+    private static boolean hasDuplicate(List<SurveyQuestionDto.Choice> choices, Function<SurveyQuestionDto.Choice, String> text) {
+        return choices.stream().map(text).distinct().count() < choices.size();
+    }
+
+    private static String text(List<SurveyQuestionDto.Choice> choices) {
+        return choices.stream().map(SurveyQuestionDto.Choice::text).collect(Collectors.joining(" / "));
+    }
+
+    private SurveyQuestionEntity find(Long questionId) {
+        return surveyQuestionRepository.findById(questionId)
+                .orElseThrow(() -> new NotFoundException(AuthErrorCode.SURVEY_QUESTION_NOT_FOUND).messageArgs(questionId));
+    }
+}

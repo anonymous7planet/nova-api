@@ -1808,6 +1808,44 @@ class AuthFlowIntegrationTest {
         jdbc.update("delete from tb_guest_inquiry");
     }
 
+    @Test
+    @DisplayName("설문 문항: 숨긴 채 맨 뒤에 등록되고, 순서와 공개를 바꾸며, 가장 긴 글자도 저장되고, 매니저는 보기만 하고 분석가는 403")
+    void surveyQuestions() throws Exception {
+        String url = "/v1/admin/survey-questions";
+        String max = "가".repeat(50);
+        Map<String, Object> body = new HashMap<>(Map.of("category", "MONEY", "question", "돈 & <저축>?", "questionEn", "Money?", "questionJa", "가".repeat(200),
+                "choices", List.of(Map.of("text", "집 & 땅", "textEn", "House"), Map.of("text", max, "textEn", max, "textJa", max, "textZh", max),
+                        Map.of("text", "나".repeat(50), "textEn", "b", "textJa", max, "textZh", max), Map.of("text", "라", "textEn", "d", "textJa", max, "textZh", max))));
+
+        Result created = asAdmin("POST", url, body);
+        assertThat(created.status()).as("등록 응답: %s", created.body()).isEqualTo(200);
+        long first = created.body().path("data").path("questionId").asLong();
+        body.put("question", "둘째");
+        JsonNode second = asAdmin("POST", url, body).body().path("data");
+        assertThat(second.path("sortOrder").asInt() - created.body().path("data").path("sortOrder").asInt()).isEqualTo(10);
+        assertThat(second.path("visible").asBoolean()).isFalse();
+
+        JsonNode detail = asManager("GET", url + "/" + first, null).body().path("data");
+        assertThat(detail.path("question").asString()).as("원래 글자 그대로").isEqualTo("돈 & <저축>?");
+        assertThat(detail.path("choices").get(0).path("text").asString()).isEqualTo("집 & 땅");
+        assertThat(detail.path("choices").get(1).path("textZh").asString()).isEqualTo(max);
+        assertThat(asManager("POST", url, body).status()).isEqualTo(403);
+        assertThat(asAnalyst(url).status()).isEqualTo(403);
+
+        assertThat(asAdmin("PUT", url + "/" + second.path("questionId").asLong() + "/order", Map.of("sortOrder", 0)).status()).isEqualTo(200);
+        assertThat(asAdmin("PUT", url + "/" + first + "/visibility", Map.of("visible", true)).status()).isEqualTo(200);
+        JsonNode all = asManager("GET", url + "?category=MONEY&size=100", null).body().path("data").path("content");
+        assertThat(all.get(0).path("questionId").asLong()).as("순서 0이 맨 앞").isEqualTo(second.path("questionId").asLong());
+        JsonNode visible = asManager("GET", url + "?category=MONEY&visible=true", null).body().path("data");
+        assertThat(visible.path("totalElements").asLong()).isEqualTo(1);
+        assertThat(visible.path("content").get(0).path("questionId").asLong()).isEqualTo(first);
+        body.put("question", "바꾼 질문");
+        assertThat(asAdmin("PUT", url + "/" + first, body).body().path("data").path("question").asString()).isEqualTo("바꾼 질문");
+        assertThat(asManager("GET", url + "/" + first, null).body().path("data").path("visible").asBoolean()).as("수정해도 공개는 그대로").isTrue();
+        assertThat(asManager("GET", url + "/999999", null).code()).isEqualTo("AUTH-404-12");
+        jdbc.update("delete from tb_survey_question");
+    }
+
     /** 문의 첨부 파일은 올린 형식(PNG) 그대로 받는다 */
     private int inquiryFileStatus(String path, Long userId, String userUuid, String role) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
