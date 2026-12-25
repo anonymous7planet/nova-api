@@ -45,6 +45,7 @@ public class SignupApprovalService {
     private final SignupLimitRepository signupLimitRepository;
     private final UserRepository userRepository;
     private final UserProfileRepository userProfileRepository;
+    private final ServiceModeService serviceModeService;
     private final TokenService tokenService;
     private final Clock clock;
 
@@ -71,7 +72,7 @@ public class SignupApprovalService {
         UserEntity user = profile.getUser();
         AdminActivityContext.change("가입 승인", profile.getApproval().getDesc(), "승인");
         user.approveRegistration();
-        profile.approve();
+        profile.approve(serviceModeService.resolve(profile.getBirthDate(), profile.getSelectedMode()));
         tokenService.logoutAll(user.getUuid());
         log.info("가입 승인 userUuid={}, operatorUuid={}", userUuid, operator.userUuid());
     }

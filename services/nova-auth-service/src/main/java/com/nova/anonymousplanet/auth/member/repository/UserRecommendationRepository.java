@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.member.repository;
 
+import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserRecommendationEntity;
 import com.nova.anonymousplanet.core.constant.GenderCode;
@@ -43,23 +44,23 @@ public interface UserRecommendationRepository extends JpaRepository<UserRecommen
     Optional<UserRecommendationEntity> findByUserIdAndTargetUserId(Long userId, Long targetUserId);
 
     /**
-     * 소개할 수 있는 회원. 이미 소개했거나 친구 요청이 오갔거나 어느 쪽이든 차단·신고한 사이는 뺀다. 최근에 로그인한 회원부터.
-     * 태어난 날이 bornAfter 뒤이고 bornUntil 까지인 회원만. null 이면 제한하지 않는다
+     * 같은 서비스를 쓰는, 소개할 수 있는 회원. 이미 소개했거나 친구 요청이 오갔거나 어느 쪽이든 차단·신고한 사이는 뺀다. 최근에 로그인한 회원부터.
+     * 태어난 날이 bornAfter 뒤이고 bornUntil 까지인 회원만. bornAfter 가 null 이면 나이가 많은 쪽은 제한하지 않는다
      */
     @Query("""
             select p from UserProfileEntity p
             join fetch p.user u
             left join fetch u.privacy
-            where p.gender = :gender and u.role = :role and u.status = :status and u.id <> :userId
+            where p.gender = :gender and p.serviceMode = :mode and u.role = :role and u.status = :status and u.id <> :userId
               and (:bornAfter is null or p.birthDate > :bornAfter)
-              and (:bornUntil is null or p.birthDate <= :bornUntil)
+              and p.birthDate <= :bornUntil
               and not exists (select 1 from UserRecommendationEntity r where r.userId = :userId and r.targetUserId = u.id)
               and not exists (select 1 from FriendRequestEntity f
                               where (f.requesterUserId = :userId and f.receiverUserId = u.id) or (f.requesterUserId = u.id and f.receiverUserId = :userId))
             """ + NOT_SEPARATED + """
             order by u.lastLoginAt desc, u.id desc
             """)
-    List<UserProfileEntity> findCandidates(@Param("userId") Long userId, @Param("gender") GenderCode gender,
+    List<UserProfileEntity> findCandidates(@Param("userId") Long userId, @Param("mode") ServiceModeCode mode, @Param("gender") GenderCode gender,
                                            @Param("role") UserRoleCode role, @Param("status") UserStatusCode status,
                                            @Param("bornAfter") LocalDate bornAfter, @Param("bornUntil") LocalDate bornUntil, Limit limit);
 

@@ -26,7 +26,7 @@ class UserProfileEntityTest {
 
         profile.waitForApproval();
         assertThat(profile.getServiceMode()).isEqualTo(ServiceModeCode.NONE);
-        profile.approve();
+        profile.approve(ServiceModeCode.FRIEND);
         assertThat(profile.getServiceMode()).isEqualTo(ServiceModeCode.FRIEND);
         profile.applyForMatchMode();
         assertThat(profile.getServiceMode()).isEqualTo(ServiceModeCode.MATCH_PENDING);

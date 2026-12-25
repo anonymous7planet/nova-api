@@ -12,9 +12,11 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Collection;
@@ -44,6 +46,24 @@ public interface UserProfileRepository extends JpaRepository<UserProfileEntity, 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from UserProfileEntity p where p.id in :userIds order by p.id")
     List<UserProfileEntity> findAllForUpdate(@Param("userIds") Collection<Long> userIds);
+
+    /** 이 날까지 태어난 회원을 맞선으로 옮긴다. 승인 대기(NONE)는 승인할 때 정하므로 두고, 이미 맞선이면 건드리지 않는다 */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            update UserProfileEntity p set p.serviceMode = com.nova.anonymousplanet.sample.constant.ServiceModeCode.MATCH
+            where p.birthDate <= :bornUntil and p.serviceMode in (com.nova.anonymousplanet.sample.constant.ServiceModeCode.FRIEND,
+                                                                  com.nova.anonymousplanet.sample.constant.ServiceModeCode.MATCH_PENDING)
+            """)
+    int moveToMatch(@Param("bornUntil") LocalDate bornUntil);
+
+    /** 이 날보다 뒤에 태어난 회원을 소개팅으로 옮긴다 */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            update UserProfileEntity p set p.serviceMode = com.nova.anonymousplanet.sample.constant.ServiceModeCode.FRIEND
+            where p.birthDate > :bornAfter and p.serviceMode in (com.nova.anonymousplanet.sample.constant.ServiceModeCode.MATCH,
+                                                                 com.nova.anonymousplanet.sample.constant.ServiceModeCode.MATCH_PENDING)
+            """)
+    int moveToFriend(@Param("bornAfter") LocalDate bornAfter);
 
     /** 닉네임 중복 검사 */
     boolean existsByNickname(String nickname);

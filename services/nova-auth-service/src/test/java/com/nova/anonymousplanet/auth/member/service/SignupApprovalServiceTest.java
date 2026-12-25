@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.auth.member.configuration.ServiceModeProperties;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
@@ -53,14 +54,15 @@ import static org.mockito.Mockito.when;
 class SignupApprovalServiceTest {
 
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 25, 10, 0);
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-25T10:00:00Z"), ZoneOffset.UTC);
     private static final UserInfo MANAGER = operator(UserRoleCode.MANAGER);
 
     private final SignupLimitRepository settings = mock(SignupLimitRepository.class);
     private final UserRepository users = mock(UserRepository.class);
     private final UserProfileRepository profiles = mock(UserProfileRepository.class);
     private final TokenService tokenService = mock(TokenService.class);
-    private final SignupApprovalService service = new SignupApprovalService(settings, users, profiles, tokenService,
-            Clock.fixed(Instant.parse("2026-12-25T10:00:00Z"), ZoneOffset.UTC));
+    private final SignupApprovalService service = new SignupApprovalService(settings, users, profiles,
+            new ServiceModeService(new ServiceModeProperties(24, 31), profiles, CLOCK), tokenService, CLOCK);
     private final SignupLimitEntity setting = SignupLimitEntity.of(null, null, null, null);
     private UserEntity user;
     private UserProfileEntity profile;

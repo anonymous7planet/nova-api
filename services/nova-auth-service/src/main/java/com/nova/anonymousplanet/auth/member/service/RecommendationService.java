@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.auth.member.configuration.SignupAgeProperties;
 import com.nova.anonymousplanet.auth.entity.UserPrivacyEntity;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.auth.member.constant.FriendRequestStatusCode;
@@ -122,19 +123,21 @@ public class RecommendationService {
     }
 
     /**
-     * 이상형의 나이는 꼭 지키고, 나머지 조건은 많이 맞는 회원을 먼저 소개한다. 맞는 수가 같으면 점수가 높은 회원으로 채우되,
+     * 같은 서비스(소개팅·맞선)를 쓰는 회원만 소개한다. 이상형의 나이는 꼭 지키고, 나머지 조건은 많이 맞는 회원을 먼저 소개한다. 맞는 수가 같으면 점수가 높은 회원으로 채우되,
      * 마지막 한 명은 점수와 상관없이 뽑는다. 점수가 낮은 회원의 반응도 있어야 나중에 학습할 수 있다
      */
     private List<UserRecommendationEntity> recommend(UserProfileEntity me) {
         GenderCode gender = opposite(me.getGender());
-        if (gender == null) {
+        LocalDate adultUntil = today().minusYears(SignupAgeProperties.ADULT_AGE);
+        // 나이 제한이 생기기 전에 가입한 만 19세 미만 회원은 누구와도 소개하지 않는다
+        if (gender == null || me.getBirthDate() == null || me.getBirthDate().isAfter(adultUntil)) {
             return List.of();
         }
         PreferenceDto.Preference wanted = userIdealRepository.findById(me.getId()).map(UserIdealEntity::getPreference).orElse(PreferenceDto.Preference.NONE);
         LocalDate bornAfter = wanted.maxAge() == null ? null : today().minusYears(wanted.maxAge() + 1L);
-        LocalDate bornUntil = wanted.minAge() == null ? null : today().minusYears(wanted.minAge());
+        LocalDate bornUntil = wanted.minAge() == null ? adultUntil : today().minusYears(wanted.minAge());
         List<UserProfileEntity> profiles = recommendationRepository.findCandidates(
-                me.getId(), gender, UserRoleCode.USER, UserStatusCode.NORMAL, bornAfter, bornUntil, Limit.of(CANDIDATE_LIMIT));
+                me.getId(), me.getServiceMode(), gender, UserRoleCode.USER, UserStatusCode.NORMAL, bornAfter, bornUntil, Limit.of(CANDIDATE_LIMIT));
         if (profiles.isEmpty()) {
             return List.of();
         }
