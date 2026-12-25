@@ -12,6 +12,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import org.springframework.web.multipart.MultipartFile;
 import tools.jackson.databind.annotation.JsonSerialize;
 
 import java.time.LocalDateTime;
@@ -43,7 +44,9 @@ public record ReportDto() {
             ReportReasonCode reasonCode,
             @Schema(description = "자세한 내용 (최대 1000자). 사유가 OTHER 면 필수", example = "채팅에서 계속 욕설을 합니다.")
             @Size(max = 1000, message = "{violation.report.description.size}")
-            String description
+            String description,
+            @Schema(description = "증거 파일 1~5개. 개당 10MB 까지")
+            List<MultipartFile> files
     ) {
         public CreateRequest {
             description = description == null || description.isBlank() ? null : description.trim();
@@ -90,6 +93,33 @@ public record ReportDto() {
         @Override
         public String reason() {
             return memo;
+        }
+    }
+
+    @Schema(description = "신고 목록 조건")
+    public record SearchRequest(
+            @Schema(description = "처리 상태 (RECEIVED, REVIEWED, ACCEPTED, REJECTED)", example = "RECEIVED")
+            ReportStatusCode status,
+            @Schema(description = "사유 (SPAM, ABUSE, THREAT, SEXUAL_HARASSMENT, FAKE_PROFILE, OTHER)", example = "ABUSE")
+            ReportReasonCode reasonCode,
+            @Schema(description = "신고당한 회원 uuid", example = "0f8fad5b-d9cb-469f-a165-70867728950e")
+            @Size(max = 40)
+            String reportedUserUuid,
+            @Schema(description = "페이지 번호 (0부터)", example = "0", defaultValue = "0")
+            @Min(value = 0, message = "{violation.page.min}")
+            Integer page,
+            @Schema(description = "한 페이지의 개수 (1~100)", example = "20", defaultValue = "20")
+            @Min(value = 1, message = "{violation.pageSize.range}")
+            @Max(value = 100, message = "{violation.pageSize.range}")
+            Integer size
+    ) {
+        public SearchRequest {
+            page = page == null ? 0 : page;
+            size = size == null ? 20 : size;
+        }
+
+        public SearchQuery toQuery() {
+            return new SearchQuery(status, reasonCode, reportedUserUuid);
         }
     }
 

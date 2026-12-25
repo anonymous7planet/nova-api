@@ -3,6 +3,8 @@ package com.nova.anonymousplanet.auth.member.dto.v1;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileImageEntity;
 import com.nova.anonymousplanet.core.constant.YesNoCode;
 import io.swagger.v3.oas.annotations.media.Schema;
+import org.springframework.web.multipart.MultipartFile;
+import java.util.List;
 
 /**
  * projectName : nova-api
@@ -18,6 +20,13 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * ==============================================
  */
 public record ProfileImageDto() {
+
+    @Schema(description = "내 프로필 사진 전체 교체")
+    public record ReplaceRequest(
+            @Schema(description = "사진 3~5장 (JPEG·PNG). 보낸 순서가 노출 순서다")
+            List<MultipartFile> files
+    ) {
+    }
 
     /** 사진 보기 주소의 앞부분 (게이트웨이 주소 기준) */
     public static final String VIEW_PATH_PREFIX = "/api/auth/v1/members/";

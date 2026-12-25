@@ -1,5 +1,9 @@
 package com.nova.anonymousplanet.web.handler;
 
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import java.time.LocalDate;
+import org.hamcrest.Matchers;
+import jakarta.validation.constraints.NotNull;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.multipart.MultipartException;
@@ -50,6 +54,9 @@ class RestBaseExceptionHandlerTest {
     @RequestMapping("/test")
     static class TestController {
 
+        record SearchRequest(@NotNull(message = "필수") Integer age, LocalDate from) {
+        }
+
         @GetMapping("/enum")
         public String invalidEnum() {
             throw new InvalidEnumCodeException(DisplayTypeCode.class, "BAD");
@@ -63,6 +70,11 @@ class RestBaseExceptionHandlerTest {
 
         @GetMapping("/param")
         public String param(@RequestParam("age") int age) {
+            return "ok";
+        }
+
+        @GetMapping("/query")
+        public String query(@Valid @ModelAttribute SearchRequest request) {
             return "ok";
         }
 
@@ -124,6 +136,22 @@ class RestBaseExceptionHandlerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value(CommonErrorCode.MISSING_PARAMETER.getCode()))
                 .andExpect(jsonPath("$.error.violations[0].field").value("age"));
+    }
+
+    @Test
+    @DisplayName("검색 조건 DTO: 타입 오류는 400 TYPE_MISMATCH 이고 자바 내부 문구를 내보내지 않는다. 필수 값 누락은 INVALID_INPUT_VALUE")
+    void queryDto() throws Exception {
+        mockMvc.perform(get("/test/query").param("age", "abc").param("from", "2026-99-99"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value(CommonErrorCode.TYPE_MISMATCH.getCode()))
+                .andExpect(jsonPath("$.error.violations.length()").value(2))
+                .andExpect(jsonPath("$.error.violations[*].field").value(Matchers.containsInAnyOrder("age", "from")))
+                .andExpect(content().string(Matchers.not(Matchers.containsString("java."))));
+        mockMvc.perform(get("/test/query"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value(CommonErrorCode.INVALID_INPUT_VALUE.getCode()))
+                .andExpect(jsonPath("$.error.violations[0].field").value("age"));
+        mockMvc.perform(get("/test/query").param("age", "3")).andExpect(status().isOk());
     }
 
     @Test

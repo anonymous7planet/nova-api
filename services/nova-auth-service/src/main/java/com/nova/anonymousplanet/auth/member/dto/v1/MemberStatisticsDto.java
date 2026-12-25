@@ -2,6 +2,7 @@ package com.nova.anonymousplanet.auth.member.dto.v1;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
+import jakarta.validation.constraints.Pattern;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -19,6 +20,17 @@ import java.util.List;
  * ==============================================
  */
 public record MemberStatisticsDto() {
+
+    @Schema(description = "날짜별 가입자 수 조건")
+    public record SignupsRequest(
+            @Schema(description = "기간 (7, 30, 90일 중 하나)", example = "30", defaultValue = "30")
+            @Pattern(regexp = "7|30|90", message = "{violation.statisticsDays.choice}")
+            String days
+    ) {
+        public SignupsRequest {
+            days = days == null || days.isEmpty() ? "30" : days;
+        }
+    }
 
     @Schema(description = "회원 현황. 일반 회원만 세고, 가입자 수가 아닌 숫자는 탈퇴한 회원을 뺀다")
     public record MembersResponse(

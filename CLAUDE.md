@@ -215,6 +215,9 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
   - 관리자 API는 `/v1/admin/**`입니다(`NovaAdminAccessInterceptor`가 권한 검사).
   - 로그인·로그아웃·재발급 같은 인증 동작은 예외로 동사 주소를 씁니다(`/v1/login`, `/v1/token/refresh`).
   - 공개 여부를 주소에 넣지 않습니다(`/public/` 금지). 로그인 없이 쓰는 주소는 게이트웨이 설정 `nova.security.free-paths`에 등록합니다.
+- **조회 조건:** 쿼리 값과 첨부 파일은 `@RequestParam`·`@RequestPart`로 하나씩 받지 않고 그 도메인 `*Dto` 안의 record로 묶어 받습니다: `@ParameterObject @ModelAttribute @Valid NoticeDto.SearchRequest request`(파일이 있는 요청은 `@ParameterObject` 없이).
+  - 기본값은 record의 생성자에서 넣고, 항목마다 `@Schema`를 답니다.
+  - 주소 값(`@PathVariable`)은 DTO로 묶지 않습니다. `/7?noticeId=5`처럼 쿼리 값이 주소 값을 덮어씁니다. 헤더(`X-Device-Id`)와 `@CurrentUserId`도 그대로 받습니다.
 - **요청 검증:** 요청 DTO의 문자열에는 `@Size(max = …)`를 붙입니다. 한도는 DB 칸보다 작게 잡아, 긴 값이 DB 오류(500) 대신 400이 되게 합니다. 경로 값(`@PathVariable`)과 헤더도 같습니다.
   - 검증 문구는 직접 쓰지 않고 키로 적습니다: `@NotBlank(message = "{violation.email.required}")`. 문구는 서비스의 `errors_<언어>.properties` 4개(ko 포함)에 둡니다. `{max}`처럼 어노테이션 값을 넣을 수 있습니다.
   - 자주 쓰는 규칙은 nova-core의 재사용 어노테이션을 씁니다: `@Password`(비밀번호 규칙), `@PhoneNumber`(휴대폰 번호), `@AgreedYes`(필수 동의 Y). null은 통과하므로 필수 여부는 `@NotBlank`·`@NotNull`을 함께 붙입니다.

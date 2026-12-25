@@ -357,6 +357,14 @@ openssl pkey -in jwt-private.pem -pubout -outform DER | base64 -w0 > public-key.
 | 인증 동작은 예외로 동사 주소 | `/v1/login`, `/v1/token/refresh` |
 | 공개 여부를 주소에 넣지 않습니다(`/public/` 금지). 로그인 없이 쓰는 주소는 설정 저장소 `nova-gateway-server.yml`의 `nova.security.free-paths`에 등록 | |
 
+### 조회 조건
+
+쿼리 값은 도메인 DTO 안의 record로 묶어 받습니다. 주소 값(`@PathVariable`)은 쿼리 값이 덮어쓸 수 있어 묶지 않습니다.
+
+```java
+public ResponseEntity<...> getNotices(@ParameterObject @ModelAttribute @Valid NoticeDto.SearchRequest request)
+```
+
 ### 요청 검증
 
 요청 DTO에 Bean Validation 어노테이션을 붙이고, 컨트롤러에서 `@Valid`로 검사합니다. 실패하면 400(`COMMON-400-01`)과 함께 항목별 오류 목록(`error.violations`)이 요청 언어로 나갑니다.
@@ -411,7 +419,7 @@ violation.email.size=Email must be {max} characters or fewer.
 | 테스트 | 검사 도구 (nova-web) | 잡아내는 것 |
 |---|---|---|
 | `ValidationMessageTest` | `ValidationMessageVerifier` | 직접 쓴 문구, 4개 언어 파일 중 빠진 키 |
-| `SwaggerAnnotationTest` | `SwaggerAnnotationVerifier` | 컨트롤러의 `@Tag`·`@Operation`·`@Parameter` 누락 |
+| `SwaggerAnnotationTest` | `SwaggerAnnotationVerifier` | 컨트롤러의 `@Tag`·`@Operation`·`@Parameter`, 조회 조건 DTO의 `@Schema` 누락 |
 
 새 서비스를 만들면 이 두 테스트도 함께 복사합니다.
 

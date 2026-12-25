@@ -5,6 +5,8 @@ import com.nova.anonymousplanet.system.constant.DisplaySiteCode;
 import com.nova.anonymousplanet.system.constant.NoticeStatusCode;
 import com.nova.anonymousplanet.system.entity.NoticeEntity;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -83,6 +85,57 @@ public record NoticeDto() {
             contentEn = AdminDisplayDto.text(contentEn);
             contentJa = AdminDisplayDto.text(contentJa);
             contentZh = AdminDisplayDto.text(contentZh);
+        }
+    }
+
+    @Schema(description = "공지사항 숨김·공개")
+    public record VisibilityRequest(
+            @Schema(description = "true 면 공개, false 면 숨김", example = "true")
+            @NotNull(message = "{violation.code.visible.required}")
+            Boolean visible
+    ) {
+    }
+
+    @Schema(description = "화면용 공지사항 목록 조건")
+    public record ListRequest(
+            @Schema(description = "사이트 (NOVA_APP: Nova앱)", example = "NOVA_APP", requiredMode = Schema.RequiredMode.REQUIRED)
+            @NotNull(message = "{violation.display.site.required}")
+            DisplaySiteCode site,
+            @Schema(description = "페이지 번호 (0부터)", example = "0", defaultValue = "0")
+            @Min(value = 0, message = "{violation.page.min}")
+            Integer page,
+            @Schema(description = "한 페이지의 개수 (1~100)", example = "20", defaultValue = "20")
+            @Min(value = 1, message = "{violation.pageSize.range}")
+            @Max(value = 100, message = "{violation.pageSize.range}")
+            Integer size
+    ) {
+        public ListRequest {
+            page = page == null ? 0 : page;
+            size = size == null ? 20 : size;
+        }
+    }
+
+    @Schema(description = "관리자 공지사항 목록 조건")
+    public record SearchRequest(
+            @Schema(description = "노출할 사이트", example = "NOVA_APP")
+            DisplaySiteCode site,
+            @Schema(description = "상태 (HIDDEN, SCHEDULED, ACTIVE)", example = "ACTIVE")
+            NoticeStatusCode status,
+            @Schema(description = "페이지 번호 (0부터)", example = "0", defaultValue = "0")
+            @Min(value = 0, message = "{violation.page.min}")
+            Integer page,
+            @Schema(description = "한 페이지의 개수 (1~100)", example = "20", defaultValue = "20")
+            @Min(value = 1, message = "{violation.pageSize.range}")
+            @Max(value = 100, message = "{violation.pageSize.range}")
+            Integer size
+    ) {
+        public SearchRequest {
+            page = page == null ? 0 : page;
+            size = size == null ? 20 : size;
+        }
+
+        public SearchQuery toQuery() {
+            return new SearchQuery(site, status);
         }
     }
 

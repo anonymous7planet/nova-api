@@ -5,26 +5,23 @@ import com.nova.anonymousplanet.core.model.response.NovaPagingResponse;
 import com.nova.anonymousplanet.core.model.response.NovaResponse;
 import com.nova.anonymousplanet.security.activity.AdminActivity;
 import com.nova.anonymousplanet.security.context.UserContext;
-import com.nova.anonymousplanet.system.constant.DisplaySiteCode;
-import com.nova.anonymousplanet.system.constant.NoticeStatusCode;
-import com.nova.anonymousplanet.system.dto.v1.AdminDisplayDto;
 import com.nova.anonymousplanet.system.dto.v1.NoticeDto;
 import com.nova.anonymousplanet.system.service.NoticeService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -52,14 +49,8 @@ public class AdminNoticeController {
     @AdminActivity(code = "NOTICE_LIST", name = "공지사항 목록 조회")
     @GetMapping
     public ResponseEntity<NovaResponse<NovaPagingResponse<NoticeDto.AdminNoticeResponse>>> getNotices(
-            @Parameter(description = "노출할 사이트", example = "NOVA_APP") @RequestParam(required = false) DisplaySiteCode site,
-            @Parameter(description = "상태 (HIDDEN, SCHEDULED, ACTIVE)", example = "ACTIVE") @RequestParam(required = false) NoticeStatusCode status,
-            @Parameter(description = "페이지 번호 (0부터)", example = "0")
-            @RequestParam(defaultValue = "0") @Min(value = 0, message = "{violation.page.min}") int page,
-            @Parameter(description = "한 페이지의 개수 (1~100)", example = "20")
-            @RequestParam(defaultValue = "20") @Min(value = 1, message = "{violation.pageSize.range}")
-            @Max(value = 100, message = "{violation.pageSize.range}") int size) {
-        return ResponseEntity.ok(NovaResponse.success(noticeService.searchForAdmin(new NoticeDto.SearchQuery(site, status), page, size)));
+            @ParameterObject @ModelAttribute @Valid NoticeDto.SearchRequest request) {
+        return ResponseEntity.ok(NovaResponse.success(noticeService.searchForAdmin(request.toQuery(), request.page(), request.size())));
     }
 
     @Operation(summary = "공지사항 상세 조회 (관리자)", description = "없는 번호면 404(SYSTEM-404-04). 매니저 이상.")
@@ -91,7 +82,7 @@ public class AdminNoticeController {
     @PutMapping("/{noticeId}/visibility")
     public ResponseEntity<NovaResponse<NoticeDto.AdminNoticeResponse>> changeVisibility(
             @Parameter(description = "공지사항 번호", example = "1") @PathVariable Long noticeId,
-            @RequestBody @Valid NovaRequest<AdminDisplayDto.VisibilityRequest> request) {
+            @RequestBody @Valid NovaRequest<NoticeDto.VisibilityRequest> request) {
         return ResponseEntity.ok(NovaResponse.success(
                 noticeService.changeVisibility(UserContext.getUserInfo(), noticeId, request.body().visible())));
     }

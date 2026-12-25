@@ -101,7 +101,10 @@ class AdminReportControllerTest {
         MockMultipartFile file = new MockMultipartFile("files", "a.txt", "text/plain", new byte[]{1});
         mockMvc.perform(multipart("/v1/reports").file(file).file(file).param("reportedUserUuid", "u").param("reasonCode", "SPAM").param("description", " 내용 "))
                 .andExpect(status().isOk());
-        verify(service).report(any(), eq(new ReportDto.CreateRequest("u", ReportReasonCode.SPAM, "내용")), argThat(list -> list.size() == 2));
+        verify(service).report(any(), argThat(request -> request.reportedUserUuid().equals("u") && request.reasonCode() == ReportReasonCode.SPAM
+                && request.description().equals("내용")), argThat(list -> list.size() == 2));
+        mockMvc.perform(multipart("/v1/reports").file(file).param("reportedUserUuid", "one").param("reasonCode", "SPAM")).andExpect(status().isOk());
+        verify(service).report(any(), argThat(request -> request.reportedUserUuid().equals("one")), argThat(list -> list.size() == 1));
 
         mockMvc.perform(multipart("/v1/reports").file(file).param("reasonCode", "SPAM")).andExpect(status().isBadRequest());
         mockMvc.perform(multipart("/v1/reports").file(file).param("reportedUserUuid", "u")).andExpect(status().isBadRequest());

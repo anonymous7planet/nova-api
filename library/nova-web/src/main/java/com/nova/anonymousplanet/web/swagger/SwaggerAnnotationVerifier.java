@@ -3,6 +3,7 @@ package com.nova.anonymousplanet.web.swagger;
 import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
@@ -11,13 +12,16 @@ import org.springframework.context.annotation.ClassPathScanningCandidateComponen
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.core.type.filter.AnnotationTypeFilter;
 import org.springframework.util.ClassUtils;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -94,6 +98,14 @@ public final class SwaggerAnnotationVerifier {
                         || parameter.isAnnotationPresent(RequestHeader.class);
                 if (needsDescription && !described) {
                     violations.add(api + "(" + parameter.getType().getSimpleName() + " " + parameter.getName() + "): @Parameter 가 없습니다.");
+                }
+                // 검색 조건 DTO 는 항목마다 설명이 있어야 한다
+                if (parameter.isAnnotationPresent(ModelAttribute.class) && parameter.getType().isRecord()) {
+                    for (Field field : parameter.getType().getDeclaredFields()) {
+                        if (!Modifier.isStatic(field.getModifiers()) && !field.isAnnotationPresent(Schema.class)) {
+                            violations.add(api + "(" + parameter.getType().getSimpleName() + "." + field.getName() + "): @Schema 가 없습니다.");
+                        }
+                    }
                 }
             }
         }

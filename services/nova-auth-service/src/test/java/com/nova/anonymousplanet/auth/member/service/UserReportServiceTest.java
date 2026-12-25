@@ -76,7 +76,7 @@ class UserReportServiceTest {
     }
 
     private static ReportDto.CreateRequest request(String target, ReportReasonCode reason, String description) {
-        return new ReportDto.CreateRequest(target, reason, description);
+        return new ReportDto.CreateRequest(target, reason, description, null);
     }
 
     private static void assertError(ThrowingCallable call, ErrorCode expected) {
