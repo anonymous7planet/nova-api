@@ -84,6 +84,27 @@ class CodeTranslationTest {
                 .andExpect(jsonPath("$.data.jobCategory.codes" + student + ".desc").value(desc));
     }
 
+    @ParameterizedTest(name = "{0} → {1}, {2}, {3}")
+    @CsvSource({
+            "ko, 이용서비스, 소개팅, 맞선",
+            "en, Service, Dating, Matchmaking",
+            "ja, 利用サービス, 恋活, お見合い",
+            "zh, 使用服务, 约会交友, 相亲"
+    })
+    @DisplayName("이용 서비스는 소개팅·맞선으로 나가고, 코드 값은 그대로다")
+    void serviceModeNames(String language, String title, String friend, String match) {
+        LocaleContextHolder.setLocale(Locale.forLanguageTag(language));
+
+        JsonNode serviceMode = json(codeService.getSpecificSystemCode("serviceMode"));
+
+        assertThat(serviceMode.get("title").asString()).isEqualTo(title);
+        Map<String, String> names = new TreeMap<>();
+        serviceMode.get("codes").forEach(code -> names.put(code.get("code").asString(), code.get("desc").asString()));
+        assertThat(names).containsOnlyKeys("NONE", "FRIEND", "MATCH_PENDING", "MATCH")
+                .containsEntry("FRIEND", friend)
+                .containsEntry("MATCH", match);
+    }
+
     @Test
     @DisplayName("번역이 없으면 한국어 이름이 나간다")
     void fallsBackToKorean() {
