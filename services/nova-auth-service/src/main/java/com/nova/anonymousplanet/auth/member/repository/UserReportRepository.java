@@ -64,6 +64,8 @@ public interface UserReportRepository extends JpaRepository<UserReportEntity, Lo
     @Query(SELECT_ROW + " where r.id = :reportId")
     Optional<Row> findRow(@Param("reportId") Long reportId);
 
+    long countByStatus(ReportStatusCode status);
+
     boolean existsByOpenKey(String openKey);
 
     /** 처리용. 두 관리자가 동시에 처리하면 뒤에 온 쪽이 기다렸다가 이미 처리된 것을 보게 한다 */

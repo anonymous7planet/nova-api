@@ -1842,6 +1842,45 @@ class AuthFlowIntegrationTest {
         assertThat(statusOf(jdbc.queryForObject("select max(user_id) from tb_user_profile", Long.class))).as("끄면 바로 정상").isEqualTo("NORMAL");
     }
 
+    @Test
+    @DisplayName("관리자 할 일 개수: 기다리는 신고·승인·영구 정지 검토만 세고, 끝난 것과 반려·취소한 것은 빼며, 분석가와 회원은 403")
+    void adminTodos() throws Exception {
+        JsonNode before = todos();
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
+        // 신고·제재 표에는 외래 키가 없어 없는 회원 번호를 쓴다
+        String[] statuses = {"RECEIVED", "RECEIVED", "REVIEWED", "ACCEPTED", "REJECTED"};
+        for (int i = 0; i < statuses.length; i++) {
+            jdbc.update("insert into tb_user_report (reporter_user_id, reported_user_id, reason_code, status_code) values (980000, ?, 'SPAM', ?)", 980001 + i, statuses[i]);
+        }
+        Object[][] sanctions = {{"PERMANENT_REVIEW", null}, {"PERMANENT_REVIEW", now}, {"PERMANENT", null}, {"SUSPENSION", null}};
+        for (int i = 0; i < sanctions.length; i++) {
+            jdbc.update("""
+                    insert into tb_user_sanction (user_id, report_id, violation_code, points, total_points, type_code, started_at, cancelled_at)
+                    values (980000, ?, 'SPAM', 1, 1, ?, ?, ?)
+                    """, 980001 + i, sanctions[i][0], now, sanctions[i][1]);
+        }
+        Long waitingId = signupForMatch("todo-waiting", "01011110901", "F");
+        Long rejectedId = signupForMatch("todo-rejected", "01011110902", "F");
+        jdbc.update("update tb_user set status_code = 'PENDING' where user_id in (?, ?)", waitingId, rejectedId);
+        jdbc.update("update tb_user_profile set rejected_at = ? where user_id = ?", now, rejectedId);
+        try {
+            assertThat(increases(before, todos(), "receivedReports", "reviewedReports", "waitingApprovals", "permanentReviews")).containsExactly(2L, 1L, 1L, 1L);
+            assertThat(asAnalyst("/v1/admin/todos").status()).isEqualTo(403);
+            assertThat(asUser("GET", "/v1/admin/todos", null, waitingId, uuidOf(waitingId), Map.of("X-User-Role", "ROLE_USER")).status()).isEqualTo(403);
+        } finally {
+            jdbc.update("delete from tb_user_report where reporter_user_id = 980000");
+            jdbc.update("delete from tb_user_sanction where user_id = 980000");
+            jdbc.update("update tb_user_profile set rejected_at = null where user_id = ?", rejectedId);
+            jdbc.update("update tb_user set status_code = 'NORMAL' where user_id in (?, ?)", waitingId, rejectedId);
+        }
+    }
+
+    private JsonNode todos() throws Exception {
+        Result result = asManager("GET", "/v1/admin/todos", null);
+        assertThat(result.status()).as("할 일 응답: %s", result.body()).isEqualTo(200);
+        return result.body().path("data");
+    }
+
     private String statusOf(Long userId) {
         return jdbc.queryForObject("select status_code from tb_user where user_id = ?", String.class, userId);
     }
