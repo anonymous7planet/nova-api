@@ -4,6 +4,7 @@ import com.nova.anonymousplanet.auth.member.constant.ReportStatusCode;
 import com.nova.anonymousplanet.auth.member.constant.SanctionTypeCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.AdminTodoDto;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
+import com.nova.anonymousplanet.auth.member.repository.GuestInquiryRepository;
 import com.nova.anonymousplanet.auth.member.repository.InquiryRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserReportRepository;
@@ -36,23 +37,25 @@ class AdminTodoServiceTest {
     private final UserProfileRepository profiles = mock(UserProfileRepository.class);
     private final UserSanctionRepository sanctions = mock(UserSanctionRepository.class);
     private final InquiryRepository inquiries = mock(InquiryRepository.class);
-    private final AdminTodoService service = new AdminTodoService(reports, profiles, sanctions, inquiries);
+    private final GuestInquiryRepository guestInquiries = mock(GuestInquiryRepository.class);
+    private final AdminTodoService service = new AdminTodoService(reports, profiles, sanctions, inquiries, guestInquiries);
 
     @Test
     @SuppressWarnings("unchecked")
-    @DisplayName("신고 상태별 수, 승인 대기, 영구 정지 검토, 미답변 문의 수를 각 칸에 담는다")
+    @DisplayName("신고 상태별 수, 승인 대기, 영구 정지 검토, 미답변 문의와 비회원 문의 수를 각 칸에 담는다")
     void getTodos() {
         when(reports.countByStatus(ReportStatusCode.RECEIVED)).thenReturn(3L);
         when(reports.countByStatus(ReportStatusCode.REVIEWED)).thenReturn(1L);
         when(profiles.count(any(Specification.class))).thenReturn(5L);
         when(sanctions.countByTypeAndCancelledAtIsNull(SanctionTypeCode.PERMANENT_REVIEW)).thenReturn(2L);
         when(inquiries.countByAnsweredAtIsNull()).thenReturn(4L);
-        assertThat(service.getTodos()).isEqualTo(new AdminTodoDto.TodoResponse(3, 1, 5, 2, 4));
+        when(guestInquiries.countByAnsweredAtIsNull()).thenReturn(6L);
+        assertThat(service.getTodos()).isEqualTo(new AdminTodoDto.TodoResponse(3, 1, 5, 2, 4, 6));
     }
 
     @Test
     @DisplayName("할 일이 없으면 모두 0")
     void empty() {
-        assertThat(service.getTodos()).isEqualTo(new AdminTodoDto.TodoResponse(0, 0, 0, 0, 0));
+        assertThat(service.getTodos()).isEqualTo(new AdminTodoDto.TodoResponse(0, 0, 0, 0, 0, 0));
     }
 }

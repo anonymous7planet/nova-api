@@ -23,7 +23,8 @@ public record AdminTodoDto() {
             @Schema(description = "2차 확인을 기다리는 신고 수", example = "1") long reviewedReports,
             @Schema(description = "가입 승인을 기다리는 회원 수 (반려한 회원은 뺀다)", example = "5") long waitingApprovals,
             @Schema(description = "영구 정지할지 결정을 기다리는 제재 수 (취소한 것은 뺀다)", example = "0") long permanentReviews,
-            @Schema(description = "답변하지 않은 고객센터 문의 수", example = "2") long unansweredInquiries
+            @Schema(description = "답변하지 않은 고객센터 문의 수", example = "2") long unansweredInquiries,
+            @Schema(description = "답변하지 않은 비회원 문의 수", example = "1") long unansweredGuestInquiries
     ) {
     }
 }
