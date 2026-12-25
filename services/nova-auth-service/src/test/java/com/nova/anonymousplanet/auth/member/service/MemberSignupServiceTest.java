@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.core.exception.category.ForbiddenException;
+import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.dto.v1.command.UserAuthCommand;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.user.DuplicateEmailException;
@@ -43,6 +45,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -57,6 +60,7 @@ import static org.mockito.Mockito.when;
 class MemberSignupServiceTest {
 
     @Mock private UserAuthService userAuthService;
+    @Mock private SignupAgePolicy signupAgePolicy;
     @Mock private SignupEmailService signupEmailService;
     @Mock private SignupLimitService signupLimitService;
     @Mock private SignupApprovalService signupApprovalService;
@@ -114,6 +118,14 @@ class MemberSignupServiceTest {
             assertThat(registered.email()).isEqualTo("user@example.com");
             assertThat(registered.registeredAt()).isNotNull();
         });
+    }
+
+    @Test
+    @DisplayName("가입할 수 없는 나이면 이메일 인증 확인도 계정 만들기도 하지 않는다")
+    void rejectsAgeFirst() {
+        org.mockito.Mockito.doThrow(new ForbiddenException(AuthErrorCode.SIGNUP_AGE_NOT_ALLOWED)).when(signupAgePolicy).check(LocalDate.of(1990, 1, 1));
+        assertThatThrownBy(() -> memberSignupService.signup(request())).isInstanceOf(ForbiddenException.class);
+        verifyNoInteractions(userAuthService, signupEmailService, eventPublisher);
     }
 
     @Test

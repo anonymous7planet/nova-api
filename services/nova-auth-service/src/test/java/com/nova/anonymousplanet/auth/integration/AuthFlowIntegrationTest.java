@@ -1245,10 +1245,28 @@ class AuthFlowIntegrationTest {
     }
 
     @Test
+    @DisplayName("가입 나이: 만 19세 미만과 50세 이상은 403 이고 계정이 생기지 않는다")
+    void signupAge() throws Exception {
+        java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul"));
+        Integer before = jdbc.queryForObject("select count(*) from tb_user", Integer.class);
+        for (java.time.LocalDate birthDate : List.of(today.minusYears(19).plusDays(1), today.minusYears(50))) {
+            Map<String, Object> body = signupBody("age@example.com", "01011110701", "ci-age");
+            body.put("birthDate", birthDate.toString());
+            Result result = post("/v1/signup", body, Map.of("X-Device-Id", "d"));
+            assertThat(result.status()).as("응답: %s", result.body()).isEqualTo(403);
+            assertThat(result.code()).isEqualTo("AUTH-403-09");
+            assertThat(result.body().toString()).contains("만 19세부터 49세까지");
+        }
+        assertThat(jdbc.queryForObject("select count(*) from tb_user", Integer.class)).isEqualTo(before);
+    }
+
+    @Test
     @DisplayName("이상형: 저장한 값을 다시 읽고, 나이가 맞지 않는 회원은 소개하지 않으며, 지우면 다시 소개한다")
     void preference() throws Exception {
         Long meId = signupForMatch("ideal-me", "01011110601", "F");
         Long youngId = signupForMatch("ideal-young", "01011110602", "M");
+        signupForMatch("ideal-old-1", "01011110603", "M");
+        signupForMatch("ideal-old-2", "01011110604", "M");
         String me = uuidOf(meId);
         String young = uuidOf(youngId);
         Map<String, String> asMember = Map.of("X-User-Role", "ROLE_USER");
