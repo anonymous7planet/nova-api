@@ -75,7 +75,7 @@ public class RecommendationService {
     private final EncryptionProvider encryptionProvider;
     private final Clock clock;
 
-    /** 오늘 소개된 회원. 소개할 회원이 모자라면 3명보다 적다. 소개한 뒤 정지·탈퇴·차단된 회원은 빠진다 */
+    /** 오늘 소개된 회원. 소개할 회원이 모자라면 3명보다 적다. 소개한 뒤 정지·탈퇴했거나 차단·신고한 회원은 빠진다 */
     @Transactional
     public List<RecommendationDto.CardResponse> getToday(Long userId) {
         // 잠금을 가장 먼저 잡아야, 기다린 쪽이 앞에서 저장한 소개를 볼 수 있다

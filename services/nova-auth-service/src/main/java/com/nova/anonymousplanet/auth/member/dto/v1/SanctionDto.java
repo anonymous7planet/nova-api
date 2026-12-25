@@ -82,7 +82,7 @@ public record SanctionDto() {
             @Schema(description = "근거가 된 신고 번호", example = "1") Long reportId,
             @Schema(description = "위반 항목", example = "ABUSE") ReportReasonCode violationCode,
             @Schema(description = "위반 점수", example = "1") Integer points,
-            @Schema(description = "이 제재까지 더한 최근 1년 점수", example = "3") Integer totalPoints,
+            @Schema(description = "이 제재까지 더한 최근 2년 점수", example = "3") Integer totalPoints,
             @Schema(description = "제재 종류 (WARNING: 경고, SUSPENSION: 기간 정지, PERMANENT_REVIEW: 영구 정지 검토(30일 정지 중), PERMANENT: 영구 정지)",
                     example = "SUSPENSION") SanctionTypeCode type,
             @Schema(description = "시작 일시", example = "2026-12-25 10:00:00") LocalDateTime startedAt,
@@ -100,7 +100,7 @@ public record SanctionDto() {
 
     @Schema(description = "내 제재")
     public record MySanctions(
-            @Schema(description = "최근 1년 위반 점수", example = "2") long currentPoints,
+            @Schema(description = "최근 2년 위반 점수", example = "2") long currentPoints,
             @Schema(description = "받은 제재 (나중에 받은 것부터, 취소된 것은 뺀다)") List<MySanction> sanctions
     ) {
     }

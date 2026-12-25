@@ -155,7 +155,7 @@ public record ReportDto() {
             @Schema(description = "2차 확인 의견. 상태가 RECEIVED 인데 값이 있으면 돌려보낸 이유다. 글자로만 보여 준다", example = "증거 확인함") String confirmedMemo,
             @Schema(description = "2차 확인한 관리자 아이디", example = "admin01") String confirmedByLoginId,
             @Schema(description = "2차 확인 일시", example = "2026-12-25 11:00:00") LocalDateTime confirmedAt,
-            @Schema(description = "신고당한 회원의 최근 1년 위반 점수", example = "2") long currentPoints,
+            @Schema(description = "신고당한 회원의 최근 2년 위반 점수", example = "2") long currentPoints,
             @Schema(description = "이 신고로 받은 제재. 확정 전이거나 같은 사건으로 묶었으면 null") SanctionDto.SanctionResponse sanction
     ) {
     }

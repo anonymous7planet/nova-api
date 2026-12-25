@@ -20,9 +20,9 @@ import java.time.LocalDateTime;
 public record SanctionPolicy(SanctionTypeCode type, int suspensionDays) {
 
     /** 점수를 더하는 기간. 이보다 오래된 제재의 점수는 세지 않는다 */
-    static final int POINT_YEARS = 1;
+    static final int POINT_YEARS = 2;
 
-    /** 최근 1년 합계 → 제재 */
+    /** 최근 2년 합계 → 제재 */
     static SanctionPolicy of(int totalPoints) {
         if (totalPoints >= 10) {
             return new SanctionPolicy(SanctionTypeCode.PERMANENT_REVIEW, 30);
