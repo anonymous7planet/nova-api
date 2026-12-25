@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.entity.UserPrivacyEntity;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
@@ -92,6 +93,7 @@ class RecommendationServiceTest {
         when(profile.getId()).thenReturn(id);
         when(profile.getUser()).thenReturn(user);
         when(profile.getGender()).thenReturn(gender);
+        when(profile.getServiceMode()).thenReturn(ServiceModeCode.FRIEND);
         when(profile.getBirthDate()).thenReturn(LocalDate.of(1990 + (int) id, 1, 1));
         return profile;
     }
@@ -100,7 +102,7 @@ class RecommendationServiceTest {
         UserProfileEntity myProfile = profile(0L, me);
         when(profiles.findForUpdate(0L)).thenReturn(Optional.of(myProfile));
         List<UserProfileEntity> targets = LongStream.rangeClosed(1, count).mapToObj(id -> profile(id, expected)).toList();
-        when(recommendations.findCandidates(eq(0L), eq(expected), any(), any(), any(), any(), any(Limit.class))).thenReturn(targets);
+        when(recommendations.findCandidates(eq(0L), eq(ServiceModeCode.FRIEND), eq(expected), any(), any(), any(), any(), any(Limit.class))).thenReturn(targets);
         when(recommendations.findVisible(anyLong(), any(), any())).thenReturn(targets);
     }
 
@@ -150,14 +152,14 @@ class RecommendationServiceTest {
     }
 
     @Test
-    @DisplayName("이상형 나이: 만 나이의 경계가 되는 생일로 바꿔 찾고, 정하지 않으면 제한하지 않는다")
+    @DisplayName("이상형 나이: 만 나이의 경계가 되는 생일로 바꿔 찾고, 정하지 않으면 성인인지만 본다")
     void idealAge() {
         candidates(GenderCode.MALE, GenderCode.FEMALE, 1);
         service.getToday(0L);
-        verify(recommendations).findCandidates(eq(0L), any(), any(), any(), isNull(), isNull(), any());
+        verify(recommendations).findCandidates(eq(0L), any(), any(), any(), any(), isNull(), eq(LocalDate.of(2007, 12, 25)), any());
         ideal(25, 35);
         service.getToday(0L);
-        verify(recommendations).findCandidates(eq(0L), any(), any(), any(), eq(LocalDate.of(1990, 12, 25)), eq(LocalDate.of(2001, 12, 25)), any());
+        verify(recommendations).findCandidates(eq(0L), any(), any(), any(), any(), eq(LocalDate.of(1990, 12, 25)), eq(LocalDate.of(2001, 12, 25)), any());
     }
 
     @Test
@@ -168,6 +170,17 @@ class RecommendationServiceTest {
         ideal(null, null, "서울특별시", "경기도");
         service.getToday(0L);
         assertThat(saved).extracting(UserRecommendationEntity::getTargetUserId).hasSize(3).startsWith(5L, 6L);
+    }
+
+    @ParameterizedTest
+    @CsvSource(nullValues = "-", value = {"2007-12-26", "-"})
+    @DisplayName("만 19세 미만이거나 생년월일이 없는 회원에게는 아무도 소개하지 않는다")
+    void notAdult(LocalDate birthDate) {
+        candidates(GenderCode.MALE, GenderCode.FEMALE, 3);
+        UserProfileEntity me = profiles.findForUpdate(0L).orElseThrow();
+        when(me.getBirthDate()).thenReturn(birthDate);
+        assertThat(service.getToday(0L)).isEmpty();
+        verify(recommendations, never()).saveAll(any());
     }
 
     @RepeatedTest(10)

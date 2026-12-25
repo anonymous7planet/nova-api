@@ -148,6 +148,9 @@ public class UserProfileEntity extends BaseEntity implements Serializable {
     @Column(name = "sibling_order", length = 20, comment = "형제 관계")
     private SiblingOrderCode siblingOrder;
 
+    @Column(name = "selected_mode", length = 20, comment = "회원이 고른 서비스 (고르지 않았으면 NULL)")
+    private ServiceModeCode selectedMode;
+
     // --- 가입 승인 (V21) ---
     @Column(name = "rejected_reason", length = 200, comment = "가입 반려 사유 (반려 중일 때만)")
     private String rejectedReason;
@@ -162,7 +165,7 @@ public class UserProfileEntity extends BaseEntity implements Serializable {
     public static UserProfileEntity create(UserEntity user, MemberCommand.UserProfileCommand command) {
         UserProfileEntity profile = new UserProfileEntity();
         profile.user = user;
-        profile.serviceMode = ServiceModeCode.FRIEND; // 승인제를 켰으면 가입 처리에서 waitForApproval() 로 바꾼다
+        profile.serviceMode = ServiceModeCode.FRIEND; // 가입 처리에서 selectMode() 로 나이에 맞게, 승인제를 켰으면 waitForApproval() 로 바꾼다
         profile.nickname = command.nickname();
         profile.gender = command.gender();
         profile.birthDate = command.birthDate();
@@ -242,9 +245,17 @@ public class UserProfileEntity extends BaseEntity implements Serializable {
         this.serviceMode = ServiceModeCode.NONE;
     }
 
-    /** 가입 승인. 친구 모드로 시작한다. 계정 승인(UserEntity.approveRegistration)과 함께 부른다 */
-    public void approve() {
-        this.serviceMode = ServiceModeCode.FRIEND;
+    /** 회원이 고른 값(없으면 null)과 실제로 쓸 서비스. 승인 대기 중이면 고른 값만 적고 승인할 때 적용한다 */
+    public void selectMode(ServiceModeCode selected, ServiceModeCode resolved) {
+        this.selectedMode = selected;
+        if (this.serviceMode != ServiceModeCode.NONE) {
+            this.serviceMode = resolved;
+        }
+    }
+
+    /** 가입 승인. 나이와 고른 값에 맞는 서비스로 시작한다. 계정 승인(UserEntity.approveRegistration)과 함께 부른다 */
+    public void approve(ServiceModeCode mode) {
+        this.serviceMode = mode;
         clearRejection();
     }
 

@@ -60,6 +60,7 @@ import static org.mockito.Mockito.when;
 class MemberSignupServiceTest {
 
     @Mock private UserAuthService userAuthService;
+    @Mock private ServiceModeService serviceModeService;
     @Mock private SignupAgePolicy signupAgePolicy;
     @Mock private SignupEmailService signupEmailService;
     @Mock private SignupLimitService signupLimitService;
@@ -71,6 +72,11 @@ class MemberSignupServiceTest {
 
     @InjectMocks
     private MemberSignupService memberSignupService;
+
+    @org.junit.jupiter.api.BeforeEach
+    void serviceMode() {
+        org.mockito.Mockito.lenient().when(serviceModeService.resolve(LocalDate.of(1990, 1, 1), ServiceModeCode.MATCH)).thenReturn(ServiceModeCode.MATCH);
+    }
 
     private static MemberSignupDto.SignupRequest request() {
         YesNoCode yes = YesNoCode.values()[0];
@@ -85,7 +91,7 @@ class MemberSignupServiceTest {
                 List.of(HobbyCode.TRAVEL, HobbyCode.MOVIE, HobbyCode.TRAVEL),
                 List.of(new MemberSignupDto.IntroductionRequest("  주말에는  ", "  산책해요  "),
                         new MemberSignupDto.IntroductionRequest("취미", "영화 보기")),
-                yes, yes, yes, yes, null, "ticket");
+                yes, yes, yes, yes, null, "ticket", ServiceModeCode.MATCH);
     }
 
     @Test
@@ -102,7 +108,7 @@ class MemberSignupServiceTest {
         assertThat(profile.getValue().getUser()).isSameAs(user);
         assertThat(profile.getValue().getHeight()).isEqualByComparingTo("175.5");
         assertThat(profile.getValue().getMbti()).isEqualTo(MbtiCode.values()[0]);
-        assertThat(profile.getValue().getServiceMode()).as("승인제가 꺼져 있으면 가입 직후 친구 모드").isEqualTo(ServiceModeCode.FRIEND);
+        assertThat(profile.getValue().getServiceMode()).as("승인제가 꺼져 있으면 가입 직후 나이와 고른 값에 맞는 서비스").isEqualTo(ServiceModeCode.MATCH);
         assertThat(profile.getValue().getNickname()).isEqualTo("별빛여행자");
         assertThat(profile.getValue().getBodyType()).isEqualTo(BodyTypeCode.NORMAL);
         assertThat(profile.getValue().getIncomeRange()).isEqualTo(IncomeRangeCode.PRIVATE);
@@ -142,7 +148,7 @@ class MemberSignupServiceTest {
         verify(user).waitForApproval();
         ArgumentCaptor<UserProfileEntity> profile = ArgumentCaptor.forClass(UserProfileEntity.class);
         verify(userProfileRepository, org.mockito.Mockito.times(2)).save(profile.capture());
-        assertThat(profile.getAllValues()).extracting(UserProfileEntity::getServiceMode).containsExactly(ServiceModeCode.FRIEND, ServiceModeCode.NONE);
+        assertThat(profile.getAllValues()).extracting(UserProfileEntity::getServiceMode).containsExactly(ServiceModeCode.MATCH, ServiceModeCode.NONE);
     }
 
     @Test

@@ -24,7 +24,7 @@ public record SignupAgeProperties(
         @DefaultValue("49") int max
 ) {
     /** 성인과 미성년자가 서로 소개되지 않게 나누는 기능이 없으므로, 설정만으로는 이보다 낮출 수 없다 */
-    static final int ADULT_AGE = 19;
+    public static final int ADULT_AGE = 19;
 
     public SignupAgeProperties {
         if (min < ADULT_AGE) {

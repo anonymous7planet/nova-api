@@ -126,6 +126,9 @@ class AuthFlowIntegrationTest {
     int port;
 
     @Autowired
+    com.nova.anonymousplanet.auth.member.service.ServiceModeService serviceModeService;
+
+    @Autowired
     JdbcTemplate jdbc;
 
     @Autowired
@@ -334,7 +337,7 @@ class AuthFlowIntegrationTest {
         // V3 가 추가하는 칸·제약을 지워 V3 이전 모양으로 만든다 (LIKE 는 지금 모양을 복사하므로)
         existingJdbc.execute("alter table tb_user_profile drop index uk_user_profile_nickname, drop column nickname, drop column body_type,"
                 + " drop column income_range, drop column marital_status, drop column has_children, drop column marriage_plan, drop column sibling_order,"
-                + " drop column rejected_reason, drop column rejected_at");
+                + " drop column rejected_reason, drop column rejected_at, drop column selected_mode");
         existingJdbc.execute("alter table tb_user drop index uk_user_login_id, drop column login_id, drop column password_change_required_yn,"
                 + " drop column suspended_reason, drop column suspended_at, drop column suspended_until, drop index idx_user_created_at"); // V6·V7·V8·V17 이 추가하는 칸, V13 이 추가하는 인덱스
         existingJdbc.update("insert into tb_user (email_hash, phone_number_hash, user_uuid, active_yn, location_agreed_yn, marketing_agreed_yn,"
@@ -476,17 +479,41 @@ class AuthFlowIntegrationTest {
     }
 
     @Test
-    @DisplayName("서비스 모드는 예시 프로필에 저장하고(가입 직후 친구 모드), 가장 긴 코드(MATCH_PENDING)도 저장된다")
+    @DisplayName("이용 서비스: 나이에 맞게 정해지고, 고를 수 있는 나이만 바꾸며, 생일이 지나면 옮겨진다. 가장 긴 코드(MATCH_PENDING)도 저장된다")
     void storesServiceModeInProfile() throws Exception {
-        signupAndActivate("mode@example.com", "01011110011", "ci-mode");
+        java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul"));
+        Map<String, Object> body = signupBody("mode@example.com", "01011110011", "ci-mode");
+        body.put("birthDate", today.minusYears(20).toString());
+        body.put("serviceMode", "MATCH");
+        assertThat(post("/v1/signup", body, Map.of("X-Device-Id", "d")).code()).as("20세는 맞선을 고를 수 없다").isEqualTo("AUTH-400-20");
+        body.remove("serviceMode");
+        assertThat(post("/v1/signup", body, Map.of("X-Device-Id", "d")).status()).isEqualTo(200);
         Long userId = jdbc.queryForObject("select max(user_id) from tb_user_profile", Long.class);
         assertThat(serviceMode(userId)).isEqualTo("FRIEND");
 
         UserProfileEntity profile = userProfileRepository.findById(userId).orElseThrow();
         profile.applyForMatchMode();
         userProfileRepository.save(profile);
-
         assertThat(serviceMode(userId)).isEqualTo("MATCH_PENDING");
+
+        String uuid = uuidOf(userId);
+        Map<String, String> asMember = Map.of("X-User-Role", "ROLE_USER");
+        String api = "/v1/members/me/service-mode";
+        assertThat(asUser("PUT", api, Map.of("serviceMode", "MATCH"), userId, uuid, asMember).status()).isEqualTo(400);
+        jdbc.update("update tb_user_profile set birthDate = ? where user_id = ?", today.minusYears(24), userId);
+        assertThat(asUser("PUT", api, Map.of("serviceMode", "MATCH"), userId, uuid, asMember).body().path("data").path("selectable").size()).isEqualTo(2);
+        assertThat(serviceMode(userId)).isEqualTo("MATCH");
+        assertThat(asUser("PUT", api, Map.of("serviceMode", "FRIEND"), userId, uuid, asMember).status()).isEqualTo(200);
+
+        serviceModeService.moveByAge();
+        assertThat(serviceMode(userId)).as("24~30세는 고른 대로").isEqualTo("FRIEND");
+        jdbc.update("update tb_user_profile set birthDate = ? where user_id = ?", today.minusYears(31), userId);
+        serviceModeService.moveByAge();
+        assertThat(serviceMode(userId)).as("31세가 되면 맞선").isEqualTo("MATCH");
+        assertThat(asUser("GET", api, null, userId, uuid, asMember).body().path("data").path("selectable").size()).isEqualTo(1);
+        jdbc.update("update tb_user_profile set birthDate = ? where user_id = ?", today.minusYears(23), userId);
+        serviceModeService.moveByAge();
+        assertThat(serviceMode(userId)).as("나이 설정이 바뀐 경우").isEqualTo("FRIEND");
     }
 
     private String serviceMode(Long userId) {
@@ -985,7 +1012,7 @@ class AuthFlowIntegrationTest {
 
         String keyword = java.net.URLEncoder.encode("는_회", java.nio.charset.StandardCharsets.UTF_8); // _ 는 아무 글자가 아니라 글자 그대로
         String today = java.time.LocalDate.now().toString();
-        assertThat(memberUuids("?nickname=" + keyword + "&status=NORMAL&gender=M&serviceMode=FRIEND")).containsExactly(uuid);
+        assertThat(memberUuids("?nickname=" + keyword + "&status=NORMAL&gender=M&serviceMode=MATCH")).containsExactly(uuid);
         assertThat(memberUuids("?nickname=" + keyword + "&status=SUSPENDED")).isEmpty();
         assertThat(memberUuids("?nickname=" + keyword + "&joinedTo=2000-01-01")).isEmpty();
         assertThat(memberUuids("?nickname=" + keyword + "&joinedFrom=2000-01-01&joinedTo=" + today)).containsExactly(uuid);
@@ -1272,7 +1299,7 @@ class AuthFlowIntegrationTest {
         Map<String, String> asMember = Map.of("X-User-Role", "ROLE_USER");
         String api = "/v1/members/me/preference";
         java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul"));
-        // 오늘 만 21세가 된 회원은 이 회원뿐이다
+        // 오늘 만 21세가 된 회원은 이 회원뿐이다. 나이만 바꿔서 서비스는 나와 같은 맞선이다
         jdbc.update("update tb_user_profile set birthDate = ? where user_id = ?", today.minusYears(21), youngId);
 
         assertThat(asUser("GET", api, null, meId, me, asMember).body().path("data").path("cities").size()).isZero();
@@ -1289,6 +1316,9 @@ class AuthFlowIntegrationTest {
         assertThat(cards.get(0).path("userUuid").asString()).isEqualTo(young);
 
         jdbc.update("delete from tb_user_recommendation where user_id = ?", meId);
+        jdbc.update("update tb_user_profile set service_mode_code = 'FRIEND' where user_id = ?", youngId);
+        assertThat(asUser("GET", "/v1/recommendations", null, meId, me, asMember).body().path("data").size()).as("소개팅 회원은 맞선 회원에게 소개하지 않는다").isZero();
+
         assertThat(asUser("PUT", api, Map.of(), meId, me, asMember).status()).isEqualTo(200);
         assertThat(asUser("GET", "/v1/recommendations", null, meId, me, asMember).body().path("data").size()).as("제한을 풀면 다른 회원도").isEqualTo(3);
     }
@@ -1638,7 +1668,7 @@ class AuthFlowIntegrationTest {
 
             assertThat(asUser("POST", member + "/approve", null, 9_005L, "test-manager", managerRole).status()).isEqualTo(200);
             assertThat(statusOf(userId)).isEqualTo("NORMAL");
-            assertThat(serviceMode(userId)).isEqualTo("FRIEND");
+            assertThat(serviceMode(userId)).isEqualTo("MATCH");
             assertThat(refresh(login.token().path("refreshToken").asString()).status()).as("옛 상태가 담긴 세션은 끊는다").isEqualTo(401);
             assertThat(asAdmin("POST", member + "/approve", null).code()).isEqualTo("AUTH-409-15");
             assertThat(asUser("GET", "/v1/friends", null, userId, uuid, Map.of("X-User-Role", "ROLE_USER", "X-User-Status", "NORMAL")).status()).isEqualTo(200);

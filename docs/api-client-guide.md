@@ -88,6 +88,7 @@
 | `bodyType`, `incomeRange`, `maritalStatus`, `hasChildren`, `marriagePlan`, `siblingOrder` | 필수. 코드 값은 `GET /api/system/v1/codes/enums/{이름}`으로 받습니다 (`hobby`, `bodyType` 등) |
 | `hobbies` | 관심사 코드 1~5개. 같은 값은 한 번만 저장합니다 |
 | `introductions` | 자기소개 1~3개 `[{"title": "...(100자)", "content": "...(1000자)"}]` |
+| `serviceMode` | 선택. `FRIEND`(소개팅) 또는 `MATCH`(맞선). 만 24~30세만 고르고, 없으면 나이에 맞게 정합니다. 나이에 맞지 않으면 400 `AUTH-400-20` |
 | `elementarySchool`, `middleSchool`, `highSchool` | 선택 |
 
 토큰 발급만 실패하면 가입은 된 상태이므로, 로그인 API로 다시 로그인하면 됩니다.
@@ -160,6 +161,8 @@
 | POST | `/api/auth/v1/reports` | 다른 회원 신고. **`multipart/form-data`**로 `reportedUserUuid`, `reasonCode`, `description`(선택, 1000자), `files`(증거 파일 1~5개) |
 | GET | `/api/auth/v1/members/me/preference` | 내 이상형. 모양은 아래 "이상형 조건" |
 | PUT | `/api/auth/v1/members/me/preference` | 내 이상형 변경. 보낸 값으로 모두 바꾸고, 비운 항목은 상관없다는 뜻입니다 |
+| GET | `/api/auth/v1/members/me/service-mode` | 내 이용 서비스 `{serviceMode, selectable}` |
+| PUT | `/api/auth/v1/members/me/service-mode` | 내 이용 서비스 변경 `{serviceMode}`. 응답은 조회와 같음 |
 | GET | `/api/auth/v1/members/me/sanctions` | 내가 받은 경고·정지 `{currentPoints, sanctions}` |
 
 - 이름·휴대폰·생년월일·성별·이메일은 바꿀 수 없습니다(보내도 무시). 다른 회원과 같은 닉네임이면 409 `AUTH-409-03`.
@@ -185,6 +188,9 @@
 | DELETE | `/api/auth/v1/blocks/{userUuid}` | 차단 해제 |
 
 - 이성 회원만 소개합니다. 한국 시간으로 날짜가 바뀌기 전에는 같은 회원이 나오고, 한 번 소개한 회원은 다시 소개하지 않습니다.
+- **같은 서비스를 쓰는 회원끼리만** 소개합니다. 만 19~23세는 소개팅(`FRIEND`), 31세부터는 맞선(`MATCH`)이고, 24~30세는 둘 중 하나를 고릅니다(고르지 않으면 소개팅).
+  - 나이 구간은 서버 설정이라 바뀔 수 있으므로 화면에서 계산하지 말고 `selectable`을 쓰세요. 하나뿐이면 고르는 화면을 숨깁니다.
+  - 생일이 지나 구간이 바뀌면 서비스가 자동으로 바뀝니다. 이미 맺은 친구와 오늘의 소개는 그대로입니다.
 - 이상형 조건 (모두 선택)
   - 범위: `minAge`·`maxAge`(만 19~99세), `minHeight`·`maxHeight`(50~250cm)
   - 여러 개 고르기: `cities`(최대 3곳, 가입할 때 보내는 `city`와 같은 값), `mbtis`, `bloodTypes`, `educationLevels`, `jobCategories`, `religions`, `bodyTypes`, `incomeRanges`, `maritalStatuses`, `marriagePlans`, `siblingOrders`, `hobbies`. 가입할 때 쓰는 코드를 그대로 보냅니다.

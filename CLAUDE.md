@@ -106,6 +106,7 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
   - 가입은 `MemberSignupService` → `UserAuthService.register`(계정 만들기) → 프로필 저장 순서이고, 한 트랜잭션입니다.
   - 공통 로그인에 프로필 값이 필요하면 엔티티를 직접 쓰지 않고 `LoginProfileProvider`로 받습니다.
   - 가입 승인제(`SignupApprovalService`)를 켜면 새 회원은 승인받을 때까지 `PENDING`입니다. 로그인은 되므로, 다른 회원을 보거나 연락하는 API를 새로 만들면 `SignupApprovalInterceptor`의 주소 목록에 넣습니다.
+  - 소개팅(`FRIEND`)·맞선(`MATCH`)은 나이로 나눕니다(`ServiceModeService`). 회원끼리 이어 주는 기능은 같은 서비스끼리만 되게 하고, 만 19세 미만은 누구와도 잇지 않습니다.
   - 이메일·비밀번호 가입은 요청 값과 관계없이 서버가 `LoginProviderCode.LOCAL`로 저장합니다.
   - CI(`ci_hash`)는 없을 수 있습니다(관리자, 일부 소셜). 값이 있으면 중복될 수 없고, CI 조회는 값이 있을 때만 합니다. 예시 가입 API에서는 필수입니다.
 - 게이트웨이는 `nova-core`에만 의존합니다. 그래서 `nova-core`에는 Feign·서블릿 구현을 넣지 않고, Feign 설정은 `nova-client`에 둡니다.

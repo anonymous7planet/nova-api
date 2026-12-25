@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.member.dto.v1;
 
+import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
 import com.nova.anonymousplanet.auth.dto.v1.command.UserAuthCommand;
 import com.nova.anonymousplanet.auth.member.dto.v1.command.MemberCommand;
 import com.nova.anonymousplanet.core.constant.*;
@@ -254,7 +255,10 @@ public record MemberSignupDto() {
 
             @Schema(description = "이메일 인증 확인증. POST /v1/signup/email/verify 의 응답 값. 서버가 이메일 인증을 켰을 때만 필수", example = "q3Zk0c7m...")
             @Size(max = 100, message = "{violation.emailVerificationToken.size}")
-            String emailVerificationToken
+            String emailVerificationToken,
+
+            @Schema(description = "쓸 서비스 (FRIEND: 소개팅, MATCH: 맞선). 둘 다 쓸 수 있는 나이만 고르고, 없으면 나이에 맞게 정한다", example = "FRIEND")
+            ServiceModeCode serviceMode
     ) {
         /**
          * 비밀번호와 비밀번호 확인이 같은지 검사한다. 요청 검증(@Valid) 때 자동으로 실행되고, 다르면 400이다.
