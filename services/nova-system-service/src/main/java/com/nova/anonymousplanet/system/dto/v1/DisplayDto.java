@@ -27,7 +27,7 @@ public record DisplayDto() {
 
     @Schema(description = "지금 띄울 팝업·배너 조건")
     public record ListRequest(
-            @Schema(description = "사이트 (NOVA_APP: Nova앱)", example = "NOVA_APP", requiredMode = Schema.RequiredMode.REQUIRED)
+            @Schema(description = "사이트 (NOVA_APP: Nova앱, NOVA_WEB: Nova 광고 사이트)", example = "NOVA_APP", requiredMode = Schema.RequiredMode.REQUIRED)
             @NotNull(message = "{violation.display.site.required}")
             DisplaySiteCode site,
             @Schema(description = "로그인했는지. 로그인 전·후에 다른 것을 보여 준다", example = "false", defaultValue = "false")

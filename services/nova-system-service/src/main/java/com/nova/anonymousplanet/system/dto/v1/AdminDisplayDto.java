@@ -41,7 +41,7 @@ public record AdminDisplayDto() {
 
     @Schema(description = "팝업·배너 등록·수정. 수정은 모든 값을 통째로 바꾼다")
     public record SaveRequest(
-            @Schema(description = "노출할 사이트 (NOVA_APP: Nova앱)", example = "NOVA_APP")
+            @Schema(description = "노출할 사이트 (NOVA_APP: Nova앱, NOVA_WEB: Nova 광고 사이트)", example = "NOVA_APP")
             @NotNull(message = "{violation.display.site.required}")
             DisplaySiteCode site,
             @Schema(description = "모양 (CENTER_POPUP: 가운데 팝업, BOTTOM_POPUP: 아래 팝업, TOP_BANNER: 띠 배너)", example = "CENTER_POPUP")

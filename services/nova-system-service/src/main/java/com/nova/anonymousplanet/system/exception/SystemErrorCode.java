@@ -64,6 +64,10 @@ public enum SystemErrorCode implements ErrorCode {
             "존재하지 않는 공지사항입니다.",
             "공지사항 조회 결과 없음 noticeId={}",
             DisplayTypeCode.ALERT),
+    FAQ_NOT_FOUND(HttpStatus.NOT_FOUND, "SYSTEM-404-05",
+            "존재하지 않는 FAQ입니다.",
+            "FAQ 조회 결과 없음 faqId={}",
+            DisplayTypeCode.ALERT),
 
     // --- [409] 중복 ---
     CODE_ALREADY_EXISTS(HttpStatus.CONFLICT, "SYSTEM-409-01",
