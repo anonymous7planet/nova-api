@@ -46,6 +46,7 @@ import java.util.Map;
 public class MemberSignupService {
 
     private final UserAuthService userAuthService;
+    private final SignupAgePolicy signupAgePolicy;
     private final SignupEmailService signupEmailService;
     private final SignupLimitService signupLimitService;
     private final SignupApprovalService signupApprovalService;
@@ -61,6 +62,9 @@ public class MemberSignupService {
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void signup(MemberSignupDto.SignupRequest request) {
+        // 나이. 가입할 수 없는 사람의 정보는 아무것도 처리하지 않는다
+        signupAgePolicy.check(request.birthDate());
+
         // 0. 이메일 인증 (설정을 켰을 때만)
         signupEmailService.checkVerified(request.email(), request.emailVerificationToken());
 

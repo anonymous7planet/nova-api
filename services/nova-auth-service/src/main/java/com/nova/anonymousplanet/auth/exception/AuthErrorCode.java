@@ -162,6 +162,10 @@ public enum AuthErrorCode implements ErrorCode {
             "가입 승인을 받은 뒤 이용할 수 있습니다.",
             "승인 대기 회원의 소개·친구·신고 기능 사용 시도",
             DisplayTypeCode.ALERT),
+    SIGNUP_AGE_NOT_ALLOWED(HttpStatus.FORBIDDEN, "AUTH-403-09",
+            "만 {}세부터 {}세까지 가입할 수 있습니다.",
+            "가입할 수 없는 나이의 가입 시도 (허용: {}~{}세)",
+            DisplayTypeCode.ALERT),
 
     // --- [404] 리소스 없음 ---
     USER_NOT_FOUND(HttpStatus.NOT_FOUND, "AUTH-404-01",
