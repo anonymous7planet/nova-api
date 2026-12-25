@@ -1822,6 +1822,8 @@ class AuthFlowIntegrationTest {
         JsonNode beforePurge = asManager("GET", withdrawnList, null).body().path("data");
         assertThat(beforePurge.path("content").toString()).as("지우기 전에는 매니저에게도 보인다").contains(me);
         int managerBefore = beforePurge.path("totalElements").asInt();
+        // 다른 테스트가 이미 지운 회원은 관리자에게만 보이므로 따로 센다
+        int adminBefore = asAdmin("GET", withdrawnList, null).body().path("data").path("totalElements").asInt();
 
         jdbc.update("update tb_user set withdrawn_at = ? where user_id = ?", now.minusMonths(6).minusDays(1), meId);
         withdrawnMemberCleaner.purgeExpired();
@@ -1839,7 +1841,7 @@ class AuthFlowIntegrationTest {
 
         // 회원 목록에서는 매니저에게만 빠지고, 전체 개수에서도 빠진다
         for (Result list : List.of(asAdmin("GET", withdrawnList, null), asSuper("GET", withdrawnList, null))) {
-            assertThat(list.body().path("data").path("totalElements").asInt()).as("관리자 이상: %s", list.body()).isEqualTo(managerBefore);
+            assertThat(list.body().path("data").path("totalElements").asInt()).as("관리자 이상: %s", list.body()).isEqualTo(adminBefore);
             assertThat(list.body().path("data").path("content").toString()).contains(me);
         }
         JsonNode managerList = asManager("GET", withdrawnList, null).body().path("data");
