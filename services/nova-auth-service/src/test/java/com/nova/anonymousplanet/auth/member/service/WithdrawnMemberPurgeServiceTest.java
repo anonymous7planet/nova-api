@@ -116,6 +116,7 @@ class WithdrawnMemberPurgeServiceTest {
         assertThat(user.getCiHash()).isNull();
         verify(storage).delete("member/a.jpg");
         verify(storage).delete("chats/5/b.jpg");
+        verify(withdrawn).deleteMemos(1L);
     }
 
     @Test

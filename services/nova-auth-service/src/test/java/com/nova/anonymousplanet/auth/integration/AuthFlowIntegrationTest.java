@@ -1814,6 +1814,9 @@ class AuthFlowIntegrationTest {
         long reportId = jdbc.queryForObject("select report_id from tb_user_sanction where sanction_id = ?", Long.class, sanctionId);
         assertThat(asUser("POST", "/v1/members/me/withdraw", Map.of("password", PASSWORD), meId, me, asMember).status()).isEqualTo(200);
 
+        String memos = "/v1/admin/members/" + me + "/memos";
+        assertThat(asManager("POST", memos, Map.of("content", "환불 문의 전화")).status()).as("탈퇴한 회원에게도 메모를 쓸 수 있다").isEqualTo(200);
+
         java.time.LocalDateTime now = java.time.LocalDateTime.now();
         jdbc.update("update tb_user set withdrawn_at = ? where user_id = ?", now.minusMonths(6).plusDays(1), meId);
         withdrawnMemberCleaner.purgeExpired();
@@ -1827,7 +1830,7 @@ class AuthFlowIntegrationTest {
 
         jdbc.update("update tb_user set withdrawn_at = ? where user_id = ?", now.minusMonths(6).minusDays(1), meId);
         withdrawnMemberCleaner.purgeExpired();
-        for (String table : List.of("tb_user_privacy", "tb_profile_image", "tb_user_hobby", "tb_user_introduction", "tb_user_ideal", "tb_user_notification")) {
+        for (String table : List.of("tb_user_privacy", "tb_profile_image", "tb_user_hobby", "tb_user_introduction", "tb_user_ideal", "tb_user_notification", "tb_member_memo")) {
             assertThat(count("select count(*) from " + table + " where user_id = ?", meId)).as(table).isZero();
         }
         assertThat(count("select count(*) from tb_user_notification where actor_user_id = ?", meId)).isZero();
@@ -1838,6 +1841,8 @@ class AuthFlowIntegrationTest {
         assertThat(fileStorage.load(imageKey)).as("프로필 사진 파일").isEmpty();
         assertThat(fileStorage.load(chatImages.get(0))).as("채팅 사진 파일").isEmpty();
         assertThat(fileStorage.load(chatImages.get(1))).as("신고 증거로 쓰는 채팅 사진은 남는다").isPresent();
+
+        assertThat(asManager("POST", memos, Map.of("content", "지운 뒤 메모")).code()).isEqualTo("AUTH-409-20");
 
         // 회원 목록에서는 매니저에게만 빠지고, 전체 개수에서도 빠진다
         for (Result list : List.of(asAdmin("GET", withdrawnList, null), asSuper("GET", withdrawnList, null))) {
@@ -1864,6 +1869,68 @@ class AuthFlowIntegrationTest {
         withdrawnMemberCleaner.purgeExpired();
         assertThat(count(hash, meId)).isEqualTo(1);
         assertThat(signup("purge-me@example.com", "01011110921", "ci-purge-me").status()).as("같은 정보로 새로 가입").isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("회원 메모: 암호화해 저장하고, 관리자끼리만 보며, 쓴 사람과 최고관리자만 지우고, 동시에 써도 100개를 넘지 않는다")
+    void memberMemos() throws Exception {
+        Long memberId = signupForMatch("memo-member", "01011110961", "F");
+        Long otherId = signupForMatch("memo-other", "01011110962", "M");
+        Long writerId = signupForMatch("memo-writer", "01011110963", "M");
+        jdbc.update("update tb_user set login_id = 'memo-writer' where user_id = ?", writerId); // 쓴 관리자 아이디가 나오는지 보기 위해
+        String member = uuidOf(memberId);
+        String memos = "/v1/admin/members/" + member + "/memos";
+        String secret = "사진 & <b>교체</b> 안내함";
+        Map<String, String> asMember = Map.of("X-User-Role", "ROLE_USER");
+        Map<String, String> asWriter = Map.of("X-User-Role", "ROLE_MANAGER");
+
+        Result written = asUser("POST", memos, Map.of("content", secret), writerId, uuidOf(writerId), asWriter);
+        assertThat(written.status()).as("쓰기 응답: %s", written.body()).isEqualTo(200);
+        assertThat(written.body().path("data").path("writtenBy").asString()).isEqualTo("memo-writer");
+        long memoId = written.body().path("data").path("memoId").asLong();
+        assertThat(jdbc.queryForObject("select content from tb_member_memo where memo_id = ?", String.class, memoId)).as("암호화").doesNotContain("안내함");
+        assertThat(asUser("POST", memos, Map.of("content", "두 번째"), writerId, uuidOf(writerId), asWriter).status()).isEqualTo(200);
+
+        JsonNode list = asManager("GET", memos, null).body().path("data");
+        assertThat(list.path("totalElements").asLong()).isEqualTo(2);
+        assertThat(list.path("content").get(0).path("content").asString()).as("최근 순").isEqualTo("두 번째");
+        JsonNode first = list.path("content").get(1);
+        assertThat(first.path("content").asString()).as("원래 글자 그대로").isEqualTo(secret);
+        assertThat(first.path("writtenBy").asString()).isEqualTo("memo-writer");
+        assertThat(first.path("deletable").asBoolean()).as("다른 매니저").isFalse();
+        assertThat(asSuper("GET", memos, null).body().path("data").path("content").get(1).path("deletable").asBoolean()).isTrue();
+
+        // 회원과 분석가는 볼 수 없고, 회원용 API 와 관리자 회원 상세에도 나오지 않는다
+        assertThat(asUser("GET", memos, null, memberId, member, asMember).status()).isEqualTo(403);
+        assertThat(asAnalyst(memos).status()).isEqualTo(403);
+        for (String path : List.of("/v1/members/me", "/v1/notifications", "/v1/inquiries", "/v1/friends", "/v1/chat-rooms")) {
+            Result own = asUser("GET", path, null, memberId, member, asMember);
+            assertThat(own.status()).as(path).isEqualTo(200);
+            assertThat(own.body().toString()).as(path).doesNotContain("안내함", "두 번째", "memo-writer\"");
+        }
+        assertThat(asManager("GET", "/v1/admin/members/" + uuidOf(otherId) + "/memos", null).body().path("data").path("totalElements").asLong()).as("다른 회원").isZero();
+
+        // 삭제
+        assertThat(asManager("DELETE", memos + "/" + memoId, null).status()).as("다른 매니저").isEqualTo(403);
+        assertThat(asAdmin("DELETE", memos + "/" + memoId, null).status()).as("다른 관리자").isEqualTo(403);
+        assertThat(asSuper("DELETE", "/v1/admin/members/" + uuidOf(otherId) + "/memos/" + memoId, null).code()).as("다른 회원의 주소").isEqualTo("AUTH-404-10");
+        assertThat(together(List.of(
+                () -> asUser("DELETE", memos + "/" + memoId, null, writerId, uuidOf(writerId), asWriter),
+                () -> asSuper("DELETE", memos + "/" + memoId, null)))).as("동시에 지우면 하나만").containsExactlyInAnyOrder(200, 404);
+        assertThat(count("select count(*) from tb_member_memo where user_id = ?", memberId)).isEqualTo(1);
+
+        // 99개일 때 동시에 3개
+        String encrypted = jdbc.queryForObject("select content from tb_member_memo where user_id = ?", String.class, memberId);
+        for (int i = 0; i < 98; i++) {
+            jdbc.update("insert into tb_member_memo (user_id, content, written_by, written_at) values (?, ?, ?, ?)", memberId, encrypted, writerId, java.time.LocalDateTime.now());
+        }
+        assertThat(together(List.of(
+                () -> asManager("POST", memos, Map.of("content", "하나")),
+                () -> asManager("POST", memos, Map.of("content", "둘")),
+                () -> asManager("POST", memos, Map.of("content", "셋"))))).containsExactlyInAnyOrder(200, 409, 409);
+        assertThat(asManager("POST", memos, Map.of("content", "넷")).code()).isEqualTo("AUTH-409-19");
+        assertThat(asManager("GET", memos + "?size=100", null).body().path("data").path("content").size()).isEqualTo(100);
+        assertThat(asManager("GET", "/v1/admin/members/no-such-member/memos", null).code()).isEqualTo("AUTH-404-01");
     }
 
     private int count(String sql, Object... args) {

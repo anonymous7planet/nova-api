@@ -69,7 +69,7 @@ public class WithdrawnMemberPurgeService {
 
     /**
      * 한 회원을 처리한다. 하나라도 실패하면 모두 취소되어 다음 날 처음부터 다시 한다. 되돌릴 수 없다.
-     * 1. 이름·연락처·프로필·사진·채팅·알림·문의를 지운다. 신고와 제재 기록은 남긴다
+     * 1. 이름·연락처·프로필·사진·채팅·알림·문의·관리자 메모를 지운다. 신고와 제재 기록은 남긴다
      * 2. 유효한 제재가 없으면 이메일·휴대폰·CI 해시도 지운다. 있으면 다시 가입해 제재를 피하지 못하게 남겨 두었다가, 제재가 끝나면 지운다
      */
     @Transactional
@@ -107,6 +107,7 @@ public class WithdrawnMemberPurgeService {
         userIntroductionRepository.deleteAllByUserId(userId);
         withdrawnMemberRepository.deleteIdeal(userId);
         withdrawnMemberRepository.deleteNotifications(userId);
+        withdrawnMemberRepository.deleteMemos(userId);
 
         files.addAll(withdrawnMemberRepository.findInquiryFileKeys(userId));
         withdrawnMemberRepository.deleteInquiryFiles(userId); // 문의를 먼저 지우면 어느 파일인지 찾을 수 없다

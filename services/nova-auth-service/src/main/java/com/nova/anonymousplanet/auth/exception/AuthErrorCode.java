@@ -212,6 +212,10 @@ public enum AuthErrorCode implements ErrorCode {
             "존재하지 않는 문의입니다.",
             "문의 조회 결과 없음 (다른 회원의 문의 포함) inquiryId={}",
             DisplayTypeCode.ALERT),
+    MEMBER_MEMO_NOT_FOUND(HttpStatus.NOT_FOUND, "AUTH-404-10",
+            "존재하지 않는 메모입니다.",
+            "없는 회원 메모 삭제 시도 (memoId: {})",
+            DisplayTypeCode.ALERT),
 
     // --- [409] 중복 ---
     EMAIL_ALREADY_EXISTS(HttpStatus.CONFLICT, "AUTH-409-01",
@@ -285,6 +289,14 @@ public enum AuthErrorCode implements ErrorCode {
     INQUIRY_ALREADY_ANSWERED(HttpStatus.CONFLICT, "AUTH-409-18",
             "이미 답변한 문의입니다.",
             "답변한 문의에 다시 답변 시도",
+            DisplayTypeCode.ALERT),
+    MEMBER_MEMO_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "AUTH-409-19",
+            "메모는 회원마다 100개까지 쓸 수 있습니다. 오래된 메모를 지운 뒤 다시 써 주세요.",
+            "회원 메모 개수 초과",
+            DisplayTypeCode.ALERT),
+    MEMBER_MEMO_PURGED(HttpStatus.CONFLICT, "AUTH-409-20",
+            "개인정보가 삭제된 탈퇴 회원에게는 메모를 쓸 수 없습니다.",
+            "개인정보를 지운 회원에게 메모 쓰기 시도",
             DisplayTypeCode.ALERT),
 
     // --- [410] 탈퇴 ---
