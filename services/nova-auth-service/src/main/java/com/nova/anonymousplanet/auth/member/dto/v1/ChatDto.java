@@ -8,6 +8,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import tools.jackson.databind.annotation.JsonSerialize;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -55,6 +56,13 @@ public record ChatDto() {
         }
     }
 
+    @Schema(name = "ChatSendImageRequest", description = "사진 보내기 (multipart/form-data)")
+    public record SendImageRequest(
+            @Schema(description = "사진 한 장 (JPEG·PNG, 10MB 까지)", requiredMode = Schema.RequiredMode.REQUIRED)
+            MultipartFile file
+    ) {
+    }
+
     @Schema(name = "ChatReadRequest", description = "읽음 처리")
     public record ReadRequest(
             @Schema(description = "읽은 마지막 대화 번호", example = "150", requiredMode = Schema.RequiredMode.REQUIRED)
@@ -67,9 +75,10 @@ public record ChatDto() {
     public record MessageResponse(
             @Schema(description = "대화 번호. 클수록 나중 대화다", example = "150") Long messageId,
             @Schema(description = "내가 보냈는지", example = "true") boolean mine,
-            @Schema(description = "내용. 바꾸지 않은 원래 글자이므로 HTML 로 넣지 않는다", example = "안녕하세요!")
+            @Schema(description = "내용. 바꾸지 않은 원래 글자이므로 HTML 로 넣지 않는다. 사진이면 null", example = "안녕하세요!")
             @JsonSerialize(using = PlainTextSerializer.class)
             String content,
+            @Schema(description = "사진 주소. 글이면 null. 로그인 토큰을 함께 보내야 한다", example = "/api/auth/v1/chat-rooms/1/messages/150/image") String imageUrl,
             @Schema(description = "보낸 일시", example = "2026-12-25 10:00:00") LocalDateTime sentAt
     ) {
         /** 대화 내용이 로그에 남지 않게 한다 */

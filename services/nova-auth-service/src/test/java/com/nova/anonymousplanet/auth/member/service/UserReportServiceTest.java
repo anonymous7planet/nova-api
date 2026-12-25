@@ -59,9 +59,10 @@ class UserReportServiceTest {
     private final UserReportRepository reports = mock(UserReportRepository.class);
     private final UserRepository users = mock(UserRepository.class);
     private final UserReportFileService files = mock(UserReportFileService.class);
+    private final UserReportMessageService chats = mock(UserReportMessageService.class);
     private final UserSanctionService sanctions = mock(UserSanctionService.class);
     private final FriendService friends = mock(FriendService.class);
-    private final UserReportService service = new UserReportService(reports, users, files, sanctions, friends, CLOCK);
+    private final UserReportService service = new UserReportService(reports, users, files, chats, sanctions, friends, CLOCK);
 
     @BeforeEach
     void setUp() {
@@ -78,6 +79,15 @@ class UserReportServiceTest {
 
     private static ReportDto.CreateRequest request(String target, ReportReasonCode reason, String description) {
         return new ReportDto.CreateRequest(target, reason, description, null);
+    }
+
+    @Test
+    @DisplayName("신고하면 채팅방을 닫은 뒤에 최근 대화를 증거로 저장한다")
+    void savesChat() {
+        service.report(1L, request("target", ReportReasonCode.ABUSE, null), null);
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(friends, chats);
+        order.verify(friends).separate(1L, 2L);
+        order.verify(chats).saveRecent(any(), org.mockito.ArgumentMatchers.eq(1L), org.mockito.ArgumentMatchers.eq(2L));
     }
 
     private static void assertError(ThrowingCallable call, ErrorCode expected) {

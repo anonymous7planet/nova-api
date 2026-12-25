@@ -1,6 +1,7 @@
 package com.nova.anonymousplanet.auth.member.service;
 
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
+import com.nova.anonymousplanet.auth.exception.user.InvalidProfileImageException;
 import com.nova.anonymousplanet.auth.member.configuration.SignupAgeProperties;
 import com.nova.anonymousplanet.auth.member.constant.FriendRequestStatusCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.ChatDto;
@@ -8,10 +9,12 @@ import com.nova.anonymousplanet.auth.member.dto.v1.RecommendationDto;
 import com.nova.anonymousplanet.auth.member.entity.ChatMessageEntity;
 import com.nova.anonymousplanet.auth.member.entity.ChatRoomEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
+import com.nova.anonymousplanet.auth.member.image.ProfileImageProcessor;
 import com.nova.anonymousplanet.auth.member.repository.ChatMessageRepository;
 import com.nova.anonymousplanet.auth.member.repository.ChatRoomRepository;
 import com.nova.anonymousplanet.auth.member.repository.FriendRequestRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
+import com.nova.anonymousplanet.auth.storage.FileStorage;
 import com.nova.anonymousplanet.core.exception.NovaApplicationException;
 import com.nova.anonymousplanet.core.exception.category.ConflictException;
 import com.nova.anonymousplanet.core.exception.category.NotFoundException;
@@ -21,7 +24,12 @@ import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -31,6 +39,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -47,6 +56,7 @@ import java.util.stream.Collectors;
  * 2026-12-25      Jinhong Min      최초 생성
  * ==============================================
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ChatService {
@@ -59,6 +69,8 @@ public class ChatService {
     private final UserProfileRepository userProfileRepository;
     private final RecommendationService recommendationService;
     private final EncryptionProvider encryptionProvider;
+    private final ProfileImageProcessor imageProcessor;
+    private final FileStorage fileStorage;
     private final Clock clock;
 
     /** 최근에 대화한 순. 지금 볼 수 없는 회원(정지·탈퇴·차단·신고)의 채팅방은 뺀다 */
@@ -109,14 +121,66 @@ public class ChatService {
     /** 채팅방을 잠가 대화 번호 순서와 저장되는 순서를 맞춘다. 어긋나면 새 대화 확인(after)이 대화를 빠뜨린다 */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public ChatDto.MessageResponse send(Long userId, Long roomId, String content) {
+        ChatRoomEntity room = lockForSending(userId, roomId);
+        return save(room, ChatMessageEntity.text(roomId, userId, encryptionProvider.encrypt(content), LocalDateTime.now(clock)));
+    }
+
+    /** 사진 한 장이 대화 하나다. 저장이 취소되면 파일도 지운다 */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public ChatDto.MessageResponse sendImage(Long userId, Long roomId, MultipartFile file) {
+        byte[] jpeg = compress(file); // 오래 걸리므로 채팅방을 잠그기 전에 한다
+        ChatRoomEntity room = lockForSending(userId, roomId);
+        String key = "chats/" + roomId + "/" + UUID.randomUUID() + ".jpg";
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status != STATUS_COMMITTED) {
+                    deleteQuietly(key);
+                }
+            }
+        });
+        fileStorage.save(key, jpeg);
+        return save(room, ChatMessageEntity.image(roomId, userId, key, LocalDateTime.now(clock)));
+    }
+
+    /** 대화의 사진 (JPEG). 이 채팅방의 사진이 아니면 404 */
+    @Transactional(readOnly = true)
+    public byte[] loadImage(Long userId, Long roomId, Long messageId) {
+        requireVisible(userId, roomId, chatRoomRepository.findById(roomId).orElse(null));
+        return chatMessageRepository.findById(messageId)
+                .filter(message -> message.getRoomId().equals(roomId) && message.getImageKey() != null)
+                .flatMap(message -> fileStorage.load(message.getImageKey()))
+                .orElseThrow(() -> new NotFoundException(AuthErrorCode.CHAT_IMAGE_NOT_FOUND).messageArgs(messageId));
+    }
+
+    private ChatRoomEntity lockForSending(Long userId, Long roomId) {
         ChatRoomEntity room = requireVisible(userId, roomId, chatRoomRepository.findForUpdate(roomId).orElse(null));
         if (!isFriend(userId, room.partnerOf(userId))) {
             throw new ConflictException(AuthErrorCode.CHAT_NOT_FRIEND);
         }
-        LocalDateTime now = LocalDateTime.now(clock);
-        ChatMessageEntity message = chatMessageRepository.save(ChatMessageEntity.create(roomId, userId, encryptionProvider.encrypt(content), now));
-        room.sent(message.getId(), now);
-        return new ChatDto.MessageResponse(message.getId(), true, content, now);
+        return room;
+    }
+
+    private ChatDto.MessageResponse save(ChatRoomEntity room, ChatMessageEntity message) {
+        ChatMessageEntity saved = chatMessageRepository.save(message);
+        room.sent(saved.getId(), saved.getSentAt());
+        return toResponse(saved.getSenderUserId(), saved);
+    }
+
+    private byte[] compress(MultipartFile file) {
+        try {
+            return imageProcessor.toJpeg(file == null ? null : file.getBytes());
+        } catch (IOException e) {
+            throw new InvalidProfileImageException();
+        }
+    }
+
+    private void deleteQuietly(String key) {
+        try {
+            fileStorage.delete(key);
+        } catch (RuntimeException e) {
+            log.warn("채팅 사진 파일 삭제 실패 key={}", key, e);
+        }
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -149,7 +213,9 @@ public class ChatService {
 
     private ChatDto.MessageResponse toResponse(Long userId, ChatMessageEntity message) {
         return new ChatDto.MessageResponse(message.getId(), message.getSenderUserId().equals(userId),
-                encryptionProvider.decrypt(message.getContent()), message.getSentAt());
+                encryptionProvider.decrypt(message.getContent()),
+                message.getImageKey() == null ? null : "/api/auth/v1/chat-rooms/" + message.getRoomId() + "/messages/" + message.getId() + "/image",
+                message.getSentAt());
     }
 
     private static NovaApplicationException notFound(Long roomId) {

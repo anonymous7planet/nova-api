@@ -45,17 +45,31 @@ public class ChatMessageEntity extends BaseEntity {
     private Long senderUserId;
 
     /** 1,000자를 암호화하면 최대 4,040자다 */
-    @Column(nullable = false, updatable = false, length = 5000, comment = "대화 내용 (암호화)")
+    @Column(updatable = false, length = 5000, comment = "대화 내용 (암호화). 사진이면 NULL")
     private String content;
+
+    @Column(name = "image_key", updatable = false, length = 100, comment = "사진 저장 위치 (서버가 만든 이름). 글이면 NULL")
+    private String imageKey;
 
     @Column(name = "sent_at", nullable = false, updatable = false, comment = "보낸 일시")
     private LocalDateTime sentAt;
 
-    public static ChatMessageEntity create(Long roomId, Long senderUserId, String encryptedContent, LocalDateTime now) {
+    public static ChatMessageEntity text(Long roomId, Long senderUserId, String encryptedContent, LocalDateTime now) {
+        ChatMessageEntity message = create(roomId, senderUserId, now);
+        message.content = encryptedContent;
+        return message;
+    }
+
+    public static ChatMessageEntity image(Long roomId, Long senderUserId, String imageKey, LocalDateTime now) {
+        ChatMessageEntity message = create(roomId, senderUserId, now);
+        message.imageKey = imageKey;
+        return message;
+    }
+
+    private static ChatMessageEntity create(Long roomId, Long senderUserId, LocalDateTime now) {
         ChatMessageEntity message = new ChatMessageEntity();
         message.roomId = roomId;
         message.senderUserId = senderUserId;
-        message.content = encryptedContent;
         message.sentAt = now;
         return message;
     }

@@ -2,6 +2,7 @@ package com.nova.anonymousplanet.auth.member.controller.v1;
 
 import com.nova.anonymousplanet.auth.member.dto.v1.ReportDto;
 import com.nova.anonymousplanet.auth.member.service.UserReportFileService;
+import com.nova.anonymousplanet.auth.member.service.UserReportMessageService;
 import com.nova.anonymousplanet.auth.member.service.UserReportService;
 import com.nova.anonymousplanet.core.model.request.NovaRequest;
 import com.nova.anonymousplanet.core.model.response.NovaPagingResponse;
@@ -29,6 +30,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 /**
  * projectName : nova-api
@@ -51,6 +53,7 @@ public class AdminReportController {
 
     private final UserReportService userReportService;
     private final UserReportFileService userReportFileService;
+    private final UserReportMessageService userReportMessageService;
 
     @Operation(summary = "신고 목록 조회", description = "나중에 접수한 것부터 돌려준다. 조건은 모두 선택이고 함께 쓰면 모두 맞는 것만 나온다. 매니저 이상.")
     @AdminActivity(code = "REPORT_LIST", name = "신고 목록 조회")
@@ -85,6 +88,25 @@ public class AdminReportController {
                 .header("X-Content-Type-Options", "nosniff")
                 .cacheControl(CacheControl.noStore()) // 증거 파일은 브라우저에 남기지 않는다
                 .body(file.content());
+    }
+
+    @Operation(summary = "신고된 대화 보기",
+            description = "신고할 때 함께 저장한 두 회원의 최근 대화(최대 50개)를 오래된 것부터 준다. 대화한 적이 없으면 빈 목록, 없는 신고면 404(AUTH-404-03). 매니저 이상.")
+    @AdminActivity(code = "REPORT_CHAT_VIEW", name = "신고된 대화 보기")
+    @GetMapping("/{reportId}/messages")
+    public ResponseEntity<NovaResponse<List<ReportDto.ChatMessage>>> getMessages(
+            @Parameter(description = "신고 번호", example = "1") @PathVariable Long reportId) {
+        return ResponseEntity.ok(NovaResponse.success(userReportMessageService.getMessages(reportId)));
+    }
+
+    @Operation(summary = "신고된 대화의 사진 보기", description = "대화의 imageUrl 로 부른다. JPEG 파일을 돌려준다. 없으면 404(AUTH-404-08). 매니저 이상.")
+    @AdminActivity(code = "REPORT_CHAT_IMAGE_VIEW", name = "신고된 대화의 사진 보기")
+    @GetMapping("/{reportId}/messages/{messageId}/image")
+    public ResponseEntity<byte[]> getMessageImage(
+            @Parameter(description = "신고 번호", example = "1") @PathVariable Long reportId,
+            @Parameter(description = "대화 번호", example = "150") @PathVariable Long messageId) {
+        return ResponseEntity.ok().contentType(MediaType.IMAGE_JPEG).cacheControl(CacheControl.noStore()) // 증거는 브라우저에 남기지 않는다
+                .body(userReportMessageService.loadImage(reportId, messageId));
     }
 
     @Operation(summary = "신고 1차 검토",

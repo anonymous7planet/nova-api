@@ -5,6 +5,7 @@ import com.nova.anonymousplanet.auth.member.constant.ReportReasonCode;
 import com.nova.anonymousplanet.auth.member.constant.ReportStatusCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.ReportDto;
 import com.nova.anonymousplanet.auth.member.service.UserReportFileService;
+import com.nova.anonymousplanet.auth.member.service.UserReportMessageService;
 import com.nova.anonymousplanet.auth.member.service.UserReportService;
 import com.nova.anonymousplanet.security.activity.AdminActivity;
 import org.junit.jupiter.api.DisplayName;
@@ -53,7 +54,7 @@ class AdminReportControllerTest {
 
     private final UserReportService service = mock(UserReportService.class);
     private final UserReportFileService files = mock(UserReportFileService.class);
-    private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new AdminReportController(service, files), new UserReportController(service))
+    private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new AdminReportController(service, files, mock(UserReportMessageService.class)), new UserReportController(service))
             .setControllerAdvice(new RestExceptionHandler()).build();
 
     private void send(String url, String body, int status) throws Exception {

@@ -200,6 +200,10 @@ public enum AuthErrorCode implements ErrorCode {
             "존재하지 않는 채팅방입니다.",
             "채팅방 조회 결과 없음 (남의 채팅방·닫힌 채팅방 포함) roomId={}",
             DisplayTypeCode.ALERT),
+    CHAT_IMAGE_NOT_FOUND(HttpStatus.NOT_FOUND, "AUTH-404-08",
+            "존재하지 않는 사진입니다.",
+            "대화의 사진 조회 결과 없음 (글인 대화·다른 채팅방이나 신고의 대화 포함) messageId={}",
+            DisplayTypeCode.ALERT),
 
     // --- [409] 중복 ---
     EMAIL_ALREADY_EXISTS(HttpStatus.CONFLICT, "AUTH-409-01",
