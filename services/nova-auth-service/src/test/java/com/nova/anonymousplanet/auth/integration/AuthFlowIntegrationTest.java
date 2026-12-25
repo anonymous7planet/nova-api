@@ -1245,6 +1245,37 @@ class AuthFlowIntegrationTest {
     }
 
     @Test
+    @DisplayName("이상형: 저장한 값을 다시 읽고, 나이가 맞지 않는 회원은 소개하지 않으며, 지우면 다시 소개한다")
+    void preference() throws Exception {
+        Long meId = signupForMatch("ideal-me", "01011110601", "F");
+        Long youngId = signupForMatch("ideal-young", "01011110602", "M");
+        String me = uuidOf(meId);
+        String young = uuidOf(youngId);
+        Map<String, String> asMember = Map.of("X-User-Role", "ROLE_USER");
+        String api = "/v1/members/me/preference";
+        java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul"));
+        // 오늘 만 21세가 된 회원은 이 회원뿐이다
+        jdbc.update("update tb_user_profile set birthDate = ? where user_id = ?", today.minusYears(21), youngId);
+
+        assertThat(asUser("GET", api, null, meId, me, asMember).body().path("data").path("cities").size()).isZero();
+        assertThat(asUser("PUT", api, Map.of("minAge", 30, "maxAge", 20), meId, me, asMember).status()).as("거꾸로 된 나이").isEqualTo(400);
+        assertThat(asUser("PUT", api, Map.of("mbtis", List.of("NOPE")), meId, me, asMember).status()).as("없는 코드").isEqualTo(400);
+        assertThat(asUser("PUT", api, Map.of("minAge", 22, "maxAge", 22, "cities", List.of("제주")), meId, me, asMember).status()).isEqualTo(200);
+        assertThat(asUser("GET", "/v1/recommendations", null, meId, me, asMember).body().path("data").size()).as("22세는 없다").isZero();
+
+        Result saved = asUser("PUT", api, Map.of("minAge", 21, "maxAge", 21, "cities", List.of("서울", "제주"), "mbtis", List.of("INFP"), "smoker", "N"), meId, me, asMember);
+        assertThat(saved.status()).as("변경 응답: %s", saved.body()).isEqualTo(200);
+        assertThat(asUser("GET", api, null, meId, me, asMember).body().path("data").toString()).contains("21", "서울", "제주", "INFP");
+        JsonNode cards = asUser("GET", "/v1/recommendations", null, meId, me, asMember).body().path("data");
+        assertThat(cards.size()).as("소개: %s", cards).isEqualTo(1);
+        assertThat(cards.get(0).path("userUuid").asString()).isEqualTo(young);
+
+        jdbc.update("delete from tb_user_recommendation where user_id = ?", meId);
+        assertThat(asUser("PUT", api, Map.of(), meId, me, asMember).status()).isEqualTo(200);
+        assertThat(asUser("GET", "/v1/recommendations", null, meId, me, asMember).body().path("data").size()).as("제한을 풀면 다른 회원도").isEqualTo(3);
+    }
+
+    @Test
     @DisplayName("친구 요청: 동시에 보내도 한 번, 서로 동시에 보내면 친구, 거절은 드러나지 않고, 차단·신고하면 끝난다")
     void friends() throws Exception {
         Long meId = signupForMatch("friend-me", "01011110401", "F");

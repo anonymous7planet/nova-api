@@ -1,0 +1,68 @@
+package com.nova.anonymousplanet.auth.member.service;
+
+import com.nova.anonymousplanet.auth.member.dto.v1.PreferenceDto;
+import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
+import com.nova.anonymousplanet.sample.constant.HobbyCode;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Stream;
+
+/**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.auth.member.service
+ * fileName : PreferenceMatch
+ * author : Jinhong Min
+ * date : 2026-12-25
+ * description : 이상형 조건 중 상대에게 맞는 것이 몇 개인지 센다. 나이는 후보를 찾을 때 이미 지켰으므로 세지 않는다
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-12-25      Jinhong Min      최초 생성
+ * ==============================================
+ */
+final class PreferenceMatch {
+
+    private PreferenceMatch() {
+    }
+
+    /** 정하지 않은 조건과, 상대가 값을 입력하지 않은 조건은 세지 않는다 */
+    static int count(PreferenceDto.Preference wanted, UserProfileEntity target, Set<HobbyCode> targetHobbies, String targetCity) {
+        return (int) Stream.of(
+                heightMatches(wanted, target.getHeight()),
+                contains(wanted.cities(), targetCity),
+                contains(wanted.mbtis(), target.getMbti()),
+                contains(wanted.bloodTypes(), target.getBloodType()),
+                contains(wanted.educationLevels(), target.getEducationLevel()),
+                contains(wanted.jobCategories(), target.getJobCategory()),
+                contains(wanted.religions(), target.getReligion()),
+                contains(wanted.bodyTypes(), target.getBodyType()),
+                contains(wanted.incomeRanges(), target.getIncomeRange()),
+                contains(wanted.maritalStatuses(), target.getMaritalStatus()),
+                contains(wanted.marriagePlans(), target.getMarriagePlan()),
+                contains(wanted.siblingOrders(), target.getSiblingOrder()),
+                wanted.hobbies().stream().anyMatch(targetHobbies::contains),
+                same(wanted.smoker(), target.getIsSmoker()),
+                same(wanted.drinker(), target.getIsDrinker()),
+                same(wanted.hasChildren(), target.getHasChildren())
+        ).filter(matched -> matched).count();
+    }
+
+    /** 최대 175 이면 175.9 까지 맞는 것으로 본다 */
+    private static boolean heightMatches(PreferenceDto.Preference wanted, BigDecimal height) {
+        if (height == null || (wanted.minHeight() == null && wanted.maxHeight() == null)) {
+            return false;
+        }
+        return (wanted.minHeight() == null || height.intValue() >= wanted.minHeight())
+                && (wanted.maxHeight() == null || height.intValue() <= wanted.maxHeight());
+    }
+
+    private static <T> boolean contains(List<T> wanted, T value) {
+        return value != null && wanted.contains(value);
+    }
+
+    private static boolean same(Object wanted, Object value) {
+        return wanted != null && wanted == value;
+    }
+}

@@ -1,11 +1,15 @@
 package com.nova.anonymousplanet.auth.member.service;
 
 import com.nova.anonymousplanet.auth.entity.UserEntity;
+import com.nova.anonymousplanet.auth.entity.UserPrivacyEntity;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserRecommendationEntity;
 import com.nova.anonymousplanet.auth.member.repository.FriendRequestRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserHobbyRepository;
+import com.nova.anonymousplanet.auth.member.dto.v1.PreferenceDto;
+import com.nova.anonymousplanet.auth.member.entity.UserIdealEntity;
+import com.nova.anonymousplanet.auth.member.repository.UserIdealRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserIntroductionRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileImageRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
@@ -16,6 +20,7 @@ import com.nova.anonymousplanet.core.constant.YesNoCode;
 import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -37,6 +42,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -64,8 +70,10 @@ class RecommendationServiceTest {
     private final UserRecommendationRepository recommendations = mock(UserRecommendationRepository.class);
     private final UserProfileRepository profiles = mock(UserProfileRepository.class);
     private final UserRepository users = mock(UserRepository.class);
-    private final RecommendationService service = new RecommendationService(recommendations, profiles, mock(FriendRequestRepository.class), users, mock(UserHobbyRepository.class),
-            mock(UserIntroductionRepository.class), mock(UserProfileImageRepository.class), mock(EncryptionProvider.class), CLOCK);
+    private final UserIdealRepository ideals = mock(UserIdealRepository.class);
+    private final EncryptionProvider encryption = mock(EncryptionProvider.class);
+    private final RecommendationService service = new RecommendationService(recommendations, profiles, mock(FriendRequestRepository.class), users, ideals, mock(UserHobbyRepository.class),
+            mock(UserIntroductionRepository.class), mock(UserProfileImageRepository.class), encryption, CLOCK);
     private final List<UserRecommendationEntity> saved = new ArrayList<>();
 
     @BeforeEach
@@ -92,7 +100,7 @@ class RecommendationServiceTest {
         UserProfileEntity myProfile = profile(0L, me);
         when(profiles.findForUpdate(0L)).thenReturn(Optional.of(myProfile));
         List<UserProfileEntity> targets = LongStream.rangeClosed(1, count).mapToObj(id -> profile(id, expected)).toList();
-        when(recommendations.findCandidates(eq(0L), eq(expected), any(), any(), any(Limit.class))).thenReturn(targets);
+        when(recommendations.findCandidates(eq(0L), eq(expected), any(), any(), any(), any(), any(Limit.class))).thenReturn(targets);
         when(recommendations.findVisible(anyLong(), any(), any())).thenReturn(targets);
     }
 
@@ -124,6 +132,53 @@ class RecommendationServiceTest {
         when(recommendations.findTargetsShownAtLeast(TODAY, RecommendationService.DAILY_EXPOSURE_LIMIT)).thenReturn(List.of(1L, 2L, 3L));
         service.getToday(0L);
         assertThat(saved).extracting(UserRecommendationEntity::getTargetUserId).containsExactly(4L, 5L, 1L);
+    }
+
+    private void ideal(Integer minAge, Integer maxAge, String... cities) {
+        PreferenceDto.Preference wanted = new PreferenceDto.Preference(minAge, maxAge, null, null, List.of(cities),
+                null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+        when(ideals.findById(0L)).thenReturn(Optional.of(UserIdealEntity.create(0L, wanted)));
+    }
+
+    /** 이 회원들만 경기도에 산다 */
+    private void livesInGyeonggi(long... ids) {
+        when(encryption.decrypt("enc")).thenReturn("경기도");
+        UserPrivacyEntity privacy = mock(UserPrivacyEntity.class);
+        when(privacy.getCity()).thenReturn("enc");
+        List<UserProfileEntity> targets = recommendations.findVisible(0L, List.of(), null);
+        LongStream.of(ids).forEach(id -> when(targets.get((int) id - 1).getUser().getPrivacy()).thenReturn(privacy));
+    }
+
+    @Test
+    @DisplayName("이상형 나이: 만 나이의 경계가 되는 생일로 바꿔 찾고, 정하지 않으면 제한하지 않는다")
+    void idealAge() {
+        candidates(GenderCode.MALE, GenderCode.FEMALE, 1);
+        service.getToday(0L);
+        verify(recommendations).findCandidates(eq(0L), any(), any(), any(), isNull(), isNull(), any());
+        ideal(25, 35);
+        service.getToday(0L);
+        verify(recommendations).findCandidates(eq(0L), any(), any(), any(), eq(LocalDate.of(1990, 12, 25)), eq(LocalDate.of(2001, 12, 25)), any());
+    }
+
+    @Test
+    @DisplayName("이상형 지역: 점수가 낮아도 먼저 소개하고, 모자라면 다른 지역으로 채운다")
+    void idealCity() {
+        candidates(GenderCode.MALE, GenderCode.FEMALE, 6);
+        livesInGyeonggi(5, 6);
+        ideal(null, null, "서울특별시", "경기도");
+        service.getToday(0L);
+        assertThat(saved).extracting(UserRecommendationEntity::getTargetUserId).hasSize(3).startsWith(5L, 6L);
+    }
+
+    @RepeatedTest(10)
+    @DisplayName("이상형을 정했으면 무작위 한 명도 조건에 많이 맞는 20명 안에서 뽑는다")
+    void idealRandomRange() {
+        candidates(GenderCode.MALE, GenderCode.FEMALE, 40);
+        livesInGyeonggi(LongStream.rangeClosed(1, 22).toArray());
+        ideal(null, null, "경기도");
+        service.getToday(0L);
+        assertThat(saved).extracting(UserRecommendationEntity::getTargetUserId).startsWith(1L, 2L)
+                .last().satisfies(id -> assertThat(id).isBetween(3L, 2L + RecommendationService.RANDOM_RANGE));
     }
 
     @ParameterizedTest
