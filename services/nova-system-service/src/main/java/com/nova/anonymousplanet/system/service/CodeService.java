@@ -76,7 +76,7 @@ public class CodeService {
         SYSTEM_CODE_MAP.put("marriagePlan", new SystemCodeGroup<>("희망결혼시기", MarriagePlanCode.values()));
         SYSTEM_CODE_MAP.put("mbti", new SystemCodeGroup<>("MBTI", MbtiCode.values()));
         SYSTEM_CODE_MAP.put("religion", new SystemCodeGroup<>("종교", ReligionCode.values()));
-        SYSTEM_CODE_MAP.put("serviceMode", new SystemCodeGroup<>("서비스모드", ServiceModeCode.values()));
+        SYSTEM_CODE_MAP.put("serviceMode", new SystemCodeGroup<>("이용서비스", ServiceModeCode.values()));
         SYSTEM_CODE_MAP.put("siblingOrder", new SystemCodeGroup<>("형제관계", SiblingOrderCode.values()));
         SYSTEM_CODE_MAP.put("yesNo", new SystemCodeGroup<>("Yes/No", YesNoCode.values()));
     }

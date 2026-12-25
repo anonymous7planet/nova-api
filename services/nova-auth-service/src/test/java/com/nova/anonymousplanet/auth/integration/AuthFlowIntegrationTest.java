@@ -1818,6 +1818,12 @@ class AuthFlowIntegrationTest {
         jdbc.update("update tb_user set withdrawn_at = ? where user_id = ?", now.minusMonths(6).plusDays(1), meId);
         withdrawnMemberCleaner.purgeExpired();
         assertThat(count("select count(*) from tb_user_privacy where user_id = ?", meId)).as("6개월 전에는 그대로").isEqualTo(1);
+        String withdrawnList = "/v1/admin/members?status=WITHDRAWN&size=100";
+        JsonNode beforePurge = asManager("GET", withdrawnList, null).body().path("data");
+        assertThat(beforePurge.path("content").toString()).as("지우기 전에는 매니저에게도 보인다").contains(me);
+        int managerBefore = beforePurge.path("totalElements").asInt();
+        // 다른 테스트가 이미 지운 회원은 관리자에게만 보이므로 따로 센다
+        int adminBefore = asAdmin("GET", withdrawnList, null).body().path("data").path("totalElements").asInt();
 
         jdbc.update("update tb_user set withdrawn_at = ? where user_id = ?", now.minusMonths(6).minusDays(1), meId);
         withdrawnMemberCleaner.purgeExpired();
@@ -1833,10 +1839,20 @@ class AuthFlowIntegrationTest {
         assertThat(fileStorage.load(chatImages.get(0))).as("채팅 사진 파일").isEmpty();
         assertThat(fileStorage.load(chatImages.get(1))).as("신고 증거로 쓰는 채팅 사진은 남는다").isPresent();
 
+        // 회원 목록에서는 매니저에게만 빠지고, 전체 개수에서도 빠진다
+        for (Result list : List.of(asAdmin("GET", withdrawnList, null), asSuper("GET", withdrawnList, null))) {
+            assertThat(list.body().path("data").path("totalElements").asInt()).as("관리자 이상: %s", list.body()).isEqualTo(adminBefore);
+            assertThat(list.body().path("data").path("content").toString()).contains(me);
+        }
+        JsonNode managerList = asManager("GET", withdrawnList, null).body().path("data");
+        assertThat(managerList.path("totalElements").asInt()).as("매니저: %s", managerList).isEqualTo(managerBefore - 1);
+        assertThat(managerList.path("content").toString()).doesNotContain(me);
+
         // 관리자 화면은 그대로 열리고, 신고된 대화도 볼 수 있다
         JsonNode detail = asAdmin("GET", "/v1/admin/members/" + me, null).body().path("data");
         assertThat(detail.path("purgedAt").asString()).as("상세: %s", detail).isNotEmpty();
         assertThat(detail.path("info").path("account").path("email").isNull()).isTrue();
+        assertThat(asManager("GET", "/v1/admin/members/" + me, null).status()).isEqualTo(200);
         assertThat(asManager("GET", "/v1/admin/reports/" + reportId, null).status()).isEqualTo(200);
         assertThat(asManager("GET", "/v1/admin/reports/" + reportId + "/messages", null).body().path("data").size()).isEqualTo(2);
         assertThat(asUser("GET", "/v1/friends", null, friendId, uuidOf(friendId), asMember).body().path("data").size()).isZero();

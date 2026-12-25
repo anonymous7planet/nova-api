@@ -55,7 +55,7 @@
         - hobby tags(최대 10), intro(50~500자 권장), simple_pref(age_range, region)
     - `/signup/complete`
         - 상태: 가입대기(Locked features 안내)
-        - 버튼: "메인으로 가기" / "맞선 모드 신청" (비활성화 가능)
+        - 버튼: "메인으로 가기" / "맞선 신청" (비활성화 가능)
 
 ---
 

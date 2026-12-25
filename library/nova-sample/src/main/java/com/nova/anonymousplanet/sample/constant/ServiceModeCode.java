@@ -23,10 +23,10 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum ServiceModeCode implements BaseEnum<String> {
 
-    NONE("NONE", "미승인 유저"),
-    FRIEND("FRIEND", "친구 모드(승인 완료)"),
-    MATCH_PENDING("MATCH_PENDING", "맞선 모드 승인 대기"),
-    MATCH("MATCH", "맞선 모드(최종 승인 완료)")
+    NONE("NONE", "미승인"),
+    FRIEND("FRIEND", "소개팅"),
+    MATCH_PENDING("MATCH_PENDING", "맞선 승인 대기"),
+    MATCH("MATCH", "맞선")
     ;
 
     private final String code;

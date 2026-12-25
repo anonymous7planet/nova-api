@@ -78,10 +78,10 @@ class AdminMemberControllerTest {
     @Test
     @DisplayName("목록: 조건을 코드 값으로 받고, 보내지 않으면 첫 페이지 20명이다")
     void list() throws Exception {
-        when(memberService.getMembers(any())).thenReturn(NovaPagingResponse.empty(0, 20));
+        when(memberService.getMembers(any(), any())).thenReturn(NovaPagingResponse.empty(0, 20));
 
         mockMvc.perform(get("/v1/admin/members")).andExpect(status().isOk()).andExpect(jsonPath("$.data.totalElements").value(0));
-        verify(memberService).getMembers(new AdminMemberDto.SearchRequest(null, null, null, null, null, null, null, null, null, null, null, null, null, MemberSortCode.JOINED, 0, 20));
+        verify(memberService).getMembers(admin, new AdminMemberDto.SearchRequest(null, null, null, null, null, null, null, null, null, null, null, null, null, MemberSortCode.JOINED, 0, 20));
 
         mockMvc.perform(get("/v1/admin/members").param("nickname", "별빛").param("status", "SUSPENDED").param("gender", "M")
                         .param("serviceMode", "FRIEND").param("approval", "APPROVED").param("joinedFrom", "2026-12-01").param("joinedTo", "2026-12-31")
@@ -89,7 +89,7 @@ class AdminMemberControllerTest {
                         .param("lastLoginFrom", "2026-12-02").param("lastLoginTo", "2026-12-03").param("sort", "REPORT_COUNT")
                         .param("page", "1").param("size", "100"))
                 .andExpect(status().isOk());
-        verify(memberService).getMembers(new AdminMemberDto.SearchRequest("별빛", UserStatusCode.SUSPENDED, GenderCode.MALE, ServiceModeCode.FRIEND, SignupApprovalCode.APPROVED,
+        verify(memberService).getMembers(admin, new AdminMemberDto.SearchRequest("별빛", UserStatusCode.SUSPENDED, GenderCode.MALE, ServiceModeCode.FRIEND, SignupApprovalCode.APPROVED,
                 LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31), 24, 30, "서울", true, LocalDate.of(2026, 12, 2), LocalDate.of(2026, 12, 3),
                 MemberSortCode.REPORT_COUNT, 1, 100));
     }

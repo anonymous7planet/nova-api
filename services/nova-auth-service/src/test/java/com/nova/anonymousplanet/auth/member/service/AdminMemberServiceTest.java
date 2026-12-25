@@ -19,9 +19,16 @@ import com.nova.anonymousplanet.core.constant.YesNoCode;
 import com.nova.anonymousplanet.core.model.response.NovaPagingResponse;
 import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
 import com.nova.anonymousplanet.sample.constant.HobbyCode;
+import com.nova.anonymousplanet.security.context.UserInfo;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Path;
+import jakarta.persistence.criteria.Root;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -36,6 +43,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -61,6 +69,8 @@ class AdminMemberServiceTest {
     private final EncryptionProvider encryptionProvider = mock(EncryptionProvider.class);
     private final AdminMemberService service = new AdminMemberService(
             profileRepository, hobbyRepository, introductionRepository, imageRepository, encryptionProvider, java.time.Clock.systemUTC());
+
+    private static final UserInfo ADMIN = operator(UserRoleCode.ADMIN);
 
     private UserEntity user;
     private final UserProfileEntity profile = mock(UserProfileEntity.class);
@@ -92,7 +102,7 @@ class AdminMemberServiceTest {
                 .thenAnswer(call -> new PageImpl<>(List.of(profile), call.getArgument(1), 41));
 
         NovaPagingResponse<AdminMemberDto.MemberSummary> result =
-                service.getMembers(new AdminMemberDto.SearchRequest(null, null, null, null, null, null, null, null, null, null, null, null, null, null, 2, 20));
+                service.getMembers(ADMIN, new AdminMemberDto.SearchRequest(null, null, null, null, null, null, null, null, null, null, null, null, null, null, 2, 20));
 
         assertThat(result.totalElements()).isEqualTo(41);
         assertThat(result.page()).isEqualTo(2);
@@ -102,6 +112,41 @@ class AdminMemberServiceTest {
             assertThat(member.status()).isEqualTo(UserStatusCode.NORMAL);
         });
         assertThat(pageable.getValue().getSort().getOrderFor("id").isDescending()).isTrue();
+    }
+
+    @ParameterizedTest(name = "{0} → 빼기 {1}")
+    @CsvSource({"SYSTEM, false", "ADMIN, false", "MANAGER, true"})
+    @DisplayName("목록: 개인정보를 지운 탈퇴 회원은 매니저에게만 빠진다")
+    void purgedMembersAreHiddenFromManager(UserRoleCode role, boolean hidden) {
+        assertThat(excludesPurged(operator(role))).isEqualTo(hidden);
+    }
+
+    @Test
+    @DisplayName("목록: 누구인지 모르면 개인정보를 지운 탈퇴 회원을 뺀다")
+    void purgedMembersAreHiddenFromUnknownOperator() {
+        assertThat(excludesPurged(null)).isTrue();
+    }
+
+    /** 목록 조건에 "purgedAt 이 없는 회원" 이 들어갔는지 */
+    @SuppressWarnings("unchecked")
+    private boolean excludesPurged(UserInfo operator) {
+        ArgumentCaptor<Specification<UserProfileEntity>> condition = ArgumentCaptor.forClass(Specification.class);
+        when(profileRepository.findAll(condition.capture(), any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
+        service.getMembers(operator, new AdminMemberDto.SearchRequest(null, null, null, null, null, null, null, null, null, null, null, null, null, null, 0, 20));
+
+        Root<UserProfileEntity> root = mock(Root.class);
+        Path<Object> member = mock(Path.class);
+        Path<Object> purgedAt = mock(Path.class);
+        CriteriaBuilder cb = mock(CriteriaBuilder.class);
+        when(root.get("user")).thenReturn(member);
+        when(member.get("purgedAt")).thenReturn(purgedAt);
+        condition.getValue().toPredicate(root, mock(CriteriaQuery.class), cb);
+        return mockingDetails(cb).getInvocations().stream()
+                .anyMatch(call -> call.getMethod().getName().equals("isNull") && call.getArgument(0) == purgedAt);
+    }
+
+    private static UserInfo operator(UserRoleCode role) {
+        return new UserInfo(1L, "operator", role, UserStatusCode.NORMAL, "127.0.0.1");
     }
 
     @Test
