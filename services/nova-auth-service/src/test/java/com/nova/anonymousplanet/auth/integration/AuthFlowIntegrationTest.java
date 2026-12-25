@@ -1499,6 +1499,47 @@ class AuthFlowIntegrationTest {
         assertThat(asAnalyst("/v1/admin/signup-limit").status()).isEqualTo(403);
     }
 
+    @Test
+    @DisplayName("매칭 통계: 소개·요청 결과·점수 구간·일별 수를 실제 DB 에서 센다")
+    void matchingStatistics() throws Exception {
+        JsonNode before = statistics("/matching?days=7");
+        JsonNode dayBefore = statistics("/matching/daily?days=7").get(6);
+        java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul"));
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
+        // 회원 990000 이 받은 소개와 보낸 요청. 표에 외래 키가 없어 없는 회원 번호를 쓴다
+        Object[][] rows = {
+                {100, "PENDING", null}, {99, "ACCEPTED", now}, {5, "ENDED", now}, {5, "ENDED", null}, {50, "REJECTED", null}, {50, "CANCELLED", null}, {50, null, null}};
+        for (int i = 0; i < rows.length; i++) {
+            jdbc.update("""
+                    insert into tb_user_recommendation (user_id, target_user_id, recommended_on, sort_order, total_score, hobby_score, age_score, region_score, lifestyle_score, random_yn, viewed_at)
+                    values (990000, ?, ?, 1, ?, 0, 0, 0, 0, 'N', ?)
+                    """, 990001 + i, today, rows[i][0], i < 2 ? now : null);
+            if (rows[i][1] != null) {
+                jdbc.update("insert into tb_friend_request (requester_user_id, receiver_user_id, status_code, requested_at, accepted_at) values (990000, ?, ?, ?, ?)",
+                        990001 + i, rows[i][1], now, rows[i][2]);
+            }
+        }
+        // 소개 없이 오래전에 보낸 요청은 90일 통계에만 "기간 만료"로 들어간다
+        JsonNode longBefore = statistics("/matching?days=90");
+        jdbc.update("insert into tb_friend_request (requester_user_id, receiver_user_id, status_code, requested_at) values (990000, 990099, 'PENDING', ?)", now.minusDays(20));
+
+        JsonNode after = statistics("/matching?days=7");
+        assertThat(increases(before.path("recommendations"), after.path("recommendations"), "total", "viewed", "requested")).containsExactly(7L, 2L, 6L);
+        assertThat(increases(before.path("friendRequests"), after.path("friendRequests"),
+                "total", "accepted", "rejected", "pending", "expired", "cancelled", "separated")).containsExactly(6L, 2L, 1L, 1L, 0L, 1L, 1L);
+        assertThat(increases(before.path("scores").get(9), after.path("scores").get(9), "recommendations", "requests", "friends")).as("90~100점").containsExactly(2L, 2L, 1L);
+        assertThat(increases(before.path("scores").get(0), after.path("scores").get(0), "recommendations", "requests", "friends")).as("0~9점").containsExactly(2L, 2L, 1L);
+        assertThat(increases(longBefore.path("friendRequests"), statistics("/matching?days=90").path("friendRequests"), "total", "expired")).containsExactly(1L, 1L);
+        assertThat(increases(dayBefore, statistics("/matching/daily?days=7").get(6), "recommendations", "requests", "friends")).containsExactly(7L, 6L, 2L);
+
+        jdbc.update("delete from tb_friend_request where requester_user_id = 990000");
+        jdbc.update("delete from tb_user_recommendation where user_id = 990000");
+    }
+
+    private static List<Long> increases(JsonNode before, JsonNode after, String... fields) {
+        return java.util.Arrays.stream(fields).map(field -> increase(before, after, field)).toList();
+    }
+
     private JsonNode statistics(String path) throws Exception {
         Result result = asAnalyst("/v1/admin/statistics" + path);
         assertThat(result.status()).as("통계 응답: %s", result.body()).isEqualTo(200);
