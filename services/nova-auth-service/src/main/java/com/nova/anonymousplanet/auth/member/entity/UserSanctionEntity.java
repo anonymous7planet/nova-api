@@ -56,7 +56,7 @@ public class UserSanctionEntity extends BaseEntity {
     @Column(name = "points", nullable = false, updatable = false, comment = "위반 점수")
     private Integer points;
 
-    @Column(name = "total_points", nullable = false, comment = "이 제재까지 더한 최근 1년 점수")
+    @Column(name = "total_points", nullable = false, comment = "이 제재까지 더한 최근 2년 점수")
     private Integer totalPoints;
 
     @Column(name = "type_code", nullable = false, length = 20, comment = "제재 종류 (WARNING, SUSPENSION, PERMANENT_REVIEW, PERMANENT)")

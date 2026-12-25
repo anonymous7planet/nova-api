@@ -34,7 +34,7 @@ public class UserSanctionController {
 
     private final UserSanctionService userSanctionService;
 
-    @Operation(summary = "내 제재 조회", description = "내가 받은 경고·정지와 최근 1년 위반 점수. 누가 신고했는지는 알려 주지 않는다.")
+    @Operation(summary = "내 제재 조회", description = "내가 받은 경고·정지와 최근 2년 위반 점수. 누가 신고했는지는 알려 주지 않는다.")
     @GetMapping
     public ResponseEntity<NovaResponse<SanctionDto.MySanctions>> getMySanctions(@Parameter(hidden = true) @CurrentUserId Long userId) {
         return ResponseEntity.ok(NovaResponse.success(userSanctionService.getMySanctions(userId)));

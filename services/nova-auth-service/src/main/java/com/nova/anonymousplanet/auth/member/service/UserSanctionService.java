@@ -86,7 +86,7 @@ public class UserSanctionService {
         return user.getStatus() != UserStatusCode.WITHDRAWN;
     }
 
-    /** 최근 1년 점수 합계 */
+    /** 최근 2년 점수 합계 */
     @Transactional(readOnly = true)
     public long currentPoints(Long userId) {
         return userSanctionRepository.sumPoints(userId, LocalDateTime.now(clock).minusYears(SanctionPolicy.POINT_YEARS));

@@ -122,10 +122,12 @@ class UserSanctionServiceTest {
     }
 
     @Test
-    @DisplayName("1년이 지난 점수는 세지 않는다")
-    void oldPoints() {
-        ReflectionTestUtils.setField(apply(ReportReasonCode.FAKE_PROFILE, 2), "startedAt", NOW.minusYears(1));
-        assertThat(apply(ReportReasonCode.ABUSE, 1).getTotalPoints()).isEqualTo(1);
+    @DisplayName("점수는 한꺼번에 사라지지 않고, 점수마다 받은 날부터 2년이 지나면 사라진다")
+    void pointsExpireOneByOne() {
+        ReflectionTestUtils.setField(apply(ReportReasonCode.THREAT, 3), "startedAt", NOW.minusYears(2)); // 딱 2년: 사라짐
+        ReflectionTestUtils.setField(apply(ReportReasonCode.FAKE_PROFILE, 2), "startedAt", NOW.minusYears(2).plusSeconds(1)); // 1초 남음
+        assertThat(service.currentPoints(2L)).isEqualTo(2);
+        assertThat(apply(ReportReasonCode.ABUSE, 1).getTotalPoints()).isEqualTo(3);
     }
 
     @Test

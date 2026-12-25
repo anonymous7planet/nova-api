@@ -1172,7 +1172,7 @@ class AuthFlowIntegrationTest {
     }
 
     @Test
-    @DisplayName("회원 소개: 동시에 불러도 같은 이성 3명이 나오고, 소개된 회원의 프로필만 보이며, 차단하면 서로 사라진다")
+    @DisplayName("회원 소개: 동시에 불러도 같은 이성 3명이 나오고, 소개된 회원의 프로필만 보이며, 차단하거나 신고하면 서로 사라진다")
     void recommendations() throws Exception {
         Long meId = signupForMatch("match-me", "01011110301", "F");
         Long bestId = signupForMatch("match-best-1", "01011110302", "M");
@@ -1223,6 +1223,19 @@ class AuthFlowIntegrationTest {
         assertThat(theirs.body().path("data").toString()).as("차단당한 쪽에도 소개되지 않는다").contains(sameGender).doesNotContain(me);
         assertThat(asUser("DELETE", "/v1/blocks/" + target, null, meId, me, asMember).status()).isEqualTo(200);
         assertThat(asUser("GET", path + target, null, meId, me, asMember).status()).as("풀면 다시 보인다").isEqualTo(200);
+
+        // 신고한 사이는 양쪽 모두에게 보이지 않고, 기각되거나 오래 지나도 다시 소개하지 않는다
+        String myCards = asUser("GET", "/v1/recommendations", null, meId, me, asMember).body().path("data").toString();
+        assertThat(myCards).contains(target);
+        jdbc.update("insert into tb_user_report (reporter_user_id, reported_user_id, reason_code, status_code, created_at) values (?, ?, 'SPAM', 'REJECTED', ?)",
+                meId, targetId, java.time.LocalDateTime.now().minusYears(5));
+        assertThat(asUser("GET", path + target, null, meId, me, asMember).status()).as("신고한 상대").isEqualTo(404);
+        assertThat(asUser("GET", "/v1/recommendations", null, meId, me, asMember).body().path("data").toString()).doesNotContain(target);
+        jdbc.update("delete from tb_user_recommendation where user_id in (?, ?)", meId, targetId);
+        assertThat(asUser("GET", "/v1/recommendations", null, meId, me, asMember).body().path("data").toString())
+                .as("신고한 쪽에 다시 소개하지 않는다").doesNotContain(target);
+        assertThat(asUser("GET", "/v1/recommendations", null, targetId, target, asMember).body().path("data").toString())
+                .as("신고당한 쪽에도 소개하지 않는다").contains(sameGender).doesNotContain(me);
     }
 
     private String uuidOf(Long userId) {
