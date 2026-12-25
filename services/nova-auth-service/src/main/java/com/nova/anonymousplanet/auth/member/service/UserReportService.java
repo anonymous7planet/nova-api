@@ -53,11 +53,12 @@ public class UserReportService {
     private final UserReportRepository userReportRepository;
     private final UserRepository userRepository;
     private final UserReportFileService userReportFileService;
+    private final UserReportMessageService userReportMessageService;
     private final UserSanctionService userSanctionService;
     private final FriendService friendService;
     private final Clock clock;
 
-    /** 신고 접수. 증거 파일이 1개 이상 있어야 한다. 신고당한 회원에게는 알리지 않는다 */
+    /** 신고 접수. 증거 파일이 1개 이상 있어야 하고, 두 사람의 최근 대화도 함께 저장한다. 신고당한 회원에게는 알리지 않는다 */
     @Transactional
     public void report(Long reporterUserId, ReportDto.CreateRequest request, List<MultipartFile> files) {
         userRepository.findById(reporterUserId)
@@ -87,6 +88,8 @@ public class UserReportService {
         userReportFileService.save(report.getId(), checkedFiles);
         userReportRepository.increaseReportCount(reported.getId());
         friendService.separate(reporterUserId, reported.getId());
+        // 채팅방을 잠그고 닫은 뒤에 복사해야 방금 보낸 대화까지 들어간다
+        userReportMessageService.saveRecent(report.getId(), reporterUserId, reported.getId());
     }
 
     @Transactional(readOnly = true)
@@ -99,7 +102,7 @@ public class UserReportService {
     @Transactional(readOnly = true)
     public ReportDto.ReportDetail getReport(Long reportId) {
         UserReportRepository.Row row = userReportRepository.findRow(reportId).orElseThrow(() -> notFound(reportId));
-        return row.toDetail(userReportFileService.getFiles(reportId), userSanctionService.currentPoints(row.reportedUserId()),
+        return row.toDetail(userReportFileService.getFiles(reportId), userReportMessageService.count(reportId), userSanctionService.currentPoints(row.reportedUserId()),
                 userSanctionService.findByReport(reportId));
     }
 

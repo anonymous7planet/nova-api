@@ -11,6 +11,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -20,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Duration;
 import java.util.List;
 
 /**
@@ -35,7 +38,7 @@ import java.util.List;
  * 2026-12-25      Jinhong Min      최초 생성
  * ==============================================
  */
-@Tag(name = "채팅", description = "친구끼리 글을 주고받는다. 모두 로그인이 필요하다")
+@Tag(name = "채팅", description = "친구끼리 글과 사진을 주고받는다. 모두 로그인이 필요하다")
 @RestController
 @RequestMapping("/v1/chat-rooms")
 @RequiredArgsConstructor
@@ -65,6 +68,29 @@ public class ChatController {
             @Parameter(description = "채팅방 번호", example = "1") @PathVariable Long roomId,
             @RequestBody @Valid NovaRequest<ChatDto.SendRequest> request) {
         return ResponseEntity.ok(NovaResponse.success(chatService.send(userId, roomId, request.body().content())));
+    }
+
+    @Operation(summary = "사진 보내기",
+            description = "multipart 의 file 로 사진 한 장(JPEG·PNG, 10MB 까지)을 보낸다. 서버가 줄여(긴 변 1280px) JPEG 로 저장한다. "
+                    + "사진이 아니거나 깨졌으면 400(AUTH-400-09), 친구를 끊었으면 409(AUTH-409-17).")
+    @PostMapping(path = "/{roomId}/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<NovaResponse<ChatDto.MessageResponse>> sendImage(
+            @Parameter(hidden = true) @CurrentUserId Long userId,
+            @Parameter(description = "채팅방 번호", example = "1") @PathVariable Long roomId,
+            @ModelAttribute @Valid ChatDto.SendImageRequest request) {
+        return ResponseEntity.ok(NovaResponse.success(chatService.sendImage(userId, roomId, request.file())));
+    }
+
+    /** 응답 본문이 JPEG 파일이다 (NovaResponse 로 감싸지 않는다) */
+    @Operation(summary = "대화의 사진 보기", description = "대화의 imageUrl 로 부른다. JPEG 파일을 돌려준다. 없으면 404(AUTH-404-08), 볼 수 없는 채팅방이면 404(AUTH-404-07).")
+    @GetMapping("/{roomId}/messages/{messageId}/image")
+    public ResponseEntity<byte[]> getImage(
+            @Parameter(hidden = true) @CurrentUserId Long userId,
+            @Parameter(description = "채팅방 번호", example = "1") @PathVariable Long roomId,
+            @Parameter(description = "대화 번호", example = "150") @PathVariable Long messageId) {
+        return ResponseEntity.ok().contentType(MediaType.IMAGE_JPEG)
+                .cacheControl(CacheControl.maxAge(Duration.ofDays(1)).cachePrivate()) // 사진은 바뀌지 않으므로 하루 동안 다시 받지 않는다
+                .body(chatService.loadImage(userId, roomId, messageId));
     }
 
     @Operation(summary = "읽음 처리", description = "이 대화까지 읽은 것으로 한다. 이미 더 뒤까지 읽었으면 그대로다.")

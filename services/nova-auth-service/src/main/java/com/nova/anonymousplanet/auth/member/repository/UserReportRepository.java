@@ -91,8 +91,8 @@ public interface UserReportRepository extends JpaRepository<UserReportEntity, Lo
                     reportedAt, handledAt);
         }
 
-        public ReportDto.ReportDetail toDetail(List<ReportDto.FileResponse> files, long currentPoints, SanctionDto.SanctionResponse sanction) {
-            return new ReportDto.ReportDetail(toSummary(), description, handledMemo, handledByLoginId, files,
+        public ReportDto.ReportDetail toDetail(List<ReportDto.FileResponse> files, long chatMessageCount, long currentPoints, SanctionDto.SanctionResponse sanction) {
+            return new ReportDto.ReportDetail(toSummary(), description, handledMemo, handledByLoginId, files, chatMessageCount,
                     violationCode, violationPoints, sameIncidentReportId, confirmedMemo, confirmedByLoginId, confirmedAt, currentPoints, sanction);
         }
     }

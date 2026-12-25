@@ -1130,7 +1130,8 @@ class AuthFlowIntegrationTest {
         assertThat(asManager("GET", path, null).body().path("data").path("description").asString()).isEqualTo("욕설 & <b>\n둘째 줄");
         assertThat(asUser("GET", path, null, reporterId, reporterUuid, asMember).status()).as("회원은 볼 수 없다").isEqualTo(403);
         JsonNode reportFiles = asManager("GET", path, null).body().path("data").path("files");
-        assertThat(jdbc.queryForObject("select count(*) from tb_user_report_file", Integer.class)).as("거절된 신고의 파일은 남지 않는다").isEqualTo(2);
+        assertThat(jdbc.queryForObject("select count(*) from tb_user_report_file f join tb_user_report r on r.report_id = f.report_id"
+                + " join tb_user u on u.user_id = r.reported_user_id where u.user_uuid = ?", Integer.class, targetUuid)).as("거절된 신고의 파일은 남지 않는다").isEqualTo(2);
         assertThat(reportFiles.get(0).path("image").asBoolean()).isTrue();
         assertThat(reportFiles.get(1).path("image").asBoolean()).isFalse();
         assertThat(reportFiles.get(1).path("fileName").asString()).isEqualTo("녹음 & 1.mp3");
@@ -1471,6 +1472,87 @@ class AuthFlowIntegrationTest {
         assertThat(asUser("GET", api, null, meId, me, asMember).body().path("data").size()).isZero();
         assertThat(asUser("GET", api, null, otherId, other, asMember).body().path("data").size()).isZero();
         assertThat(asUser("GET", messages, null, meId, me, asMember).code()).isEqualTo("AUTH-404-07");
+    }
+
+    @Test
+    @DisplayName("채팅 사진과 신고 증거: 사진은 두 사람만 보고, 신고하면 최근 50개가 저장되어 관리자가 보며, 채팅방은 사라진다")
+    void chatImageAndReport() throws Exception {
+        Long meId = signupForMatch("evidence-me", "01011110811", "F");
+        Long otherId = signupForMatch("evidence-other", "01011110812", "M");
+        Long strangerId = signupForMatch("evidence-stranger", "01011110813", "M");
+        String me = uuidOf(meId);
+        String other = uuidOf(otherId);
+        Map<String, String> asMember = Map.of("X-User-Role", "ROLE_USER");
+        introduce(meId, otherId);
+        long requestId = asUser("POST", "/v1/friend-requests", Map.of("userUuid", other), meId, me, asMember).body().path("data").path("requestId").asLong();
+        assertThat(asUser("POST", "/v1/friend-requests/" + requestId + "/accept", null, otherId, other, asMember).status()).isEqualTo(200);
+        String room = "/v1/chat-rooms/" + asUser("GET", "/v1/chat-rooms", null, meId, me, asMember).body().path("data").get(0).path("roomId").asLong();
+        for (int i = 1; i <= 51; i++) {
+            assertThat(asUser("POST", room + "/messages", Map.of("content", "글 & " + i), meId, me, asMember).status()).isEqualTo(200);
+        }
+
+        assertThat(sendImage(room, "아님".getBytes(StandardCharsets.UTF_8), otherId, other).code()).isEqualTo("AUTH-400-09");
+        assertThat(sendImage(room, TestImages.png(20, 10), strangerId, uuidOf(strangerId)).code()).isEqualTo("AUTH-404-07");
+        Result sent = sendImage(room, TestImages.png(20, 10), otherId, other);
+        assertThat(sent.status()).as("사진 보내기: %s", sent.body()).isEqualTo(200);
+        String imageUrl = sent.body().path("data").path("imageUrl").asString();
+        assertThat(sent.body().path("data").path("content").isNull()).isTrue();
+        String imagePath = imageUrl.replace("/api/auth", "");
+        assertThat(imageStatus(imagePath, meId, me, "ROLE_USER")).isEqualTo(200);
+        assertThat(imageStatus(imagePath, strangerId, uuidOf(strangerId), "ROLE_USER")).isEqualTo(404);
+
+        // 먼저 차단해서 채팅방이 닫힌 뒤에 신고해도 대화가 저장된다
+        assertThat(asUser("POST", "/v1/blocks", Map.of("userUuid", other), meId, me, asMember).status()).isEqualTo(200);
+        assertThat(report(other, meId, me).status()).isEqualTo(200);
+        assertThat(imageStatus(imagePath, meId, me, "ROLE_USER")).as("채팅방이 사라지면 사진도 볼 수 없다").isEqualTo(404);
+        long reportId = jdbc.queryForObject("select max(report_id) from tb_user_report", Long.class);
+        String admin = "/v1/admin/reports/" + reportId;
+        assertThat(asManager("GET", admin, null).body().path("data").path("chatMessageCount").asLong()).isEqualTo(50);
+        JsonNode evidence = asManager("GET", admin + "/messages", null).body().path("data");
+        assertThat(evidence.size()).isEqualTo(50);
+        assertThat(evidence.get(0).path("content").asString()).as("오래된 것부터, 앞의 2개는 빠진다").isEqualTo("글 & 3");
+        assertThat(evidence.get(0).path("fromReported").asBoolean()).isFalse();
+        assertThat(evidence.get(49).path("fromReported").asBoolean()).isTrue();
+        assertThat(imageStatus(evidence.get(49).path("imageUrl").asString().replace("/api/auth", ""), 999L, "manager-uuid", "ROLE_MANAGER")).isEqualTo(200);
+        assertThat(asUser("GET", admin + "/messages", null, meId, me, asMember).status()).as("회원은 볼 수 없다").isEqualTo(403);
+
+        // 대화한 적이 없는 신고
+        assertThat(report(other, strangerId, uuidOf(strangerId)).status()).isEqualTo(200);
+        long emptyId = jdbc.queryForObject("select max(report_id) from tb_user_report", Long.class);
+        assertThat(asManager("GET", "/v1/admin/reports/" + emptyId + "/messages", null).body().path("data").size()).isZero();
+        assertThat(asManager("GET", "/v1/admin/reports/999999/messages", null).code()).isEqualTo("AUTH-404-03");
+    }
+
+    private Result sendImage(String room, byte[] image, Long userId, String userUuid) throws Exception {
+        String boundary = "nova-" + UUID.randomUUID();
+        ByteArrayOutputStream body = new ByteArrayOutputStream();
+        body.writeBytes(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.png\"\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+        body.writeBytes(image);
+        body.writeBytes(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + room + "/images"))
+                .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                .header("X-Gateway-Secret", GATEWAY_SECRET)
+                .header("X-User-Id", userId.toString()).header("X-User-Uuid", userUuid).header("X-User-Role", "ROLE_USER")
+                .POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray())).build();
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            return new Result(response.statusCode(), JSON.readTree(response.body()));
+        }
+    }
+
+    /** 200 이면 JPEG 인지도 확인한다 */
+    private int imageStatus(String path, Long userId, String userUuid, String role) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
+                .header("X-Gateway-Secret", GATEWAY_SECRET)
+                .header("X-User-Id", userId.toString()).header("X-User-Uuid", userUuid).header("X-User-Role", role).build();
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            HttpResponse<byte[]> response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
+            if (response.statusCode() == 200) {
+                assertThat(response.headers().firstValue("Content-Type")).hasValue("image/jpeg");
+                assertThat(response.body()).startsWith(0xFF, 0xD8, 0xFF);
+            }
+            return response.statusCode();
+        }
     }
 
     private void introduce(Long userId, Long targetId) {

@@ -7,10 +7,13 @@ import com.nova.anonymousplanet.auth.member.entity.ChatMessageEntity;
 import com.nova.anonymousplanet.auth.member.entity.ChatRoomEntity;
 import com.nova.anonymousplanet.auth.member.entity.FriendRequestEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
+import com.nova.anonymousplanet.auth.member.image.ProfileImageProcessor;
+import com.nova.anonymousplanet.auth.member.image.TestImages;
 import com.nova.anonymousplanet.auth.member.repository.ChatMessageRepository;
 import com.nova.anonymousplanet.auth.member.repository.ChatRoomRepository;
 import com.nova.anonymousplanet.auth.member.repository.FriendRequestRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
+import com.nova.anonymousplanet.auth.storage.FileStorage;
 import com.nova.anonymousplanet.core.exception.NovaApplicationException;
 import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
@@ -19,8 +22,12 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.ArgumentCaptor;
 import org.springframework.data.domain.Limit;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -67,7 +74,9 @@ class ChatServiceTest {
     private final UserProfileRepository profiles = mock(UserProfileRepository.class);
     private final RecommendationService recommendationService = mock(RecommendationService.class);
     private final EncryptionProvider encryption = mock(EncryptionProvider.class);
+    private final FileStorage storage = mock(FileStorage.class);
     private final ChatService service = new ChatService(rooms, messages, requests, profiles, recommendationService, encryption,
+            new ProfileImageProcessor(1280, 0.8f), storage,
             Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
 
     private ChatRoomEntity room;
@@ -108,7 +117,7 @@ class ChatServiceTest {
 
     private static List<ChatMessageEntity> messages(long... ids) {
         return LongStream.of(ids).mapToObj(id -> {
-            ChatMessageEntity message = ChatMessageEntity.create(ROOM, id % 2 == 0 ? 2L : 1L, "enc:글" + id, NOW);
+            ChatMessageEntity message = ChatMessageEntity.text(ROOM, id % 2 == 0 ? 2L : 1L, "enc:글" + id, NOW);
             ReflectionTestUtils.setField(message, "id", id);
             return message;
         }).toList();
@@ -128,11 +137,49 @@ class ChatServiceTest {
     @Test
     @DisplayName("보내면 암호화한 값만 저장하고, 원래 글자로 돌려주며, 채팅방의 마지막 대화가 바뀐다")
     void send() {
-        assertThat(service.send(1L, ROOM, "안녕 <b>")).isEqualTo(new ChatDto.MessageResponse(100L, true, "안녕 <b>", NOW));
+        assertThat(service.send(1L, ROOM, "안녕 <b>")).isEqualTo(new ChatDto.MessageResponse(100L, true, "안녕 <b>", null, NOW));
         verify(encryption).encrypt("안녕 <b>");
         assertThat(room.getLastMessageId()).isEqualTo(100);
         assertThat(room.getLastActiveAt()).isEqualTo(NOW);
         assertThat(service.send(1L, ROOM, "비밀").toString()).as("로그에 내용이 남지 않는다").doesNotContain("비밀");
+    }
+
+    @Test
+    @DisplayName("사진은 JPEG 로 바꿔 저장하고 주소로 돌려주며, 저장이 취소되면 파일을 지운다. 사진이 아니면 400")
+    void sendImage() throws Exception {
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            ChatDto.MessageResponse sent = service.sendImage(1L, ROOM, new MockMultipartFile("file", TestImages.png(20, 10)));
+            assertThat(sent).isEqualTo(new ChatDto.MessageResponse(100L, true, null, "/api/auth/v1/chat-rooms/10/messages/100/image", NOW));
+            assertThat(room.getLastMessageId()).isEqualTo(100);
+            ArgumentCaptor<String> key = ArgumentCaptor.forClass(String.class);
+            ArgumentCaptor<byte[]> jpeg = ArgumentCaptor.forClass(byte[].class);
+            verify(storage).save(key.capture(), jpeg.capture());
+            assertThat(key.getValue()).matches("chats/10/[0-9a-f-]{36}\\.jpg");
+            assertThat(jpeg.getValue()).startsWith(0xFF, 0xD8, 0xFF);
+            TransactionSynchronizationManager.getSynchronizations().forEach(s -> s.afterCompletion(TransactionSynchronization.STATUS_COMMITTED));
+            verify(storage, never()).delete(any());
+            TransactionSynchronizationManager.getSynchronizations().forEach(s -> s.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
+            verify(storage).delete(key.getValue());
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+        assertError(() -> service.sendImage(1L, ROOM, new MockMultipartFile("file", "<html>".getBytes())), AuthErrorCode.PROFILE_IMAGE_INVALID);
+        assertError(() -> service.sendImage(1L, ROOM, null), AuthErrorCode.PROFILE_IMAGE_INVALID);
+    }
+
+    @Test
+    @DisplayName("사진은 그 채팅방의 사진 대화만 볼 수 있다")
+    void loadImage() {
+        when(messages.findById(5L)).thenReturn(Optional.of(ChatMessageEntity.image(ROOM, 2L, "chats/10/a.jpg", NOW)));
+        when(messages.findById(6L)).thenReturn(Optional.of(ChatMessageEntity.image(99L, 2L, "chats/99/b.jpg", NOW)));
+        when(messages.findById(7L)).thenReturn(Optional.of(ChatMessageEntity.text(ROOM, 2L, "enc:글", NOW)));
+        when(storage.load(anyString())).thenReturn(Optional.of(new byte[]{1}));
+        assertThat(service.loadImage(1L, ROOM, 5L)).containsExactly(1);
+        assertError(() -> service.loadImage(1L, ROOM, 6L), AuthErrorCode.CHAT_IMAGE_NOT_FOUND);
+        assertError(() -> service.loadImage(1L, ROOM, 7L), AuthErrorCode.CHAT_IMAGE_NOT_FOUND);
+        assertError(() -> service.loadImage(1L, ROOM, 8L), AuthErrorCode.CHAT_IMAGE_NOT_FOUND);
+        assertError(() -> service.loadImage(3L, ROOM, 5L), AuthErrorCode.CHAT_ROOM_NOT_FOUND);
     }
 
     @Test
@@ -218,6 +265,6 @@ class ChatServiceTest {
         when(messages.countUnread(1L, List.of(ROOM))).thenReturn(List.of(new ChatMessageRepository.Unread(ROOM, 2L)));
         when(requests.findFriends(eq(1L), any())).thenReturn(List.of(friend));
         assertThat(service.getRooms(1L)).containsExactly(new ChatDto.RoomResponse(ROOM, card,
-                new ChatDto.MessageResponse(6L, false, "글6", NOW), NOW, 2, true));
+                new ChatDto.MessageResponse(6L, false, "글6", null, NOW), NOW, 2, true));
     }
 }

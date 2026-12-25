@@ -185,7 +185,9 @@
 | DELETE | `/api/auth/v1/friends/{userUuid}` | 친구 끊기 |
 | GET | `/api/auth/v1/chat-rooms` | 채팅방 목록 `[{roomId, member, lastMessage, lastActiveAt, unreadCount, sendable}]` |
 | GET | `/api/auth/v1/chat-rooms/{roomId}/messages?before=&after=&size=` | 대화 보기와 새 대화 확인 `{messages, hasMore, partnerReadMessageId, sendable}` |
-| POST | `/api/auth/v1/chat-rooms/{roomId}/messages` | 보내기. `{content}` → `{messageId, mine, content, sentAt}` |
+| POST | `/api/auth/v1/chat-rooms/{roomId}/messages` | 보내기. `{content}` → `{messageId, mine, content, imageUrl, sentAt}` |
+| POST | `/api/auth/v1/chat-rooms/{roomId}/images` | 사진 보내기. **`multipart/form-data`**로 `file` 한 장. 응답은 보내기와 같음 |
+| GET | `/api/auth/v1/chat-rooms/{roomId}/messages/{messageId}/image` | 대화의 사진 보기. 응답 본문이 JPEG 파일 |
 | POST | `/api/auth/v1/chat-rooms/{roomId}/read` | 읽음 처리. `{messageId}` |
 | GET | `/api/auth/v1/blocks` | 내가 차단한 회원 `[{userUuid, nickname, blockedAt}]` |
 | POST | `/api/auth/v1/blocks` | 회원 차단. `{userUuid}` |
@@ -214,6 +216,7 @@
   - 새 대화는 **채팅 화면이 보이는 동안만 3초마다** `after`로 확인하세요. 다른 화면으로 가거나 앱이 뒤로 가면 멈춥니다. `hasMore`가 `true`면 바로 이어서 조회합니다.
   - 화면에 보인 마지막 `messageId`로 읽음 처리합니다. 내가 보낸 대화의 번호가 `partnerReadMessageId`보다 크면 상대가 아직 읽지 않은 것입니다.
   - 내용은 1,000자까지이고, `&`, `<` 등을 바꾸지 않은 원래 글자입니다. **HTML로 넣지 말고 글자로만** 보여 주세요.
+  - 사진은 한 장이 대화 하나입니다. JPEG·PNG, 10MB까지이고 아니면 400 `AUTH-400-09`입니다. 사진 대화는 `content`가 `null`이고 `imageUrl`이 있으므로, 목록의 `lastMessage`에는 "사진"이라고 보여 주세요. `imageUrl`은 토큰을 함께 보내 받고, 없으면 404 `AUTH-404-08`입니다.
   - 친구를 끊으면 `sendable`이 `false`입니다. 지난 대화는 볼 수 있지만 보내면 409 `AUTH-409-17`입니다.
   - 차단하거나 신고하면 양쪽 모두에게서 사라지고, 차단을 풀어도 돌아오지 않습니다. 내 채팅방이 아니거나 사라졌으면 404 `AUTH-404-07`입니다.
 - 차단하거나 신고하면 친구와 대기 중인 요청이 끝납니다. 차단을 풀어도 되살아나지 않습니다.
@@ -247,6 +250,8 @@
 | GET | `/api/auth/v1/admin/reports?status=&reasonCode=&reportedUserUuid=&page=&size=` | 신고 목록 (매니저 이상). 조건은 모두 선택 |
 | GET | `/api/auth/v1/admin/reports/{reportId}` | 신고 상세. 내용, 증거 파일, 1차 검토, 2차 확인, 받은 제재 (매니저 이상) |
 | GET | `/api/auth/v1/admin/reports/{reportId}/files/{fileId}` | 신고 증거 파일 (매니저 이상). 응답 본문이 파일 |
+| GET | `/api/auth/v1/admin/reports/{reportId}/messages` | 신고된 대화 (매니저 이상) `[{messageId, fromReported, content, imageUrl, sentAt}]` |
+| GET | `/api/auth/v1/admin/reports/{reportId}/messages/{messageId}/image` | 신고된 대화의 사진 (매니저 이상). 응답 본문이 JPEG 파일 |
 | POST | `/api/auth/v1/admin/reports/{reportId}/handle` | 신고 1차 검토 (매니저 이상). `{accepted, memo, violationCode, points, sameIncidentReportId}` |
 | POST | `/api/auth/v1/admin/reports/{reportId}/confirm` | 신고 2차 확인 (관리자 이상, 1차 검토한 사람은 안 됨). `{approved, memo}` |
 | GET | `/api/auth/v1/admin/sanctions?userUuid=&type=&page=&size=` | 제재 목록 (매니저 이상). 조건은 모두 선택 |
@@ -319,6 +324,8 @@
 - 신고 사유(`reasonCode`)는 `SPAM`(스팸·광고), `ABUSE`(욕설·비속어), `THREAT`(위협), `SEXUAL_HARASSMENT`(성희롱), `FAKE_PROFILE`(가짜 프로필), `OTHER`(기타)입니다. `OTHER`는 `description`이 필수입니다(없으면 400 `AUTH-400-12`).
   - 증거 파일(`files`)은 **1~5개 필수**이고 개당 10MB까지입니다. 이미지(jpg·png·gif·webp·heic), 음성(mp3·m4a·wav·ogg·aac·amr), 영상(mp4·mov·3gp·webm), pdf, txt만 받습니다. 개수가 틀리면 400 `AUTH-400-15`, 받을 수 없는 파일이면 400 `AUTH-400-16`, 너무 크면 `COMMON-413-00`입니다. `Content-Type`은 직접 정하지 말고 `FormData`로 보냅니다.
   - 관리자 상세의 `files`는 `[{fileId, fileName, image, size, url}]`입니다. `image`가 `true`면 이미지로 보여 주고, 모든 파일에 내려받기 버튼을 둡니다. 둘 다 `url`을 토큰과 함께 `fetch`로 받아 `URL.createObjectURL(blob)`으로 쓰고, 내려받는 이름은 `fileName`입니다. heic는 브라우저가 보여 주지 못해 `image`가 `false`입니다. 없는 파일은 404 `AUTH-404-04`입니다.
+  - 신고하면 두 사람의 **최근 대화 50개까지** 증거로 함께 저장되어 관리자가 볼 수 있습니다. 신고 화면에 이 내용을 안내해 주세요. 증거 파일은 여전히 필요합니다.
+  - 관리자 화면: 상세의 `chatMessageCount`가 0보다 크면 대화 보기를 보여 줍니다. `content`는 원래 글자이므로 글자로만 보여 주세요. 볼 때마다 활동 기록이 남습니다.
   - 같은 회원은 앞 신고가 처리된 뒤에 다시 신고할 수 있습니다(처리 전이면 409 `AUTH-409-09`). 본인은 400 `AUTH-400-13`, 없거나 탈퇴한 회원은 404 `AUTH-404-01`입니다. 신고한 사실은 상대에게 알리지 않습니다.
   - 관리자 목록의 한 줄은 `{reportId, status, reasonCode, reported, reporter, reportedAt, handledAt}`이고 최근 접수 순입니다. `reported`·`reporter`는 `{userUuid, nickname, status, reportCount}`입니다. `status`: `RECEIVED`(접수), `REVIEWED`(확정 대기), `ACCEPTED`(확정), `REJECTED`(기각)
   - **1차 검토**(`handle`): `accepted`가 `false`면 기각으로 끝나고, `true`면 `REVIEWED`가 되어 2차 확인을 기다립니다. `memo`(판단 근거, 1000자)는 항상 필수, `violationCode`(위반 항목)는 `true`일 때 필수입니다(없으면 400 `AUTH-400-17`). `OTHER`는 `points`(1~3)도 필요합니다(`AUTH-400-18`).
@@ -359,7 +366,7 @@
   - `changes`는 바꾸기 전/후 값 `[{field, before, after}]`입니다(예: `상태`, `정상 이용 중`, `이용 정지`). 바꾼 것이 없거나 실패했으면 빈 배열입니다. 비밀번호를 바꾼 일은 값 없이 `action`으로만 남습니다.
   - CSV는 한 번에 10,000건까지입니다. 넘으면 400 `AUTH-400-11`이니 기간을 줄이라고 안내하세요. 토큰이 필요하므로 링크가 아니라 요청으로 받아 파일로 저장합니다.
   - 1년이 지난 기록은 매일 새벽 4시 30분(한국 시간)에 지웁니다. 기간은 서버 설정 `nova.auth.admin-activity.retention`(기본 `365d`, 30일 이상)으로 바꿉니다.
-  - `action` 코드: `ACTIVITY_LOG_VIEW`(활동 기록 조회), `ACTIVITY_LOG_EXPORT`(활동 기록 CSV 다운로드), `MEMBER_LIST`(회원 목록 조회), `MEMBER_SEARCH`(이메일·휴대폰으로 회원 찾기), `MEMBER_VIEW`(회원 상세 조회), `MATCHING_STATISTICS_VIEW`(매칭 통계 조회), `MATCHING_DAILY_STATISTICS_VIEW`(일별 매칭 추이 조회), `MEMBER_SUSPEND`(회원 정지), `MEMBER_RESUME`(회원 정지 해제), `MEMBER_APPROVE`(가입 승인), `MEMBER_REJECT`(가입 반려), `SIGNUP_APPROVAL_SETTING_VIEW`(가입 승인제 설정 조회), `SIGNUP_APPROVAL_SETTING_CHANGE`(가입 승인제 설정 변경), `REPORT_LIST`(신고 목록 조회), `REPORT_VIEW`(신고 상세 조회), `REPORT_FILE_VIEW`(신고 증거 파일 보기), `REPORT_HANDLE`(신고 1차 검토), `REPORT_CONFIRM`(신고 2차 확인), `SANCTION_LIST`(제재 목록 조회), `SANCTION_CANCEL`(제재 취소), `SANCTION_PERMANENT`(영구 정지 결정), `SIGNUP_LIMIT_VIEW`(가입 인원 제한 조회), `SIGNUP_LIMIT_CHANGE`(가입 인원 제한 변경), `ADMIN_LOGIN`(관리자 로그인), `INITIAL_PASSWORD_CHANGE`(초기 비밀번호 변경 후 로그인), `LOGOUT`(로그아웃), `LOGOUT_ALL`(모든 기기 로그아웃), `PASSWORD_CHANGE`(본인 비밀번호 변경), `ADMIN_WITHDRAW`(관리자 본인 탈퇴), `ADMIN_ROLE_CHANGE`(관리자 권한 변경), `ADMIN_DELETE`(관리자 삭제), `ADMIN_PASSWORD_RESET`(관리자 비밀번호 초기화), `SESSION_LIST`(로그인 기기 목록 조회), `SESSION_LOGOUT_ALL`(모든 기기 강제 로그아웃), `SESSION_LOGOUT`(특정 기기 강제 로그아웃), `ADMIN_LIST`(관리자 목록 조회), `ADMIN_SUSPEND`(관리자 사용 중지), `ADMIN_RESUME`(관리자 다시 사용), `ADMIN_LIMIT_VIEW`(관리자 인원 제한 조회), `ADMIN_LIMIT_CHANGE`(관리자 인원 제한 변경), `ADMIN_CREATE`(관리자 계정 추가), `CODE_LIST`(공통 코드 조회), `CODE_CREATE`(공통 코드 추가), `CODE_UPDATE`(공통 코드 수정), `CODE_VISIBILITY_CHANGE`(공통 코드 숨김·다시 표시), `DISPLAY_LIST`(팝업·배너 목록 조회), `DISPLAY_VIEW`(팝업·배너 상세 조회), `DISPLAY_CREATE`(팝업·배너 등록), `DISPLAY_UPDATE`(팝업·배너 수정), `DISPLAY_VISIBILITY_CHANGE`(팝업·배너 끄기·다시 켜기), `NOTICE_LIST`(공지사항 목록 조회), `NOTICE_VIEW`(공지사항 상세 조회), `NOTICE_CREATE`(공지사항 등록), `NOTICE_UPDATE`(공지사항 수정), `NOTICE_VISIBILITY_CHANGE`(공지사항 숨김·공개), `NOTICE_DELETE`(공지사항 삭제)
+  - `action` 코드: `ACTIVITY_LOG_VIEW`(활동 기록 조회), `ACTIVITY_LOG_EXPORT`(활동 기록 CSV 다운로드), `MEMBER_LIST`(회원 목록 조회), `MEMBER_SEARCH`(이메일·휴대폰으로 회원 찾기), `MEMBER_VIEW`(회원 상세 조회), `MATCHING_STATISTICS_VIEW`(매칭 통계 조회), `MATCHING_DAILY_STATISTICS_VIEW`(일별 매칭 추이 조회), `MEMBER_SUSPEND`(회원 정지), `MEMBER_RESUME`(회원 정지 해제), `MEMBER_APPROVE`(가입 승인), `MEMBER_REJECT`(가입 반려), `SIGNUP_APPROVAL_SETTING_VIEW`(가입 승인제 설정 조회), `SIGNUP_APPROVAL_SETTING_CHANGE`(가입 승인제 설정 변경), `REPORT_LIST`(신고 목록 조회), `REPORT_VIEW`(신고 상세 조회), `REPORT_FILE_VIEW`(신고 증거 파일 보기), `REPORT_CHAT_VIEW`(신고된 대화 보기), `REPORT_CHAT_IMAGE_VIEW`(신고된 대화의 사진 보기), `REPORT_HANDLE`(신고 1차 검토), `REPORT_CONFIRM`(신고 2차 확인), `SANCTION_LIST`(제재 목록 조회), `SANCTION_CANCEL`(제재 취소), `SANCTION_PERMANENT`(영구 정지 결정), `SIGNUP_LIMIT_VIEW`(가입 인원 제한 조회), `SIGNUP_LIMIT_CHANGE`(가입 인원 제한 변경), `ADMIN_LOGIN`(관리자 로그인), `INITIAL_PASSWORD_CHANGE`(초기 비밀번호 변경 후 로그인), `LOGOUT`(로그아웃), `LOGOUT_ALL`(모든 기기 로그아웃), `PASSWORD_CHANGE`(본인 비밀번호 변경), `ADMIN_WITHDRAW`(관리자 본인 탈퇴), `ADMIN_ROLE_CHANGE`(관리자 권한 변경), `ADMIN_DELETE`(관리자 삭제), `ADMIN_PASSWORD_RESET`(관리자 비밀번호 초기화), `SESSION_LIST`(로그인 기기 목록 조회), `SESSION_LOGOUT_ALL`(모든 기기 강제 로그아웃), `SESSION_LOGOUT`(특정 기기 강제 로그아웃), `ADMIN_LIST`(관리자 목록 조회), `ADMIN_SUSPEND`(관리자 사용 중지), `ADMIN_RESUME`(관리자 다시 사용), `ADMIN_LIMIT_VIEW`(관리자 인원 제한 조회), `ADMIN_LIMIT_CHANGE`(관리자 인원 제한 변경), `ADMIN_CREATE`(관리자 계정 추가), `CODE_LIST`(공통 코드 조회), `CODE_CREATE`(공통 코드 추가), `CODE_UPDATE`(공통 코드 수정), `CODE_VISIBILITY_CHANGE`(공통 코드 숨김·다시 표시), `DISPLAY_LIST`(팝업·배너 목록 조회), `DISPLAY_VIEW`(팝업·배너 상세 조회), `DISPLAY_CREATE`(팝업·배너 등록), `DISPLAY_UPDATE`(팝업·배너 수정), `DISPLAY_VISIBILITY_CHANGE`(팝업·배너 끄기·다시 켜기), `NOTICE_LIST`(공지사항 목록 조회), `NOTICE_VIEW`(공지사항 상세 조회), `NOTICE_CREATE`(공지사항 등록), `NOTICE_UPDATE`(공지사항 수정), `NOTICE_VISIBILITY_CHANGE`(공지사항 숨김·공개), `NOTICE_DELETE`(공지사항 삭제)
   - 공통 코드, 팝업·배너, 공지사항 관리의 기록은 다른 서비스에서 보내므로 보통 1~2초 늦게 보입니다
 - 로그인할 수 있는 마지막 최고관리자는 탈퇴·삭제·사용 중지·권한 변경을 할 수 없습니다(사용 중지한 최고관리자는 세지 않음): 409 `AUTH-409-04`.
 - 첫 관리자 계정은 서버가 켜질 때 환경 변수 `NOVA_ADMIN_LOGIN_ID`, `NOVA_ADMIN_PASSWORD`로 한 번만 만들어집니다. 비밀번호는 가입 규칙과 같습니다. 값은 저장소에 넣지 말고 실행 환경(IntelliJ 실행 설정, `.env`)에만 두세요.

@@ -148,6 +148,7 @@ public record ReportDto() {
             @Schema(description = "1차 검토의 판단 근거. 글자로만 보여 준다. 검토 전이면 null", example = "첨부한 대화 화면에서 욕설 3회 확인") String handledMemo,
             @Schema(description = "1차 검토한 관리자 아이디. 검토 전이거나 아이디가 없는 관리자면 null", example = "manager01") String handledByLoginId,
             @Schema(description = "증거 파일 (올린 순서)") List<FileResponse> files,
+            @Schema(description = "함께 저장한 최근 대화 수 (최대 50). 대화한 적이 없으면 0", example = "50") long chatMessageCount,
             @Schema(description = "1차 검토에서 정한 위반 항목", example = "ABUSE") ReportReasonCode violationCode,
             @Schema(description = "위반 점수. 같은 사건으로 묶었으면 0", example = "1") Integer violationPoints,
             @Schema(description = "같은 사건으로 먼저 확정한 신고 번호", example = "1") Long sameIncidentReportId,
@@ -173,6 +174,22 @@ public record ReportDto() {
         public static FileResponse from(UserReportFileEntity file) {
             return new FileResponse(file.getId(), file.getOriginalName(), file.isImage(), file.getFileSize(),
                     "/api/auth/v1/admin/reports/" + file.getReportId() + "/files/" + file.getId());
+        }
+    }
+
+    @Schema(name = "ReportChatMessage", description = "신고할 때 함께 저장한 대화")
+    public record ChatMessage(
+            @Schema(description = "대화 번호", example = "150") Long messageId,
+            @Schema(description = "신고당한 회원이 보냈는지. false 면 신고한 회원", example = "true") boolean fromReported,
+            @JsonSerialize(using = PlainTextSerializer.class)
+            @Schema(description = "내용. 글자로만 보여 준다. 사진이면 null", example = "안녕하세요!") String content,
+            @Schema(description = "사진 주소. 글이면 null. 로그인 토큰을 함께 보내야 한다", example = "/api/auth/v1/admin/reports/1/messages/150/image") String imageUrl,
+            @Schema(description = "보낸 일시", example = "2026-12-25 10:00:00") LocalDateTime sentAt
+    ) {
+        /** 대화 내용이 로그에 남지 않게 한다 */
+        @Override
+        public String toString() {
+            return "ChatMessage[messageId=" + messageId + "]";
         }
     }
 
