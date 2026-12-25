@@ -42,13 +42,15 @@ public interface UserRecommendationRepository extends JpaRepository<UserRecommen
 
     Optional<UserRecommendationEntity> findByUserIdAndTargetUserId(Long userId, Long targetUserId);
 
-    /** 소개할 수 있는 회원. 이미 소개했거나 어느 쪽이든 차단·신고한 사이는 뺀다. 최근에 로그인한 회원부터 */
+    /** 소개할 수 있는 회원. 이미 소개했거나 친구 요청이 오갔거나 어느 쪽이든 차단·신고한 사이는 뺀다. 최근에 로그인한 회원부터 */
     @Query("""
             select p from UserProfileEntity p
             join fetch p.user u
             left join fetch u.privacy
             where p.gender = :gender and u.role = :role and u.status = :status and u.id <> :userId
               and not exists (select 1 from UserRecommendationEntity r where r.userId = :userId and r.targetUserId = u.id)
+              and not exists (select 1 from FriendRequestEntity f
+                              where (f.requesterUserId = :userId and f.receiverUserId = u.id) or (f.requesterUserId = u.id and f.receiverUserId = :userId))
             """ + NOT_SEPARATED + """
             order by u.lastLoginAt desc, u.id desc
             """)
@@ -64,6 +66,13 @@ public interface UserRecommendationRepository extends JpaRepository<UserRecommen
             """ + NOT_SEPARATED)
     List<UserProfileEntity> findVisible(@Param("userId") Long userId, @Param("targetUserIds") Collection<Long> targetUserIds,
                                         @Param("status") UserStatusCode status);
+
+    /** 이 회원들과 나 사이의 소개. 어느 쪽에 소개됐든 점수는 같은 뜻이다 */
+    @Query("""
+            select r from UserRecommendationEntity r
+            where (r.userId = :userId and r.targetUserId in :otherUserIds) or (r.targetUserId = :userId and r.userId in :otherUserIds)
+            """)
+    List<UserRecommendationEntity> findBetween(@Param("userId") Long userId, @Param("otherUserIds") Collection<Long> otherUserIds);
 
     /** 그날 limit 번 이상 소개된 회원 */
     @Query("""

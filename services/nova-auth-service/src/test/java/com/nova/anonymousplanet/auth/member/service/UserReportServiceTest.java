@@ -60,7 +60,8 @@ class UserReportServiceTest {
     private final UserRepository users = mock(UserRepository.class);
     private final UserReportFileService files = mock(UserReportFileService.class);
     private final UserSanctionService sanctions = mock(UserSanctionService.class);
-    private final UserReportService service = new UserReportService(reports, users, files, sanctions, CLOCK);
+    private final FriendService friends = mock(FriendService.class);
+    private final UserReportService service = new UserReportService(reports, users, files, sanctions, friends, CLOCK);
 
     @BeforeEach
     void setUp() {
@@ -97,6 +98,7 @@ class UserReportServiceTest {
         verify(files).check(List.of());
         verify(files).save(any(), any());
         verify(reports).increaseReportCount(2L);
+        verify(friends).separate(1L, 2L);
     }
 
     @Test

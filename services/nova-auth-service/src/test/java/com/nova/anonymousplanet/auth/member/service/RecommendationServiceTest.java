@@ -4,6 +4,7 @@ import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserRecommendationEntity;
+import com.nova.anonymousplanet.auth.member.repository.FriendRequestRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserHobbyRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserIntroductionRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileImageRepository;
@@ -63,7 +64,7 @@ class RecommendationServiceTest {
     private final UserRecommendationRepository recommendations = mock(UserRecommendationRepository.class);
     private final UserProfileRepository profiles = mock(UserProfileRepository.class);
     private final UserRepository users = mock(UserRepository.class);
-    private final RecommendationService service = new RecommendationService(recommendations, profiles, users, mock(UserHobbyRepository.class),
+    private final RecommendationService service = new RecommendationService(recommendations, profiles, mock(FriendRequestRepository.class), users, mock(UserHobbyRepository.class),
             mock(UserIntroductionRepository.class), mock(UserProfileImageRepository.class), mock(EncryptionProvider.class), CLOCK);
     private final List<UserRecommendationEntity> saved = new ArrayList<>();
 
@@ -141,8 +142,10 @@ class RecommendationServiceTest {
     void sameDay() {
         candidates(GenderCode.MALE, GenderCode.FEMALE, 1);
         MatchScore score = new MatchScore(10, 5, 10, 5);
-        when(recommendations.findByUserIdAndRecommendedOnOrderBySortOrderAsc(0L, TODAY)).thenReturn(List.of(
-                UserRecommendationEntity.create(0L, 9L, TODAY, 1, score, false), UserRecommendationEntity.create(0L, 1L, TODAY, 2, score, false)));
+        List<UserRecommendationEntity> today = List.of(
+                UserRecommendationEntity.create(0L, 9L, TODAY, 1, score, false), UserRecommendationEntity.create(0L, 1L, TODAY, 2, score, false));
+        when(recommendations.findByUserIdAndRecommendedOnOrderBySortOrderAsc(0L, TODAY)).thenReturn(today);
+        when(recommendations.findBetween(eq(0L), any())).thenReturn(today);
         assertThat(service.getToday(0L)).singleElement().satisfies(card -> {
             assertThat(card.userUuid()).isEqualTo("user-1");
             assertThat(card.score()).isEqualTo(30);

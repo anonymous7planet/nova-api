@@ -180,6 +180,10 @@ public enum AuthErrorCode implements ErrorCode {
             "존재하지 않는 제재입니다.",
             "제재 조회 결과 없음 sanctionId={}",
             DisplayTypeCode.ALERT),
+    FRIEND_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND, "AUTH-404-06",
+            "존재하지 않는 친구 요청입니다.",
+            "친구 요청 조회 결과 없음 (남의 요청 포함) requestId={}",
+            DisplayTypeCode.ALERT),
 
     // --- [409] 중복 ---
     EMAIL_ALREADY_EXISTS(HttpStatus.CONFLICT, "AUTH-409-01",
@@ -229,6 +233,14 @@ public enum AuthErrorCode implements ErrorCode {
     SANCTION_NOT_CHANGEABLE(HttpStatus.CONFLICT, "AUTH-409-12",
             "이미 취소했거나 결정할 수 없는 제재입니다.",
             "바꿀 수 없는 제재의 취소·결정 시도",
+            DisplayTypeCode.ALERT),
+    FRIEND_REQUEST_ALREADY_SENT(HttpStatus.CONFLICT, "AUTH-409-13",
+            "이미 친구 요청을 보냈거나 친구였던 회원입니다.",
+            "같은 회원에게 다시 친구 요청 시도",
+            DisplayTypeCode.ALERT),
+    FRIEND_REQUEST_CLOSED(HttpStatus.CONFLICT, "AUTH-409-14",
+            "이미 끝난 친구 요청입니다.",
+            "답했거나 취소했거나 기간이 지난 친구 요청의 처리 시도",
             DisplayTypeCode.ALERT),
 
     // --- [410] 탈퇴 ---

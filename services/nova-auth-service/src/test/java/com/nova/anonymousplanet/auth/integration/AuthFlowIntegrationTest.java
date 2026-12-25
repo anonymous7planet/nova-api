@@ -1238,6 +1238,100 @@ class AuthFlowIntegrationTest {
                 .as("신고당한 쪽에도 소개하지 않는다").contains(sameGender).doesNotContain(me);
     }
 
+    @Test
+    @DisplayName("친구 요청: 동시에 보내도 한 번, 서로 동시에 보내면 친구, 거절은 드러나지 않고, 차단·신고하면 끝난다")
+    void friends() throws Exception {
+        Long meId = signupForMatch("friend-me", "01011110401", "F");
+        Long otherId = signupForMatch("friend-other", "01011110402", "M");
+        Long strangerId = signupForMatch("friend-stranger", "01011110403", "M");
+        String me = uuidOf(meId);
+        String other = uuidOf(otherId);
+        Map<String, String> asMember = Map.of("X-User-Role", "ROLE_USER");
+        String api = "/v1/friend-requests";
+
+        assertThat(asUser("GET", api, null, meId, me, asMember).status()).as("방향이 없으면 400").isEqualTo(400);
+        assertThat(asUser("POST", api, Map.of("userUuid", other), meId, me, asMember).code()).as("소개 전").isEqualTo("AUTH-404-01");
+        introduce(meId, otherId);
+
+        List<Integer> statuses = together(List.of(
+                () -> asUser("POST", api, Map.of("userUuid", other), meId, me, asMember),
+                () -> asUser("POST", api, Map.of("userUuid", other), meId, me, asMember),
+                () -> asUser("POST", api, Map.of("userUuid", other), meId, me, asMember)));
+        assertThat(statuses).containsExactlyInAnyOrder(200, 409, 409);
+
+        JsonNode received = asUser("GET", api + "?direction=RECEIVED", null, otherId, other, asMember).body().path("data");
+        assertThat(received.size()).as("받은 목록: %s", received).isEqualTo(1);
+        assertThat(received.get(0).path("member").path("userUuid").asString()).isEqualTo(me);
+        assertThat(received.toString()).as("실명·구/군은 없다").doesNotContain("홍길동", "서귀포시");
+        assertThat(asUser("GET", "/v1/recommendations/" + me, null, otherId, other, asMember).status()).as("요청을 받으면 프로필을 볼 수 있다").isEqualTo(200);
+        String path = api + "/" + received.get(0).path("requestId").asLong();
+        assertThat(asUser("POST", path + "/accept", null, strangerId, uuidOf(strangerId), asMember).code()).as("남의 요청").isEqualTo("AUTH-404-06");
+        assertThat(asUser("POST", path + "/accept", null, meId, me, asMember).code()).as("보낸 사람").isEqualTo("AUTH-404-06");
+
+        assertThat(asUser("POST", path + "/reject", null, otherId, other, asMember).status()).isEqualTo(200);
+        assertThat(asUser("GET", api + "?direction=RECEIVED", null, otherId, other, asMember).body().path("data").size()).isZero();
+        assertThat(asUser("GET", "/v1/recommendations/" + me, null, otherId, other, asMember).status()).as("거절하면 다시 볼 수 없다").isEqualTo(404);
+        assertThat(asUser("GET", api + "?direction=SENT", null, meId, me, asMember).body().path("data").get(0).path("status").asString())
+                .as("거절은 드러나지 않는다").isEqualTo("PENDING");
+
+        // 서로 동시에 보내면 하나만 남고 친구가 된다
+        jdbc.update("delete from tb_friend_request");
+        introduce(otherId, meId);
+        assertThat(together(List.of(
+                () -> asUser("POST", api, Map.of("userUuid", other), meId, me, asMember),
+                () -> asUser("POST", api, Map.of("userUuid", me), otherId, other, asMember)))).containsOnly(200);
+        assertThat(jdbc.queryForList("select status_code from tb_friend_request", String.class)).containsExactly("ACCEPTED");
+        assertThat(friendUuids(meId, me)).containsExactly(other);
+        assertThat(friendUuids(otherId, other)).containsExactly(me);
+
+        // 정지되면 숨기고 풀리면 다시 보인다
+        jdbc.update("update tb_user set status_code = 'SUSPENDED' where user_id = ?", otherId);
+        assertThat(friendUuids(meId, me)).isEmpty();
+        jdbc.update("update tb_user set status_code = 'NORMAL' where user_id = ?", otherId);
+        assertThat(friendUuids(meId, me)).containsExactly(other);
+
+        // 차단하면 끊기고, 풀어도 되살아나지 않으며, 다시 요청할 수 없다
+        assertThat(asUser("POST", "/v1/blocks", Map.of("userUuid", me), otherId, other, asMember).status()).isEqualTo(200);
+        assertThat(asUser("DELETE", "/v1/blocks/" + me, null, otherId, other, asMember).status()).isEqualTo(200);
+        assertThat(friendUuids(meId, me)).isEmpty();
+        assertThat(asUser("POST", api, Map.of("userUuid", other), meId, me, asMember).code()).isEqualTo("AUTH-409-13");
+
+        // 친구를 끊는다. 다시 끊어도 그대로 200
+        jdbc.update("update tb_friend_request set status_code = 'ACCEPTED'");
+        assertThat(asUser("DELETE", "/v1/friends/" + other, null, meId, me, asMember).status()).isEqualTo(200);
+        assertThat(asUser("DELETE", "/v1/friends/" + other, null, meId, me, asMember).status()).isEqualTo(200);
+        assertThat(friendUuids(otherId, other)).isEmpty();
+
+        // 요청이 오간 사이는 소개 기록이 없어도 다시 소개하지 않는다
+        jdbc.update("delete from tb_user_recommendation where user_id = ?", meId);
+        assertThat(asUser("GET", "/v1/recommendations", null, meId, me, asMember).body().path("data").toString()).doesNotContain(other);
+    }
+
+    private void introduce(Long userId, Long targetId) {
+        jdbc.update("""
+                insert into tb_user_recommendation (user_id, target_user_id, recommended_on, sort_order, total_score, hobby_score, age_score, region_score, lifestyle_score, random_yn)
+                values (?, ?, '2026-01-01', 1, 100, 40, 25, 20, 15, 'N')
+                """, userId, targetId);
+    }
+
+    private List<String> friendUuids(Long userId, String userUuid) throws Exception {
+        Result result = asUser("GET", "/v1/friends", null, userId, userUuid, Map.of("X-User-Role", "ROLE_USER"));
+        assertThat(result.status()).as("친구 목록 응답: %s", result.body()).isEqualTo(200);
+        List<String> uuids = new java.util.ArrayList<>();
+        result.body().path("data").forEach(friend -> uuids.add(friend.path("member").path("userUuid").asString()));
+        return uuids;
+    }
+
+    private List<Integer> together(List<java.util.concurrent.Callable<Result>> calls) throws Exception {
+        List<Integer> statuses = new java.util.ArrayList<>();
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(calls.size())) {
+            for (var done : pool.invokeAll(calls)) {
+                statuses.add(done.get().status());
+            }
+        }
+        return statuses;
+    }
+
     private String uuidOf(Long userId) {
         return jdbc.queryForObject("select user_uuid from tb_user where user_id = ?", String.class, userId);
     }

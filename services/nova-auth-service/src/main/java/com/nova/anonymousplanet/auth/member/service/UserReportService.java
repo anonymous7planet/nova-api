@@ -54,6 +54,7 @@ public class UserReportService {
     private final UserRepository userRepository;
     private final UserReportFileService userReportFileService;
     private final UserSanctionService userSanctionService;
+    private final FriendService friendService;
     private final Clock clock;
 
     /** 신고 접수. 증거 파일이 1개 이상 있어야 한다. 신고당한 회원에게는 알리지 않는다 */
@@ -84,6 +85,7 @@ public class UserReportService {
         }
         userReportFileService.save(report.getId(), checkedFiles);
         userReportRepository.increaseReportCount(reported.getId());
+        friendService.separate(reporterUserId, reported.getId());
     }
 
     @Transactional(readOnly = true)
