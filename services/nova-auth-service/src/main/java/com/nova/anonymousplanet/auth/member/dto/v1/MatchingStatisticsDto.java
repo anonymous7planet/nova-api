@@ -69,6 +69,18 @@ public record MatchingStatisticsDto() {
             @Schema(description = "그중 친구가 된 수", example = "6") long friends
     ) {}
 
+    @Schema(name = "MatchingWeightStatisticsResponse", description = "점수 비율별 소개 결과")
+    public record WeightResponse(
+            @Schema(description = "점수 비율") MatchingWeightDto.WeightResponse weight,
+            @Schema(description = "이 비율로 소개한 수", example = "120") long recommendations,
+            @Schema(description = "그중 프로필을 본 수", example = "80") long viewed,
+            @Schema(description = "그중 친구 요청을 보낸 수", example = "30") long requests,
+            @Schema(description = "그중 친구가 된 수", example = "12") long friends,
+            @Schema(description = "프로필 열람률 (%)", example = "66.7") Double viewRate,
+            @Schema(description = "요청률 (%)", example = "25.0") Double requestRate,
+            @Schema(description = "친구가 된 비율 (%)", example = "10.0") Double friendRate
+    ) {}
+
     @Schema(description = "하루 매칭 수")
     public record DailyResponse(
             @Schema(description = "날짜 (한국 시간)", example = "2026-12-25") LocalDate date,

@@ -55,4 +55,13 @@ public class AdminMatchingStatisticsController {
             @ParameterObject @ModelAttribute @Valid MatchingStatisticsDto.PeriodRequest request) {
         return ResponseEntity.ok(NovaResponse.success(matchingStatisticsService.getDaily(Integer.parseInt(request.days()))));
     }
+
+    @Operation(summary = "점수 비율별 매칭 결과 조회",
+            description = "기간 안의 소개를 점수 비율마다 나눠 센다. 최근 비율부터이고, 기간 안에 쓰지 않은 비율은 나오지 않는다. 소개 점수 비율을 바꾸기 전과 후를 비교할 때 쓴다.")
+    @AdminActivity(code = "MATCHING_WEIGHT_STATISTICS_VIEW", name = "점수 비율별 매칭 결과 조회")
+    @GetMapping("/weights")
+    public ResponseEntity<NovaResponse<List<MatchingStatisticsDto.WeightResponse>>> getByWeight(
+            @ParameterObject @ModelAttribute @Valid MatchingStatisticsDto.PeriodRequest request) {
+        return ResponseEntity.ok(NovaResponse.success(matchingStatisticsService.getByWeight(Integer.parseInt(request.days()))));
+    }
 }

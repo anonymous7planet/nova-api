@@ -2,6 +2,7 @@ package com.nova.anonymousplanet.auth.member.service;
 
 import com.nova.anonymousplanet.auth.member.constant.FriendRequestStatusCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.MatchingStatisticsDto;
+import com.nova.anonymousplanet.auth.member.dto.v1.MatchingWeightDto;
 import com.nova.anonymousplanet.auth.member.entity.FriendRequestEntity;
 import com.nova.anonymousplanet.auth.member.repository.MatchingStatisticsRepository;
 import lombok.RequiredArgsConstructor;
@@ -75,6 +76,15 @@ public class MatchingStatisticsService {
         return from.datesUntil(from.plusDays(days))
                 .map(date -> new MatchingStatisticsDto.DailyResponse(date,
                         recommendations.getOrDefault(date, 0L), requests.getOrDefault(date, 0L), friends.getOrDefault(date, 0L)))
+                .toList();
+    }
+
+    /** 오늘까지 days 일의 소개를 점수 비율별로 센다. 비율을 바꾸기 전과 후를 비교할 때 쓴다 */
+    public List<MatchingStatisticsDto.WeightResponse> getByWeight(int days) {
+        return matchingStatisticsRepository.countByWeight(from(days)).stream()
+                .map(row -> new MatchingStatisticsDto.WeightResponse(MatchingWeightDto.WeightResponse.from(row.weight()),
+                        row.recommendations(), row.viewed(), row.requests(), row.friends(),
+                        rate(row.viewed(), row.recommendations()), rate(row.requests(), row.recommendations()), rate(row.friends(), row.recommendations())))
                 .toList();
     }
 

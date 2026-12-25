@@ -2,6 +2,7 @@ package com.nova.anonymousplanet.auth.member.repository;
 
 import com.nova.anonymousplanet.auth.member.constant.FriendRequestStatusCode;
 import com.nova.anonymousplanet.auth.member.entity.FriendRequestEntity;
+import com.nova.anonymousplanet.auth.member.entity.MatchingWeightEntity;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
@@ -35,6 +36,19 @@ public interface MatchingStatisticsRepository extends Repository<FriendRequestEn
             group by r.totalScore
             """)
     List<ScoreCount> countByScore(@Param("from") LocalDate from);
+
+    /** 이 날부터 소개한 기록을 점수 비율별로 센다. 최근 비율부터 */
+    @Query("""
+            select new com.nova.anonymousplanet.auth.member.repository.MatchingStatisticsRepository$WeightCount(
+                w, count(r), count(r.viewedAt), count(f.id), count(f.acceptedAt))
+            from UserRecommendationEntity r
+            join MatchingWeightEntity w on w.id = r.weightId
+            left join FriendRequestEntity f on f.requesterUserId = r.userId and f.receiverUserId = r.targetUserId
+            where r.recommendedOn >= :from
+            group by w
+            order by w.id desc
+            """)
+    List<WeightCount> countByWeight(@Param("from") LocalDate from);
 
     /** 이 시각부터 보낸 요청의 결과. expiredUntil 까지 보낸 PENDING 은 기간이 끝난 것이다 */
     @Query("""
@@ -77,6 +91,8 @@ public interface MatchingStatisticsRepository extends Repository<FriendRequestEn
     List<HourlyCount> countFriendsByHour(@Param("since") LocalDateTime since);
 
     record ScoreCount(Integer score, Long recommendations, Long viewed, Long requests, Long friends) {}
+
+    record WeightCount(MatchingWeightEntity weight, Long recommendations, Long viewed, Long requests, Long friends) {}
 
     record RequestCount(Long total, Long accepted, Long rejected, Long pending, Long expired, Long cancelled, Long separated) {}
 

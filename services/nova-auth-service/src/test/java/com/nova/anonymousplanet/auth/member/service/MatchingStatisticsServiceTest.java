@@ -2,6 +2,8 @@ package com.nova.anonymousplanet.auth.member.service;
 
 import com.nova.anonymousplanet.auth.member.constant.FriendRequestStatusCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.MatchingStatisticsDto;
+import com.nova.anonymousplanet.auth.member.dto.v1.MatchingWeightDto;
+import com.nova.anonymousplanet.auth.member.entity.MatchingWeightEntity;
 import com.nova.anonymousplanet.auth.member.repository.MatchingStatisticsRepository;
 import com.nova.anonymousplanet.auth.member.repository.MatchingStatisticsRepository.DailyCount;
 import com.nova.anonymousplanet.auth.member.repository.MatchingStatisticsRepository.HourlyCount;
@@ -106,5 +108,15 @@ class MatchingStatisticsServiceTest {
                 .startsWith(new MatchingStatisticsDto.DailyResponse(FROM, 0, 0, 5))
                 .contains(new MatchingStatisticsDto.DailyResponse(TODAY.minusDays(2), 0, 0, 0))
                 .endsWith(new MatchingStatisticsDto.DailyResponse(TODAY.minusDays(1), 0, 1, 0), new MatchingStatisticsDto.DailyResponse(TODAY, 3, 6, 0));
+    }
+
+    @Test
+    @DisplayName("점수 비율별 결과: 비율마다 열람률·요청률·친구가 된 비율을 계산한다")
+    void byWeight() {
+        MatchingWeightEntity weight = MatchingWeightEntity.create(new MatchingWeightDto.UpdateRequest(25, 25, 35, 15));
+        when(repository.countByWeight(FROM)).thenReturn(List.of(new MatchingStatisticsRepository.WeightCount(weight, 6L, 4L, 3L, 1L)));
+
+        assertThat(service.getByWeight(7)).containsExactly(new MatchingStatisticsDto.WeightResponse(
+                MatchingWeightDto.WeightResponse.from(weight), 6, 4, 3, 1, 66.7, 50.0, 16.7));
     }
 }

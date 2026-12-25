@@ -8,12 +8,14 @@ import com.nova.anonymousplanet.auth.member.dto.v1.MemberSignupDto;
 import com.nova.anonymousplanet.auth.member.dto.v1.PreferenceDto;
 import com.nova.anonymousplanet.auth.member.dto.v1.ProfileImageDto;
 import com.nova.anonymousplanet.auth.member.dto.v1.RecommendationDto;
+import com.nova.anonymousplanet.auth.member.entity.MatchingWeightEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserHobbyEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserIdealEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileImageEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserRecommendationEntity;
 import com.nova.anonymousplanet.auth.member.repository.FriendRequestRepository;
+import com.nova.anonymousplanet.auth.member.repository.MatchingWeightRepository;
 import com.nova.anonymousplanet.auth.member.repository.SurveyAnswerRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserHobbyRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserIdealRepository;
@@ -86,6 +88,7 @@ public class RecommendationService {
     private final UserIntroductionRepository userIntroductionRepository;
     private final UserProfileImageRepository userProfileImageRepository;
     private final SurveyAnswerRepository surveyAnswerRepository;
+    private final MatchingWeightRepository matchingWeightRepository;
     private final EncryptionProvider encryptionProvider;
     private final Clock clock;
 
@@ -152,12 +155,13 @@ public class RecommendationService {
         Map<Long, SurveyMatch> surveys = surveysWith(me.getId(), profiles);
         Set<HobbyCode> myHobbies = hobbies.getOrDefault(me.getId(), Set.of());
         MatchScore.Region myRegion = regionOf(me);
+        MatchingWeightEntity weight = matchingWeightRepository.getCurrent();
         List<Candidate> candidates = profiles.stream()
                 .map(p -> {
                     MatchScore.Region region = regionOf(p);
                     Set<HobbyCode> theirs = hobbies.getOrDefault(p.getId(), Set.of());
                     return new Candidate(p.getId(), crowded.contains(p.getId()), PreferenceMatch.count(wanted, p, theirs, region.city()),
-                            MatchScore.of(me, myHobbies, myRegion, p, theirs, region, surveys.getOrDefault(p.getId(), SurveyMatch.NONE)));
+                            MatchScore.of(me, myHobbies, myRegion, p, theirs, region, surveys.getOrDefault(p.getId(), SurveyMatch.NONE), weight));
                 })
                 .collect(Collectors.toCollection(ArrayList::new));
         Collections.shuffle(candidates); // 점수가 같으면 무작위
@@ -173,7 +177,7 @@ public class RecommendationService {
         List<UserRecommendationEntity> recommendations = new ArrayList<>();
         for (int i = 0; i < picked.size(); i++) {
             recommendations.add(UserRecommendationEntity.create(me.getId(), picked.get(i).userId(), today(), i + 1,
-                    picked.get(i).score(), random && i == DAILY_COUNT - 1));
+                    picked.get(i).score(), weight.getId(), random && i == DAILY_COUNT - 1));
         }
         return recommendationRepository.saveAll(recommendations);
     }

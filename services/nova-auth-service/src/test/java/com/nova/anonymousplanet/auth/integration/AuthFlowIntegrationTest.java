@@ -1951,6 +1951,25 @@ class AuthFlowIntegrationTest {
         assertThat(first.path("similarCategories").toString()).isEqualTo("[\"MONEY\"]");
         assertThat(jdbc.queryForMap("select survey_score, survey_count from tb_user_recommendation where user_id = ? and target_user_id = ?", meId, bestId).values())
                 .extracting(value -> ((Number) value).intValue()).containsExactly(90, 5);
+
+        // 점수 비율을 바꾸면 다음 소개부터 새 비율로 계산하고, 통계에서 비율별로 나눠 본다
+        String weights = "/v1/admin/matching-weights";
+        long before = asManager("GET", weights, null).body().path("data").path("weightId").asLong();
+        Map<String, Object> changed = Map.of("hobby", 10, "age", 0, "region", 90, "lifestyle", 0);
+        assertThat(asManager("PUT", weights, changed).status()).isEqualTo(403);
+        assertThat(asAdmin("PUT", weights, Map.of("hobby", 10, "age", 0, "region", 80, "lifestyle", 0)).code()).isEqualTo("AUTH-400-23");
+        long after = asAdmin("PUT", weights, changed).body().path("data").path("weightId").asLong();
+        assertThat(after).isGreaterThan(before);
+        assertThat(count("select count(*) from tb_user_recommendation where user_id = ? and weight_id = ?", meId, before)).isPositive();
+        jdbc.update("delete from tb_user_recommendation where user_id = ?", meId);
+        assertThat(asUser("GET", "/v1/recommendations", null, meId, uuidOf(meId), Map.of("X-User-Role", "ROLE_USER")).status()).isEqualTo(200);
+        assertThat(count("select count(*) from tb_user_recommendation where user_id = ? and weight_id = ? and age_score = 0 and region_score = 90", meId, after))
+                .isPositive();
+        JsonNode byWeight = asAnalyst("/v1/admin/statistics/matching/weights").body().path("data").get(0);
+        assertThat(byWeight.path("weight").path("region").asInt()).isEqualTo(90);
+        assertThat(byWeight.path("recommendations").asLong()).isPositive();
+        jdbc.update("update tb_user_recommendation set weight_id = ?", before);
+        jdbc.update("delete from tb_matching_weight where weight_id = ?", after);
         jdbc.update("delete from tb_survey_answer");
         jdbc.update("delete from tb_survey_question");
     }
@@ -2725,6 +2744,8 @@ class AuthFlowIntegrationTest {
             assertThat(count(samples.replace("COUNT(*)", "COUNT(DISTINCT CAST(u.created_at AS DATE))"))).as("가입한 날짜 수").isGreaterThan(12);
             assertThat(count(samples + " AND u.created_at > ?", java.time.LocalDateTime.now())).as("앞날에 가입한 회원").isZero();
             assertThat(count("SELECT COUNT(*) FROM tb_chat_message WHERE sent_at > ?", java.time.LocalDateTime.now())).as("앞날에 보낸 대화").isZero();
+
+            assertThat(count("SELECT COUNT(*) FROM tb_user_recommendation WHERE total_score > 100")).as("100점이 넘는 소개").isZero();
 
             for (int i = 1; i <= 4; i++) { // 직접 로그인해 볼 회원
                 var member = userRepository.findByEmailHash(encryptionProvider.hashForSearch("member0" + i + "@example.com")).orElseThrow();

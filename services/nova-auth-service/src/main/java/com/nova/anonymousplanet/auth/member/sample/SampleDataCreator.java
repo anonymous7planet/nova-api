@@ -30,6 +30,7 @@ import com.nova.anonymousplanet.auth.member.repository.ChatRoomRepository;
 import com.nova.anonymousplanet.auth.member.repository.FriendRequestRepository;
 import com.nova.anonymousplanet.auth.member.repository.GuestInquiryRepository;
 import com.nova.anonymousplanet.auth.member.repository.InquiryRepository;
+import com.nova.anonymousplanet.auth.member.repository.MatchingWeightRepository;
 import com.nova.anonymousplanet.auth.member.repository.MemberMemoRepository;
 import com.nova.anonymousplanet.auth.member.repository.SurveyAnswerRepository;
 import com.nova.anonymousplanet.auth.member.repository.SurveyQuestionRepository;
@@ -145,6 +146,7 @@ public class SampleDataCreator {
     private final UserHobbyRepository hobbyRepository;
     private final UserProfileImageRepository imageRepository;
     private final UserRecommendationRepository recommendationRepository;
+    private final MatchingWeightRepository matchingWeightRepository;
     private final FriendRequestRepository friendRequestRepository;
     private final ChatRoomRepository chatRoomRepository;
     private final ChatMessageRepository chatMessageRepository;
@@ -372,8 +374,8 @@ public class SampleDataCreator {
     }
 
     private void recommend(Member member, Member target, int k, boolean viewed, LocalDateTime at) {
-        MatchScore score = new MatchScore(k * 17 % 60 + 20, k * 23 % 50 + 50, k * 31 % 70 + 30, k * 13 % 50 + 40, new SurveyMatch(0, 0, List.of()));
-        UserRecommendationEntity recommendation = UserRecommendationEntity.create(member.id(), target.id(), koreanDate(at), 1, score, false);
+        MatchScore score = new MatchScore(k % 5 * 10, k * 7 % 26, k % 3 * 10, k % 4 * 5, new SurveyMatch(0, 0, List.of()));
+        UserRecommendationEntity recommendation = UserRecommendationEntity.create(member.id(), target.id(), koreanDate(at), 1, score, matchingWeightRepository.getCurrent().getId(), false);
         if (viewed) {
             recommendation.markViewed(at);
         }

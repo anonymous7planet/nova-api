@@ -62,16 +62,16 @@ public class UserRecommendationEntity extends BaseEntity {
     @Column(name = "total_score", nullable = false, updatable = false, comment = "총점 (0~100)")
     private Integer totalScore;
 
-    @Column(name = "hobby_score", nullable = false, updatable = false, comment = "관심사 점수 (0~40)")
+    @Column(name = "hobby_score", nullable = false, updatable = false, comment = "관심사 점수 (0~관심사 비율)")
     private Integer hobbyScore;
 
-    @Column(name = "age_score", nullable = false, updatable = false, comment = "나이 점수 (0~25)")
+    @Column(name = "age_score", nullable = false, updatable = false, comment = "나이 점수 (0~나이 비율)")
     private Integer ageScore;
 
-    @Column(name = "region_score", nullable = false, updatable = false, comment = "사는 곳 점수 (0~20)")
+    @Column(name = "region_score", nullable = false, updatable = false, comment = "사는 곳 점수 (0~사는 곳 비율)")
     private Integer regionScore;
 
-    @Column(name = "lifestyle_score", nullable = false, updatable = false, comment = "생활 습관 점수 (0~15)")
+    @Column(name = "lifestyle_score", nullable = false, updatable = false, comment = "생활 습관 점수 (0~생활 습관 비율)")
     private Integer lifestyleScore;
 
     @Column(name = "survey_score", nullable = false, updatable = false, comment = "설문 점수 (0~100). 함께 답한 문항이 적으면 총점에 넣지 않음")
@@ -80,6 +80,9 @@ public class UserRecommendationEntity extends BaseEntity {
     @Column(name = "survey_count", nullable = false, updatable = false, comment = "두 회원이 함께 답한 설문 문항 수")
     private Integer surveyCount;
 
+    @Column(name = "weight_id", nullable = false, updatable = false, comment = "점수를 계산한 비율 번호")
+    private Long weightId;
+
     @Column(name = "random_yn", nullable = false, updatable = false, length = 1, comment = "점수와 상관없이 뽑았는지 여부")
     private YesNoCode isRandom;
 
@@ -87,7 +90,7 @@ public class UserRecommendationEntity extends BaseEntity {
     private LocalDateTime viewedAt;
 
     public static UserRecommendationEntity create(Long userId, Long targetUserId, LocalDate recommendedOn, int sortOrder,
-                                                  MatchScore score, boolean random) {
+                                                  MatchScore score, Long weightId, boolean random) {
         UserRecommendationEntity recommendation = new UserRecommendationEntity();
         recommendation.userId = userId;
         recommendation.targetUserId = targetUserId;
@@ -100,6 +103,7 @@ public class UserRecommendationEntity extends BaseEntity {
         recommendation.lifestyleScore = score.lifestyle();
         recommendation.surveyScore = score.survey().score();
         recommendation.surveyCount = score.survey().count();
+        recommendation.weightId = weightId;
         recommendation.isRandom = random ? YesNoCode.YES : YesNoCode.NO;
         return recommendation;
     }
