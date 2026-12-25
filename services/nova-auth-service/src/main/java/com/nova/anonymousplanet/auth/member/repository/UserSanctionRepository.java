@@ -50,6 +50,9 @@ public interface UserSanctionRepository extends JpaRepository<UserSanctionEntity
     @Query(SELECT_ROW + " where s.reportId = :reportId")
     Optional<Row> findRowByReportId(@Param("reportId") Long reportId);
 
+    /** 취소하지 않은 제재 수 */
+    long countByTypeAndCancelledAtIsNull(SanctionTypeCode type);
+
     /** 회원을 먼저 잠그려고 번호만 읽는다 */
     @Query("select s.userId from UserSanctionEntity s where s.id = :sanctionId")
     Optional<Long> findUserId(@Param("sanctionId") Long sanctionId);
