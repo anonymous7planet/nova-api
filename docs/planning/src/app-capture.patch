@@ -1,0 +1,26 @@
+diff --git a/src/features/signup/components/SignupForm.tsx b/src/features/signup/components/SignupForm.tsx
+index ccf3515..e266099 100644
+--- a/src/features/signup/components/SignupForm.tsx
++++ b/src/features/signup/components/SignupForm.tsx
+@@ -67,7 +67,7 @@ export function SignupForm({ onSignedUp }: SignupFormProps) {
+   const { t } = useTranslation('auth');
+   const signup = useSignup();
+   const queryClient = useQueryClient();
+-  const [step, setStep] = useState(0);
++  const [step, setStep] = useState(Number(new URLSearchParams(window.location.search).get('s') ?? 0));
+   const methods = useForm<SignupFormValues>({
+     resolver: zodResolver(signupSchema),
+     defaultValues: SIGNUP_DEFAULT_VALUES,
+diff --git a/src/pages/ResetPasswordPage.tsx b/src/pages/ResetPasswordPage.tsx
+index 26a31f3..189a268 100644
+--- a/src/pages/ResetPasswordPage.tsx
++++ b/src/pages/ResetPasswordPage.tsx
+@@ -9,7 +9,7 @@ import { toast } from '@/shared/ui/toast/toastStore';
+ export default function ResetPasswordPage() {
+   const { t } = useTranslation('auth');
+   const router = useRouter();
+-  const [email, setEmail] = useState<string | null>(null);
++  const [email, setEmail] = useState<string | null>(new URLSearchParams(window.location.search).get('e'));
+ 
+   const finish = () => {
+     toast.success(t('resetPassword.done'));
