@@ -1,0 +1,25 @@
+# 화면기획서 원본
+
+`../nova-screen-spec-{app,admin,web}.pdf` 를 만드는 원본입니다.
+
+## 파일
+
+| 파일 | 내용 |
+|---|---|
+| `app.mts`, `admin.mts`, `web.mts` | 화면 목록과 번호별 설명 (**내용은 여기서 고칩니다**) |
+| `render.cjs` | PDF 모양, 친구찾기 신규 화면 시안 |
+| `build.mts`, `lib.mts` | 화면 캡처와 번호 위치 찾기 |
+| `admin-sample.json` | 관리자 화면에 넣는 가짜 데이터 |
+| `app-capture.patch` | 캡처할 때만 앱에 적용하는 임시 수정 |
+
+## 다시 만들기
+
+`nova-api`, `nova-app-client`, `nova-web-admin`, `nova-web` 이 한 폴더에 나란히 있어야 합니다.
+Node, Playwright(Chromium 포함, 전역 설치), `pdfunite`(poppler)가 필요합니다.
+Playwright 위치가 다르면 `PLAYWRIGHT_FROM`(그 폴더 안의 파일 경로)으로 알려 줍니다.
+
+```bash
+docs/planning/src/run.sh
+```
+
+실행 중 앱 코드 두 파일을 잠깐 고쳤다가 자동으로 되돌립니다.
