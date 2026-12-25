@@ -100,7 +100,7 @@ class UserRegisterTest {
     private static UserEntity existing(UserStatusCode status) {
         UserEntity user = UserEntity.createUser("old-uuid", "hash:user@example.com", "hash:01012345678", "hash:test-ci", "encoded",
                 LoginProviderCode.LOCAL, UserRoleCode.USER, YesNoCode.YES, YesNoCode.YES, YesNoCode.NO, YesNoCode.NO);
-        user.registerPrivacy(new UserAuthCommand.UserPrivacyCommand("enc-email", "enc-phone", "enc-ci", "enc-name", "enc-city", "enc-district"));
+        user.registerPrivacy(new UserAuthCommand.UserPrivacyCommand("enc-email", "enc-phone", "enc-ci", "enc-name", "enc-city", "hash-city", "enc-district"));
         if (status == UserStatusCode.WITHDRAWN) {
             user.withdraw(LocalDateTime.of(2026, 1, 1, 0, 0));
         }

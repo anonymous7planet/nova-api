@@ -334,13 +334,14 @@ class AuthFlowIntegrationTest {
         JdbcTemplate existingJdbc = new JdbcTemplate(existing);
         existingJdbc.execute("create table tb_user like " + MYSQL.getDatabaseName() + ".tb_user");
         existingJdbc.execute("create table tb_user_privacy like " + MYSQL.getDatabaseName() + ".tb_user_privacy"); // V2 가 고치는 테이블
+        existingJdbc.execute("alter table tb_user_privacy drop index idx_user_privacy_city_hash, drop column city_hash"); // V29 가 추가하는 칸
         existingJdbc.execute("create table tb_user_profile like " + MYSQL.getDatabaseName() + ".tb_user_profile"); // V3 가 고치는 테이블
         // V3 가 추가하는 칸·제약을 지워 V3 이전 모양으로 만든다 (LIKE 는 지금 모양을 복사하므로)
         existingJdbc.execute("alter table tb_user_profile drop index uk_user_profile_nickname, drop column nickname, drop column body_type,"
                 + " drop column income_range, drop column marital_status, drop column has_children, drop column marriage_plan, drop column sibling_order,"
                 + " drop column rejected_reason, drop column rejected_at, drop column selected_mode");
         existingJdbc.execute("alter table tb_user drop index uk_user_login_id, drop column login_id, drop column password_change_required_yn,"
-                + " drop column suspended_reason, drop column suspended_at, drop column suspended_until, drop column purged_at, drop index idx_user_created_at"); // V6·V7·V8·V17·V27 이 추가하는 칸, V13 이 추가하는 인덱스
+                + " drop column suspended_reason, drop column suspended_at, drop column suspended_until, drop column purged_at, drop index idx_user_created_at, drop index idx_user_report_count"); // V6·V7·V8·V17·V27·V29 가 추가하는 칸, V13 이 추가하는 인덱스
         existingJdbc.update("insert into tb_user (email_hash, phone_number_hash, user_uuid, active_yn, location_agreed_yn, marketing_agreed_yn,"
                 + " privacy_agreed_yn, terms_agreed_yn, login_provider, report_count, role_code, status_code)"
                 + " values ('old-email', 'old-phone', 'old-uuid', 'Y', 'Y', 'N', 'Y', 'Y', 'LOCAL', 0, 'USER', 'NORMAL')");
@@ -1052,6 +1053,48 @@ class AuthFlowIntegrationTest {
         assertThat(login("target_1@example.com", "phone").status()).isEqualTo(200);
         assertThat(jdbc.queryForObject("select suspended_reason from tb_user where user_id = ?", String.class, userId)).isNull();
     }
+
+    @Test
+    @DisplayName("회원 목록 조건: 나이·사는 곳·신고·마지막 로그인으로 찾고, 여러 개면 모두 맞는 회원만, 정한 순서로 나온다")
+    void memberSearch() throws Exception {
+        java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul"));
+        String[] keys = {"search-a", "search-b", "search-c"};
+        java.time.LocalDate[] births = {today.minusYears(24), today.minusYears(31).plusDays(1), today.minusYears(31)}; // 만 24세, 30세, 31세
+        String[] cities = {"부산", "제주", "제주"};
+        int[] reports = {0, 2, 5};
+        String[] logins = {"2026-11-30T23:59:59", "2026-12-01T00:00:00", null};
+        List<String> uuids = new java.util.ArrayList<>();
+        for (int i = 0; i < keys.length; i++) {
+            Long id = signupForMatch(keys[i], "0101111094" + i, "F");
+            uuids.add(uuidOf(id));
+            assertThat(jdbc.queryForObject("select city_hash from tb_user_privacy where user_id = ?", String.class, id)).as("가입할 때 저장").isNotBlank();
+            jdbc.update("update tb_user_profile set nickname = ?, birthDate = ? where user_id = ?", "조건검색" + i, births[i], id);
+            jdbc.update("update tb_user_privacy set city = ?, city_hash = null where user_id = ?", encryptionProvider.encrypt(cities[i]), id);
+            jdbc.update("update tb_user set report_count = ?, last_login_at = ? where user_id = ?", reports[i],
+                    logins[i] == null ? null : java.time.LocalDateTime.parse(logins[i]), id);
+        }
+        cityHashInitializer.fill(); // 해시가 없던 기존 회원과 같은 상황
+        String a = uuids.get(0), b = uuids.get(1), c = uuids.get(2);
+        String all = "?nickname=" + java.net.URLEncoder.encode("조건검색", StandardCharsets.UTF_8);
+        String jeju = "&city=" + java.net.URLEncoder.encode("제주", StandardCharsets.UTF_8);
+
+        assertThat(memberUuids(all)).as("조건이 없으면 최근 가입 순").containsExactly(c, b, a);
+        assertThat(memberUuids(all + "&minAge=24&maxAge=30")).containsExactly(b, a);
+        assertThat(memberUuids(all + "&minAge=25")).containsExactly(c, b);
+        assertThat(memberUuids(all + "&maxAge=23")).isEmpty();
+        assertThat(memberUuids(all + jeju)).containsExactly(c, b);
+        assertThat(memberUuids(all + "&reported=true")).containsExactly(c, b);
+        assertThat(memberUuids(all + "&reported=false")).containsExactly(a);
+        assertThat(memberUuids(all + "&lastLoginTo=2026-11-30")).as("끝 날짜 포함, 로그인한 적 없으면 빠진다").containsExactly(a);
+        assertThat(memberUuids(all + "&lastLoginFrom=2026-12-01")).containsExactly(b);
+        assertThat(memberUuids(all + jeju + "&reported=true&maxAge=30&lastLoginFrom=2026-12-01")).containsExactly(b);
+        assertThat(memberUuids(all + "&sort=REPORT_COUNT")).containsExactly(c, b, a);
+        assertThat(memberUuids(all + "&sort=LAST_LOGIN")).as("로그인한 적 없는 회원은 맨 뒤").containsExactly(b, a, c);
+        assertThat(asManager("GET", "/v1/admin/members?sort=nickname", null).status()).isEqualTo(400);
+    }
+
+    @Autowired
+    com.nova.anonymousplanet.auth.service.CityHashInitializer cityHashInitializer;
 
     /** 이미지와 음성 파일을 붙여 신고한다 */
     private Result report(String targetUuid, Long userId, String userUuid) throws Exception {

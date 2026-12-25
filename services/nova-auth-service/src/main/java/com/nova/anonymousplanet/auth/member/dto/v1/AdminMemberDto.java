@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.member.dto.v1;
 
+import com.nova.anonymousplanet.auth.member.constant.MemberSortCode;
 import com.nova.anonymousplanet.auth.member.constant.SignupApprovalCode;
 import com.nova.anonymousplanet.core.constant.GenderCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
@@ -13,6 +14,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import tools.jackson.databind.annotation.JsonSerialize;
 
+import lombok.Builder;
 import org.springframework.format.annotation.DateTimeFormat;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -52,6 +54,27 @@ public record AdminMemberDto() {
             @Schema(description = "가입일 끝 (포함)", example = "2026-12-31")
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
             LocalDate joinedTo,
+            @Schema(description = "만 나이 시작 (포함)", example = "24")
+            @Min(value = 0, message = "{violation.member.age.range}")
+            @Max(value = 120, message = "{violation.member.age.range}")
+            Integer minAge,
+            @Schema(description = "만 나이 끝 (포함)", example = "30")
+            @Min(value = 0, message = "{violation.member.age.range}")
+            @Max(value = 120, message = "{violation.member.age.range}")
+            Integer maxAge,
+            @Schema(description = "사는 시/도. 가입할 때 보내는 city 와 같은 값이어야 한다", example = "서울")
+            @Size(max = 50, message = "{violation.city.size}")
+            String city,
+            @Schema(description = "신고받은 적이 있는지 (true: 1번 이상, false: 없음)", example = "true")
+            Boolean reported,
+            @Schema(description = "마지막 로그인 날짜 시작 (포함)", example = "2026-12-01")
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate lastLoginFrom,
+            @Schema(description = "마지막 로그인 날짜 끝 (포함)", example = "2026-12-31")
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate lastLoginTo,
+            @Schema(description = "정렬 (JOINED: 최근 가입 순, LAST_LOGIN: 최근 로그인 순, REPORT_COUNT: 신고 많은 순)", example = "JOINED", defaultValue = "JOINED")
+            MemberSortCode sort,
             @Schema(description = "페이지 번호 (0부터)", example = "0", defaultValue = "0")
             @Min(value = 0, message = "{violation.page.min}")
             Integer page,
@@ -61,18 +84,37 @@ public record AdminMemberDto() {
             Integer size
     ) {
         public SearchRequest {
+            city = city == null || city.isBlank() ? null : city.trim();
+            sort = sort == null ? MemberSortCode.JOINED : sort;
             page = page == null ? 0 : page;
             size = size == null ? 20 : size;
         }
 
-        public SearchQuery toQuery() {
-            return new SearchQuery(nickname, status, gender, serviceMode, approval, joinedFrom, joinedTo);
+        /**
+         * @param today    나이를 계산할 오늘 날짜
+         * @param cityHash 시/도의 검색용 해시
+         */
+        public SearchQuery toQuery(LocalDate today, String cityHash) {
+            return SearchQuery.builder().nickname(nickname).status(status).gender(gender).serviceMode(serviceMode).approval(approval)
+                    .joinedFrom(joinedFrom).joinedTo(joinedTo)
+                    .bornAfter(maxAge == null ? null : today.minusYears(maxAge + 1L))
+                    .bornUntil(minAge == null ? null : today.minusYears(minAge))
+                    .cityHash(cityHash).reported(reported).lastLoginFrom(lastLoginFrom).lastLoginTo(lastLoginTo)
+                    .build();
         }
     }
 
-    /** 목록 조건. null 이면 그 조건을 쓰지 않는다 */
+    /**
+     * 목록 조건. null 이면 그 조건을 쓰지 않는다
+     *
+     * @param bornAfter 이 날짜보다 뒤에 태어난 회원 (그날은 빼고)
+     * @param bornUntil 이 날짜까지 태어난 회원 (그날 포함)
+     */
+    @Builder
     public record SearchQuery(String nickname, UserStatusCode status, GenderCode gender, ServiceModeCode serviceMode,
-                              SignupApprovalCode approval, LocalDate joinedFrom, LocalDate joinedTo) {
+                              SignupApprovalCode approval, LocalDate joinedFrom, LocalDate joinedTo,
+                              LocalDate bornAfter, LocalDate bornUntil, String cityHash, Boolean reported,
+                              LocalDate lastLoginFrom, LocalDate lastLoginTo) {
     }
 
     @Schema(description = "이메일·휴대폰으로 회원 찾기 요청")

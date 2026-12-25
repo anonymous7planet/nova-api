@@ -265,7 +265,7 @@
 | PUT | `/api/auth/v1/admin/accounts/{loginId}/role` | 다른 관리자 권한 변경 (최고관리자만). 본문 `{role}` |
 | DELETE | `/api/auth/v1/admin/accounts/{loginId}` | 다른 관리자 삭제 (최고관리자만). 본문 없음 |
 | POST | `/api/auth/v1/admin/me/withdraw` | 관리자 본인 탈퇴 (관리자 토큰 필요). `{password, reason(선택)}` |
-| GET | `/api/auth/v1/admin/members` | 회원 목록. 조건(모두 선택) `nickname, status, gender, serviceMode, approval, joinedFrom, joinedTo, page(0부터), size(기본 20, 최대 100)` |
+| GET | `/api/auth/v1/admin/members` | 회원 목록. 조건(모두 선택) `nickname, status, gender, serviceMode, approval, joinedFrom, joinedTo, minAge, maxAge, city, reported, lastLoginFrom, lastLoginTo, sort, page(0부터), size(기본 20, 최대 100)` |
 | POST | `/api/auth/v1/admin/members/search` | 이메일·휴대폰으로 회원 찾기. 본문 `{contact}`, 응답은 목록 한 줄의 배열 |
 | GET | `/api/auth/v1/admin/members/{userUuid}` | 회원 상세 `{summary, suspendedReason, suspendedAt, suspendedUntil, withdrawnAt, purgedAt, rejectedReason, rejectedAt, info, images}`. `purgedAt`이 있으면 개인정보를 지운 탈퇴 회원 |
 | POST | `/api/auth/v1/admin/members/{userUuid}/suspend` | 회원 정지 (관리자 이상). 본문 `{reason}` |
@@ -357,7 +357,11 @@
 - 사용 중지하면 그 관리자는 모든 기기에서 바로 로그아웃되고, 다시 로그인하면 비밀번호가 맞아도 `AUTH-400-03`입니다. 다시 사용으로 풀면 쓰던 비밀번호로 로그인합니다. 본인 아이디면 403, 없는 아이디면 404 `AUTH-404-01`입니다.
 - 권한을 바꾸면 그 관리자는 모든 기기에서 바로 로그아웃되고, 다시 로그인하면 새 권한이 됩니다(비밀번호는 그대로). 같은 권한이면 아무것도 바뀌지 않습니다. 자리가 없으면 409 `AUTH-409-08`이고, 사용 중지한 관리자는 다시 사용할 때 자리를 확인합니다.
 - 삭제하면 바로 로그아웃되고 목록에서 사라집니다. **되돌릴 수 없고** 같은 아이디로 다시 만들 수도 없습니다(409 `AUTH-409-07`). 권한 변경·삭제 모두 본인 아이디면 403, 없는 아이디면 404 `AUTH-404-01`입니다.
-- 회원 목록은 최근 가입 순이고 한 줄은 `{userUuid, nickname, name, status, serviceMode, gender, birthDate, joinedAt, lastLoginAt, reportCount}`입니다. `joinedFrom`·`joinedTo`는 `2026-12-24` 모양이고 그날을 포함합니다. 닉네임은 일부만 보내도 됩니다.
+- 회원 목록은 정렬을 정하지 않으면 최근 가입 순이고 한 줄은 `{userUuid, nickname, name, status, serviceMode, gender, birthDate, joinedAt, lastLoginAt, reportCount}`입니다. `joinedFrom`·`joinedTo`는 `2026-12-24` 모양이고 그날을 포함합니다. 닉네임은 일부만 보내도 됩니다.
+  - `minAge`·`maxAge`는 만 나이(0~120)이고 그 나이를 포함합니다. `city`는 사는 시/도이고 **가입할 때 보내는 `city`와 똑같은 값**이어야 찾습니다(`서울`과 `서울시`는 다름).
+  - `reported`가 `true`면 신고받은 적 있는 회원, `false`면 없는 회원입니다. 기각된 신고도 셉니다.
+  - `lastLoginFrom`·`lastLoginTo`는 **직접 로그인한** 날짜이고 그날을 포함합니다. 자동 로그인(토큰 재발급)은 세지 않고, 로그인한 적 없는 회원은 이 조건을 쓰면 빠집니다.
+  - `sort`는 `JOINED`(최근 가입 순, 기본), `LAST_LOGIN`(최근 로그인 순), `REPORT_COUNT`(신고 많은 순)입니다. 다른 값은 400입니다.
 - 이메일·휴대폰은 주소에 넣지 말고 `/members/search`의 본문으로 보내세요(주소는 접속 로그에 남음). 전체가 정확히 같아야 하고, 없으면 빈 배열입니다. 실명으로는 찾을 수 없습니다.
 - 회원의 실명·이메일·휴대폰은 `홍*동`처럼 가린 값입니다. 상세의 `info`는 내 정보(`/members/me`)와 모양이 같습니다. 탈퇴 후 같은 정보로 다시 가입한 예전 계정은 이메일·휴대폰이 `null`입니다.
 - 회원을 정지하면 모든 기기에서 바로 로그아웃되고, 로그인하면 비밀번호가 맞을 때만 403 `AUTH-403-04`입니다. 해제하면 쓰던 비밀번호로 로그인합니다. 매니저는 조회만 할 수 있습니다(정지·해제는 403). 없거나 탈퇴한 회원은 404 `AUTH-404-01`입니다.

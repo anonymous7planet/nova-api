@@ -76,7 +76,7 @@ class UserAccountServiceTest {
         user = UserEntity.createUser("uuid-7", HASH, "phone-hash", null, "encoded-old", LoginProviderCode.LOCAL, UserRoleCode.USER,
                 YesNoCode.YES, YesNoCode.YES, YesNoCode.NO, YesNoCode.NO);
         user.registerPrivacy(new com.nova.anonymousplanet.auth.dto.v1.command.UserAuthCommand.UserPrivacyCommand(
-                "enc-email", "enc-phone", null, "enc-name", "enc-city", "enc-district"));
+                "enc-email", "enc-phone", null, "enc-name", "enc-city", "hash-city", "enc-district"));
         lenient().when(userRepository.findById(7L)).thenReturn(Optional.of(user));
         lenient().when(encryptionProvider.decrypt(any())).thenAnswer(invocation -> "dec:" + invocation.getArgument(0));
     }
@@ -265,11 +265,13 @@ class UserAccountServiceTest {
     void changeAddress() {
         when(encryptionProvider.encrypt("부산")).thenReturn("enc-busan");
         when(encryptionProvider.encrypt("해운대구")).thenReturn("enc-haeundae");
+        when(encryptionProvider.hashForSearch("부산")).thenReturn("hash-busan");
 
         service.changeAddress(7L, "부산", "해운대구");
 
         UserPrivacyEntity privacy = user.getPrivacy();
         assertThat(privacy.getCity()).isEqualTo("enc-busan");
+        assertThat(privacy.getCityHash()).as("관리자가 사는 곳으로 찾는 값도 바뀐다").isEqualTo("hash-busan");
         assertThat(privacy.getDistrict()).isEqualTo("enc-haeundae");
     }
 
