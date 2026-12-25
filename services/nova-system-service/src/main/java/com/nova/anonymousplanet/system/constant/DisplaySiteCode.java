@@ -25,7 +25,8 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum DisplaySiteCode implements BaseEnum<String> {
 
-    NOVA_APP("NOVA_APP", "Nova앱")
+    NOVA_APP("NOVA_APP", "Nova앱"),
+    NOVA_WEB("NOVA_WEB", "Nova 광고 사이트")
     ;
 
     private final String code;

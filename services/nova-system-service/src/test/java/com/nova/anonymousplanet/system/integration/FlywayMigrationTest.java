@@ -202,6 +202,8 @@ class FlywayMigrationTest {
             mockMvc.perform(get("/v1/displays?site=NOVA_APP").header("Accept-Language", "en"))
                     .andExpect(jsonPath("$..popups[*].title").value(contains("E1", "E3", "E0")))
                     .andExpect(jsonPath("$..banners[*].title").value(contains("E5", "E4")));
+            mockMvc.perform(get("/v1/displays?site=NOVA_WEB&loggedIn=true")).andExpect(status().isOk())
+                    .andExpect(jsonPath("$..displayId").value(hasSize(0))); // 앱용은 광고 사이트에 나가지 않는다
             for (String[] expected : new String[][]{{"ACTIVE", "7"}, {"SCHEDULED", "1"}, {"ENDED", "1"}, {"HIDDEN", "0"}}) {
                 mockMvc.perform(get("/v1/admin/displays?site=NOVA_APP&status=" + expected[0]))
                         .andExpect(jsonPath("$..status").value(hasSize(Integer.parseInt(expected[1]))));
@@ -244,10 +246,56 @@ class FlywayMigrationTest {
                         .andExpect(jsonPath("$..noticeId").value(hasSize(Integer.parseInt(expected[1]))));
             }
 
+            // 광고 사이트용은 광고 사이트에만, 앱용은 앱에만 나간다
+            Long webId = ids.get(2);
+            mockMvc.perform(put("/v1/admin/notices/" + webId).contentType(MediaType.APPLICATION_JSON).content("""
+                    {"body":{"site":"NOVA_WEB","title":"광고 사이트 공지","titleEn":"E","content":"본문","contentEn":"C","pinned":false,"publishAt":"%s"}}"""
+                    .formatted(format.format(now.minusDays(1))))).andExpect(status().isOk());
+            mockMvc.perform(get("/v1/notices?site=NOVA_WEB")).andExpect(jsonPath("$..title").value(contains("광고 사이트 공지")));
+            mockMvc.perform(get("/v1/notices?site=NOVA_APP")).andExpect(jsonPath("$..title").value(contains("N1 & <b>", "N0 & <b>")));
+
             mockMvc.perform(delete("/v1/admin/notices/" + ids.get(0))).andExpect(status().isOk());
             mockMvc.perform(get("/v1/notices/" + ids.get(0))).andExpect(status().isNotFound());
             mockMvc.perform(delete("/v1/admin/notices/" + ids.get(0))).andExpect(status().isNotFound());
             assertThat(jdbc.queryForObject("select count(*) from tb_notice", Integer.class)).isEqualTo(4);
+        } finally {
+            UserContext.clear();
+        }
+    }
+
+    @Test
+    @DisplayName("FAQ: 공개한 것만 사이트·분류별로 순서대로 나가고, 긴 답변과 특수문자를 지킨다")
+    void faqs() throws Exception {
+        MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(context).build();
+        String answer = "😀 a & b\n" + "가".repeat(1990);
+        UserContext.setUserInfo(new UserInfo(7L, "admin-uuid", UserRoleCode.ADMIN, UserStatusCode.NORMAL, "10.0.0.1"));
+        try {
+            // 사이트, 분류, 순서
+            Object[][] rows = {{"NOVA_WEB", "SERVICE", 2}, {"NOVA_WEB", "ACCOUNT", 1}, {"NOVA_WEB", "SERVICE", 2}, {"NOVA_APP", "SERVICE", 0}, {"NOVA_WEB", "SERVICE", 0}};
+            for (int i = 0; i < rows.length; i++) {
+                mockMvc.perform(post("/v1/admin/faqs").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"body":{"site":"%s","category":"%s","question":"Q%d & <b>","questionEn":"E%d","answer":"%s","answerEn":"A","sortOrder":%d}}"""
+                        .formatted(rows[i][0], rows[i][1], i, i, answer.replace("\n", "\\n"), rows[i][2]))).andExpect(status().isOk());
+            }
+            mockMvc.perform(get("/v1/faqs?site=NOVA_WEB")).andExpect(jsonPath("$..faqId").value(hasSize(0))); // 처음에는 숨긴 상태다
+            List<Long> ids = jdbc.queryForList("select faq_id from tb_faq order by faq_id", Long.class);
+            for (Long id : ids.subList(0, 4)) { // 마지막 것은 숨긴 채로 둔다
+                mockMvc.perform(put("/v1/admin/faqs/" + id + "/visibility").contentType(MediaType.APPLICATION_JSON).content("{\"body\":{\"visible\":true}}"))
+                        .andExpect(status().isOk());
+            }
+
+            mockMvc.perform(get("/v1/faqs?site=NOVA_WEB")).andExpect(status().isOk())
+                    .andExpect(jsonPath("$..question").value(contains("Q1 & <b>", "Q0 & <b>", "Q2 & <b>")))
+                    .andExpect(jsonPath("$..answer").value(contains(answer, answer, answer)));
+            mockMvc.perform(get("/v1/faqs?site=NOVA_WEB&category=SERVICE").header("Accept-Language", "en"))
+                    .andExpect(jsonPath("$..question").value(contains("E0", "E2")));
+            mockMvc.perform(get("/v1/faqs?site=NOVA_APP")).andExpect(jsonPath("$..question").value(contains("Q3 & <b>")));
+            mockMvc.perform(get("/v1/admin/faqs?site=NOVA_WEB&visible=false")).andExpect(jsonPath("$..question").value(contains("Q4 & <b>")));
+            mockMvc.perform(get("/v1/admin/faqs?size=100")).andExpect(jsonPath("$..faqId").value(hasSize(5)));
+
+            mockMvc.perform(delete("/v1/admin/faqs/" + ids.get(0))).andExpect(status().isOk());
+            mockMvc.perform(get("/v1/admin/faqs/" + ids.get(0))).andExpect(status().isNotFound());
+            assertThat(jdbc.queryForObject("select count(*) from tb_faq", Integer.class)).isEqualTo(4);
         } finally {
             UserContext.clear();
         }

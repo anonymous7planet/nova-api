@@ -32,7 +32,7 @@ public record NoticeDto() {
 
     @Schema(description = "공지사항 등록·수정. 수정은 모든 값을 통째로 바꾼다")
     public record SaveRequest(
-            @Schema(description = "노출할 사이트 (NOVA_APP: Nova앱)", example = "NOVA_APP")
+            @Schema(description = "노출할 사이트 (NOVA_APP: Nova앱, NOVA_WEB: Nova 광고 사이트)", example = "NOVA_APP")
             @NotNull(message = "{violation.display.site.required}")
             DisplaySiteCode site,
             @Schema(description = "한국어 제목", example = "서비스 점검 안내")
@@ -98,7 +98,7 @@ public record NoticeDto() {
 
     @Schema(description = "화면용 공지사항 목록 조건")
     public record ListRequest(
-            @Schema(description = "사이트 (NOVA_APP: Nova앱)", example = "NOVA_APP", requiredMode = Schema.RequiredMode.REQUIRED)
+            @Schema(description = "사이트 (NOVA_APP: Nova앱, NOVA_WEB: Nova 광고 사이트)", example = "NOVA_APP", requiredMode = Schema.RequiredMode.REQUIRED)
             @NotNull(message = "{violation.display.site.required}")
             DisplaySiteCode site,
             @Schema(description = "페이지 번호 (0부터)", example = "0", defaultValue = "0")
