@@ -15,6 +15,7 @@ import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -85,5 +86,14 @@ public class AdminNoticeController {
             @RequestBody @Valid NovaRequest<NoticeDto.VisibilityRequest> request) {
         return ResponseEntity.ok(NovaResponse.success(
                 noticeService.changeVisibility(UserContext.getUserInfo(), noticeId, request.body().visible())));
+    }
+
+    @Operation(summary = "공지사항 삭제", description = "공개 중이어도 바로 지워지고 되돌릴 수 없다. 화면에서 빼기만 하려면 숨김(/visibility)을 쓴다. 없는 번호면 404(SYSTEM-404-04). 관리자 이상.")
+    @AdminActivity(code = "NOTICE_DELETE", name = "공지사항 삭제")
+    @DeleteMapping("/{noticeId}")
+    public ResponseEntity<NovaResponse<Void>> delete(
+            @Parameter(description = "공지사항 번호", example = "1") @PathVariable Long noticeId) {
+        noticeService.delete(UserContext.getUserInfo(), noticeId);
+        return ResponseEntity.ok(NovaResponse.success());
     }
 }

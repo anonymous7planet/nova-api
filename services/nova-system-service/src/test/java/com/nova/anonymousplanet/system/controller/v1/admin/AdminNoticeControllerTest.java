@@ -28,6 +28,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -60,13 +61,14 @@ class AdminNoticeControllerTest {
     }
 
     @Test
-    @DisplayName("관리자 주소 5개와 화면용 주소 2개가 서비스로 이어진다")
+    @DisplayName("관리자 주소 6개와 화면용 주소 2개가 서비스로 이어진다")
     void urls() throws Exception {
         mockMvc.perform(get("/v1/admin/notices?site=NOVA_APP&status=SCHEDULED&page=1&size=10")).andExpect(status().isOk());
         mockMvc.perform(get("/v1/admin/notices/7")).andExpect(status().isOk());
         send(post("/v1/admin/notices"), VALID, 200);
         send(put("/v1/admin/notices/7"), VALID, 200);
         send(put("/v1/admin/notices/7/visibility"), "{\"visible\":true}", 200);
+        mockMvc.perform(delete("/v1/admin/notices/7")).andExpect(status().isOk());
         mockMvc.perform(get("/v1/notices?site=NOVA_APP").header("Accept-Language", "en-US")).andExpect(status().isOk());
         mockMvc.perform(get("/v1/notices/7").header("Accept-Language", "ko")).andExpect(status().isOk());
         verify(service).searchForAdmin(new NoticeDto.SearchQuery(DisplaySiteCode.NOVA_APP, NoticeStatusCode.SCHEDULED), 1, 10);
@@ -74,6 +76,7 @@ class AdminNoticeControllerTest {
         verify(service).create(any(), any());
         verify(service).update(any(), eq(7L), any());
         verify(service).changeVisibility(any(), eq(7L), eq(true));
+        verify(service).delete(any(), eq(7L));
         verify(service).getNotices(DisplaySiteCode.NOVA_APP, 0, 20, "en");
         verify(service).getNotice(7L, "ko");
     }
