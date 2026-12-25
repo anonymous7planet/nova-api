@@ -155,6 +155,7 @@ class AuthFlowIntegrationTest {
         properties.add("nova.secret.encryption.key", () -> "test-encryption-key-0123456789ab"); // 정확히 32바이트
         properties.add("nova.secret.encryption.salt", () -> "test-salt-0123456789");
         properties.add("nova.storage.profile-image.dir", () -> IMAGE_DIR.toString());
+        properties.add("nova.auth.withdrawal.purge-after", () -> "6m"); // 탈퇴 회원 개인정보 삭제까지 확인
         properties.add("nova.auth.withdrawal.rejoin-after", () -> "30d"); // 재가입 허용 흐름까지 확인 (기본은 막기)
         properties.add("nova.auth.initial-admin.login-id", () -> ADMIN_LOGIN_ID);
         properties.add("nova.auth.initial-admin.password", () -> ADMIN_PASSWORD);
@@ -339,7 +340,7 @@ class AuthFlowIntegrationTest {
                 + " drop column income_range, drop column marital_status, drop column has_children, drop column marriage_plan, drop column sibling_order,"
                 + " drop column rejected_reason, drop column rejected_at, drop column selected_mode");
         existingJdbc.execute("alter table tb_user drop index uk_user_login_id, drop column login_id, drop column password_change_required_yn,"
-                + " drop column suspended_reason, drop column suspended_at, drop column suspended_until, drop index idx_user_created_at"); // V6·V7·V8·V17 이 추가하는 칸, V13 이 추가하는 인덱스
+                + " drop column suspended_reason, drop column suspended_at, drop column suspended_until, drop column purged_at, drop index idx_user_created_at"); // V6·V7·V8·V17·V27 이 추가하는 칸, V13 이 추가하는 인덱스
         existingJdbc.update("insert into tb_user (email_hash, phone_number_hash, user_uuid, active_yn, location_agreed_yn, marketing_agreed_yn,"
                 + " privacy_agreed_yn, terms_agreed_yn, login_provider, report_count, role_code, status_code)"
                 + " values ('old-email', 'old-phone', 'old-uuid', 'Y', 'Y', 'N', 'Y', 'Y', 'LOCAL', 0, 'USER', 'NORMAL')");
@@ -1472,6 +1473,158 @@ class AuthFlowIntegrationTest {
         assertThat(asUser("GET", api, null, meId, me, asMember).body().path("data").size()).isZero();
         assertThat(asUser("GET", api, null, otherId, other, asMember).body().path("data").size()).isZero();
         assertThat(asUser("GET", messages, null, meId, me, asMember).code()).isEqualTo("AUTH-404-07");
+    }
+
+    @Test
+    @DisplayName("알림함: 요청·수락·승인·반려·제재가 쌓이고, 읽음과 이어 보기가 맞으며, 취소·차단하면 사라지고, 오래된 것은 지워진다")
+    void notifications() throws Exception {
+        Long meId = signupForMatch("notice-me", "01011110911", "F");
+        Long otherId = signupForMatch("notice-other", "01011110912", "M");
+        String me = uuidOf(meId);
+        String other = uuidOf(otherId);
+        Map<String, String> asMember = Map.of("X-User-Role", "ROLE_USER");
+        introduce(meId, otherId);
+        assertThat(notificationsOf(meId, "").path("unreadCount").asLong()).isZero();
+
+        long requestId = asUser("POST", "/v1/friend-requests", Map.of("userUuid", other), meId, me, asMember).body().path("data").path("requestId").asLong();
+        JsonNode received = notificationsOf(otherId, "");
+        assertThat(received.path("unreadCount").asLong()).as("알림: %s", received).isEqualTo(1);
+        JsonNode first = received.path("notifications").get(0);
+        assertThat(first.path("type").asString()).isEqualTo("FRIEND_REQUEST_RECEIVED");
+        assertThat(first.path("referenceId").asLong()).isEqualTo(requestId);
+        assertThat(first.path("member").path("userUuid").asString()).isEqualTo(me);
+        assertThat(received.toString()).as("실명은 없다").doesNotContain("홍길동");
+
+        // 보낸 회원이 정지되면 목록과 안 읽은 수에서 빠졌다가 풀리면 돌아온다
+        jdbc.update("update tb_user set status_code = 'SUSPENDED' where user_id = ?", meId);
+        assertThat(notificationsOf(otherId, "").path("unreadCount").asLong()).isZero();
+        assertThat(notificationsOf(otherId, "").path("notifications").size()).isZero();
+        jdbc.update("update tb_user set status_code = 'NORMAL' where user_id = ?", meId);
+
+        assertThat(asUser("POST", "/v1/friend-requests/" + requestId + "/accept", null, otherId, other, asMember).status()).isEqualTo(200);
+        JsonNode accepted = notificationsOf(meId, "").path("notifications").get(0);
+        assertThat(accepted.path("type").asString()).isEqualTo("FRIEND_ACCEPTED");
+        assertThat(accepted.path("referenceId").asLong()).isEqualTo(jdbc.queryForObject(
+                "select chat_room_id from tb_chat_room where user1_id = ? and user2_id = ?", Long.class, Math.min(meId, otherId), Math.max(meId, otherId)));
+
+        // 승인 대기 회원도 반려·승인 결과를 본다
+        jdbc.update("update tb_user set status_code = 'PENDING' where user_id = ?", meId);
+        assertThat(asAdmin("POST", "/v1/admin/members/" + me + "/reject", Map.of("reason", "사진")).status()).isEqualTo(200);
+        assertThat(asUser("GET", "/v1/notifications", null, meId, me, Map.of("X-User-Role", "ROLE_USER", "X-User-Status", "PENDING")).body()
+                .path("data").path("notifications").get(0).path("type").asString()).isEqualTo("SIGNUP_REJECTED");
+        assertThat(asAdmin("POST", "/v1/admin/members/" + me + "/approve", null).status()).isEqualTo(200);
+
+        // 제재 알림은 제재를 취소하면 사라진다
+        assertThat(report(me, otherId, other).status()).isEqualTo(200);
+        long sanctionId = confirmThreat(me).path("sanctionId").asLong();
+        JsonNode mine = notificationsOf(meId, "?size=2");
+        assertThat(mine.path("notifications").get(0).path("type").asString()).isEqualTo("SANCTIONED");
+        assertThat(mine.path("notifications").get(0).path("referenceId").asLong()).isEqualTo(sanctionId);
+        assertThat(mine.path("notifications").get(1).path("type").asString()).isEqualTo("SIGNUP_APPROVED");
+        assertThat(mine.path("unreadCount").asLong()).as("신고로 갈라선 상대의 수락 알림은 지워진다").isEqualTo(3);
+        JsonNode next = notificationsOf(meId, "?before=" + mine.path("nextBefore").asLong());
+        assertThat(next.path("notifications").size()).isEqualTo(1);
+        assertThat(next.path("nextBefore").isNull()).isTrue();
+        assertThat(asAdmin("POST", "/v1/admin/sanctions/" + sanctionId + "/cancel", Map.of("reason", "잘못 판단함")).status()).isEqualTo(200);
+        assertThat(notificationsOf(meId, "").path("unreadCount").asLong()).isEqualTo(2);
+        assertThat(notificationsOf(otherId, "").path("notifications").size()).as("신고한 회원의 알림도 지워진다").isZero();
+
+        // 읽음은 그 번호까지만, 내 것만
+        long rejectedId = next.path("notifications").get(0).path("notificationId").asLong();
+        assertThat(asUser("POST", "/v1/notifications/read", Map.of(), meId, me, asMember).status()).isEqualTo(400);
+        assertThat(asUser("POST", "/v1/notifications/read", Map.of("notificationId", Long.MAX_VALUE), otherId, other, asMember).status()).isEqualTo(200);
+        assertThat(asUser("POST", "/v1/notifications/read", Map.of("notificationId", rejectedId), meId, me, asMember).status()).isEqualTo(200);
+        JsonNode read = notificationsOf(meId, "");
+        assertThat(read.path("unreadCount").asLong()).isEqualTo(1);
+        assertThat(read.path("notifications").get(0).path("read").asBoolean()).isFalse();
+        assertThat(read.path("notifications").get(1).path("read").asBoolean()).isTrue();
+        assertThat(asUser("GET", "/v1/notifications?size=101", null, meId, me, asMember).status()).isEqualTo(400);
+
+        jdbc.update("update tb_user_notification set notified_at = ? where notification_id = ?", java.time.LocalDateTime.now().minusDays(91), rejectedId);
+        notificationService.deleteExpired();
+        assertThat(notificationsOf(meId, "").path("notifications").size()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("탈퇴 회원 개인정보: 6개월이 지나면 이름·프로필·사진·채팅·알림이 지워지고, 신고 증거는 남으며, 제재가 끝나야 재가입 제한 값도 지워진다")
+    void purgeWithdrawnMember() throws Exception {
+        Long meId = signupForMatch("purge-me", "01011110921", "F");
+        Long friendId = signupForMatch("purge-friend", "01011110922", "M");
+        Long reporterId = signupForMatch("purge-reporter", "01011110923", "M");
+        String me = uuidOf(meId);
+        Map<String, String> asMember = Map.of("X-User-Role", "ROLE_USER");
+        assertThat(asUser("PUT", "/v1/members/me/preference", Map.of("minAge", 20, "maxAge", 60), meId, me, asMember).status()).isEqualTo(200);
+        String imageKey = me + "/" + java.util.UUID.randomUUID() + ".jpg";
+        fileStorage.save(imageKey, new byte[]{1});
+        jdbc.update("insert into tb_profile_image (user_id, imageUrl, isMain, sortOrder) values (?, ?, 'Y', 1)", meId, imageKey);
+        List<String> chatImages = new java.util.ArrayList<>();
+        for (Long partnerId : List.of(friendId, reporterId)) {
+            introduce(meId, partnerId);
+            long requestId = asUser("POST", "/v1/friend-requests", Map.of("userUuid", uuidOf(partnerId)), meId, me, asMember).body().path("data").path("requestId").asLong();
+            assertThat(asUser("POST", "/v1/friend-requests/" + requestId + "/accept", null, partnerId, uuidOf(partnerId), asMember).status()).isEqualTo(200);
+            Long roomId = jdbc.queryForObject("select max(chat_room_id) from tb_chat_room", Long.class);
+            assertThat(asUser("POST", "/v1/chat-rooms/" + roomId + "/messages", Map.of("content", "안녕"), meId, me, asMember).status()).isEqualTo(200);
+            assertThat(sendImage("/v1/chat-rooms/" + roomId, TestImages.png(20, 10), meId, me).status()).isEqualTo(200);
+            chatImages.add(jdbc.queryForObject("select image_key from tb_chat_message where chat_room_id = ? and image_key is not null", String.class, roomId));
+        }
+        assertThat(report(me, reporterId, uuidOf(reporterId)).status()).isEqualTo(200);
+        long sanctionId = confirmThreat(me).path("sanctionId").asLong();
+        long reportId = jdbc.queryForObject("select report_id from tb_user_sanction where sanction_id = ?", Long.class, sanctionId);
+        assertThat(asUser("POST", "/v1/members/me/withdraw", Map.of("password", PASSWORD), meId, me, asMember).status()).isEqualTo(200);
+
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
+        jdbc.update("update tb_user set withdrawn_at = ? where user_id = ?", now.minusMonths(6).plusDays(1), meId);
+        withdrawnMemberCleaner.purgeExpired();
+        assertThat(count("select count(*) from tb_user_privacy where user_id = ?", meId)).as("6개월 전에는 그대로").isEqualTo(1);
+
+        jdbc.update("update tb_user set withdrawn_at = ? where user_id = ?", now.minusMonths(6).minusDays(1), meId);
+        withdrawnMemberCleaner.purgeExpired();
+        for (String table : List.of("tb_user_privacy", "tb_profile_image", "tb_user_hobby", "tb_user_introduction", "tb_user_ideal", "tb_user_notification")) {
+            assertThat(count("select count(*) from " + table + " where user_id = ?", meId)).as(table).isZero();
+        }
+        assertThat(count("select count(*) from tb_user_notification where actor_user_id = ?", meId)).isZero();
+        assertThat(count("select count(*) from tb_chat_room where user1_id = ? or user2_id = ?", meId, meId)).isZero();
+        assertThat(count("select count(*) from tb_chat_message where sender_user_id = ?", meId)).isZero();
+        Map<String, Object> profile = jdbc.queryForMap("select nickname, birthDate, jobDetail, highSchool from tb_user_profile where user_id = ?", meId);
+        assertThat(profile.values()).containsOnlyNulls();
+        assertThat(fileStorage.load(imageKey)).as("프로필 사진 파일").isEmpty();
+        assertThat(fileStorage.load(chatImages.get(0))).as("채팅 사진 파일").isEmpty();
+        assertThat(fileStorage.load(chatImages.get(1))).as("신고 증거로 쓰는 채팅 사진은 남는다").isPresent();
+
+        // 관리자 화면은 그대로 열리고, 신고된 대화도 볼 수 있다
+        JsonNode detail = asAdmin("GET", "/v1/admin/members/" + me, null).body().path("data");
+        assertThat(detail.path("purgedAt").asString()).as("상세: %s", detail).isNotEmpty();
+        assertThat(detail.path("info").path("account").path("email").isNull()).isTrue();
+        assertThat(asManager("GET", "/v1/admin/reports/" + reportId, null).status()).isEqualTo(200);
+        assertThat(asManager("GET", "/v1/admin/reports/" + reportId + "/messages", null).body().path("data").size()).isEqualTo(2);
+        assertThat(asUser("GET", "/v1/friends", null, friendId, uuidOf(friendId), asMember).body().path("data").size()).isZero();
+
+        // 제재 점수가 유효한 동안은 재가입을 막을 값을 남기고, 2년이 지나면 지운다
+        String hash = "select count(*) from tb_user where email_hash like 'released:%' and user_id = ?";
+        assertThat(count(hash, meId)).isZero();
+        jdbc.update("update tb_user_sanction set started_at = ? where sanction_id = ?", now.minusYears(2).minusDays(1), sanctionId);
+        withdrawnMemberCleaner.purgeExpired();
+        assertThat(count(hash, meId)).isEqualTo(1);
+        assertThat(signup("purge-me@example.com", "01011110921", "ci-purge-me").status()).as("같은 정보로 새로 가입").isEqualTo(200);
+    }
+
+    private int count(String sql, Object... args) {
+        return jdbc.queryForObject(sql, Integer.class, args);
+    }
+
+    @Autowired
+    com.nova.anonymousplanet.auth.member.service.WithdrawnMemberCleaner withdrawnMemberCleaner;
+
+    @Autowired
+    com.nova.anonymousplanet.auth.storage.FileStorage fileStorage;
+
+    @Autowired
+    com.nova.anonymousplanet.auth.member.service.NotificationService notificationService;
+
+    private JsonNode notificationsOf(Long userId, String query) throws Exception {
+        Result result = asUser("GET", "/v1/notifications" + query, null, userId, uuidOf(userId), Map.of("X-User-Role", "ROLE_USER"));
+        assertThat(result.status()).as("알림 응답: %s", result.body()).isEqualTo(200);
+        return result.body().path("data");
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.auth.member.constant.NotificationTypeCode;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
@@ -52,6 +53,7 @@ public class UserSanctionService {
     private final UserSanctionRepository userSanctionRepository;
     private final UserRepository userRepository;
     private final TokenService tokenService;
+    private final NotificationService notificationService;
     private final Clock clock;
 
     /**
@@ -65,11 +67,12 @@ public class UserSanctionService {
         int total = Math.toIntExact(currentPoints(user.getId()) + report.getViolationPoints());
         SanctionPolicy policy = SanctionPolicy.of(total);
         LocalDateTime endsAt = policy.endsAt(now);
-        userSanctionRepository.save(UserSanctionEntity.builder()
+        UserSanctionEntity sanction = userSanctionRepository.save(UserSanctionEntity.builder()
                 .userId(user.getId()).reportId(report.getId())
                 .violationCode(report.getViolationCode()).points(report.getViolationPoints()).totalPoints(total)
                 .type(policy.type()).startedAt(now).endsAt(endsAt)
                 .build());
+        notificationService.notify(user.getId(), NotificationTypeCode.SANCTIONED, null, sanction.getId());
         AdminActivityContext.change("위반 점수", String.valueOf(total - report.getViolationPoints()), String.valueOf(total));
         if (endsAt != null && canExtend(user, endsAt)) {
             user.suspendUntil(report.getViolationCode().getDesc(), now, endsAt);
@@ -129,6 +132,7 @@ public class UserSanctionService {
         LocalDateTime now = LocalDateTime.now(clock);
         sanction.cancel(operator.userId(), reason.trim(), now);
         AdminActivityContext.change("제재", sanction.getType().getDesc(), "취소");
+        notificationService.withdraw(user.getId(), NotificationTypeCode.SANCTIONED, sanctionId);
 
         List<UserSanctionEntity> remaining = userSanctionRepository.findByUserIdAndCancelledAtIsNullOrderByIdAsc(user.getId()).stream()
                 .filter(other -> !other.isCancelled()).toList();

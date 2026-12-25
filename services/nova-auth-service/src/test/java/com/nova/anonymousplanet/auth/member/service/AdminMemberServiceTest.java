@@ -150,6 +150,22 @@ class AdminMemberServiceTest {
     }
 
     @Test
+    @DisplayName("상세: 개인정보를 모두 지운 탈퇴 계정도 오류 없이 보여 주고, 지운 일시를 알려 준다")
+    void purgedDetail() {
+        LocalDateTime purgedAt = LocalDateTime.of(2027, 6, 25, 4, 50);
+        user.withdraw(LocalDateTime.of(2026, 12, 24, 9, 0));
+        user.purge(purgedAt);
+
+        AdminMemberDto.MemberDetail detail = service.getMember("member");
+
+        assertThat(detail.purgedAt()).isEqualTo(purgedAt);
+        assertThat(detail.summary().name()).isNull();
+        assertThat(detail.info().account().email()).isNull();
+        assertThat(detail.info().account().phoneNumber()).isNull();
+        assertThat(detail.info().account().city()).isNull();
+    }
+
+    @Test
     @DisplayName("상세: 없는 회원은 404")
     void notFound() {
         assertThatThrownBy(() -> service.getMember("nobody")).isInstanceOf(UserNotFoundException.class);

@@ -4,6 +4,7 @@ import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.member.constant.FriendRequestDirectionCode;
 import com.nova.anonymousplanet.auth.member.constant.FriendRequestStatusCode;
+import com.nova.anonymousplanet.auth.member.constant.NotificationTypeCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.RecommendationDto;
 import com.nova.anonymousplanet.auth.member.entity.ChatRoomEntity;
 import com.nova.anonymousplanet.auth.member.entity.FriendRequestEntity;
@@ -36,6 +37,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -60,8 +62,9 @@ class FriendServiceTest {
     private final UserRecommendationRepository recommendations = mock(UserRecommendationRepository.class);
     private final UserRepository users = mock(UserRepository.class);
     private final RecommendationService recommendationService = mock(RecommendationService.class);
+    private final NotificationService notifications = mock(NotificationService.class);
     private final FriendService service = new FriendService(requests, rooms, recommendations, mock(UserProfileRepository.class), users,
-            recommendationService, Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
+            recommendationService, notifications, Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
 
     @BeforeEach
     void setUp() {
@@ -69,6 +72,7 @@ class FriendServiceTest {
         when(recommendationService.isVisible(1L, 2L)).thenReturn(true);
         when(recommendations.findByUserIdAndTargetUserId(1L, 2L)).thenReturn(Optional.of(mock(UserRecommendationEntity.class)));
         when(requests.save(any())).thenAnswer(call -> call.getArgument(0));
+        when(rooms.save(any())).thenAnswer(call -> call.getArgument(0));
     }
 
     private FriendRequestEntity existing(long from, long to, LocalDateTime requestedAt) {
@@ -98,6 +102,35 @@ class FriendServiceTest {
         service.separate(2L, 1L);
         assertThat(room.getClosedAt()).isEqualTo(NOW);
         assertThat(room.isOpenTo(1L)).isFalse();
+    }
+
+    @Test
+    @DisplayName("요청은 받은 회원에게, 수락은 보낸 회원에게 알리고, 거절은 알리지 않으며, 취소·차단·신고하면 알림을 지운다")
+    void notifications() {
+        when(requests.save(any())).thenAnswer(call -> {
+            org.springframework.test.util.ReflectionTestUtils.setField(call.<Object>getArgument(0), "id", 10L);
+            return call.getArgument(0);
+        });
+        service.request(1L, "target");
+        verify(notifications).notify(2L, NotificationTypeCode.FRIEND_REQUEST_RECEIVED, 1L, 10L);
+
+        existing(1, 2, NOW);
+        service.reject(2L, 10L);
+        verifyNoMoreInteractions(notifications);
+        service.cancel(1L, 10L);
+        verify(notifications).withdraw(2L, NotificationTypeCode.FRIEND_REQUEST_RECEIVED, 10L);
+
+        ChatRoomEntity room = mock(ChatRoomEntity.class);
+        when(room.getId()).thenReturn(30L);
+        when(rooms.findByUser1IdAndUser2Id(1L, 2L)).thenReturn(Optional.of(room));
+        when(recommendationService.isVisible(2L, 1L)).thenReturn(true);
+        existing(1, 2, NOW);
+        service.accept(2L, 10L);
+        verify(notifications).notify(1L, NotificationTypeCode.FRIEND_ACCEPTED, 2L, 30L);
+
+        service.separate(2L, 1L);
+        verify(notifications).separate(2L, 1L);
+        verifyNoMoreInteractions(notifications);
     }
 
     private static void assertError(ThrowingCallable call, AuthErrorCode expected) {

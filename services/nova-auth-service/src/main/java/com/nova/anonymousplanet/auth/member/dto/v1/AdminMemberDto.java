@@ -116,6 +116,7 @@ public record AdminMemberDto() {
             @Schema(description = "정지 일시. 정지 중일 때만 있다", example = "2026-12-24T11:00:00") LocalDateTime suspendedAt,
             @Schema(description = "정지가 끝나는 일시. 정지 중이 아니거나 기간이 없는 정지면 null", example = "2027-01-09 10:00:00") LocalDateTime suspendedUntil,
             @Schema(description = "탈퇴 일시. 탈퇴한 회원만 있다", example = "2026-12-24T12:00:00") LocalDateTime withdrawnAt,
+            @Schema(description = "탈퇴 뒤 개인정보를 지운 일시. 값이 있으면 이름·연락처·프로필·사진이 없고 키는 0이다", example = "2027-06-25 04:50:00") LocalDateTime purgedAt,
             @JsonSerialize(using = PlainTextSerializer.class)
             @Schema(description = "가입 반려 사유. 반려 중일 때만 있다. 글자로만 보여 준다", example = "얼굴이 보이는 사진으로 바꿔 주세요") String rejectedReason,
             @Schema(description = "가입 반려 일시. 반려 중일 때만 있다", example = "2026-12-26 10:00:00") LocalDateTime rejectedAt,
