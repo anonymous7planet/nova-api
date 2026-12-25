@@ -149,12 +149,19 @@
 - 탈퇴: 데이터는 지우지 않고 상태만 탈퇴로 바뀌며 **모든 기기가 로그아웃**됩니다(저장된 토큰을 지우세요). 이후 로그인은 410 `AUTH-410-01`, 같은 이메일·휴대폰·CI로 가입하면 403 `AUTH-403-01`. 재가입 허용 기간은 서버 설정 `nova.auth.withdrawal.rejoin-after`(예: `30d`, 비우면 재가입 불가)로 정합니다.
 - 비밀번호 오류: 지금 비밀번호가 틀리면 `AUTH-400-06`(로그인 실패 횟수에 들어가 5번이면 `AUTH-423-01`), 새 비밀번호가 지금과 같으면 `AUTH-400-07`.
 
-### 회원 소개·차단 (로그인 필요)
+### 회원 소개·친구·차단 (로그인 필요)
 
 | 메서드 | 주소 | 내용 |
 |---|---|---|
 | GET | `/api/auth/v1/recommendations` | 오늘 소개된 회원. 최대 3명 `[{userUuid, nickname, age, city, mainImage, commonHobbies, score}]` |
 | GET | `/api/auth/v1/recommendations/{userUuid}` | 소개된 회원의 프로필 `{summary, images, hobbies, introductions}` |
+| POST | `/api/auth/v1/friend-requests` | 친구 요청 보내기. `{userUuid}` → `{requestId, status}` |
+| GET | `/api/auth/v1/friend-requests?direction=` | 친구 요청 목록. `RECEIVED`(받은 것) 또는 `SENT`(보낸 것) `[{requestId, member, status, requestedAt, expiresAt}]` |
+| POST | `/api/auth/v1/friend-requests/{requestId}/accept` | 수락 (받은 사람) |
+| POST | `/api/auth/v1/friend-requests/{requestId}/reject` | 거절 (받은 사람) |
+| DELETE | `/api/auth/v1/friend-requests/{requestId}` | 요청 취소 (보낸 사람) |
+| GET | `/api/auth/v1/friends` | 친구 목록 `[{member, friendsSince}]` |
+| DELETE | `/api/auth/v1/friends/{userUuid}` | 친구 끊기 |
 | GET | `/api/auth/v1/blocks` | 내가 차단한 회원 `[{userUuid, nickname, blockedAt}]` |
 | POST | `/api/auth/v1/blocks` | 회원 차단. `{userUuid}` |
 | DELETE | `/api/auth/v1/blocks/{userUuid}` | 차단 해제 |
@@ -162,7 +169,13 @@
 - 이성 회원만 소개합니다. 한국 시간으로 날짜가 바뀌기 전에는 같은 회원이 나오고, 한 번 소개한 회원은 다시 소개하지 않습니다.
 - 소개할 회원이 모자라면 3명보다 적거나 빈 배열입니다. 성별이 기타(`O`)인 회원에게는 아직 소개하지 않으므로 빈 배열입니다.
 - `score`는 관심사(40), 나이(25), 사는 곳(20), 생활 습관(15)을 더한 "잘 맞는 정도"입니다. 성사 확률이 아니므로 "매칭 확률"로 표시하지 마세요.
-- 프로필은 **나에게 소개된 회원만** 볼 수 있습니다(지난 소개 포함). 소개되지 않았거나 정지·탈퇴했거나 차단·신고한 사이면 404 `AUTH-404-01`입니다.
+- 프로필은 **나에게 소개된 회원(지난 소개 포함), 나에게 친구 요청을 보낸 회원, 친구만** 볼 수 있습니다. 그 밖이거나 정지·탈퇴했거나 차단·신고한 사이면 404 `AUTH-404-01`입니다.
+- 친구 요청은 나에게 소개된 회원에게 **한 번만** 보낼 수 있습니다. 취소하거나 거절당하거나 친구를 끊은 뒤에도 다시 보낼 수 없습니다(409 `AUTH-409-13`). 상대가 먼저 보낸 요청이 있으면 `status`가 `ACCEPTED`이고 바로 친구가 됩니다.
+  - 7일(`expiresAt`) 안에 답하지 않으면 끝납니다. 이미 끝난 요청에 수락·거절·취소하면 409 `AUTH-409-14`, 내 요청이 아니면 404 `AUTH-404-06`입니다.
+  - 받은 요청은 아직 답할 수 있는 것만 옵니다. 푸시 알림이 없으므로 앱을 열 때 조회해 **개수를 표시**해 주세요.
+  - 보낸 요청의 `status`는 `PENDING`(대기 중), `ACCEPTED`(친구), `ENDED`(종료)입니다. **거절당해도 7일 동안 `PENDING`으로 옵니다.** 거절됐다고 표시하지 마세요.
+  - `member`는 소개 카드와 같은 모양입니다. 정지된 회원은 요청과 친구 목록에서 숨기고, 풀리면 다시 나옵니다.
+- 차단하거나 신고하면 친구와 대기 중인 요청이 끝납니다. 차단을 풀어도 되살아나지 않습니다.
 - 차단하면 서로 소개되지 않고 서로의 프로필도 볼 수 없습니다. 상대에게 알리지 않습니다. 본인은 400 `AUTH-400-14`입니다.
 - 신고한 사이도 양쪽 모두 똑같이 막힙니다. 기각된 신고도 포함하고, 차단과 달리 풀 수 없습니다. 상대의 카드는 오늘 소개 목록에서도 빠지므로 신고한 뒤에는 목록을 다시 조회해 주세요.
 - 사진은 아래 "프로필 사진"처럼 토큰을 함께 보내 받습니다.

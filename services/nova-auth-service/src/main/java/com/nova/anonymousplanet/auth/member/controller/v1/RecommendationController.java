@@ -48,7 +48,7 @@ public class RecommendationController {
     }
 
     @Operation(summary = "소개된 회원의 프로필",
-            description = "나에게 소개된 회원만 볼 수 있다(지난 소개 포함). 소개되지 않았거나 정지·탈퇴했거나 차단·신고한 사이면 404(AUTH-404-01).")
+            description = "나에게 소개된 회원(지난 소개 포함), 나에게 친구 요청을 보낸 회원, 친구만 볼 수 있다. 그 밖이거나 정지·탈퇴했거나 차단·신고한 사이면 404(AUTH-404-01).")
     @GetMapping("/{userUuid}")
     public ResponseEntity<NovaResponse<RecommendationDto.ProfileResponse>> getProfile(
             @Parameter(hidden = true) @CurrentUserId Long userId,

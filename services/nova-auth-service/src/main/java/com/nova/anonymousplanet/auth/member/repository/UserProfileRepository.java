@@ -16,6 +16,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Collection;
 import java.util.Optional;
 
 /**
@@ -37,6 +39,11 @@ public interface UserProfileRepository extends JpaRepository<UserProfileEntity, 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from UserProfileEntity p where p.id = :userId")
     Optional<UserProfileEntity> findForUpdate(@Param("userId") Long userId);
+
+    /** 여러 회원을 번호 순서로 잠근다 */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from UserProfileEntity p where p.id in :userIds order by p.id")
+    List<UserProfileEntity> findAllForUpdate(@Param("userIds") Collection<Long> userIds);
 
     /** 닉네임 중복 검사 */
     boolean existsByNickname(String nickname);

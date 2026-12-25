@@ -1,0 +1,202 @@
+package com.nova.anonymousplanet.auth.member.service;
+
+import com.nova.anonymousplanet.auth.entity.UserEntity;
+import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
+import com.nova.anonymousplanet.auth.member.constant.FriendRequestDirectionCode;
+import com.nova.anonymousplanet.auth.member.constant.FriendRequestStatusCode;
+import com.nova.anonymousplanet.auth.member.dto.v1.RecommendationDto;
+import com.nova.anonymousplanet.auth.member.entity.FriendRequestEntity;
+import com.nova.anonymousplanet.auth.member.entity.UserRecommendationEntity;
+import com.nova.anonymousplanet.auth.member.repository.FriendRequestRepository;
+import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
+import com.nova.anonymousplanet.auth.member.repository.UserRecommendationRepository;
+import com.nova.anonymousplanet.auth.repository.UserRepository;
+import com.nova.anonymousplanet.core.exception.NovaApplicationException;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.auth.member.service
+ * fileName : FriendServiceTest
+ * author : Jinhong Min
+ * date : 2026-12-25
+ * description : 친구 요청 규칙 테스트. 나는 1번, 상대는 2번이다
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-12-25      Jinhong Min      최초 생성
+ * ==============================================
+ */
+class FriendServiceTest {
+
+    private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 25, 10, 0);
+
+    private final FriendRequestRepository requests = mock(FriendRequestRepository.class);
+    private final UserRecommendationRepository recommendations = mock(UserRecommendationRepository.class);
+    private final UserRepository users = mock(UserRepository.class);
+    private final RecommendationService recommendationService = mock(RecommendationService.class);
+    private final FriendService service = new FriendService(requests, recommendations, mock(UserProfileRepository.class), users,
+            recommendationService, Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
+
+    @BeforeEach
+    void setUp() {
+        when(users.findByUuid("target")).thenReturn(Optional.of(UserEntity.builder().id(2L).uuid("target").build()));
+        when(recommendationService.isVisible(1L, 2L)).thenReturn(true);
+        when(recommendations.findByUserIdAndTargetUserId(1L, 2L)).thenReturn(Optional.of(mock(UserRecommendationEntity.class)));
+        when(requests.save(any())).thenAnswer(call -> call.getArgument(0));
+    }
+
+    private FriendRequestEntity existing(long from, long to, LocalDateTime requestedAt) {
+        FriendRequestEntity request = FriendRequestEntity.create(from, to, requestedAt);
+        when(requests.findUsers(10L)).thenReturn(Optional.of(new FriendRequestRepository.Users(from, to)));
+        when(requests.findById(10L)).thenReturn(Optional.of(request));
+        when(requests.findBetween(1L, 2L)).thenReturn(List.of(request));
+        return request;
+    }
+
+    private static void assertError(ThrowingCallable call, AuthErrorCode expected) {
+        assertThatThrownBy(call).isInstanceOfSatisfying(NovaApplicationException.class, e -> assertThat(e.getErrorCode()).isEqualTo(expected));
+    }
+
+    @Test
+    @DisplayName("소개된 회원에게 보내면 대기 중으로 저장한다")
+    void request() {
+        assertThat(service.request(1L, "target").status()).isEqualTo(FriendRequestStatusCode.PENDING);
+        verify(requests).save(any());
+    }
+
+    @Test
+    @DisplayName("없는 회원, 소개되지 않은 회원, 볼 수 없는 회원에게는 404")
+    void requestNotFound() {
+        assertError(() -> service.request(1L, "none"), AuthErrorCode.USER_NOT_FOUND);
+        when(recommendations.findByUserIdAndTargetUserId(1L, 2L)).thenReturn(Optional.empty());
+        assertError(() -> service.request(1L, "target"), AuthErrorCode.USER_NOT_FOUND);
+        existing(2, 1, NOW);
+        when(recommendationService.isVisible(1L, 2L)).thenReturn(false);
+        assertError(() -> service.request(1L, "target"), AuthErrorCode.USER_NOT_FOUND);
+        verify(requests, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("한 사람에게 한 번만 보낼 수 있다. 취소했거나 기간이 지났어도 같다")
+    void requestOnce() {
+        existing(1, 2, NOW.minusDays(30)).cancel(NOW.minusDays(29));
+        assertError(() -> service.request(1L, "target"), AuthErrorCode.FRIEND_REQUEST_ALREADY_SENT);
+    }
+
+    @Test
+    @DisplayName("상대가 보낸 요청이 있으면 소개되지 않았어도 바로 친구가 된다. 내가 거절했던 것도 기간 안이면 같다")
+    void requestEachOther() {
+        when(recommendations.findByUserIdAndTargetUserId(1L, 2L)).thenReturn(Optional.empty());
+        existing(2, 1, NOW.minusDays(1));
+        assertThat(service.request(1L, "target").status()).isEqualTo(FriendRequestStatusCode.ACCEPTED);
+
+        FriendRequestEntity rejected = existing(2, 1, NOW.minusDays(1));
+        rejected.reject(NOW.minusHours(1));
+        assertThat(service.request(1L, "target").status()).isEqualTo(FriendRequestStatusCode.ACCEPTED);
+        assertThat(rejected.getAcceptedAt()).isEqualTo(NOW);
+        verify(requests, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("상대가 취소했거나 기간이 지난 요청으로는 친구가 되지 않고 새 요청이 된다")
+    void requestAfterTheirsEnded() {
+        existing(2, 1, NOW.minusDays(1)).cancel(NOW);
+        assertThat(service.request(1L, "target").status()).isEqualTo(FriendRequestStatusCode.PENDING);
+        existing(2, 1, NOW.minusDays(7));
+        assertThat(service.request(1L, "target").status()).isEqualTo(FriendRequestStatusCode.PENDING);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"1, true", "0, false"})
+    @DisplayName("7일이 되기 1초 전까지만 답하고 취소할 수 있다")
+    void expiry(int secondsLeft, boolean allowed) {
+        LocalDateTime requestedAt = NOW.minusDays(7).plusSeconds(secondsLeft);
+        existing(2, 1, requestedAt);
+        if (allowed) {
+            service.accept(1L, 10L);
+        } else {
+            assertError(() -> service.accept(1L, 10L), AuthErrorCode.FRIEND_REQUEST_CLOSED);
+            assertError(() -> service.reject(1L, 10L), AuthErrorCode.FRIEND_REQUEST_CLOSED);
+        }
+        existing(1, 2, requestedAt);
+        if (allowed) {
+            service.cancel(1L, 10L);
+        } else {
+            assertError(() -> service.cancel(1L, 10L), AuthErrorCode.FRIEND_REQUEST_CLOSED);
+        }
+    }
+
+    @Test
+    @DisplayName("보낸 사람은 답할 수 없고 받은 사람은 취소할 수 없다. 남의 요청과 없는 요청은 404")
+    void owner() {
+        existing(1, 2, NOW);
+        assertError(() -> service.accept(1L, 10L), AuthErrorCode.FRIEND_REQUEST_NOT_FOUND);
+        assertError(() -> service.reject(1L, 10L), AuthErrorCode.FRIEND_REQUEST_NOT_FOUND);
+        assertError(() -> service.cancel(2L, 10L), AuthErrorCode.FRIEND_REQUEST_NOT_FOUND);
+        assertError(() -> service.accept(3L, 10L), AuthErrorCode.FRIEND_REQUEST_NOT_FOUND);
+        assertError(() -> service.accept(1L, 99L), AuthErrorCode.FRIEND_REQUEST_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("이미 답한 요청에는 다시 답할 수 없고, 볼 수 없게 된 회원의 요청은 수락할 수 없다")
+    void answered() {
+        existing(2, 1, NOW).reject(NOW);
+        assertError(() -> service.accept(1L, 10L), AuthErrorCode.FRIEND_REQUEST_CLOSED);
+        existing(2, 1, NOW);
+        when(recommendationService.isVisible(1L, 2L)).thenReturn(false);
+        assertError(() -> service.accept(1L, 10L), AuthErrorCode.USER_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("거절당한 요청도 대기 중인 요청과 똑같이 취소되고, 거절 기록은 남는다")
+    void cancelRejected() {
+        FriendRequestEntity request = existing(1, 2, NOW.minusDays(1));
+        request.reject(NOW.minusHours(1));
+        service.cancel(1L, 10L);
+        assertThat(request.getStatus()).isEqualTo(FriendRequestStatusCode.REJECTED);
+        assertThat(request.getCancelledAt()).isEqualTo(NOW);
+        assertError(() -> service.cancel(1L, 10L), AuthErrorCode.FRIEND_REQUEST_CLOSED);
+    }
+
+    @Test
+    @DisplayName("보낸 목록: 거절은 기간이 끝날 때까지 대기 중으로 보이고, 볼 수 없는 회원은 빠진다")
+    void sentList() {
+        FriendRequestEntity rejected = FriendRequestEntity.create(1L, 2L, NOW.minusDays(1));
+        rejected.reject(NOW);
+        FriendRequestEntity expired = FriendRequestEntity.create(1L, 3L, NOW.minusDays(7));
+        FriendRequestEntity accepted = FriendRequestEntity.create(1L, 4L, NOW.minusDays(30));
+        accepted.accept(NOW.minusDays(29));
+        FriendRequestEntity hidden = FriendRequestEntity.create(1L, 5L, NOW);
+        when(requests.findByRequesterUserIdAndCancelledAtIsNullOrderByIdDesc(anyLong(), any())).thenReturn(List.of(rejected, expired, accepted, hidden));
+        when(recommendationService.getCards(1L, List.of(2L, 3L, 4L, 5L))).thenReturn(Map.of(2L, card("a"), 3L, card("b"), 4L, card("c")));
+
+        assertThat(service.getRequests(1L, FriendRequestDirectionCode.SENT)).extracting(r -> r.member().userUuid() + ":" + r.status())
+                .containsExactly("a:PENDING", "b:ENDED", "c:ACCEPTED");
+    }
+
+    private static RecommendationDto.CardResponse card(String uuid) {
+        return new RecommendationDto.CardResponse(uuid, uuid, 30, "서울", null, List.of(), 50);
+    }
+}

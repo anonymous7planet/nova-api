@@ -2,6 +2,7 @@ package com.nova.anonymousplanet.auth.member.service;
 
 import com.nova.anonymousplanet.auth.entity.UserPrivacyEntity;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
+import com.nova.anonymousplanet.auth.member.constant.FriendRequestStatusCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.MemberSignupDto;
 import com.nova.anonymousplanet.auth.member.dto.v1.ProfileImageDto;
 import com.nova.anonymousplanet.auth.member.dto.v1.RecommendationDto;
@@ -9,6 +10,7 @@ import com.nova.anonymousplanet.auth.member.entity.UserHobbyEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileImageEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserRecommendationEntity;
+import com.nova.anonymousplanet.auth.member.repository.FriendRequestRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserHobbyRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserIntroductionRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileImageRepository;
@@ -38,8 +40,9 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -68,6 +71,7 @@ public class RecommendationService {
 
     private final UserRecommendationRepository recommendationRepository;
     private final UserProfileRepository userProfileRepository;
+    private final FriendRequestRepository friendRequestRepository;
     private final UserRepository userRepository;
     private final UserHobbyRepository userHobbyRepository;
     private final UserIntroductionRepository userIntroductionRepository;
@@ -87,17 +91,23 @@ public class RecommendationService {
         return toCards(userId, today);
     }
 
-    /** 소개된 회원의 프로필. 나에게 소개되지 않았거나 지금 볼 수 없는 회원이면 404 */
+    /** 나에게 소개됐거나, 나에게 친구 요청을 보냈거나, 친구인 회원의 프로필. 그 밖이거나 지금 볼 수 없는 회원이면 404 */
     @Transactional
     public RecommendationDto.ProfileResponse getProfile(Long userId, String targetUuid) {
-        UserRecommendationEntity recommendation = userRepository.findByUuid(targetUuid)
-                .flatMap(target -> recommendationRepository.findByUserIdAndTargetUserId(userId, target.getId()))
-                .orElseThrow(UserNotFoundException::new);
-        RecommendationDto.CardResponse card = toCards(userId, List.of(recommendation)).stream()
-                .findFirst().orElseThrow(UserNotFoundException::new);
-        recommendation.markViewed(LocalDateTime.now(clock));
+        Long targetId = userRepository.findByUuid(targetUuid).orElseThrow(UserNotFoundException::new).getId();
+        LocalDateTime now = LocalDateTime.now(clock);
+        Optional<UserRecommendationEntity> recommendation = recommendationRepository.findByUserIdAndTargetUserId(userId, targetId);
+        boolean connected = friendRequestRepository.findBetween(userId, targetId).stream()
+                .anyMatch(r -> r.getStatus() == FriendRequestStatusCode.ACCEPTED || (r.getReceiverUserId().equals(userId) && r.isAnswerable(now)));
+        if (recommendation.isEmpty() && !connected) {
+            throw new UserNotFoundException();
+        }
+        RecommendationDto.CardResponse card = getCards(userId, List.of(targetId)).get(targetId);
+        if (card == null) {
+            throw new UserNotFoundException();
+        }
+        recommendation.ifPresent(r -> r.markViewed(now));
 
-        Long targetId = recommendation.getTargetUserId();
         return new RecommendationDto.ProfileResponse(card,
                 userProfileImageRepository.findByUserIdOrderBySortOrderAsc(targetId).stream().map(ProfileImageDto.ImageResponse::from).toList(),
                 userHobbyRepository.findByUserIdOrderByIdAsc(targetId).stream().map(UserHobbyEntity::getHobby).toList(),
@@ -145,28 +155,37 @@ public class RecommendationService {
     }
 
     private List<RecommendationDto.CardResponse> toCards(Long userId, List<UserRecommendationEntity> recommendations) {
-        if (recommendations.isEmpty()) {
-            return List.of();
+        Map<Long, RecommendationDto.CardResponse> cards = getCards(userId, recommendations.stream().map(UserRecommendationEntity::getTargetUserId).toList());
+        return recommendations.stream().map(r -> cards.get(r.getTargetUserId())).filter(Objects::nonNull).toList();
+    }
+
+    /** 지금 볼 수 있는 회원의 카드. 정지·탈퇴했거나 차단·신고한 사이는 빠진다 */
+    @Transactional(readOnly = true)
+    public Map<Long, RecommendationDto.CardResponse> getCards(Long userId, Collection<Long> targetIds) {
+        if (targetIds.isEmpty()) {
+            return Map.of();
         }
-        Set<Long> ids = recommendations.stream().map(UserRecommendationEntity::getTargetUserId).collect(Collectors.toCollection(HashSet::new));
-        Map<Long, UserProfileEntity> profiles = recommendationRepository.findVisible(userId, ids, UserStatusCode.NORMAL).stream()
-                .collect(Collectors.toMap(UserProfileEntity::getId, Function.identity()));
+        Set<Long> ids = new HashSet<>(targetIds);
+        List<UserProfileEntity> targets = recommendationRepository.findVisible(userId, ids, UserStatusCode.NORMAL);
+        Map<Long, Integer> scores = recommendationRepository.findBetween(userId, ids).stream().collect(Collectors.toMap(
+                r -> r.getUserId().equals(userId) ? r.getTargetUserId() : r.getUserId(), UserRecommendationEntity::getTotalScore, (a, b) -> a));
         Map<Long, ProfileImageDto.ImageResponse> images = userProfileImageRepository.findByUserIdInAndIsMain(ids, YesNoCode.YES).stream()
                 .collect(Collectors.toMap((UserProfileImageEntity image) -> image.getUser().getId(), ProfileImageDto.ImageResponse::from, (a, b) -> a));
         ids.add(userId);
         Map<Long, Set<HobbyCode>> hobbies = hobbiesOf(ids);
         Set<HobbyCode> mine = hobbies.getOrDefault(userId, Set.of());
-        return recommendations.stream()
-                .filter(r -> profiles.containsKey(r.getTargetUserId()))
-                .map(r -> {
-                    UserProfileEntity target = profiles.get(r.getTargetUserId());
-                    return new RecommendationDto.CardResponse(target.getUser().getUuid(), target.getNickname(), age(target.getBirthDate()),
-                            regionOf(target).city(),
-                            images.get(target.getId()),
-                            hobbies.getOrDefault(target.getId(), Set.of()).stream().filter(mine::contains).sorted().toList(),
-                            r.getTotalScore());
-                })
-                .toList();
+        return targets.stream().collect(Collectors.toMap(UserProfileEntity::getId, target ->
+                new RecommendationDto.CardResponse(target.getUser().getUuid(), target.getNickname(), age(target.getBirthDate()),
+                        regionOf(target).city(),
+                        images.get(target.getId()),
+                        hobbies.getOrDefault(target.getId(), Set.of()).stream().filter(mine::contains).sorted().toList(),
+                        scores.get(target.getId()))));
+    }
+
+    /** 정지·탈퇴하지 않았고 차단·신고한 사이도 아닌지 */
+    @Transactional(readOnly = true)
+    public boolean isVisible(Long userId, Long targetId) {
+        return !recommendationRepository.findVisible(userId, List.of(targetId), UserStatusCode.NORMAL).isEmpty();
     }
 
     private Map<Long, Set<HobbyCode>> hobbiesOf(Collection<Long> userIds) {
