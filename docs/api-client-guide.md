@@ -167,7 +167,8 @@
 
 - 이름·휴대폰·생년월일·성별·이메일은 바꿀 수 없습니다(보내도 무시). 다른 회원과 같은 닉네임이면 409 `AUTH-409-03`.
 - 비밀번호를 바꾸면 **다른 기기는 모두 로그아웃**되고, 응답 `data.tokenInfo`의 새 토큰으로 이 기기의 로그인을 이어 갑니다(저장된 토큰을 바꿔 두세요).
-- 탈퇴: 데이터는 지우지 않고 상태만 탈퇴로 바뀌며 **모든 기기가 로그아웃**됩니다(저장된 토큰을 지우세요). 이후 로그인은 410 `AUTH-410-01`, 같은 이메일·휴대폰·CI로 가입하면 403 `AUTH-403-01`. 재가입 허용 기간은 서버 설정 `nova.auth.withdrawal.rejoin-after`(예: `30d`, 비우면 재가입 불가)로 정합니다.
+- 탈퇴: 바로 상태가 탈퇴로 바뀌고 **모든 기기가 로그아웃**됩니다(저장된 토큰을 지우세요). 이후 로그인은 410 `AUTH-410-01`, 같은 이메일·휴대폰·CI로 가입하면 403 `AUTH-403-01`. 재가입 허용 기간은 서버 설정 `nova.auth.withdrawal.rejoin-after`(예: `30d`, 비우면 재가입 불가)로 정합니다.
+  - 서버 설정 `nova.auth.withdrawal.purge-after`(예: `6m` = 6개월, 비우면 지우지 않음)가 지나면 매일 새벽에 이름·연락처·프로필·사진·채팅·알림을 **되돌릴 수 없게 지웁니다**. 그 뒤에는 같은 정보로 새로 가입할 수 있습니다. 단, 영구 정지이거나 제재 점수가 유효하면(2년) 가입할 수 없습니다. 신고 기록과 증거는 남습니다.
 - 비밀번호 오류: 지금 비밀번호가 틀리면 `AUTH-400-06`(로그인 실패 횟수에 들어가 5번이면 `AUTH-423-01`), 새 비밀번호가 지금과 같으면 `AUTH-400-07`.
 
 ### 회원 소개·친구·차단 (로그인 필요)
@@ -255,7 +256,7 @@
 | POST | `/api/auth/v1/admin/me/withdraw` | 관리자 본인 탈퇴 (관리자 토큰 필요). `{password, reason(선택)}` |
 | GET | `/api/auth/v1/admin/members` | 회원 목록. 조건(모두 선택) `nickname, status, gender, serviceMode, approval, joinedFrom, joinedTo, page(0부터), size(기본 20, 최대 100)` |
 | POST | `/api/auth/v1/admin/members/search` | 이메일·휴대폰으로 회원 찾기. 본문 `{contact}`, 응답은 목록 한 줄의 배열 |
-| GET | `/api/auth/v1/admin/members/{userUuid}` | 회원 상세 `{summary, suspendedReason, suspendedAt, suspendedUntil, withdrawnAt, rejectedReason, rejectedAt, info, images}` |
+| GET | `/api/auth/v1/admin/members/{userUuid}` | 회원 상세 `{summary, suspendedReason, suspendedAt, suspendedUntil, withdrawnAt, purgedAt, rejectedReason, rejectedAt, info, images}`. `purgedAt`이 있으면 개인정보를 지운 탈퇴 회원 |
 | POST | `/api/auth/v1/admin/members/{userUuid}/suspend` | 회원 정지 (관리자 이상). 본문 `{reason}` |
 | POST | `/api/auth/v1/admin/members/{userUuid}/resume` | 회원 정지 해제 (관리자 이상). 본문 없음 |
 | POST | `/api/auth/v1/admin/members/{userUuid}/approve` | 가입 승인 (매니저 이상). 본문 없음 |

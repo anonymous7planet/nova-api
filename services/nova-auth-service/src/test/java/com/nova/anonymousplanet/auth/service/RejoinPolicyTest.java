@@ -16,6 +16,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.Period;
 import java.time.ZoneOffset;
 import java.util.Map;
 
@@ -52,7 +53,7 @@ class RejoinPolicyTest {
     @Test
     @DisplayName("기간을 정하지 않으면(기본) 오래전에 탈퇴했어도 막는다 (403, AUTH-403-01)")
     void blockedByDefault() {
-        RejoinPolicy policy = new RejoinPolicy(new WithdrawalProperties(null), NOW);
+        RejoinPolicy policy = new RejoinPolicy(new WithdrawalProperties(null, null), NOW);
 
         assertThatThrownBy(() -> policy.checkCanRejoin(withdrawnAt(LocalDateTime.of(2000, 1, 1, 0, 0))))
                 .isInstanceOfSatisfying(RejoinRestrictedException.class,
@@ -62,7 +63,7 @@ class RejoinPolicyTest {
     @Test
     @DisplayName("기간을 정하면 그 기간이 지난 뒤에만 허용한다 (딱 그 시각부터 허용)")
     void allowedAfterPeriod() {
-        RejoinPolicy policy = new RejoinPolicy(new WithdrawalProperties(Duration.ofDays(30)), NOW);
+        RejoinPolicy policy = new RejoinPolicy(new WithdrawalProperties(Duration.ofDays(30), null), NOW);
 
         assertThatThrownBy(() -> policy.checkCanRejoin(withdrawnAt(LocalDateTime.of(2026, 11, 23, 0, 0, 1))))
                 .isInstanceOf(RejoinRestrictedException.class);
@@ -72,7 +73,7 @@ class RejoinPolicyTest {
     @Test
     @DisplayName("탈퇴 일시가 없으면 막는다")
     void noWithdrawnAt() {
-        RejoinPolicy policy = new RejoinPolicy(new WithdrawalProperties(Duration.ofDays(1)), NOW);
+        RejoinPolicy policy = new RejoinPolicy(new WithdrawalProperties(Duration.ofDays(1), null), NOW);
 
         assertThatThrownBy(() -> policy.checkCanRejoin(withdrawnAt(null))).isInstanceOf(RejoinRestrictedException.class);
     }
@@ -85,6 +86,18 @@ class RejoinPolicyTest {
         assertThat(new Binder(new MapConfigurationPropertySource(Map.of("nova.auth.withdrawal.rejoin-after", "30d")))
                 .bindOrCreate("nova.auth.withdrawal", WithdrawalProperties.class).rejoinAfter())
                 .isEqualTo(Duration.ofDays(30));
-        assertThatThrownBy(() -> new WithdrawalProperties(Duration.ZERO)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new WithdrawalProperties(Duration.ZERO, null)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("설정: 개인정보 삭제 기간은 비우면 없고, 6m 은 6개월이며, 30일보다 짧으면 시작 때 거부")
+    void purgeAfter() {
+        assertThat(new Binder(new MapConfigurationPropertySource(Map.of("nova.auth.withdrawal.purge-after", "6m")))
+                .bindOrCreate("nova.auth.withdrawal", WithdrawalProperties.class).purgeAfter())
+                .isEqualTo(Period.ofMonths(6));
+        assertThat(new WithdrawalProperties(null, null).purgeAfter()).isNull();
+        assertThatCode(() -> new WithdrawalProperties(null, Period.ofDays(30))).doesNotThrowAnyException();
+        assertThatThrownBy(() -> new WithdrawalProperties(null, Period.ofDays(29))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new WithdrawalProperties(null, Period.ofMonths(-6))).isInstanceOf(IllegalArgumentException.class);
     }
 }

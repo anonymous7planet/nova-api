@@ -367,7 +367,7 @@ public class UserAuthService {
     }
 
     /**
-     * 탈퇴: 비밀번호 다시 확인 → 상태만 WITHDRAWN 으로 (데이터는 남긴다) → 모든 기기 로그아웃.
+     * 탈퇴: 비밀번호 다시 확인 → 상태만 WITHDRAWN 으로 (개인정보는 기간이 지나면 WithdrawnMemberCleaner 가 지운다) → 모든 기기 로그아웃.
      * 비밀번호가 틀리면 400(AUTH-400-06)이고 로그인 실패 횟수에 들어간다. 비밀번호가 없는 계정(소셜 가입)은 지금은 탈퇴할 수 없다 (소셜 재인증을 붙일 때 바꾼다).
      * 같은 정보로 다시 가입할 수 있는지는 RejoinPolicy(nova.auth.withdrawal.rejoin-after)가 정한다.
      */

@@ -78,7 +78,7 @@ public class AdminMemberService {
         UserEntity user = profile.getUser();
         Long userId = user.getId();
         return new AdminMemberDto.MemberDetail(
-                toSummary(profile), user.getSuspendedReason(), user.getSuspendedAt(), user.getSuspendedUntil(), user.getWithdrawnAt(),
+                toSummary(profile), user.getSuspendedReason(), user.getSuspendedAt(), user.getSuspendedUntil(), user.getWithdrawnAt(), user.getPurgedAt(),
                 profile.getRejectedReason(), profile.getRejectedAt(),
                 MemberProfileDto.MyInfoResponse.of(
                         maskedAccount(user),
@@ -106,13 +106,14 @@ public class AdminMemberService {
     private AccountDto.AccountResponse maskedAccount(UserEntity user) {
         UserPrivacyEntity privacy = user.getPrivacy();
         boolean released = user.isIdentityReleased(); // 탈퇴 후 이메일·휴대폰을 비운 계정
+        boolean purged = privacy == null; // 탈퇴하고 기간이 지나 개인정보를 모두 지운 계정
         return new AccountDto.AccountResponse(
                 user.getUuid(),
-                released ? null : MaskingUtils.email(encryptionProvider.decrypt(privacy.getEmail())),
+                purged || released ? null : MaskingUtils.email(encryptionProvider.decrypt(privacy.getEmail())),
                 maskedName(user),
-                released ? null : MaskingUtils.phone(encryptionProvider.decrypt(privacy.getPhoneNumber())),
-                encryptionProvider.decrypt(privacy.getCity()),
-                encryptionProvider.decrypt(privacy.getDistrict()),
+                purged || released ? null : MaskingUtils.phone(encryptionProvider.decrypt(privacy.getPhoneNumber())),
+                purged ? null : encryptionProvider.decrypt(privacy.getCity()),
+                purged ? null : encryptionProvider.decrypt(privacy.getDistrict()),
                 user.getLoginProvider(),
                 new AccountDto.AgreementsResponse(user.getIsTermsAgreed(), user.getIsPrivacyAgreed(),
                         user.getIsLocationAgreed(), user.getIsMarketingAgreed()));

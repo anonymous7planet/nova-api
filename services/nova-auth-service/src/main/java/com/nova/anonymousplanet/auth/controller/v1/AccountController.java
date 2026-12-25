@@ -59,7 +59,8 @@ public class AccountController {
     }
 
     @Operation(summary = "탈퇴",
-            description = "비밀번호를 다시 확인하고 탈퇴한다. 데이터는 지우지 않고 상태만 탈퇴(WITHDRAWN)로 바꾸며, 모든 기기가 로그아웃된다. "
+            description = "비밀번호를 다시 확인하고 상태를 탈퇴(WITHDRAWN)로 바꾸며, 모든 기기가 로그아웃된다. "
+                    + "개인정보는 설정 nova.auth.withdrawal.purge-after 가 지나면 지운다. "
                     + "비밀번호가 틀리면 400(AUTH-400-06)이고 로그인 실패 횟수에 들어간다. 탈퇴 뒤 로그인하면 410(AUTH-410-01), "
                     + "같은 이메일·휴대폰·CI로 가입하면 403(AUTH-403-01)이다 (재가입 허용 기간은 설정 nova.auth.withdrawal.rejoin-after).")
     @AdminActivity(code = "ADMIN_WITHDRAW", name = "관리자 본인 탈퇴")

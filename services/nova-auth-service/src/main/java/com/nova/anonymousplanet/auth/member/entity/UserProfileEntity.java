@@ -271,6 +271,39 @@ public class UserProfileEntity extends BaseEntity implements Serializable {
         this.rejectedAt = null;
     }
 
+    /** 탈퇴 회원의 프로필을 비운다. 되돌릴 수 없다. 누구인지 알 수 없는 성별·서비스만 남긴다. 칸을 추가하면 여기에도 넣는다 */
+    public void purge() {
+        this.nickname = null;
+        this.mbti = null;
+        this.bloodType = null;
+        this.birthDate = null;
+        this.educationLevel = null;
+        this.elementarySchool = null;
+        this.middleSchool = null;
+        this.highSchool = null;
+        this.university = null;
+        this.major = null;
+        this.jobCategory = null;
+        this.jobDetail = null;
+        this.religion = null;
+        this.isSmoker = null;
+        this.smokingAmount = null;
+        this.smokeType = null;
+        this.isDrinker = null;
+        this.drinkingAmount = null;
+        this.drinkingType = null;
+        this.bodyType = null;
+        this.incomeRange = null;
+        this.maritalStatus = null;
+        this.hasChildren = null;
+        this.marriagePlan = null;
+        this.siblingOrder = null;
+        this.selectedMode = null;
+        this.rejectedReason = null;
+        this.rejectedAt = null;
+        this.height = BigDecimal.ZERO; // NULL 을 넣을 수 없는 칸
+    }
+
     public SignupApprovalCode getApproval() {
         if (user.getStatus() != UserStatusCode.PENDING) {
             return SignupApprovalCode.APPROVED;

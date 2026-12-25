@@ -104,6 +104,9 @@ public class UserEntity extends BaseEntity implements Serializable {
     @Column(name = "withdrawn_at", comment = "탈퇴 일시")
     private LocalDateTime withdrawnAt; // 탈퇴 후 데이터 유지 기간 산정용
 
+    @Column(name = "purged_at", comment = "탈퇴 회원의 개인정보를 지운 일시")
+    private LocalDateTime purgedAt;
+
     /* --- 동의 관련 컬럼 추가 --- */
     @Column(name = "terms_agreed_yn", nullable = false, length = 1, comment = "서비스 이용약관 동의 여부")
     private YesNoCode isTermsAgreed;
@@ -321,7 +324,7 @@ public class UserEntity extends BaseEntity implements Serializable {
     }
 
     /**
-     * 탈퇴: 상태만 바꾸고 데이터는 남긴다 (로그인 불가)
+     * 탈퇴: 상태만 바꾸고 개인정보는 purge 전까지 남는다 (로그인 불가)
      */
     public void withdraw(LocalDateTime now) {
         this.status = UserStatusCode.WITHDRAWN;
@@ -341,6 +344,16 @@ public class UserEntity extends BaseEntity implements Serializable {
         if (this.privacy != null) {
             this.privacy.releaseIdentity(released);
         }
+    }
+
+    /**
+     * 탈퇴 계정의 개인정보를 지운다. 되돌릴 수 없다. 개인정보 줄(tb_user_privacy)은 부르는 쪽이 지운다.
+     * 이메일·휴대폰·CI 해시는 재가입을 막는 데 쓰므로 여기서 지우지 않는다 (releaseIdentity).
+     */
+    public void purge(LocalDateTime now) {
+        this.password = null;
+        this.privacy = null;
+        this.purgedAt = now;
     }
 
     private String releasedValue() {
