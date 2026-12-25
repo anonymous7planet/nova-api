@@ -183,6 +183,10 @@
 | DELETE | `/api/auth/v1/friend-requests/{requestId}` | 요청 취소 (보낸 사람) |
 | GET | `/api/auth/v1/friends` | 친구 목록 `[{member, friendsSince}]` |
 | DELETE | `/api/auth/v1/friends/{userUuid}` | 친구 끊기 |
+| GET | `/api/auth/v1/chat-rooms` | 채팅방 목록 `[{roomId, member, lastMessage, lastActiveAt, unreadCount, sendable}]` |
+| GET | `/api/auth/v1/chat-rooms/{roomId}/messages?before=&after=&size=` | 대화 보기와 새 대화 확인 `{messages, hasMore, partnerReadMessageId, sendable}` |
+| POST | `/api/auth/v1/chat-rooms/{roomId}/messages` | 보내기. `{content}` → `{messageId, mine, content, sentAt}` |
+| POST | `/api/auth/v1/chat-rooms/{roomId}/read` | 읽음 처리. `{messageId}` |
 | GET | `/api/auth/v1/blocks` | 내가 차단한 회원 `[{userUuid, nickname, blockedAt}]` |
 | POST | `/api/auth/v1/blocks` | 회원 차단. `{userUuid}` |
 | DELETE | `/api/auth/v1/blocks/{userUuid}` | 차단 해제 |
@@ -205,6 +209,13 @@
   - 받은 요청은 아직 답할 수 있는 것만 옵니다. 푸시 알림이 없으므로 앱을 열 때 조회해 **개수를 표시**해 주세요.
   - 보낸 요청의 `status`는 `PENDING`(대기 중), `ACCEPTED`(친구), `ENDED`(종료)입니다. **거절당해도 7일 동안 `PENDING`으로 옵니다.** 거절됐다고 표시하지 마세요.
   - `member`는 소개 카드와 같은 모양입니다. 정지된 회원은 요청과 친구 목록에서 숨기고, 풀리면 다시 나옵니다.
+- 채팅방은 친구가 되면 자동으로 생깁니다. 만드는 API는 없습니다.
+  - 대화 보기: 처음에는 조건 없이 최근 50개, 위로 올리면 `before`에 가장 오래된 `messageId`, 새 대화는 `after`에 가장 최근 `messageId`(대화가 없으면 0)를 보냅니다. `messages`는 항상 오래된 것부터입니다.
+  - 새 대화는 **채팅 화면이 보이는 동안만 3초마다** `after`로 확인하세요. 다른 화면으로 가거나 앱이 뒤로 가면 멈춥니다. `hasMore`가 `true`면 바로 이어서 조회합니다.
+  - 화면에 보인 마지막 `messageId`로 읽음 처리합니다. 내가 보낸 대화의 번호가 `partnerReadMessageId`보다 크면 상대가 아직 읽지 않은 것입니다.
+  - 내용은 1,000자까지이고, `&`, `<` 등을 바꾸지 않은 원래 글자입니다. **HTML로 넣지 말고 글자로만** 보여 주세요.
+  - 친구를 끊으면 `sendable`이 `false`입니다. 지난 대화는 볼 수 있지만 보내면 409 `AUTH-409-17`입니다.
+  - 차단하거나 신고하면 양쪽 모두에게서 사라지고, 차단을 풀어도 돌아오지 않습니다. 내 채팅방이 아니거나 사라졌으면 404 `AUTH-404-07`입니다.
 - 차단하거나 신고하면 친구와 대기 중인 요청이 끝납니다. 차단을 풀어도 되살아나지 않습니다.
 - 차단하면 서로 소개되지 않고 서로의 프로필도 볼 수 없습니다. 상대에게 알리지 않습니다. 본인은 400 `AUTH-400-14`입니다.
 - 신고한 사이도 양쪽 모두 똑같이 막힙니다. 기각된 신고도 포함하고, 차단과 달리 풀 수 없습니다. 상대의 카드는 오늘 소개 목록에서도 빠지므로 신고한 뒤에는 목록을 다시 조회해 주세요.

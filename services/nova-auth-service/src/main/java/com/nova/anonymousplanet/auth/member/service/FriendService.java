@@ -7,7 +7,9 @@ import com.nova.anonymousplanet.auth.member.constant.FriendRequestDirectionCode;
 import com.nova.anonymousplanet.auth.member.constant.FriendRequestStatusCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.FriendDto;
 import com.nova.anonymousplanet.auth.member.dto.v1.RecommendationDto;
+import com.nova.anonymousplanet.auth.member.entity.ChatRoomEntity;
 import com.nova.anonymousplanet.auth.member.entity.FriendRequestEntity;
+import com.nova.anonymousplanet.auth.member.repository.ChatRoomRepository;
 import com.nova.anonymousplanet.auth.member.repository.FriendRequestRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserRecommendationRepository;
@@ -25,6 +27,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 
@@ -49,6 +52,7 @@ public class FriendService {
     private static final int SENT_LIMIT = 100;
 
     private final FriendRequestRepository friendRequestRepository;
+    private final ChatRoomRepository chatRoomRepository;
     private final UserRecommendationRepository userRecommendationRepository;
     private final UserProfileRepository userProfileRepository;
     private final UserRepository userRepository;
@@ -75,7 +79,7 @@ public class FriendService {
         FriendRequestEntity theirs = requests.stream()
                 .filter(r -> r.getStatus() != FriendRequestStatusCode.ENDED && r.isAwaited(now)).findFirst().orElse(null);
         if (theirs != null) {
-            theirs.accept(now);
+            becomeFriends(theirs, now);
             return new FriendDto.CreateResponse(theirs.getId(), theirs.getStatus());
         }
         if (userRecommendationRepository.findByUserIdAndTargetUserId(userId, targetId).isEmpty()) {
@@ -104,7 +108,7 @@ public class FriendService {
     public void accept(Long userId, Long requestId) {
         FriendRequestEntity request = findReceived(userId, requestId);
         requireVisible(userId, request.getRequesterUserId());
-        request.accept(LocalDateTime.now(clock));
+        becomeFriends(request, LocalDateTime.now(clock));
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -136,10 +140,23 @@ public class FriendService {
         end(userId, findUser(targetUuid).getId(), List.of(FriendRequestStatusCode.ACCEPTED));
     }
 
-    /** 차단하거나 신고했을 때. 대기 중인 요청과 친구 관계를 모두 끝낸다 */
+    /** 차단하거나 신고했을 때. 대기 중인 요청과 친구 관계를 모두 끝내고 채팅방을 닫는다. 차단을 풀어도 다시 열리지 않는다 */
     @Transactional
     public void separate(Long userId, Long otherUserId) {
         end(userId, otherUserId, List.of(FriendRequestStatusCode.PENDING, FriendRequestStatusCode.ACCEPTED));
+        findRoom(userId, otherUserId).ifPresent(room -> room.close(LocalDateTime.now(clock)));
+    }
+
+    /** 친구가 되면 채팅방이 생긴다 */
+    private void becomeFriends(FriendRequestEntity request, LocalDateTime now) {
+        request.accept(now);
+        if (findRoom(request.getRequesterUserId(), request.getReceiverUserId()).isEmpty()) {
+            chatRoomRepository.save(ChatRoomEntity.open(request.getRequesterUserId(), request.getReceiverUserId(), now));
+        }
+    }
+
+    private Optional<ChatRoomEntity> findRoom(Long userId, Long otherUserId) {
+        return chatRoomRepository.findByUser1IdAndUser2Id(Math.min(userId, otherUserId), Math.max(userId, otherUserId));
     }
 
     private void end(Long userId, Long otherUserId, List<FriendRequestStatusCode> statuses) {
