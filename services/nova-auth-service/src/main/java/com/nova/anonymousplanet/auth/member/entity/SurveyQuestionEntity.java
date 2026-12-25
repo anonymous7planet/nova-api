@@ -98,6 +98,11 @@ public class SurveyQuestionEntity extends BaseEntity {
         this.visible = visible ? YesNoCode.YES : YesNoCode.NO;
     }
 
+    /** 이 언어의 질문. 없으면 한국어 */
+    public String questionIn(String lang) {
+        return SurveyQuestionDto.inLanguage(lang, question, questionEn, questionJa, questionZh);
+    }
+
     public boolean isVisible() {
         return visible == YesNoCode.YES;
     }

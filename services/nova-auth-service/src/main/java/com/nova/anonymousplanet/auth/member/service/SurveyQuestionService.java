@@ -3,8 +3,10 @@ package com.nova.anonymousplanet.auth.member.service;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.SurveyQuestionDto;
 import com.nova.anonymousplanet.auth.member.entity.SurveyQuestionEntity;
+import com.nova.anonymousplanet.auth.member.repository.SurveyAnswerRepository;
 import com.nova.anonymousplanet.auth.member.repository.SurveyQuestionRepository;
 import com.nova.anonymousplanet.core.exception.category.BadRequestException;
+import com.nova.anonymousplanet.core.exception.category.ConflictException;
 import com.nova.anonymousplanet.core.exception.category.NotFoundException;
 import com.nova.anonymousplanet.core.model.response.NovaPagingResponse;
 import com.nova.anonymousplanet.persistence.util.paging.NovaPagingUtils;
@@ -12,11 +14,13 @@ import com.nova.anonymousplanet.security.activity.AdminActivityContext;
 import com.nova.anonymousplanet.security.context.UserInfo;
 import com.nova.anonymousplanet.security.permission.AdminPermissions;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -41,16 +45,20 @@ public class SurveyQuestionService {
     static final int ORDER_STEP = 10;
 
     private final SurveyQuestionRepository surveyQuestionRepository;
+    private final SurveyAnswerRepository surveyAnswerRepository;
 
     @Transactional(readOnly = true)
     public NovaPagingResponse<SurveyQuestionDto.QuestionResponse> getQuestions(SurveyQuestionDto.SearchRequest request) {
-        return NovaPagingUtils.from(surveyQuestionRepository.search(request.category(), request.visibleCode(),
-                PageRequest.of(request.page(), request.size())), SurveyQuestionDto.QuestionResponse::of);
+        Page<SurveyQuestionEntity> questions = surveyQuestionRepository.search(request.category(), request.visibleCode(),
+                PageRequest.of(request.page(), request.size()));
+        Set<Long> answered = questions.isEmpty() ? Set.of()
+                : surveyAnswerRepository.findAnsweredQuestionIds(questions.map(SurveyQuestionEntity::getId).getContent());
+        return NovaPagingUtils.from(questions, question -> SurveyQuestionDto.QuestionResponse.of(question, answered.contains(question.getId())));
     }
 
     @Transactional(readOnly = true)
     public SurveyQuestionDto.QuestionResponse getQuestion(Long questionId) {
-        return SurveyQuestionDto.QuestionResponse.of(find(questionId));
+        return toResponse(find(questionId));
     }
 
     /** 숨긴 상태로 맨 뒤에 등록한다 */
@@ -62,19 +70,23 @@ public class SurveyQuestionService {
                 SurveyQuestionEntity.create(request, surveyQuestionRepository.findLastOrder() + ORDER_STEP));
         AdminActivityContext.target(String.valueOf(question.getId()));
         AdminActivityContext.change("질문", null, question.getQuestion());
-        return SurveyQuestionDto.QuestionResponse.of(question);
+        return SurveyQuestionDto.QuestionResponse.of(question, false);
     }
 
+    /** 답변한 회원이 있으면 고칠 수 없다. 지난 답변의 뜻이 바뀌기 때문이다. 숨기고 새로 등록한다 */
     @Transactional
     public SurveyQuestionDto.QuestionResponse update(UserInfo operator, Long questionId, SurveyQuestionDto.SaveRequest request) {
         AdminPermissions.requireAdmin(operator);
         requireDistinctChoices(request.choices());
-        SurveyQuestionEntity question = find(questionId);
+        SurveyQuestionEntity question = surveyQuestionRepository.findForUpdate(questionId).orElseThrow(() -> notFound(questionId));
+        if (surveyAnswerRepository.existsByQuestionId(questionId)) {
+            throw new ConflictException(AuthErrorCode.SURVEY_QUESTION_ANSWERED);
+        }
         AdminActivityContext.change("분류", question.getCategory().getDesc(), request.category().getDesc());
         AdminActivityContext.change("질문", question.getQuestion(), request.question());
         AdminActivityContext.change("보기", text(question.getChoices()), text(request.choices()));
         question.update(request);
-        return SurveyQuestionDto.QuestionResponse.of(question);
+        return toResponse(question);
     }
 
     @Transactional
@@ -83,7 +95,7 @@ public class SurveyQuestionService {
         SurveyQuestionEntity question = find(questionId);
         AdminActivityContext.change("순서", String.valueOf(question.getSortOrder()), String.valueOf(sortOrder));
         question.changeOrder(sortOrder);
-        return SurveyQuestionDto.QuestionResponse.of(question);
+        return toResponse(question);
     }
 
     @Transactional
@@ -92,7 +104,7 @@ public class SurveyQuestionService {
         SurveyQuestionEntity question = find(questionId);
         AdminActivityContext.change("상태", question.isVisible() ? "공개" : "숨김", visible ? "공개" : "숨김");
         question.changeVisibility(visible);
-        return SurveyQuestionDto.QuestionResponse.of(question);
+        return toResponse(question);
     }
 
     /** 같은 보기가 둘이면 무엇을 골랐는지 비교할 수 없다 */
@@ -111,7 +123,14 @@ public class SurveyQuestionService {
     }
 
     private SurveyQuestionEntity find(Long questionId) {
-        return surveyQuestionRepository.findById(questionId)
-                .orElseThrow(() -> new NotFoundException(AuthErrorCode.SURVEY_QUESTION_NOT_FOUND).messageArgs(questionId));
+        return surveyQuestionRepository.findById(questionId).orElseThrow(() -> notFound(questionId));
+    }
+
+    private SurveyQuestionDto.QuestionResponse toResponse(SurveyQuestionEntity question) {
+        return SurveyQuestionDto.QuestionResponse.of(question, surveyAnswerRepository.existsByQuestionId(question.getId()));
+    }
+
+    private static RuntimeException notFound(Long questionId) {
+        return new NotFoundException(AuthErrorCode.SURVEY_QUESTION_NOT_FOUND).messageArgs(questionId);
     }
 }

@@ -4,6 +4,7 @@ import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.member.constant.SurveyCategoryCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.SurveyQuestionDto;
 import com.nova.anonymousplanet.auth.member.entity.SurveyQuestionEntity;
+import com.nova.anonymousplanet.auth.member.repository.SurveyAnswerRepository;
 import com.nova.anonymousplanet.auth.member.repository.SurveyQuestionRepository;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
@@ -51,7 +52,8 @@ class SurveyQuestionServiceTest {
     private static final UserInfo MANAGER = operator(UserRoleCode.MANAGER);
 
     private final SurveyQuestionRepository questions = mock(SurveyQuestionRepository.class);
-    private final SurveyQuestionService service = new SurveyQuestionService(questions);
+    private final SurveyAnswerRepository answers = mock(SurveyAnswerRepository.class);
+    private final SurveyQuestionService service = new SurveyQuestionService(questions, answers);
     private final MockHttpServletRequest httpRequest = new MockHttpServletRequest();
 
     @BeforeEach
@@ -116,6 +118,7 @@ class SurveyQuestionServiceTest {
         SurveyQuestionEntity question = SurveyQuestionEntity.create(VALID, 20);
         question.changeVisibility(true);
         when(questions.findById(7L)).thenReturn(Optional.of(question));
+        when(questions.findForUpdate(7L)).thenReturn(Optional.of(question));
 
         SurveyQuestionDto.QuestionResponse updated = service.update(ADMIN, 7L, request("새 질문", choice("바다", "Sea"), choice("산", "Mountain")));
         assertThat(updated.question()).isEqualTo("새 질문");
@@ -129,6 +132,21 @@ class SurveyQuestionServiceTest {
     }
 
     @Test
+    @DisplayName("답변한 회원이 있으면 수정은 409이고, 순서와 공개 여부는 바꿀 수 있다")
+    void answeredQuestion() {
+        SurveyQuestionEntity question = SurveyQuestionEntity.create(VALID, 20);
+        when(questions.findById(any())).thenReturn(Optional.of(question));
+        when(questions.findForUpdate(7L)).thenReturn(Optional.of(question));
+        when(answers.existsByQuestionId(any())).thenReturn(true);
+
+        assertCode(() -> service.update(ADMIN, 7L, request("새 질문", choice("바다", "Sea"), choice("산", "Mountain"))), AuthErrorCode.SURVEY_QUESTION_ANSWERED);
+        assertThat(question.getQuestion()).isEqualTo("질문");
+        assertThat(service.changeOrder(ADMIN, 7L, 15).sortOrder()).isEqualTo(15);
+        assertThat(service.changeVisibility(ADMIN, 7L, true).visible()).isTrue();
+        assertThat(service.getQuestion(7L).answered()).isTrue();
+    }
+
+    @Test
     @DisplayName("매니저가 바꾸려 하면 403, 없는 문항이면 404")
     void rejected() {
         assertCode(() -> service.create(MANAGER, VALID), CommonErrorCode.AUTH_FORBIDDEN);
@@ -136,6 +154,7 @@ class SurveyQuestionServiceTest {
         assertCode(() -> service.changeOrder(MANAGER, 7L, 1), CommonErrorCode.AUTH_FORBIDDEN);
         assertCode(() -> service.changeVisibility(MANAGER, 7L, true), CommonErrorCode.AUTH_FORBIDDEN);
         assertCode(() -> service.getQuestion(7L), AuthErrorCode.SURVEY_QUESTION_NOT_FOUND);
+        assertCode(() -> service.update(ADMIN, 7L, VALID), AuthErrorCode.SURVEY_QUESTION_NOT_FOUND);
         assertCode(() -> service.changeOrder(ADMIN, 7L, 1), AuthErrorCode.SURVEY_QUESTION_NOT_FOUND);
     }
 }

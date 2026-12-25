@@ -163,12 +163,15 @@
 | PUT | `/api/auth/v1/members/me/preference` | 내 이상형 변경. 보낸 값으로 모두 바꾸고, 비운 항목은 상관없다는 뜻입니다 |
 | GET | `/api/auth/v1/members/me/service-mode` | 내 이용 서비스 `{serviceMode, selectable}` |
 | PUT | `/api/auth/v1/members/me/service-mode` | 내 이용 서비스 변경 `{serviceMode}`. 응답은 조회와 같음 |
+| GET | `/api/auth/v1/surveys/today` | 오늘의 맞선 설문 `{submitted, nextOpensAt, questions}` |
+| POST | `/api/auth/v1/surveys/today` | 오늘의 설문 제출 `{answers: [{questionId, choiceNo}]}`. 응답은 조회와 같음 |
+| GET | `/api/auth/v1/surveys/answers?page=&size=` | 내 설문 답변 (최근 순). 한 줄은 `{question, choiceNo, surveyDate}` |
 | GET | `/api/auth/v1/members/me/sanctions` | 내가 받은 경고·정지 `{currentPoints, sanctions}` |
 
 - 이름·휴대폰·생년월일·성별·이메일은 바꿀 수 없습니다(보내도 무시). 다른 회원과 같은 닉네임이면 409 `AUTH-409-03`.
 - 비밀번호를 바꾸면 **다른 기기는 모두 로그아웃**되고, 응답 `data.tokenInfo`의 새 토큰으로 이 기기의 로그인을 이어 갑니다(저장된 토큰을 바꿔 두세요).
 - 탈퇴: 바로 상태가 탈퇴로 바뀌고 **모든 기기가 로그아웃**됩니다(저장된 토큰을 지우세요). 이후 로그인은 410 `AUTH-410-01`, 같은 이메일·휴대폰·CI로 가입하면 403 `AUTH-403-01`. 재가입 허용 기간은 서버 설정 `nova.auth.withdrawal.rejoin-after`(예: `30d`, 비우면 재가입 불가)로 정합니다.
-  - 서버 설정 `nova.auth.withdrawal.purge-after`(예: `6m` = 6개월, 비우면 지우지 않음)가 지나면 매일 새벽에 이름·연락처·프로필·사진·채팅·알림·문의를 **되돌릴 수 없게 지웁니다**. 그 뒤에는 같은 정보로 새로 가입할 수 있습니다. 단, 영구 정지이거나 제재 점수가 유효하면(2년) 가입할 수 없습니다. 신고 기록과 증거는 남습니다.
+  - 서버 설정 `nova.auth.withdrawal.purge-after`(예: `6m` = 6개월, 비우면 지우지 않음)가 지나면 매일 새벽에 이름·연락처·프로필·사진·채팅·알림·문의·설문 답변을 **되돌릴 수 없게 지웁니다**. 그 뒤에는 같은 정보로 새로 가입할 수 있습니다. 단, 영구 정지이거나 제재 점수가 유효하면(2년) 가입할 수 없습니다. 신고 기록과 증거는 남습니다.
 - 비밀번호 오류: 지금 비밀번호가 틀리면 `AUTH-400-06`(로그인 실패 횟수에 들어가 5번이면 `AUTH-423-01`), 새 비밀번호가 지금과 같으면 `AUTH-400-07`.
 
 ### 회원 소개·친구·차단 (로그인 필요)
@@ -204,6 +207,12 @@
 - **같은 서비스를 쓰는 회원끼리만** 소개합니다. 만 19~23세는 소개팅(`FRIEND`), 31세부터는 맞선(`MATCH`)이고, 24~30세는 둘 중 하나를 고릅니다(고르지 않으면 소개팅).
   - 나이 구간은 서버 설정이라 바뀔 수 있으므로 화면에서 계산하지 말고 `selectable`을 쓰세요. 하나뿐이면 고르는 화면을 숨깁니다.
   - 생일이 지나 구간이 바뀌면 서비스가 자동으로 바뀝니다. 이미 맺은 친구와 오늘의 소개는 그대로입니다.
+- 맞선 설문: 맞선(`MATCH`) 회원에게 매일 질문을 최대 3개 합니다(서버 설정 `nova.auth.survey.daily-count`, 1~3). 맞선 회원이 아니면 403 `AUTH-403-10`이므로 부르지 마세요.
+  - 한국 시간 13시에 새로 열려 다음 날 13시까지입니다. 다음에 열리는 때는 `nextOpensAt`입니다.
+  - **`questions`가 비어 있지 않을 때만** 설문을 띄우세요. 제출했거나 물을 질문이 없으면 빈 목록입니다. 닫아도 되고, 닫은 질문은 다음에 다시 나옵니다.
+  - `questions`는 `[{questionId, category, question, choices: [{choiceNo, text}]}]`이고 글자는 `Accept-Language` 언어로 옵니다. 답변 목록의 `question`도 같은 모양입니다.
+  - 받은 질문에 모두 답해야 하고, 낸 뒤에는 고칠 수 없으니 먼저 알려 주세요. 이미 냈으면 409 `AUTH-409-21`, 답하는 동안 질문이 바뀌었으면 409 `AUTH-409-23`이므로 다시 조회하세요.
+  - 답변은 본인만 볼 수 있습니다. 다른 회원이나 관리자에게 누가 무엇을 골랐는지 보여 주지 않습니다.
 - 이상형 조건 (모두 선택)
   - 범위: `minAge`·`maxAge`(만 19~99세), `minHeight`·`maxHeight`(50~250cm)
   - 여러 개 고르기: `cities`(최대 3곳, 가입할 때 보내는 `city`와 같은 값), `mbtis`, `bloodTypes`, `educationLevels`, `jobCategories`, `religions`, `bodyTypes`, `incomeRanges`, `maritalStatuses`, `marriagePlans`, `siblingOrders`, `hobbies`. 가입할 때 쓰는 코드를 그대로 보냅니다.
@@ -368,10 +377,11 @@
   - 24시간이 지나도록 답변하지 않으면 `overdue`가 `true`입니다. `inquiry`는 회원 화면의 목록 한 줄(목록)이나 상세(상세)와 같은 모양입니다.
   - 답변은 **한 번만 할 수 있고 고칠 수 없으므로** 보내기 전에 확인 창을 띄워 주세요. 다른 관리자가 먼저 답했으면 409 `AUTH-409-18`입니다.
 - 비회원 문의는 광고 사이트에서 온 문의이고 회원 문의와 따로 관리합니다. 정렬, `overdue`, 답변 규칙은 회원 문의와 같습니다. 이메일은 상세에만 있습니다.
-- 맞선 설문 문항의 값은 `{category, question, questionEn, questionJa, questionZh, choices}`이고 `choices`는 `[{text, textEn, textJa, textZh}]` 2~4개입니다. 응답에는 `questionId`, `categoryName`, `sortOrder`, `visible`이 더 있습니다.
+- 맞선 설문 문항의 값은 `{category, question, questionEn, questionJa, questionZh, choices}`이고 `choices`는 `[{text, textEn, textJa, textZh}]` 2~4개입니다. 응답에는 `questionId`, `categoryName`, `sortOrder`, `visible`, `answered`가 더 있습니다.
   - 질문은 200자, 보기는 50자까지입니다. 한국어와 영어는 필수이고, 일본어와 중국어를 비우면 한국어로 보입니다. 같은 보기가 있으면 400 `AUTH-400-22`, 없는 번호면 404 `AUTH-404-12`입니다.
   - `category`: `MARRIAGE`(결혼관), `DATING`(연애), `MONEY`(돈), `FAMILY`(가족과 자녀), `CONFLICT`(갈등과 대화), `LIFESTYLE`(생활 습관), `LEISURE`(여가와 취미), `WORK`(일과 목표), `PERSONALITY`(성격과 마음), `LIFE`(살고 싶은 삶)
   - `sortOrder`(0~999999)는 작은 수를 먼저 묻습니다. 새 문항은 마지막 수보다 10 큰 수로 들어가므로, 10과 20 사이로 옮기려면 15를 보내면 됩니다. 같은 수면 먼저 등록한 것부터입니다.
+  - `answered`가 `true`이면(답변한 회원이 있으면) 수정할 수 없고 409 `AUTH-409-22`입니다. 순서와 공개 여부는 바꿀 수 있습니다. 내용을 바꾸려면 숨기고 새로 등록하세요.
   - 삭제는 없습니다. 쓰지 않을 문항은 숨기세요.
 - 관리자 권한은 4단계입니다. 모자라면 403이고, 분석가는 통계 조회(`/v1/admin/statistics/**`)와 본인 비밀번호 변경만 됩니다(나머지 `/v1/admin/**`는 403).
 

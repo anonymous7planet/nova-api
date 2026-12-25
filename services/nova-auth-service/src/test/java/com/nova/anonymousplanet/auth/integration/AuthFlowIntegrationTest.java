@@ -1846,6 +1846,61 @@ class AuthFlowIntegrationTest {
         jdbc.update("delete from tb_survey_question");
     }
 
+    @Test
+    @DisplayName("맞선 설문: 공개한 문항을 순서대로 3개 묻고, 동시에 내도 한 번만 저장되며, 답변한 문항은 고칠 수 없고 다음 날 남은 문항을 묻는다")
+    void survey() throws Exception {
+        String url = "/v1/admin/survey-questions";
+        List<Long> ids = new java.util.ArrayList<>();
+        Map<String, Object> question = new HashMap<>(Map.of("category", "MONEY", "questionEn", "Q", "choices",
+                List.of(Map.of("text", "집 & 땅", "textEn", "a"), Map.of("text", "산", "textEn", "b"))));
+        for (int i = 1; i <= 5; i++) {
+            question.put("question", "질문 " + i);
+            ids.add(asAdmin("POST", url, question).body().path("data").path("questionId").asLong());
+            if (i < 5) { // 마지막 문항은 숨긴 채로 둔다
+                assertThat(asAdmin("PUT", url + "/" + ids.getLast() + "/visibility", Map.of("visible", true)).status()).isEqualTo(200);
+            }
+        }
+        Long meId = signupForMatch("survey-me", "01011110972", "F");
+        String me = uuidOf(meId);
+        Map<String, String> asMember = Map.of("X-User-Role", "ROLE_USER");
+
+        JsonNode today = asUser("GET", "/v1/surveys/today", null, meId, me, asMember).body().path("data");
+        assertThat(today.path("submitted").asBoolean()).isFalse();
+        assertThat(today.path("questions").size()).isEqualTo(3);
+        assertThat(today.path("questions").get(0).path("questionId").asLong()).isEqualTo(ids.getFirst());
+        assertThat(today.path("questions").get(0).path("choices").get(0).path("text").asString()).as("원래 글자 그대로").isEqualTo("집 & 땅");
+
+        List<Map<String, Object>> answers = ids.subList(0, 3).stream().map(id -> Map.<String, Object>of("questionId", id, "choiceNo", 2)).toList();
+        assertThat(asUser("POST", "/v1/surveys/today", Map.of("answers", answers.subList(0, 2)), meId, me, asMember).code()).isEqualTo("AUTH-409-23");
+        List<Integer> statuses = together(java.util.Collections.nCopies(3,
+                () -> asUser("POST", "/v1/surveys/today", Map.of("answers", answers), meId, me, asMember)));
+        assertThat(statuses).containsExactlyInAnyOrder(200, 409, 409);
+        assertThat(count("select count(*) from tb_survey_answer where user_id = ?", meId)).isEqualTo(3);
+        JsonNode submitted = asUser("GET", "/v1/surveys/today", null, meId, me, asMember).body().path("data");
+        assertThat(submitted.path("submitted").asBoolean()).isTrue();
+        assertThat(submitted.path("questions").size()).isZero();
+
+        question.put("question", "바꾼 질문");
+        assertThat(asAdmin("PUT", url + "/" + ids.getFirst(), question).code()).isEqualTo("AUTH-409-22");
+        assertThat(asAdmin("PUT", url + "/" + ids.get(3), question).status()).as("답변이 없는 문항은 고칠 수 있다").isEqualTo(200);
+        JsonNode list = asManager("GET", url + "?category=MONEY&size=100", null).body().path("data").path("content");
+        List<Long> answered = new java.util.ArrayList<>();
+        list.forEach(row -> { if (row.path("answered").asBoolean()) { answered.add(row.path("questionId").asLong()); } });
+        assertThat(answered).containsExactlyElementsOf(ids.subList(0, 3));
+
+        JsonNode mine = asUser("GET", "/v1/surveys/answers?size=2", null, meId, me, asMember).body().path("data");
+        assertThat(mine.path("totalElements").asInt()).isEqualTo(3);
+        assertThat(mine.path("content").get(0).path("question").path("questionId").asLong()).as("최근에 답한 것부터").isEqualTo(ids.get(2));
+        assertThat(mine.path("content").get(0).path("choiceNo").asInt()).isEqualTo(2);
+
+        jdbc.update("update tb_survey_answer set survey_date = '2026-01-01' where user_id = ?", meId);
+        JsonNode nextDay = asUser("GET", "/v1/surveys/today", null, meId, me, asMember).body().path("data").path("questions");
+        assertThat(nextDay.size()).as("숨긴 문항은 묻지 않는다").isEqualTo(1);
+        assertThat(nextDay.get(0).path("questionId").asLong()).isEqualTo(ids.get(3));
+        jdbc.update("delete from tb_survey_answer");
+        jdbc.update("delete from tb_survey_question");
+    }
+
     /** 문의 첨부 파일은 올린 형식(PNG) 그대로 받는다 */
     private int inquiryFileStatus(String path, Long userId, String userUuid, String role) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
@@ -1929,6 +1984,7 @@ class AuthFlowIntegrationTest {
         String memos = "/v1/admin/members/" + me + "/memos";
         assertThat(asManager("POST", memos, Map.of("content", "환불 문의 전화")).status()).as("탈퇴한 회원에게도 메모를 쓸 수 있다").isEqualTo(200);
 
+        jdbc.update("insert into tb_survey_answer (user_id, question_id, choice_no, survey_date) values (?, 1, 1, '2026-01-01')", meId);
         java.time.LocalDateTime now = java.time.LocalDateTime.now();
         jdbc.update("update tb_user set withdrawn_at = ? where user_id = ?", now.minusMonths(6).plusDays(1), meId);
         withdrawnMemberCleaner.purgeExpired();
@@ -1942,7 +1998,7 @@ class AuthFlowIntegrationTest {
 
         jdbc.update("update tb_user set withdrawn_at = ? where user_id = ?", now.minusMonths(6).minusDays(1), meId);
         withdrawnMemberCleaner.purgeExpired();
-        for (String table : List.of("tb_user_privacy", "tb_profile_image", "tb_user_hobby", "tb_user_introduction", "tb_user_ideal", "tb_user_notification", "tb_member_memo")) {
+        for (String table : List.of("tb_user_privacy", "tb_profile_image", "tb_user_hobby", "tb_user_introduction", "tb_user_ideal", "tb_user_notification", "tb_member_memo", "tb_survey_answer")) {
             assertThat(count("select count(*) from " + table + " where user_id = ?", meId)).as(table).isZero();
         }
         assertThat(count("select count(*) from tb_user_notification where actor_user_id = ?", meId)).isZero();

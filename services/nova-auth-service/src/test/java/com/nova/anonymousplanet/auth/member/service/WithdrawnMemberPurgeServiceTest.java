@@ -117,6 +117,7 @@ class WithdrawnMemberPurgeServiceTest {
         verify(storage).delete("member/a.jpg");
         verify(storage).delete("chats/5/b.jpg");
         verify(withdrawn).deleteMemos(1L);
+        verify(withdrawn).deleteSurveyAnswers(1L);
     }
 
     @Test
