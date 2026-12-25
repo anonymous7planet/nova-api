@@ -25,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -112,6 +113,15 @@ class NoticeServiceTest {
         assertThat(response.visible()).isTrue();
     }
 
+    @Test
+    @DisplayName("삭제: 공개 중이어도 지우고, 없는 번호면 404")
+    void delete() {
+        NoticeEntity notice = saved(NOW, true);
+        service.delete(ADMIN, 1L);
+        verify(notices).delete(notice);
+        assertThatThrownBy(() -> service.delete(ADMIN, 9L)).isInstanceOf(NotFoundException.class);
+    }
+
     @ParameterizedTest
     @EnumSource(value = UserRoleCode.class, names = {"MANAGER", "ANALYST", "USER"})
     @DisplayName("관리자보다 낮은 권한은 바꿀 수 없다")
@@ -119,6 +129,7 @@ class NoticeServiceTest {
         assertThatThrownBy(() -> service.create(user(role), request(NOW, false))).isInstanceOf(ForbiddenException.class);
         assertThatThrownBy(() -> service.update(user(role), 1L, request(NOW, false))).isInstanceOf(ForbiddenException.class);
         assertThatThrownBy(() -> service.changeVisibility(user(role), 1L, true)).isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> service.delete(user(role), 1L)).isInstanceOf(ForbiddenException.class);
         verifyNoInteractions(notices);
     }
 }

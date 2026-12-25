@@ -41,6 +41,7 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -242,6 +243,11 @@ class FlywayMigrationTest {
                 mockMvc.perform(get("/v1/admin/notices?site=NOVA_APP&status=" + expected[0]))
                         .andExpect(jsonPath("$..noticeId").value(hasSize(Integer.parseInt(expected[1]))));
             }
+
+            mockMvc.perform(delete("/v1/admin/notices/" + ids.get(0))).andExpect(status().isOk());
+            mockMvc.perform(get("/v1/notices/" + ids.get(0))).andExpect(status().isNotFound());
+            mockMvc.perform(delete("/v1/admin/notices/" + ids.get(0))).andExpect(status().isNotFound());
+            assertThat(jdbc.queryForObject("select count(*) from tb_notice", Integer.class)).isEqualTo(4);
         } finally {
             UserContext.clear();
         }

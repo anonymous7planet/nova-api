@@ -109,6 +109,15 @@ public class NoticeService {
         return NoticeDto.AdminNoticeResponse.of(notice, now());
     }
 
+    /** 되돌릴 수 없다. 무엇을 지웠는지는 활동 기록에 제목으로 남는다 */
+    @Transactional
+    public void delete(UserInfo operator, Long noticeId) {
+        AdminPermissions.requireAdmin(operator);
+        NoticeEntity notice = find(noticeId);
+        AdminActivityContext.change("제목", notice.getTitle(), null);
+        noticeRepository.delete(notice);
+    }
+
     private NoticeEntity find(Long noticeId) {
         return noticeRepository.findById(noticeId).orElseThrow(() -> notFound(noticeId));
     }
