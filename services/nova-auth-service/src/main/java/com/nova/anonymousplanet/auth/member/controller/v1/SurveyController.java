@@ -43,7 +43,7 @@ public class SurveyController {
     private final SurveyService surveyService;
 
     @Operation(summary = "오늘의 설문",
-            description = "questions 가 비어 있지 않을 때만 설문을 띄운다. 한 번 답한 질문은 다시 나오지 않는다. 맞선 회원이 아니면 403(AUTH-403-10).")
+            description = "questions 가 비어 있지 않을 때만 설문을 띄운다. 답한 질문은 1년 동안 다시 나오지 않고, 그 뒤에는 새 질문이 모자란 날에만 다시 나온다. 맞선 회원이 아니면 403(AUTH-403-10).")
     @GetMapping("/today")
     public ResponseEntity<NovaResponse<SurveyDto.TodayResponse>> getToday(@Parameter(hidden = true) @CurrentUserId Long userId) {
         return ResponseEntity.ok(NovaResponse.success(surveyService.getToday(userId, lang())));
@@ -58,7 +58,7 @@ public class SurveyController {
         return ResponseEntity.ok(NovaResponse.success(surveyService.submit(userId, request.body())));
     }
 
-    @Operation(summary = "내 설문 답변", description = "최근에 답한 것부터 나온다. 나만 볼 수 있다.")
+    @Operation(summary = "내 설문 답변", description = "최근에 답한 것부터 나온다. 다시 답한 질문은 새 답만 나온다. 나만 볼 수 있다.")
     @GetMapping("/answers")
     public ResponseEntity<NovaResponse<NovaPagingResponse<SurveyDto.MyAnswer>>> getMyAnswers(
             @Parameter(hidden = true) @CurrentUserId Long userId, @ParameterObject @ModelAttribute @Valid SurveyDto.MyAnswersRequest request) {

@@ -27,10 +27,14 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.Period;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * projectName : nova-api
@@ -52,6 +56,8 @@ public class SurveyService {
 
     private static final ZoneId DAY_ZONE = ZoneId.of("Asia/Seoul");
     private static final LocalTime OPENS_AT = LocalTime.of(13, 0);
+    /** 생각은 바뀌므로 답한 지 이만큼 지나면 다시 묻는다 */
+    private static final Period ASK_AGAIN_AFTER = Period.ofYears(1);
 
     private final SurveyQuestionRepository surveyQuestionRepository;
     private final SurveyAnswerRepository surveyAnswerRepository;
@@ -68,7 +74,7 @@ public class SurveyService {
             return submitted(surveyDate);
         }
         return new SurveyDto.TodayResponse(false, nextOpensAt(surveyDate),
-                todayQuestions(userId).stream().map(question -> SurveyDto.QuestionItem.of(question, lang)).toList());
+                todayQuestions(userId, surveyDate).stream().map(question -> SurveyDto.QuestionItem.of(question, lang)).toList());
     }
 
     /**
@@ -86,13 +92,17 @@ public class SurveyService {
         if (surveyAnswerRepository.existsByUserIdAndSurveyDate(userId, surveyDate)) {
             throw new ConflictException(AuthErrorCode.SURVEY_ALREADY_SUBMITTED);
         }
-        List<SurveyQuestionEntity> questions = todayQuestions(userId);
+        List<SurveyQuestionEntity> questions = todayQuestions(userId, surveyDate);
         boolean matches = questions.size() == request.answers().size()
                 && questions.stream().allMatch(question -> choices.getOrDefault(question.getId(), Integer.MAX_VALUE) <= question.getChoices().size());
         if (!matches) {
             throw new ConflictException(AuthErrorCode.SURVEY_CHANGED);
         }
-        surveyAnswerRepository.saveAll(questions.stream()
+        // 다시 물은 문항은 예전 답을 새 답으로 바꾼다. 그 문항의 답은 회원마다 하나뿐이다
+        Map<Long, SurveyAnswerEntity> previous = surveyAnswerRepository.findByUserIdAndQuestionIdIn(userId, choices.keySet()).stream()
+                .collect(Collectors.toMap(SurveyAnswerEntity::getQuestionId, Function.identity()));
+        previous.forEach((questionId, answer) -> answer.answerAgain(choices.get(questionId), surveyDate));
+        surveyAnswerRepository.saveAll(questions.stream().filter(question -> !previous.containsKey(question.getId()))
                 .map(question -> SurveyAnswerEntity.create(userId, question.getId(), choices.get(question.getId()), surveyDate)).toList());
         return submitted(surveyDate);
     }
@@ -103,9 +113,18 @@ public class SurveyService {
         return NovaPagingUtils.from(surveyAnswerRepository.findMine(userId, PageRequest.of(page, size)), row -> SurveyDto.MyAnswer.of(row, lang));
     }
 
-    /** 모든 회원에게 같은 순서로 묻는다. 그래야 두 회원이 함께 답한 문항이 많아 비교할 수 있다 */
-    private List<SurveyQuestionEntity> todayQuestions(Long userId) {
-        return surveyQuestionRepository.findUnanswered(userId, YesNoCode.YES, Limit.of(properties.dailyCount()));
+    /**
+     * 모든 회원에게 같은 순서로 묻는다. 그래야 두 회원이 함께 답한 문항이 많아 비교할 수 있다.
+     * 새 문항이 모자라면 답한 지 1년이 지난 문항으로 채운다. 다시 답하기 전까지는 예전 답을 점수에 쓴다
+     */
+    private List<SurveyQuestionEntity> todayQuestions(Long userId, LocalDate surveyDate) {
+        List<SurveyQuestionEntity> questions = new ArrayList<>(
+                surveyQuestionRepository.findUnanswered(userId, YesNoCode.YES, Limit.of(properties.dailyCount())));
+        int remaining = properties.dailyCount() - questions.size();
+        if (remaining > 0) {
+            questions.addAll(surveyQuestionRepository.findOutdated(userId, surveyDate.minus(ASK_AGAIN_AFTER), YesNoCode.YES, Limit.of(remaining)));
+        }
+        return questions;
     }
 
     private void requireMatch(UserProfileEntity profile) {

@@ -112,7 +112,7 @@ public class MatchingStatisticsService {
     }
 
     /** 소수 첫째 자리까지의 퍼센트. 나눌 수가 없으면 null */
-    private static Double rate(long part, long whole) {
+    static Double rate(long part, long whole) {
         return whole == 0 ? null : Math.round(part * 1000.0 / whole) / 10.0;
     }
 }

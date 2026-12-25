@@ -48,10 +48,10 @@ public class SurveyAnswerEntity extends BaseEntity {
     @Column(name = "question_id", nullable = false, updatable = false, comment = "문항 번호")
     private Long questionId;
 
-    @Column(name = "choice_no", nullable = false, updatable = false, comment = "고른 보기 번호 (1부터)")
+    @Column(name = "choice_no", nullable = false, comment = "고른 보기 번호 (1부터)")
     private Integer choiceNo;
 
-    @Column(name = "survey_date", nullable = false, updatable = false, comment = "설문 날짜. 한국 시간 13시에 바뀐다")
+    @Column(name = "survey_date", nullable = false, comment = "설문 날짜. 한국 시간 13시에 바뀐다")
     private LocalDate surveyDate;
 
     public static SurveyAnswerEntity create(Long userId, Long questionId, Integer choiceNo, LocalDate surveyDate) {
@@ -61,5 +61,11 @@ public class SurveyAnswerEntity extends BaseEntity {
         answer.choiceNo = choiceNo;
         answer.surveyDate = surveyDate;
         return answer;
+    }
+
+    /** 다시 물어 새로 답했다. 예전 답은 남기지 않는다 */
+    public void answerAgain(Integer choiceNo, LocalDate surveyDate) {
+        this.choiceNo = choiceNo;
+        this.surveyDate = surveyDate;
     }
 }

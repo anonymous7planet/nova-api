@@ -12,6 +12,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -47,6 +48,15 @@ public interface SurveyQuestionRepository extends JpaRepository<SurveyQuestionEn
             order by q.sortOrder, q.id
             """)
     List<SurveyQuestionEntity> findUnanswered(@Param("userId") Long userId, @Param("visible") YesNoCode visible, Limit limit);
+
+    /** 이 회원에게 다시 물을 문항. 공개한 것 중 이 날짜까지 답한 것을 오래된 답부터 */
+    @Query("""
+            select q from SurveyQuestionEntity q join SurveyAnswerEntity a on a.questionId = q.id
+            where a.userId = :userId and a.surveyDate <= :answeredUntil and q.visible = :visible
+            order by a.surveyDate, q.sortOrder, q.id
+            """)
+    List<SurveyQuestionEntity> findOutdated(@Param("userId") Long userId, @Param("answeredUntil") LocalDate answeredUntil,
+                                            @Param("visible") YesNoCode visible, Limit limit);
 
     /** 답변하는 동안 문항이 바뀌지 않게 한다. 다른 회원의 답변은 막지 않는다 */
     @Lock(LockModeType.PESSIMISTIC_READ)
