@@ -90,6 +90,11 @@ public final class MemberSpecifications {
         };
     }
 
+    /** 탈퇴 뒤 개인정보를 지운 회원을 뺀다 */
+    public static Specification<UserProfileEntity> notPurged() {
+        return (profile, criteria, cb) -> cb.isNull(profile.get("user").get("purgedAt"));
+    }
+
     /** 이메일 또는 휴대폰의 검색용 해시가 같은 회원 */
     public static Specification<UserProfileEntity> hasContactHash(String hash) {
         return (profile, criteria, cb) -> {
