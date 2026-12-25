@@ -92,4 +92,8 @@ public interface WithdrawnMemberRepository extends Repository<UserEntity, Long> 
     @Modifying
     @Query("delete from UserIdealEntity i where i.userId = :userId")
     void deleteIdeal(@Param("userId") Long userId);
+
+    @Modifying
+    @Query("delete from SurveyAnswerEntity a where a.userId = :userId")
+    void deleteSurveyAnswers(@Param("userId") Long userId);
 }

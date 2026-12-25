@@ -178,6 +178,10 @@ public enum AuthErrorCode implements ErrorCode {
             "만 {}세부터 {}세까지 가입할 수 있습니다.",
             "가입할 수 없는 나이의 가입 시도 (허용: {}~{}세)",
             DisplayTypeCode.ALERT),
+    SURVEY_MATCH_ONLY(HttpStatus.FORBIDDEN, "AUTH-403-10",
+            "설문은 맞선 회원만 참여할 수 있습니다.",
+            "맞선 회원이 아닌 회원의 설문 시도",
+            DisplayTypeCode.ALERT),
 
     // --- [404] 리소스 없음 ---
     USER_NOT_FOUND(HttpStatus.NOT_FOUND, "AUTH-404-01",
@@ -309,6 +313,18 @@ public enum AuthErrorCode implements ErrorCode {
     MEMBER_MEMO_PURGED(HttpStatus.CONFLICT, "AUTH-409-20",
             "개인정보가 삭제된 탈퇴 회원에게는 메모를 쓸 수 없습니다.",
             "개인정보를 지운 회원에게 메모 쓰기 시도",
+            DisplayTypeCode.ALERT),
+    SURVEY_ALREADY_SUBMITTED(HttpStatus.CONFLICT, "AUTH-409-21",
+            "오늘 설문에 이미 참여했습니다.",
+            "오늘 설문 중복 제출",
+            DisplayTypeCode.ALERT),
+    SURVEY_QUESTION_ANSWERED(HttpStatus.CONFLICT, "AUTH-409-22",
+            "답변한 회원이 있어 고칠 수 없습니다. 이 문항을 숨기고 새로 등록해 주세요.",
+            "답변이 있는 설문 문항 수정 시도",
+            DisplayTypeCode.ALERT),
+    SURVEY_CHANGED(HttpStatus.CONFLICT, "AUTH-409-23",
+            "질문이 바뀌었습니다. 다시 확인해 주세요.",
+            "오늘의 질문과 다른 설문 제출",
             DisplayTypeCode.ALERT),
 
     // --- [410] 탈퇴 ---

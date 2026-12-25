@@ -68,7 +68,7 @@ public class AdminSurveyQuestionController {
         return ResponseEntity.ok(NovaResponse.success(surveyQuestionService.create(UserContext.getUserInfo(), request.body())));
     }
 
-    @Operation(summary = "설문 문항 수정", description = "순서와 공개 여부만 빼고 통째로 바꾼다. 없는 번호면 404(AUTH-404-12). 관리자 이상.")
+    @Operation(summary = "설문 문항 수정", description = "순서와 공개 여부만 빼고 통째로 바꾼다. 답변한 회원이 있으면 409(AUTH-409-22)이므로 숨기고 새로 등록한다. 없는 번호면 404(AUTH-404-12). 관리자 이상.")
     @AdminActivity(code = "SURVEY_QUESTION_UPDATE", name = "설문 문항 수정")
     @PutMapping("/{questionId}")
     public ResponseEntity<NovaResponse<SurveyQuestionDto.QuestionResponse>> update(

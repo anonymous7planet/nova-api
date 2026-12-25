@@ -1,0 +1,48 @@
+package com.nova.anonymousplanet.auth.member.repository;
+
+import com.nova.anonymousplanet.auth.member.entity.SurveyAnswerEntity;
+import com.nova.anonymousplanet.auth.member.entity.SurveyQuestionEntity;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.time.LocalDate;
+import java.util.Collection;
+import java.util.Set;
+
+/**
+ * projectName : nova-api
+ * packageName : com.nova.anonymousplanet.auth.member.repository
+ * fileName : SurveyAnswerRepository
+ * author : Jinhong Min
+ * date : 2026-12-25
+ * description : 맞선 설문 답변 저장소
+ * ==============================================
+ * DATE            AUTHOR          NOTE
+ * ----------------------------------------------
+ * 2026-12-25      Jinhong Min      최초 생성
+ * ==============================================
+ */
+public interface SurveyAnswerRepository extends JpaRepository<SurveyAnswerEntity, Long> {
+
+    boolean existsByUserIdAndSurveyDate(Long userId, LocalDate surveyDate);
+
+    boolean existsByQuestionId(Long questionId);
+
+    /** 이 중에서 답변이 있는 문항 번호 */
+    @Query("select distinct a.questionId from SurveyAnswerEntity a where a.questionId in :questionIds")
+    Set<Long> findAnsweredQuestionIds(@Param("questionIds") Collection<Long> questionIds);
+
+    /** 내 답변. 최근 것부터 */
+    @Query(value = """
+            select new com.nova.anonymousplanet.auth.member.repository.SurveyAnswerRepository$Row(a, q)
+            from SurveyAnswerEntity a join SurveyQuestionEntity q on q.id = a.questionId
+            where a.userId = :userId order by a.id desc
+            """, countQuery = "select count(a) from SurveyAnswerEntity a where a.userId = :userId")
+    Page<Row> findMine(@Param("userId") Long userId, Pageable pageable);
+
+    record Row(SurveyAnswerEntity answer, SurveyQuestionEntity question) {
+    }
+}

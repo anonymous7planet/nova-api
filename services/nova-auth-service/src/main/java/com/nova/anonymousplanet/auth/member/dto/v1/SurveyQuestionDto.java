@@ -65,6 +65,11 @@ public record SurveyQuestionDto() {
             textJa = trim(textJa);
             textZh = trim(textZh);
         }
+
+        /** 이 언어의 보기. 없으면 한국어 */
+        public String textIn(String lang) {
+            return inLanguage(lang, text, textEn, textJa, textZh);
+        }
     }
 
     @Schema(name = "SurveyQuestionSaveRequest", description = "문항 등록·수정. 수정은 순서와 공개 여부만 빼고 통째로 바꾼다")
@@ -164,13 +169,24 @@ public record SurveyQuestionDto() {
             @Schema(description = "중국어 질문", example = "你想怎样度过周末？") String questionZh,
             @Schema(description = "보기 2~4개. 보여 줄 순서대로") List<Choice> choices,
             @Schema(description = "순서 (작은 수가 먼저)", example = "10") Integer sortOrder,
-            @Schema(description = "공개 여부", example = "true") boolean visible
+            @Schema(description = "공개 여부", example = "true") boolean visible,
+            @Schema(description = "답변한 회원이 있는지. 있으면 수정할 수 없다", example = "false") boolean answered
     ) {
-        public static QuestionResponse of(SurveyQuestionEntity question) {
+        public static QuestionResponse of(SurveyQuestionEntity question, boolean answered) {
             return new QuestionResponse(question.getId(), question.getCategory(), question.getCategory().getDesc(), question.getQuestion(),
                     question.getQuestionEn(), question.getQuestionJa(), question.getQuestionZh(), question.getChoices(),
-                    question.getSortOrder(), question.isVisible());
+                    question.getSortOrder(), question.isVisible(), answered);
         }
+    }
+
+    public static String inLanguage(String lang, String ko, String en, String ja, String zh) {
+        String value = switch (lang) {
+            case "en" -> en;
+            case "ja" -> ja;
+            case "zh" -> zh;
+            default -> ko;
+        };
+        return value == null ? ko : value;
     }
 
     /** 앞뒤 빈칸을 지운다. 빈칸뿐이면 비운 것으로 본다 */
