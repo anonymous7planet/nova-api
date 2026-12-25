@@ -157,7 +157,8 @@ public record ReportDto() {
             @Schema(description = "2차 확인한 관리자 아이디", example = "admin01") String confirmedByLoginId,
             @Schema(description = "2차 확인 일시", example = "2026-12-25 11:00:00") LocalDateTime confirmedAt,
             @Schema(description = "신고당한 회원의 최근 2년 위반 점수", example = "2") long currentPoints,
-            @Schema(description = "이 신고로 받은 제재. 확정 전이거나 같은 사건으로 묶었으면 null") SanctionDto.SanctionResponse sanction
+            @Schema(description = "이 신고로 받은 제재. 확정 전이거나 같은 사건으로 묶었으면 null") SanctionDto.SanctionResponse sanction,
+            @Schema(description = "보관 기간이 지나 신고 내용, 증거 파일, 대화를 지운 일시. 지우기 전이면 null", example = "2028-12-25 05:10:00") LocalDateTime evidencePurgedAt
     ) {
     }
 

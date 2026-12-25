@@ -52,7 +52,7 @@ public class UserReportEntity extends BaseEntity {
     @Column(name = "reason_code", nullable = false, updatable = false, length = 20, comment = "신고 사유")
     private ReportReasonCode reasonCode;
 
-    @Column(name = "description", updatable = false, length = 1000, comment = "신고 내용")
+    @Column(name = "description", length = 1000, comment = "신고 내용")
     private String description;
 
     @Column(name = "status_code", nullable = false, length = 20, comment = "처리 상태 (RECEIVED, REVIEWED, ACCEPTED, REJECTED)")
@@ -89,6 +89,9 @@ public class UserReportEntity extends BaseEntity {
 
     @Column(name = "confirmed_at", comment = "2차 확인 일시")
     private LocalDateTime confirmedAt;
+
+    @Column(name = "evidence_purged_at", comment = "신고 내용과 증거를 지운 일시 (보관 기간이 지남)")
+    private LocalDateTime evidencePurgedAt;
 
     public static UserReportEntity create(Long reporterUserId, Long reportedUserId, ReportReasonCode reasonCode, String description) {
         UserReportEntity report = new UserReportEntity();
@@ -135,6 +138,12 @@ public class UserReportEntity extends BaseEntity {
         this.confirmedMemo = null;
         this.confirmedBy = null;
         this.confirmedAt = null;
+    }
+
+    /** 보관 기간이 지나 신고 내용을 지운다. 누가 누구를 신고했는지와 처리 결과는 남긴다 (서로 다시 소개하지 않는 데 쓴다) */
+    public void purgeEvidence(LocalDateTime now) {
+        this.description = null;
+        this.evidencePurgedAt = now;
     }
 
     /** 2차 확인: 확정하거나, 1차 검토를 다시 하도록 돌려보낸다 */

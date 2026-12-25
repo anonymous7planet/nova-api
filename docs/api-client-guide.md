@@ -276,7 +276,7 @@
 | PUT | `/api/auth/v1/admin/signup-approval` | 가입 승인제 켜기·끄기 (관리자 이상) `{required}`. 응답은 조회와 같음 |
 | GET | `/api/auth/v1/admin/todos` | 지금 처리할 일의 개수 (매니저 이상) `{receivedReports, reviewedReports, waitingApprovals, permanentReviews, unansweredInquiries}` |
 | GET | `/api/auth/v1/admin/reports?status=&reasonCode=&reportedUserUuid=&page=&size=` | 신고 목록 (매니저 이상). 조건은 모두 선택 |
-| GET | `/api/auth/v1/admin/reports/{reportId}` | 신고 상세. 내용, 증거 파일, 1차 검토, 2차 확인, 받은 제재 (매니저 이상) |
+| GET | `/api/auth/v1/admin/reports/{reportId}` | 신고 상세. 내용, 증거 파일, 1차 검토, 2차 확인, 받은 제재, 증거를 지운 일시(`evidencePurgedAt`) (매니저 이상) |
 | GET | `/api/auth/v1/admin/reports/{reportId}/files/{fileId}` | 신고 증거 파일 (매니저 이상). 응답 본문이 파일 |
 | GET | `/api/auth/v1/admin/reports/{reportId}/messages` | 신고된 대화 (매니저 이상) `[{messageId, fromReported, content, imageUrl, sentAt}]` |
 | GET | `/api/auth/v1/admin/reports/{reportId}/messages/{messageId}/image` | 신고된 대화의 사진 (매니저 이상). 응답 본문이 JPEG 파일 |
@@ -329,6 +329,9 @@
   - `waitingApprovals`는 가입 승인 대기 회원이고 반려한 회원은 뺍니다. 가입 승인제를 꺼도 남은 회원은 셉니다. 목록은 `/admin/members?approval=WAITING`입니다.
   - `permanentReviews`는 최고관리자의 영구 정지 결정을 기다리는 제재입니다. 취소한 제재는 세지 않으므로 `/admin/sanctions?type=PERMANENT_REVIEW` 목록보다 적을 수 있습니다.
   - `unansweredInquiries`는 답변하지 않은 고객센터 문의입니다. 목록은 `/admin/inquiries?status=RECEIVED`입니다.
+- 신고 증거 보관: 처리가 끝나고 서버 설정 `nova.auth.report-evidence.purge-after`(예: `2y` = 2년, 비우면 지우지 않음)가 지나면 매일 새벽에 신고 내용, 증거 파일, 복사한 대화를 **되돌릴 수 없게 지웁니다**.
+  - 지운 신고는 상세의 `evidencePurgedAt`에 일시가 있고 `description`은 `null`, `files`는 빈 배열, `chatMessageCount`는 0입니다. "보관 기간이 지나 삭제됨"으로 안내해 주세요. 처리 결과와 판단 근거, 회원 정보는 남습니다.
+  - 처리하지 않은 신고는 지우지 않습니다. 확정한 신고는 신고당한 회원에게 유효한 제재(2년 안에 받은 제재, 영구 정지, 영구 정지 검토)가 하나라도 있으면 남깁니다.
 - 문의 목록은 답변하지 않은 것이 오래 기다린 순서로 먼저 나오고, 그 뒤에 답변한 것이 최근 순서로 나옵니다. `from`·`to`는 문의한 날짜이고 그날을 포함합니다.
   - 24시간이 지나도록 답변하지 않으면 `overdue`가 `true`입니다. `inquiry`는 회원 화면의 목록 한 줄(목록)이나 상세(상세)와 같은 모양입니다.
   - 답변은 **한 번만 할 수 있고 고칠 수 없으므로** 보내기 전에 확인 창을 띄워 주세요. 다른 관리자가 먼저 답했으면 409 `AUTH-409-18`입니다.

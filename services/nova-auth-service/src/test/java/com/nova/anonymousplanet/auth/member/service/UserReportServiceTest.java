@@ -159,7 +159,7 @@ class UserReportServiceTest {
         org.springframework.test.util.ReflectionTestUtils.setField(report, "id", 5L);
         when(reports.findForHandling(5L)).thenReturn(Optional.of(report));
         when(reports.findRow(5L)).thenReturn(Optional.of(new UserReportRepository.Row(5L, ReportStatusCode.RECEIVED, reason, null, null, null, "확인함", "manager01",
-                "target", "상대", UserStatusCode.NORMAL, 1, "me", "나", UserStatusCode.NORMAL, 0, 2L, null, null, null, null, null, null)));
+                "target", "상대", UserStatusCode.NORMAL, 1, "me", "나", UserStatusCode.NORMAL, 0, 2L, null, null, null, null, null, null, null)));
         return report;
     }
 

@@ -39,7 +39,7 @@ public interface UserReportRepository extends JpaRepository<UserReportEntity, Lo
                 r.id, r.status, r.reasonCode, r.description, r.createdAt, r.handledAt, r.handledMemo, handler.loginId,
                 reported.uuid, reportedProfile.nickname, reported.status, reported.reportCount,
                 reporter.uuid, reporterProfile.nickname, reporter.status, reporter.reportCount,
-                r.reportedUserId, r.violationCode, r.violationPoints, r.sameIncidentReportId, r.confirmedMemo, confirmer.loginId, r.confirmedAt)
+                r.reportedUserId, r.violationCode, r.violationPoints, r.sameIncidentReportId, r.confirmedMemo, confirmer.loginId, r.confirmedAt, r.evidencePurgedAt)
             from UserReportEntity r
             join UserEntity reported on reported.id = r.reportedUserId
             join UserEntity reporter on reporter.id = r.reporterUserId
@@ -84,7 +84,7 @@ public interface UserReportRepository extends JpaRepository<UserReportEntity, Lo
                String reportedUuid, String reportedNickname, UserStatusCode reportedStatus, Integer reportedCount,
                String reporterUuid, String reporterNickname, UserStatusCode reporterStatus, Integer reporterCount,
                Long reportedUserId, ReportReasonCode violationCode, Integer violationPoints, Long sameIncidentReportId,
-               String confirmedMemo, String confirmedByLoginId, LocalDateTime confirmedAt) {
+               String confirmedMemo, String confirmedByLoginId, LocalDateTime confirmedAt, LocalDateTime evidencePurgedAt) {
 
         public ReportDto.ReportSummary toSummary() {
             return new ReportDto.ReportSummary(reportId, status, reasonCode,
@@ -95,7 +95,7 @@ public interface UserReportRepository extends JpaRepository<UserReportEntity, Lo
 
         public ReportDto.ReportDetail toDetail(List<ReportDto.FileResponse> files, long chatMessageCount, long currentPoints, SanctionDto.SanctionResponse sanction) {
             return new ReportDto.ReportDetail(toSummary(), description, handledMemo, handledByLoginId, files, chatMessageCount,
-                    violationCode, violationPoints, sameIncidentReportId, confirmedMemo, confirmedByLoginId, confirmedAt, currentPoints, sanction);
+                    violationCode, violationPoints, sameIncidentReportId, confirmedMemo, confirmedByLoginId, confirmedAt, currentPoints, sanction, evidencePurgedAt);
         }
     }
 }

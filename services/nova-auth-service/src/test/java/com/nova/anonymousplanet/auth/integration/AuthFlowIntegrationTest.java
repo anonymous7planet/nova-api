@@ -156,6 +156,7 @@ class AuthFlowIntegrationTest {
         properties.add("nova.secret.encryption.salt", () -> "test-salt-0123456789");
         properties.add("nova.storage.profile-image.dir", () -> IMAGE_DIR.toString());
         properties.add("nova.auth.withdrawal.purge-after", () -> "6m"); // 탈퇴 회원 개인정보 삭제까지 확인
+        properties.add("nova.auth.report-evidence.purge-after", () -> "2y");
         properties.add("nova.auth.withdrawal.rejoin-after", () -> "30d"); // 재가입 허용 흐름까지 확인 (기본은 막기)
         properties.add("nova.auth.initial-admin.login-id", () -> ADMIN_LOGIN_ID);
         properties.add("nova.auth.initial-admin.password", () -> ADMIN_PASSWORD);
@@ -1095,6 +1096,86 @@ class AuthFlowIntegrationTest {
 
     @Autowired
     com.nova.anonymousplanet.auth.service.CityHashInitializer cityHashInitializer;
+
+    @Test
+    @DisplayName("신고 증거 보관: 처리 뒤 2년이 지나면 내용·파일·대화를 지우고, 처리 중이거나 유효한 제재가 있으면 남기며, 함께 쓰는 사진은 남고, 서로 다시 소개하지 않는다")
+    void purgeReportEvidence() throws Exception {
+        Long meId = signupForMatch("retain-me", "01011110951", "F");
+        Long otherId = signupForMatch("retain-other", "01011110952", "M");
+        Long thirdId = signupForMatch("retain-third", "01011110953", "F");
+        String me = uuidOf(meId);
+        String other = uuidOf(otherId);
+        Map<String, String> asMember = Map.of("X-User-Role", "ROLE_USER");
+        introduce(meId, otherId);
+        long requestId = asUser("POST", "/v1/friend-requests", Map.of("userUuid", other), meId, me, asMember).body().path("data").path("requestId").asLong();
+        assertThat(asUser("POST", "/v1/friend-requests/" + requestId + "/accept", null, otherId, other, asMember).status()).isEqualTo(200);
+        Long roomId = jdbc.queryForObject("select max(chat_room_id) from tb_chat_room", Long.class);
+        assertThat(sendImage("/v1/chat-rooms/" + roomId, TestImages.png(20, 10), otherId, other).status()).isEqualTo(200);
+        String chatImage = jdbc.queryForObject("select image_key from tb_chat_message where chat_room_id = ?", String.class, roomId);
+
+        // 1. 확정해서 제재한 신고  2. 상대가 한 신고(처리 전 → 기각)  3. 대화 없는 신고(기각)
+        assertThat(report(other, meId, me).status()).isEqualTo(200);
+        long sanctionId = confirmThreat(other).path("sanctionId").asLong();
+        long accepted = jdbc.queryForObject("select report_id from tb_user_sanction where sanction_id = ?", Long.class, sanctionId);
+        assertThat(report(me, otherId, other).status()).isEqualTo(200);
+        long open = jdbc.queryForObject("select max(report_id) from tb_user_report", Long.class);
+        assertThat(report(other, thirdId, uuidOf(thirdId)).status()).isEqualTo(200);
+        long rejected = jdbc.queryForObject("select max(report_id) from tb_user_report", Long.class);
+        assertThat(asManager("POST", "/v1/admin/reports/" + rejected + "/handle", Map.of("accepted", false, "memo", "근거 없음")).status()).isEqualTo(200);
+        List<String> rejectedFiles = jdbc.queryForList("select storage_key from tb_user_report_file where report_id = ?", String.class, rejected);
+        assertThat(rejectedFiles).hasSize(2);
+
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
+        java.time.LocalDateTime old = now.minusYears(2).minusDays(1);
+        jdbc.update("update tb_user_report set handled_at = ? where report_id = ?", now.minusYears(2).plusDays(1), rejected);
+        jdbc.update("update tb_user_report set created_at = ? where report_id = ?", old, open);
+        reportEvidenceCleaner.purgeExpired();
+        assertThat(purged(rejected)).as("2년 전에는 그대로").isFalse();
+
+        jdbc.update("update tb_user_report set handled_at = ? where report_id = ?", old, rejected);
+        jdbc.update("update tb_user_report set handled_at = ?, confirmed_at = ? where report_id = ?", old, old, accepted);
+        reportEvidenceCleaner.purgeExpired();
+        assertThat(purged(rejected)).isTrue();
+        assertThat(purged(open)).as("처리하지 않은 신고").isFalse();
+        assertThat(purged(accepted)).as("제재 점수가 유효하다").isFalse();
+        assertThat(count("select count(*) from tb_user_report_file where report_id = ?", rejected)).isZero();
+        rejectedFiles.forEach(key -> assertThat(fileStorage.load(key)).isEmpty());
+        JsonNode detail = asManager("GET", "/v1/admin/reports/" + rejected, null).body().path("data");
+        assertThat(detail.path("evidencePurgedAt").asString()).as("상세: %s", detail).isNotEmpty();
+        assertThat(detail.path("description").isNull()).isTrue();
+        assertThat(detail.path("handledMemo").asString()).as("처리 결과는 남는다").isEqualTo("근거 없음");
+        assertThat(detail.path("summary").path("reporter").path("userUuid").asString()).isEqualTo(uuidOf(thirdId));
+
+        // 영구 정지와 영구 정지 검토는 2년이 지나도 근거를 남긴다
+        for (String type : List.of("PERMANENT", "PERMANENT_REVIEW")) {
+            jdbc.update("update tb_user_sanction set started_at = ?, type_code = ? where sanction_id = ?", old, type, sanctionId);
+            reportEvidenceCleaner.purgeExpired();
+            assertThat(purged(accepted)).as(type).isFalse();
+        }
+        jdbc.update("update tb_user_sanction set type_code = 'SUSPENSION' where sanction_id = ?", sanctionId);
+        reportEvidenceCleaner.purgeExpired();
+        assertThat(purged(accepted)).isTrue();
+        assertThat(count("select count(*) from tb_user_report_message where report_id = ?", accepted)).isZero();
+        assertThat(fileStorage.load(chatImage)).as("채팅방과 다른 신고가 쓰는 사진").isPresent();
+
+        // 채팅방도 사라지고 마지막 신고까지 지우면 사진 파일도 지워진다
+        jdbc.update("delete from tb_chat_message where chat_room_id = ?", roomId);
+        assertThat(asManager("POST", "/v1/admin/reports/" + open + "/handle", Map.of("accepted", false, "memo", "근거 없음")).status()).isEqualTo(200);
+        jdbc.update("update tb_user_report set handled_at = ? where report_id = ?", old, open);
+        reportEvidenceCleaner.purgeExpired();
+        assertThat(purged(open)).isTrue();
+        assertThat(fileStorage.load(chatImage)).isEmpty();
+        assertThat(asManager("GET", "/v1/admin/reports/" + open + "/messages", null).body().path("data").size()).isZero();
+        assertThat(count("select count(*) from tb_user_report where reporter_user_id = ? and reported_user_id = ?", meId, otherId)).as("다시 소개하지 않을 회원 번호").isEqualTo(1);
+        assertThat(asUser("GET", "/v1/recommendations/" + other, null, meId, me, asMember).status()).isEqualTo(404);
+    }
+
+    private boolean purged(long reportId) {
+        return count("select count(*) from tb_user_report where report_id = ? and evidence_purged_at is not null", reportId) == 1;
+    }
+
+    @Autowired
+    com.nova.anonymousplanet.auth.member.service.ReportEvidenceCleaner reportEvidenceCleaner;
 
     /** 이미지와 음성 파일을 붙여 신고한다 */
     private Result report(String targetUuid, Long userId, String userUuid) throws Exception {
