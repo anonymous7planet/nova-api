@@ -1901,6 +1901,36 @@ class AuthFlowIntegrationTest {
         jdbc.update("delete from tb_survey_question");
     }
 
+    @Test
+    @DisplayName("설문 매칭: 답이 비슷한 회원이 맨 먼저 소개되고, 점수가 남고, 비슷한 분류가 카드에 나온다")
+    void surveyMatching() throws Exception {
+        String url = "/v1/admin/survey-questions";
+        Map<String, Object> question = Map.of("category", "MONEY", "question", "질문", "questionEn", "Q", "choices",
+                List.of(Map.of("text", "가", "textEn", "a"), Map.of("text", "나", "textEn", "b"), Map.of("text", "다", "textEn", "c")));
+        Long meId = signupForMatch("survey-match-me", "01011110973", "F");
+        Long bestId = signupForMatch("survey-match-best", "01011110974", "M");
+        for (int i = 0; i < 5; i++) {
+            long id = asAdmin("POST", url, question).body().path("data").path("questionId").asLong();
+            Result changed = asAdmin("PUT", url + "/" + id + "/matching", Map.of("importance", 3, "compare", "CLOSE"));
+            assertThat(changed.body().path("data").path("importance").asInt()).as("응답: %s", changed.body()).isEqualTo(3);
+            assertThat(changed.body().path("data").path("compare").asString()).isEqualTo("CLOSE");
+            for (Long userId : List.of(meId, bestId)) {
+                jdbc.update("insert into tb_survey_answer (user_id, question_id, choice_no, survey_date) values (?, ?, ?, '2026-01-01')",
+                        userId, id, i == 0 && userId.equals(bestId) ? 2 : 1); // 한 문항만 한 칸 다르다
+            }
+        }
+        jdbc.update("update tb_user_profile set birthDate = '1985-05-05' where user_id = ?", meId); // 프로필 점수가 모두 100점이면 순서를 알 수 없다
+        Result today = asUser("GET", "/v1/recommendations", null, meId, uuidOf(meId), Map.of("X-User-Role", "ROLE_USER"));
+        assertThat(today.status()).as("소개 응답: %s", today.body()).isEqualTo(200);
+        JsonNode first = today.body().path("data").get(0);
+        assertThat(first.path("userUuid").asString()).isEqualTo(uuidOf(bestId));
+        assertThat(first.path("similarCategories").toString()).isEqualTo("[\"MONEY\"]");
+        assertThat(jdbc.queryForMap("select survey_score, survey_count from tb_user_recommendation where user_id = ? and target_user_id = ?", meId, bestId).values())
+                .extracting(value -> ((Number) value).intValue()).containsExactly(90, 5);
+        jdbc.update("delete from tb_survey_answer");
+        jdbc.update("delete from tb_survey_question");
+    }
+
     /** 문의 첨부 파일은 올린 형식(PNG) 그대로 받는다 */
     private int inquiryFileStatus(String path, Long userId, String userUuid, String role) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))

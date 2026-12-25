@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
 import java.util.Collection;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -42,6 +43,25 @@ public interface SurveyAnswerRepository extends JpaRepository<SurveyAnswerEntity
             where a.userId = :userId order by a.id desc
             """, countQuery = "select count(a) from SurveyAnswerEntity a where a.userId = :userId")
     Page<Row> findMine(@Param("userId") Long userId, Pageable pageable);
+
+    /** 내가 답한 문항과 답 */
+    @Query("""
+            select new com.nova.anonymousplanet.auth.member.repository.SurveyAnswerRepository$Row(a, q)
+            from SurveyAnswerEntity a join SurveyQuestionEntity q on q.id = a.questionId
+            where a.userId = :userId
+            """)
+    List<Row> findAllMine(@Param("userId") Long userId);
+
+    /** 이 회원들의 답변 중 나도 답한 문항만 */
+    @Query("""
+            select new com.nova.anonymousplanet.auth.member.repository.SurveyAnswerRepository$Choice(a.userId, a.questionId, a.choiceNo)
+            from SurveyAnswerEntity a
+            where a.userId in :userIds and a.questionId in (select m.questionId from SurveyAnswerEntity m where m.userId = :userId)
+            """)
+    List<Choice> findShared(@Param("userId") Long userId, @Param("userIds") Collection<Long> userIds);
+
+    record Choice(Long userId, Long questionId, Integer choiceNo) {
+    }
 
     record Row(SurveyAnswerEntity answer, SurveyQuestionEntity question) {
     }

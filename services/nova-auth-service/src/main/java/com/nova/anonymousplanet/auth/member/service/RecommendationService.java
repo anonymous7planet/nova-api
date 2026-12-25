@@ -14,6 +14,7 @@ import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileImageEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserRecommendationEntity;
 import com.nova.anonymousplanet.auth.member.repository.FriendRequestRepository;
+import com.nova.anonymousplanet.auth.member.repository.SurveyAnswerRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserHobbyRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserIdealRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserIntroductionRepository;
@@ -26,6 +27,7 @@ import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.core.constant.YesNoCode;
 import com.nova.anonymousplanet.sample.constant.HobbyCode;
+import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
 import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Limit;
@@ -83,6 +85,7 @@ public class RecommendationService {
     private final UserHobbyRepository userHobbyRepository;
     private final UserIntroductionRepository userIntroductionRepository;
     private final UserProfileImageRepository userProfileImageRepository;
+    private final SurveyAnswerRepository surveyAnswerRepository;
     private final EncryptionProvider encryptionProvider;
     private final Clock clock;
 
@@ -146,6 +149,7 @@ public class RecommendationService {
         Map<Long, Set<HobbyCode>> hobbies = hobbiesOf(ids);
         Set<Long> crowded = Set.copyOf(recommendationRepository.findTargetsShownAtLeast(today(), DAILY_EXPOSURE_LIMIT));
 
+        Map<Long, SurveyMatch> surveys = surveysWith(me.getId(), profiles);
         Set<HobbyCode> myHobbies = hobbies.getOrDefault(me.getId(), Set.of());
         MatchScore.Region myRegion = regionOf(me);
         List<Candidate> candidates = profiles.stream()
@@ -153,7 +157,7 @@ public class RecommendationService {
                     MatchScore.Region region = regionOf(p);
                     Set<HobbyCode> theirs = hobbies.getOrDefault(p.getId(), Set.of());
                     return new Candidate(p.getId(), crowded.contains(p.getId()), PreferenceMatch.count(wanted, p, theirs, region.city()),
-                            MatchScore.of(me, myHobbies, myRegion, p, theirs, region));
+                            MatchScore.of(me, myHobbies, myRegion, p, theirs, region, surveys.getOrDefault(p.getId(), SurveyMatch.NONE)));
                 })
                 .collect(Collectors.toCollection(ArrayList::new));
         Collections.shuffle(candidates); // 점수가 같으면 무작위
@@ -194,18 +198,32 @@ public class RecommendationService {
         ids.add(userId);
         Map<Long, Set<HobbyCode>> hobbies = hobbiesOf(ids);
         Set<HobbyCode> mine = hobbies.getOrDefault(userId, Set.of());
+        Map<Long, SurveyMatch> surveys = surveysWith(userId, targets);
         return targets.stream().collect(Collectors.toMap(UserProfileEntity::getId, target ->
                 new RecommendationDto.CardResponse(target.getUser().getUuid(), target.getNickname(), age(target.getBirthDate()),
                         regionOf(target).city(),
                         images.get(target.getId()),
                         hobbies.getOrDefault(target.getId(), Set.of()).stream().filter(mine::contains).sorted().toList(),
-                        scores.get(target.getId()))));
+                        scores.get(target.getId()), surveys.getOrDefault(target.getId(), SurveyMatch.NONE).similar())));
     }
 
     /** 정지·탈퇴하지 않았고 차단·신고한 사이도 아닌지 */
     @Transactional(readOnly = true)
     public boolean isVisible(Long userId, Long targetId) {
         return !recommendationRepository.findVisible(userId, List.of(targetId), UserStatusCode.NORMAL).isEmpty();
+    }
+
+    /** 나와 함께 답한 설문 문항이 있는 회원만 들어 있다. 설문은 맞선에서만 쓴다 */
+    private Map<Long, SurveyMatch> surveysWith(Long userId, List<UserProfileEntity> targets) {
+        List<Long> ids = targets.stream().filter(target -> target.getServiceMode() == ServiceModeCode.MATCH).map(UserProfileEntity::getId).toList();
+        List<SurveyAnswerRepository.Row> mine = ids.isEmpty() ? List.of() : surveyAnswerRepository.findAllMine(userId);
+        if (mine.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Map<Long, Integer>> theirs = surveyAnswerRepository.findShared(userId, ids).stream().collect(Collectors.groupingBy(
+                SurveyAnswerRepository.Choice::userId,
+                Collectors.toMap(SurveyAnswerRepository.Choice::questionId, SurveyAnswerRepository.Choice::choiceNo)));
+        return theirs.entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey, entry -> SurveyMatch.of(mine, entry.getValue())));
     }
 
     private Map<Long, Set<HobbyCode>> hobbiesOf(Collection<Long> userIds) {

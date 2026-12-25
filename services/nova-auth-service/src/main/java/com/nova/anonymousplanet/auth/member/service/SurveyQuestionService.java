@@ -98,6 +98,17 @@ public class SurveyQuestionService {
         return toResponse(question);
     }
 
+    /** 답변의 뜻은 바뀌지 않으므로 답변한 회원이 있어도 바꿀 수 있다. 다음 소개부터 반영된다 */
+    @Transactional
+    public SurveyQuestionDto.QuestionResponse changeMatching(UserInfo operator, Long questionId, SurveyQuestionDto.MatchingRequest request) {
+        AdminPermissions.requireAdmin(operator);
+        SurveyQuestionEntity question = find(questionId);
+        AdminActivityContext.change("중요도", String.valueOf(question.getImportance()), String.valueOf(request.importance()));
+        AdminActivityContext.change("비교 방법", question.getCompare().getDesc(), request.compare().getDesc());
+        question.changeMatching(request.importance(), request.compare());
+        return toResponse(question);
+    }
+
     @Transactional
     public SurveyQuestionDto.QuestionResponse changeVisibility(UserInfo operator, Long questionId, boolean visible) {
         AdminPermissions.requireAdmin(operator);

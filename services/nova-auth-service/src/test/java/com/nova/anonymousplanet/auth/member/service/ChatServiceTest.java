@@ -254,7 +254,7 @@ class ChatServiceTest {
     @Test
     @DisplayName("목록: 대화가 없어도 나오고, 볼 수 없는 상대는 빠지며, 안 읽은 수와 보낼 수 있는지를 준다")
     void rooms() {
-        RecommendationDto.CardResponse card = new RecommendationDto.CardResponse("partner", "별빛", 31, "서울", null, List.of(), 80);
+        RecommendationDto.CardResponse card = new RecommendationDto.CardResponse("partner", "별빛", 31, "서울", null, List.of(), 80, List.of());
         assertThat(service.getRooms(1L)).as("카드가 없는 상대").isEmpty();
 
         when(recommendationService.getCards(1L, List.of(2L))).thenReturn(Map.of(2L, card));

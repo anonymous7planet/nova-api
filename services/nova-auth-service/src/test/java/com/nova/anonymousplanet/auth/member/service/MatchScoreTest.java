@@ -40,13 +40,13 @@ class MatchScoreTest {
         when(profile.getIsDrinker()).thenReturn(YesNoCode.YES);
         when(profile.getReligion()).thenReturn(ReligionCode.NONE);
         Set<HobbyCode> hobbies = Set.of(HobbyCode.TRAVEL, HobbyCode.MOVIE, HobbyCode.CAFE, HobbyCode.GAME, HobbyCode.PET);
-        MatchScore score = MatchScore.of(profile, hobbies, new MatchScore.Region("서울", "강남구"), profile, hobbies, new MatchScore.Region("서울", "강남구"));
-        assertThat(score).isEqualTo(new MatchScore(40, 25, 20, 15));
+        MatchScore score = MatchScore.of(profile, hobbies, new MatchScore.Region("서울", "강남구"), profile, hobbies, new MatchScore.Region("서울", "강남구"), SurveyMatch.NONE);
+        assertThat(score).isEqualTo(new MatchScore(40, 25, 20, 15, SurveyMatch.NONE));
         assertThat(score.total()).isEqualTo(100);
 
         UserProfileEntity empty = mock(UserProfileEntity.class);
         MatchScore.Region nowhere = new MatchScore.Region(null, null);
-        assertThat(MatchScore.of(empty, Set.of(), nowhere, empty, Set.of(), nowhere).total()).isZero();
+        assertThat(MatchScore.of(empty, Set.of(), nowhere, empty, Set.of(), nowhere, SurveyMatch.NONE).total()).isZero();
     }
 
     @Test
@@ -67,5 +67,12 @@ class MatchScoreTest {
     @DisplayName("사는 곳은 같은 구 20점, 같은 시 10점. 시가 다르면 구 이름이 같아도 0점")
     void region(String city, String district, int expected) {
         assertThat(MatchScore.regionScore(new MatchScore.Region("서울", "강남구"), new MatchScore.Region(city, district))).isEqualTo(expected);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"4, 100, 80", "5, 100, 82", "5, 0, 72", "30, 100, 88", "30, 0, 48", "200, 0, 48", "30, 50, 80", "30, 75, 84", "30, 25, 64"})
+    @DisplayName("설문이 50점이면 그대로, 높으면 올리고 낮으면 내린다. 5문항이면 10%, 30문항부터 40%이고 5문항보다 적으면 넣지 않는다")
+    void survey(int count, int surveyScore, int expected) {
+        assertThat(new MatchScore(40, 25, 10, 5, new SurveyMatch(surveyScore, count, java.util.List.of())).total()).isEqualTo(expected);
     }
 }

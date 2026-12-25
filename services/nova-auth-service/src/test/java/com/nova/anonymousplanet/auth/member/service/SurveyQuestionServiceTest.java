@@ -2,6 +2,7 @@ package com.nova.anonymousplanet.auth.member.service;
 
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.member.constant.SurveyCategoryCode;
+import com.nova.anonymousplanet.auth.member.constant.SurveyCompareCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.SurveyQuestionDto;
 import com.nova.anonymousplanet.auth.member.entity.SurveyQuestionEntity;
 import com.nova.anonymousplanet.auth.member.repository.SurveyAnswerRepository;
@@ -98,6 +99,8 @@ class SurveyQuestionServiceTest {
         SurveyQuestionDto.QuestionResponse first = service.create(ADMIN, VALID);
         assertThat(first.sortOrder()).as("첫 문항").isEqualTo(10);
         assertThat(first.visible()).isFalse();
+        assertThat(first.importance()).isEqualTo(2);
+        assertThat(first.compare()).isEqualTo(SurveyCompareCode.SAME);
         assertThat(first.question()).isEqualTo("질문");
         assertThat(first.categoryName()).isEqualTo("여가와 취미");
         assertThat(first.choices()).containsExactly(new SurveyQuestionDto.Choice("집", "Home", null, null), new SurveyQuestionDto.Choice("산", "Mountain", null, null));
@@ -143,6 +146,10 @@ class SurveyQuestionServiceTest {
         assertThat(question.getQuestion()).isEqualTo("질문");
         assertThat(service.changeOrder(ADMIN, 7L, 15).sortOrder()).isEqualTo(15);
         assertThat(service.changeVisibility(ADMIN, 7L, true).visible()).isTrue();
+        SurveyQuestionDto.QuestionResponse changed = service.changeMatching(ADMIN, 7L, new SurveyQuestionDto.MatchingRequest(3, SurveyCompareCode.CLOSE));
+        assertThat(changed.importance()).isEqualTo(3);
+        assertThat(changed.compare()).isEqualTo(SurveyCompareCode.CLOSE);
+        assertThat(changes()).contains("중요도", "비교 방법");
         assertThat(service.getQuestion(7L).answered()).isTrue();
     }
 
@@ -152,6 +159,7 @@ class SurveyQuestionServiceTest {
         assertCode(() -> service.create(MANAGER, VALID), CommonErrorCode.AUTH_FORBIDDEN);
         assertCode(() -> service.update(MANAGER, 7L, VALID), CommonErrorCode.AUTH_FORBIDDEN);
         assertCode(() -> service.changeOrder(MANAGER, 7L, 1), CommonErrorCode.AUTH_FORBIDDEN);
+        assertCode(() -> service.changeMatching(MANAGER, 7L, new SurveyQuestionDto.MatchingRequest(1, SurveyCompareCode.SAME)), CommonErrorCode.AUTH_FORBIDDEN);
         assertCode(() -> service.changeVisibility(MANAGER, 7L, true), CommonErrorCode.AUTH_FORBIDDEN);
         assertCode(() -> service.getQuestion(7L), AuthErrorCode.SURVEY_QUESTION_NOT_FOUND);
         assertCode(() -> service.update(ADMIN, 7L, VALID), AuthErrorCode.SURVEY_QUESTION_NOT_FOUND);

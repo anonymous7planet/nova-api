@@ -74,6 +74,12 @@ public class UserRecommendationEntity extends BaseEntity {
     @Column(name = "lifestyle_score", nullable = false, updatable = false, comment = "생활 습관 점수 (0~15)")
     private Integer lifestyleScore;
 
+    @Column(name = "survey_score", nullable = false, updatable = false, comment = "설문 점수 (0~100). 함께 답한 문항이 적으면 총점에 넣지 않음")
+    private Integer surveyScore;
+
+    @Column(name = "survey_count", nullable = false, updatable = false, comment = "두 회원이 함께 답한 설문 문항 수")
+    private Integer surveyCount;
+
     @Column(name = "random_yn", nullable = false, updatable = false, length = 1, comment = "점수와 상관없이 뽑았는지 여부")
     private YesNoCode isRandom;
 
@@ -92,6 +98,8 @@ public class UserRecommendationEntity extends BaseEntity {
         recommendation.ageScore = score.age();
         recommendation.regionScore = score.region();
         recommendation.lifestyleScore = score.lifestyle();
+        recommendation.surveyScore = score.survey().score();
+        recommendation.surveyCount = score.survey().count();
         recommendation.isRandom = random ? YesNoCode.YES : YesNoCode.NO;
         return recommendation;
     }
