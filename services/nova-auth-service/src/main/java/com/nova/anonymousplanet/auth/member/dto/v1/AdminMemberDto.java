@@ -5,9 +5,12 @@ import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
 import com.nova.anonymousplanet.security.activity.ActivityReason;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+import org.springframework.format.annotation.DateTimeFormat;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -26,6 +29,41 @@ import java.util.List;
  * ==============================================
  */
 public record AdminMemberDto() {
+
+    @Schema(description = "회원 목록 조건")
+    public record SearchRequest(
+            @Schema(description = "닉네임 (일부만 입력해도 된다)", example = "별빛")
+            @Size(max = 20, message = "{violation.nicknameKeyword.size}")
+            String nickname,
+            @Schema(description = "상태 코드 (PENDING, NORMAL, SUSPENDED, WITHDRAWN)", example = "NORMAL")
+            UserStatusCode status,
+            @Schema(description = "성별 코드", example = "M")
+            GenderCode gender,
+            @Schema(description = "이용 모드 코드", example = "FRIEND")
+            ServiceModeCode serviceMode,
+            @Schema(description = "가입일 시작 (포함)", example = "2026-12-01")
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate joinedFrom,
+            @Schema(description = "가입일 끝 (포함)", example = "2026-12-31")
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate joinedTo,
+            @Schema(description = "페이지 번호 (0부터)", example = "0", defaultValue = "0")
+            @Min(value = 0, message = "{violation.page.min}")
+            Integer page,
+            @Schema(description = "한 페이지의 개수 (1~100)", example = "20", defaultValue = "20")
+            @Min(value = 1, message = "{violation.pageSize.range}")
+            @Max(value = 100, message = "{violation.pageSize.range}")
+            Integer size
+    ) {
+        public SearchRequest {
+            page = page == null ? 0 : page;
+            size = size == null ? 20 : size;
+        }
+
+        public SearchQuery toQuery() {
+            return new SearchQuery(nickname, status, gender, serviceMode, joinedFrom, joinedTo);
+        }
+    }
 
     /** 목록 조건. null 이면 그 조건을 쓰지 않는다 */
     public record SearchQuery(String nickname, UserStatusCode status, GenderCode gender, ServiceModeCode serviceMode,

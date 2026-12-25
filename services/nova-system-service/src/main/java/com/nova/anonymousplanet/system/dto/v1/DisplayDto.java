@@ -2,8 +2,10 @@ package com.nova.anonymousplanet.system.dto.v1;
 
 import com.nova.anonymousplanet.security.xss.PlainTextSerializer;
 import com.nova.anonymousplanet.system.constant.DisplayShapeCode;
+import com.nova.anonymousplanet.system.constant.DisplaySiteCode;
 import com.nova.anonymousplanet.system.entity.DisplayEntity;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotNull;
 import tools.jackson.databind.annotation.JsonSerialize;
 
 import java.util.List;
@@ -22,6 +24,19 @@ import java.util.List;
  * ==============================================
  */
 public record DisplayDto() {
+
+    @Schema(description = "지금 띄울 팝업·배너 조건")
+    public record ListRequest(
+            @Schema(description = "사이트 (NOVA_APP: Nova앱)", example = "NOVA_APP", requiredMode = Schema.RequiredMode.REQUIRED)
+            @NotNull(message = "{violation.display.site.required}")
+            DisplaySiteCode site,
+            @Schema(description = "로그인했는지. 로그인 전·후에 다른 것을 보여 준다", example = "false", defaultValue = "false")
+            Boolean loggedIn
+    ) {
+        public ListRequest {
+            loggedIn = loggedIn != null && loggedIn;
+        }
+    }
 
     @Schema(description = "지금 띄울 팝업과 배너. 보여 줄 순서대로 들어 있다")
     public record DisplaysResponse(

@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.member.controller.v1;
 
+import com.nova.anonymousplanet.auth.exception.user.ProfileImageCountException;
 import com.nova.anonymousplanet.auth.handler.RestExceptionHandler;
 import com.nova.anonymousplanet.auth.member.service.ProfileImageService;
 import com.nova.anonymousplanet.core.util.JsonUtils;
@@ -88,9 +89,10 @@ class ProfileImageControllerTest {
     }
 
     @Test
-    @DisplayName("files 항목이 없으면 400(COMMON-400-06)이고 서비스는 부르지 않는다")
+    @DisplayName("files 항목이 없으면 서비스에 null 로 넘겨 개수 오류(AUTH-400-08)로 처리한다")
     void missingFiles() throws Exception {
         loginAs(7L);
+        when(service.replace(7L, null)).thenThrow(new ProfileImageCountException());
 
         mockMvc.perform(multipart("/v1/members/me/profile-images")
                         .file(new MockMultipartFile("other", "a.jpg", "image/jpeg", new byte[]{1}))
@@ -99,8 +101,7 @@ class ProfileImageControllerTest {
                             return request;
                         }))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error.code").value("COMMON-400-06"));
-        verify(service, never()).replace(any(), any());
+                .andExpect(jsonPath("$.error.code").value("AUTH-400-08"));
     }
 
     @Test

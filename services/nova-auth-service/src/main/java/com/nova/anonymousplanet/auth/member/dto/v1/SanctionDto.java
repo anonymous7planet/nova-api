@@ -7,6 +7,8 @@ import com.nova.anonymousplanet.auth.member.repository.UserSanctionRepository;
 import com.nova.anonymousplanet.security.activity.ActivityReason;
 import com.nova.anonymousplanet.security.xss.PlainTextSerializer;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -29,6 +31,27 @@ import java.util.List;
  * ==============================================
  */
 public record SanctionDto() {
+
+    @Schema(description = "제재 목록 조건")
+    public record SearchRequest(
+            @Schema(description = "제재받은 회원 uuid", example = "0f8fad5b-d9cb-469f-a165-70867728950e")
+            @Size(max = 40)
+            String userUuid,
+            @Schema(description = "제재 종류 (WARNING, SUSPENSION, PERMANENT_REVIEW, PERMANENT)", example = "PERMANENT_REVIEW")
+            SanctionTypeCode type,
+            @Schema(description = "페이지 번호 (0부터)", example = "0", defaultValue = "0")
+            @Min(value = 0, message = "{violation.page.min}")
+            Integer page,
+            @Schema(description = "한 페이지의 개수 (1~100)", example = "20", defaultValue = "20")
+            @Min(value = 1, message = "{violation.pageSize.range}")
+            @Max(value = 100, message = "{violation.pageSize.range}")
+            Integer size
+    ) {
+        public SearchRequest {
+            page = page == null ? 0 : page;
+            size = size == null ? 20 : size;
+        }
+    }
 
     @Schema(description = "제재 취소 요청")
     public record CancelRequest(

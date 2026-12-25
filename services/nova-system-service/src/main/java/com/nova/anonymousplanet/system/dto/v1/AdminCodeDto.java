@@ -26,6 +26,14 @@ import java.util.List;
  */
 public record AdminCodeDto() {
 
+    @Schema(description = "공통 코드 목록 조건")
+    public record SearchRequest(
+            @Schema(description = "그룹. 비우면 모든 그룹", example = "REGION")
+            @Size(max = 20)
+            String groupCode
+    ) {
+    }
+
     /** 코드 ID·그룹 모양. DB 는 대소문자를 구분하지 않으므로 대문자로 통일한다 */
     private static final String CODE_PATTERN = "[A-Z][A-Z0-9_]*";
     /** 줄바꿈 같은 제어 문자를 막는다 */

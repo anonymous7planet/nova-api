@@ -2,21 +2,21 @@ package com.nova.anonymousplanet.system.controller.v1;
 
 import com.nova.anonymousplanet.core.model.response.NovaPagingResponse;
 import com.nova.anonymousplanet.core.model.response.NovaResponse;
-import com.nova.anonymousplanet.system.constant.DisplaySiteCode;
 import com.nova.anonymousplanet.system.dto.v1.NoticeDto;
 import com.nova.anonymousplanet.system.service.NoticeService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.constraints.Max;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -43,13 +43,8 @@ public class NoticeController {
     @Operation(summary = "공지사항 목록 조회", description = "고정한 것이 먼저, 그다음 최근 게시 순이다. 제목은 Accept-Language 언어로 나가고, 없으면 한국어다.")
     @GetMapping
     public ResponseEntity<NovaResponse<NovaPagingResponse<NoticeDto.NoticeItem>>> getNotices(
-            @Parameter(description = "사이트 (NOVA_APP: Nova앱)", example = "NOVA_APP") @RequestParam DisplaySiteCode site,
-            @Parameter(description = "페이지 번호 (0부터)", example = "0")
-            @RequestParam(defaultValue = "0") @Min(value = 0, message = "{violation.page.min}") int page,
-            @Parameter(description = "한 페이지의 개수 (1~100)", example = "20")
-            @RequestParam(defaultValue = "20") @Min(value = 1, message = "{violation.pageSize.range}")
-            @Max(value = 100, message = "{violation.pageSize.range}") int size) {
-        return ResponseEntity.ok(NovaResponse.success(noticeService.getNotices(site, page, size, lang())));
+            @ParameterObject @ModelAttribute @Valid NoticeDto.ListRequest request) {
+        return ResponseEntity.ok(NovaResponse.success(noticeService.getNotices(request.site(), request.page(), request.size(), lang())));
     }
 
     @Operation(summary = "공지사항 상세 조회", description = "없거나 숨겼거나 게시 전이면 404(SYSTEM-404-04).")

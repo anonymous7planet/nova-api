@@ -14,11 +14,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.multipart.MultipartFile;
 
-import java.util.List;
 
 /**
  * projectName : nova-api
@@ -49,9 +46,8 @@ public class UserReportController {
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<NovaResponse<Void>> report(
             @Parameter(hidden = true) @CurrentUserId Long userId,
-            @ModelAttribute @Valid ReportDto.CreateRequest request,
-            @Parameter(description = "증거 파일 1~5개") @RequestPart(name = "files", required = false) List<MultipartFile> files) {
-        userReportService.report(userId, request, files);
+            @ModelAttribute @Valid ReportDto.CreateRequest request) {
+        userReportService.report(userId, request, request.files());
         return ResponseEntity.ok(NovaResponse.success());
     }
 }

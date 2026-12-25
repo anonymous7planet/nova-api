@@ -5,6 +5,10 @@ import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.model.activity.ActivityChange;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
+import org.springframework.format.annotation.DateTimeFormat;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -24,6 +28,64 @@ import java.util.Locale;
  * ==============================================
  */
 public record AdminActivityDto() {
+
+    @Schema(description = "활동 기록 조회 조건")
+    public record SearchRequest(
+            @Schema(description = "관리자 아이디 (정확히 같은 것)", example = "planet02")
+            @Size(max = 20)
+            String loginId,
+            @Schema(description = "한 일 코드", example = "MEMBER_SUSPEND")
+            @Size(max = 50)
+            String action,
+            @Schema(description = "대상 (회원 uuid, 관리자 아이디, 공통 코드 ID)", example = "0f8fad5b-d9cb-469f-a165-70867728950e")
+            @Size(max = 40)
+            String target,
+            @Schema(description = "시작 날짜 (포함)", example = "2026-12-01")
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate from,
+            @Schema(description = "끝 날짜 (포함)", example = "2026-12-31")
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate to,
+            @Schema(description = "페이지 번호 (0부터)", example = "0", defaultValue = "0")
+            @Min(value = 0, message = "{violation.page.min}")
+            Integer page,
+            @Schema(description = "한 페이지의 개수 (1~100)", example = "20", defaultValue = "20")
+            @Min(value = 1, message = "{violation.pageSize.range}")
+            @Max(value = 100, message = "{violation.pageSize.range}")
+            Integer size
+    ) {
+        public SearchRequest {
+            page = page == null ? 0 : page;
+            size = size == null ? 20 : size;
+        }
+
+        public SearchQuery toQuery() {
+            return new SearchQuery(loginId, action, target, from, to);
+        }
+    }
+
+    @Schema(description = "활동 기록 CSV 다운로드 조건")
+    public record ExportRequest(
+            @Schema(description = "관리자 아이디 (정확히 같은 것)", example = "planet02")
+            @Size(max = 20)
+            String loginId,
+            @Schema(description = "한 일 코드", example = "MEMBER_SUSPEND")
+            @Size(max = 50)
+            String action,
+            @Schema(description = "대상 (회원 uuid, 관리자 아이디, 공통 코드 ID)", example = "0f8fad5b-d9cb-469f-a165-70867728950e")
+            @Size(max = 40)
+            String target,
+            @Schema(description = "시작 날짜 (포함)", example = "2026-12-01")
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate from,
+            @Schema(description = "끝 날짜 (포함)", example = "2026-12-31")
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate to
+    ) {
+        public SearchQuery toQuery() {
+            return new SearchQuery(loginId, action, target, from, to);
+        }
+    }
 
     /** 조회 조건 (모두 선택). 빈 값은 조건 없음으로 보고, 관리자 아이디는 소문자로 맞춘다 */
     public record SearchQuery(String loginId, String action, String target, LocalDate from, LocalDate to) {

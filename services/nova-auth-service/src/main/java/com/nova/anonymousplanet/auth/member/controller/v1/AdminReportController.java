@@ -1,7 +1,5 @@
 package com.nova.anonymousplanet.auth.member.controller.v1;
 
-import com.nova.anonymousplanet.auth.member.constant.ReportReasonCode;
-import com.nova.anonymousplanet.auth.member.constant.ReportStatusCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.ReportDto;
 import com.nova.anonymousplanet.auth.member.service.UserReportFileService;
 import com.nova.anonymousplanet.auth.member.service.UserReportService;
@@ -14,21 +12,20 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.nio.charset.StandardCharsets;
@@ -59,18 +56,9 @@ public class AdminReportController {
     @AdminActivity(code = "REPORT_LIST", name = "신고 목록 조회")
     @GetMapping
     public ResponseEntity<NovaResponse<NovaPagingResponse<ReportDto.ReportSummary>>> getReports(
-            @Parameter(description = "처리 상태 (RECEIVED, REVIEWED, ACCEPTED, REJECTED)", example = "RECEIVED") @RequestParam(required = false) ReportStatusCode status,
-            @Parameter(description = "사유 (SPAM, ABUSE, THREAT, SEXUAL_HARASSMENT, FAKE_PROFILE, OTHER)", example = "ABUSE")
-            @RequestParam(required = false) ReportReasonCode reasonCode,
-            @Parameter(description = "신고당한 회원 uuid", example = "0f8fad5b-d9cb-469f-a165-70867728950e")
-            @RequestParam(required = false) @Size(max = 40) String reportedUserUuid,
-            @Parameter(description = "페이지 번호 (0부터)", example = "0")
-            @RequestParam(defaultValue = "0") @Min(value = 0, message = "{violation.page.min}") int page,
-            @Parameter(description = "한 페이지의 개수 (1~100)", example = "20")
-            @RequestParam(defaultValue = "20") @Min(value = 1, message = "{violation.pageSize.range}")
-            @Max(value = 100, message = "{violation.pageSize.range}") int size) {
+            @ParameterObject @ModelAttribute @Valid ReportDto.SearchRequest request) {
         return ResponseEntity.ok(NovaResponse.success(
-                userReportService.getReports(new ReportDto.SearchQuery(status, reasonCode, reportedUserUuid), page, size)));
+                userReportService.getReports(request.toQuery(), request.page(), request.size())));
     }
 
     @Operation(summary = "신고 상세 조회", description = "없는 번호면 404(AUTH-404-03). 매니저 이상.")

@@ -5,14 +5,14 @@ import com.nova.anonymousplanet.auth.member.service.MemberStatisticsService;
 import com.nova.anonymousplanet.core.model.response.NovaResponse;
 import com.nova.anonymousplanet.security.activity.AdminActivity;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.constraints.Pattern;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -51,8 +51,7 @@ public class AdminMemberStatisticsController {
     @AdminActivity(code = "SIGNUP_STATISTICS_VIEW", name = "일별 가입 추이 조회")
     @GetMapping("/signups")
     public ResponseEntity<NovaResponse<List<MemberStatisticsDto.DailySignupResponse>>> getDailySignups(
-            @Parameter(description = "기간 (7, 30, 90일 중 하나)", example = "30")
-            @RequestParam(defaultValue = "30") @Pattern(regexp = "7|30|90", message = "{violation.statisticsDays.choice}") String days) {
-        return ResponseEntity.ok(NovaResponse.success(memberStatisticsService.getDailySignups(Integer.parseInt(days))));
+            @ParameterObject @ModelAttribute @Valid MemberStatisticsDto.SignupsRequest request) {
+        return ResponseEntity.ok(NovaResponse.success(memberStatisticsService.getDailySignups(Integer.parseInt(request.days()))));
     }
 }

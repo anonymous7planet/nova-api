@@ -16,6 +16,7 @@ import org.springframework.context.MessageSource;
 import org.springframework.context.MessageSourceAware;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.FieldError;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -88,6 +89,13 @@ public class RestBaseExceptionHandler implements MessageSourceAware {
      */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<NovaResponse<Void>> handleMethodArgumentNotValid(MethodArgumentNotValidException ex) {
+        // 검색 조건 DTO 의 값을 타입으로 바꾸지 못한 경우: 기본 문구에는 자바 클래스 이름이 들어 있어 그대로 내보내지 않는다
+        List<FieldError> mismatches = ex.getBindingResult().getFieldErrors().stream().filter(FieldError::isBindingFailure).toList();
+        if (!mismatches.isEmpty()) {
+            String message = messages.text("violation.invalid-format", "형식이 올바르지 않습니다.");
+            return respond(CommonErrorCode.TYPE_MISMATCH, mismatches.stream().map(error -> new Violation(error.getField(), message)).toList(), ex,
+                    mismatches.getFirst().getField(), mismatches.getFirst().getRejectedValue());
+        }
         return respond(CommonErrorCode.INVALID_INPUT_VALUE, ViolationConverter.from(ex.getBindingResult()), ex);
     }
 

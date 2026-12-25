@@ -12,14 +12,15 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -49,8 +50,8 @@ public class AdminCodeController {
     @AdminActivity(code = "CODE_LIST", name = "공통 코드 조회")
     @GetMapping
     public ResponseEntity<NovaResponse<List<AdminCodeDto.CodeResponse>>> getCodes(
-            @Parameter(description = "그룹. 비우면 모든 그룹", example = "REGION") @RequestParam(required = false) @Size(max = 20) String groupCode) {
-        return ResponseEntity.ok(NovaResponse.success(adminCodeService.getCodes(groupCode)));
+            @ParameterObject @ModelAttribute @Valid AdminCodeDto.SearchRequest request) {
+        return ResponseEntity.ok(NovaResponse.success(adminCodeService.getCodes(request.groupCode())));
     }
 
     @Operation(summary = "공통 코드 추가", description = "추가하면 바로 화면에 나간다. 이미 있는 코드 ID 면 409(SYSTEM-409-01), 상위 코드가 없거나 다른 그룹이면 400(SYSTEM-400-02). 관리자 이상.")

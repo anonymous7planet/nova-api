@@ -7,18 +7,18 @@ import com.nova.anonymousplanet.security.annotation.CurrentUserId;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.multipart.MultipartFile;
 
 import java.time.Duration;
 import java.util.List;
@@ -53,8 +53,8 @@ public class ProfileImageController {
     @PutMapping(path = "/me/profile-images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<NovaResponse<List<ProfileImageDto.ImageResponse>>> replace(
             @Parameter(hidden = true) @CurrentUserId Long userId,
-            @Parameter(description = "사진 3~5장 (JPEG·PNG)") @RequestPart("files") List<MultipartFile> files) {
-        return ResponseEntity.ok(NovaResponse.success(profileImageService.replace(userId, files)));
+            @ModelAttribute @Valid ProfileImageDto.ReplaceRequest request) {
+        return ResponseEntity.ok(NovaResponse.success(profileImageService.replace(userId, request.files())));
     }
 
     @Operation(summary = "내 프로필 사진 목록", description = "노출 순서대로 사진 ID, 순서, 대표 여부, 보기 주소를 준다.")

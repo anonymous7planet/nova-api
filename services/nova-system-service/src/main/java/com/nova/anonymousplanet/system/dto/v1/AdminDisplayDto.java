@@ -139,6 +139,32 @@ public record AdminDisplayDto() {
     ) {
     }
 
+    @Schema(description = "팝업·배너 목록 조건")
+    public record SearchRequest(
+            @Schema(description = "노출할 사이트", example = "NOVA_APP")
+            DisplaySiteCode site,
+            @Schema(description = "모양 (CENTER_POPUP, BOTTOM_POPUP, TOP_BANNER)", example = "CENTER_POPUP")
+            DisplayShapeCode shape,
+            @Schema(description = "상태 (HIDDEN, SCHEDULED, ACTIVE, ENDED)", example = "ACTIVE")
+            DisplayStatusCode status,
+            @Schema(description = "페이지 번호 (0부터)", example = "0", defaultValue = "0")
+            @Min(value = 0, message = "{violation.page.min}")
+            Integer page,
+            @Schema(description = "한 페이지의 개수 (1~100)", example = "20", defaultValue = "20")
+            @Min(value = 1, message = "{violation.pageSize.range}")
+            @Max(value = 100, message = "{violation.pageSize.range}")
+            Integer size
+    ) {
+        public SearchRequest {
+            page = page == null ? 0 : page;
+            size = size == null ? 20 : size;
+        }
+
+        public SearchQuery toQuery() {
+            return new SearchQuery(site, shape, status);
+        }
+    }
+
     /** 목록 조건. null 은 조건 없음 */
     public record SearchQuery(DisplaySiteCode site, DisplayShapeCode shape, DisplayStatusCode status) {
     }
