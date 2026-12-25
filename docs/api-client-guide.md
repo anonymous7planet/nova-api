@@ -189,6 +189,8 @@
 | POST | `/api/auth/v1/chat-rooms/{roomId}/images` | 사진 보내기. **`multipart/form-data`**로 `file` 한 장. 응답은 보내기와 같음 |
 | GET | `/api/auth/v1/chat-rooms/{roomId}/messages/{messageId}/image` | 대화의 사진 보기. 응답 본문이 JPEG 파일 |
 | POST | `/api/auth/v1/chat-rooms/{roomId}/read` | 읽음 처리. `{messageId}` |
+| GET | `/api/auth/v1/notifications?before=&size=` | 알림함 `{notifications: [{notificationId, type, member, referenceId, read, notifiedAt}], unreadCount, nextBefore}` |
+| POST | `/api/auth/v1/notifications/read` | 알림 읽음 처리. `{notificationId}`까지 모두 읽음 |
 | GET | `/api/auth/v1/blocks` | 내가 차단한 회원 `[{userUuid, nickname, blockedAt}]` |
 | POST | `/api/auth/v1/blocks` | 회원 차단. `{userUuid}` |
 | DELETE | `/api/auth/v1/blocks/{userUuid}` | 차단 해제 |
@@ -211,6 +213,19 @@
   - 받은 요청은 아직 답할 수 있는 것만 옵니다. 푸시 알림이 없으므로 앱을 열 때 조회해 **개수를 표시**해 주세요.
   - 보낸 요청의 `status`는 `PENDING`(대기 중), `ACCEPTED`(친구), `ENDED`(종료)입니다. **거절당해도 7일 동안 `PENDING`으로 옵니다.** 거절됐다고 표시하지 마세요.
   - `member`는 소개 카드와 같은 모양입니다. 정지된 회원은 요청과 친구 목록에서 숨기고, 풀리면 다시 나옵니다.
+- 알림함(`/notifications`)은 종류만 주고 문장은 주지 않습니다. `type`을 보고 앱이 언어에 맞게 문장을 만드세요.
+
+  | `type` | 뜻 | `referenceId` |
+  |---|---|---|
+  | `FRIEND_REQUEST_RECEIVED` | 친구 요청을 받음 | 친구 요청 번호 |
+  | `FRIEND_ACCEPTED` | 내 요청이 수락됨 | 채팅방 번호 |
+  | `SIGNUP_APPROVED`, `SIGNUP_REJECTED` | 가입 승인·반려. 반려 사유는 `/members/me/approval` | 없음(`null`) |
+  | `SANCTIONED` | 제재를 받음. 내용은 `/members/me/sanctions` | 제재 번호 |
+
+  - `member`는 친구 알림에만 있습니다. 정지·탈퇴했거나 차단·신고한 회원의 알림은 목록과 `unreadCount`에서 빠집니다.
+  - 더 보려면 `nextBefore`를 `before`에 넣습니다. `null`이면 끝입니다. 빠진 알림 때문에 한 번에 `size`보다 적게 올 수 있으므로 개수로 끝을 판단하지 마세요.
+  - 새 채팅은 알림함에 없습니다. 채팅방 목록의 `unreadCount`를 쓰세요. 친구 요청 거절도 알리지 않습니다.
+  - 모르는 `type`이 오면 그 알림만 건너뛰세요. 나중에 종류가 늘어납니다. 90일이 지난 알림은 지워집니다.
 - 채팅방은 친구가 되면 자동으로 생깁니다. 만드는 API는 없습니다.
   - 대화 보기: 처음에는 조건 없이 최근 50개, 위로 올리면 `before`에 가장 오래된 `messageId`, 새 대화는 `after`에 가장 최근 `messageId`(대화가 없으면 0)를 보냅니다. `messages`는 항상 오래된 것부터입니다.
   - 새 대화는 **채팅 화면이 보이는 동안만 3초마다** `after`로 확인하세요. 다른 화면으로 가거나 앱이 뒤로 가면 멈춥니다. `hasMore`가 `true`면 바로 이어서 조회합니다.

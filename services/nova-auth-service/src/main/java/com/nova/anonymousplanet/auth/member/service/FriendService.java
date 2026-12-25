@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.auth.member.constant.NotificationTypeCode;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
@@ -57,6 +58,7 @@ public class FriendService {
     private final UserProfileRepository userProfileRepository;
     private final UserRepository userRepository;
     private final RecommendationService recommendationService;
+    private final NotificationService notificationService;
     private final Clock clock;
 
     /**
@@ -86,6 +88,7 @@ public class FriendService {
             throw new UserNotFoundException();
         }
         FriendRequestEntity request = friendRequestRepository.save(FriendRequestEntity.create(userId, targetId, now));
+        notificationService.notify(targetId, NotificationTypeCode.FRIEND_REQUEST_RECEIVED, userId, request.getId());
         return new FriendDto.CreateResponse(request.getId(), request.getStatus());
     }
 
@@ -125,6 +128,7 @@ public class FriendService {
             throw new ConflictException(AuthErrorCode.FRIEND_REQUEST_CLOSED);
         }
         request.cancel(now);
+        notificationService.withdraw(request.getReceiverUserId(), NotificationTypeCode.FRIEND_REQUEST_RECEIVED, requestId);
     }
 
     @Transactional(readOnly = true)
@@ -140,19 +144,20 @@ public class FriendService {
         end(userId, findUser(targetUuid).getId(), List.of(FriendRequestStatusCode.ACCEPTED));
     }
 
-    /** 차단하거나 신고했을 때. 대기 중인 요청과 친구 관계를 모두 끝내고 채팅방을 닫는다. 차단을 풀어도 다시 열리지 않는다 */
+    /** 차단하거나 신고했을 때. 대기 중인 요청과 친구 관계를 모두 끝내고, 채팅방을 닫고, 서로의 알림을 지운다. 차단을 풀어도 다시 열리지 않는다 */
     @Transactional
     public void separate(Long userId, Long otherUserId) {
         end(userId, otherUserId, List.of(FriendRequestStatusCode.PENDING, FriendRequestStatusCode.ACCEPTED));
         findRoom(userId, otherUserId).ifPresent(room -> room.close(LocalDateTime.now(clock)));
+        notificationService.separate(userId, otherUserId);
     }
 
-    /** 친구가 되면 채팅방이 생긴다 */
+    /** 친구가 되면 채팅방이 생기고, 요청을 보낸 회원에게 알린다 */
     private void becomeFriends(FriendRequestEntity request, LocalDateTime now) {
         request.accept(now);
-        if (findRoom(request.getRequesterUserId(), request.getReceiverUserId()).isEmpty()) {
-            chatRoomRepository.save(ChatRoomEntity.open(request.getRequesterUserId(), request.getReceiverUserId(), now));
-        }
+        ChatRoomEntity room = findRoom(request.getRequesterUserId(), request.getReceiverUserId())
+                .orElseGet(() -> chatRoomRepository.save(ChatRoomEntity.open(request.getRequesterUserId(), request.getReceiverUserId(), now)));
+        notificationService.notify(request.getRequesterUserId(), NotificationTypeCode.FRIEND_ACCEPTED, request.getReceiverUserId(), room.getId());
     }
 
     private Optional<ChatRoomEntity> findRoom(Long userId, Long otherUserId) {

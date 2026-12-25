@@ -61,8 +61,9 @@ class SignupApprovalServiceTest {
     private final UserRepository users = mock(UserRepository.class);
     private final UserProfileRepository profiles = mock(UserProfileRepository.class);
     private final TokenService tokenService = mock(TokenService.class);
+    private final NotificationService notifications = mock(NotificationService.class);
     private final SignupApprovalService service = new SignupApprovalService(settings, users, profiles,
-            new ServiceModeService(new ServiceModeProperties(24, 31), profiles, CLOCK), tokenService, CLOCK);
+            new ServiceModeService(new ServiceModeProperties(24, 31), profiles, CLOCK), tokenService, notifications, CLOCK);
     private final SignupLimitEntity setting = SignupLimitEntity.of(null, null, null, null);
     private UserEntity user;
     private UserProfileEntity profile;

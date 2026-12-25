@@ -1475,6 +1475,85 @@ class AuthFlowIntegrationTest {
     }
 
     @Test
+    @DisplayName("알림함: 요청·수락·승인·반려·제재가 쌓이고, 읽음과 이어 보기가 맞으며, 취소·차단하면 사라지고, 오래된 것은 지워진다")
+    void notifications() throws Exception {
+        Long meId = signupForMatch("notice-me", "01011110911", "F");
+        Long otherId = signupForMatch("notice-other", "01011110912", "M");
+        String me = uuidOf(meId);
+        String other = uuidOf(otherId);
+        Map<String, String> asMember = Map.of("X-User-Role", "ROLE_USER");
+        introduce(meId, otherId);
+        assertThat(notificationsOf(meId, "").path("unreadCount").asLong()).isZero();
+
+        long requestId = asUser("POST", "/v1/friend-requests", Map.of("userUuid", other), meId, me, asMember).body().path("data").path("requestId").asLong();
+        JsonNode received = notificationsOf(otherId, "");
+        assertThat(received.path("unreadCount").asLong()).as("알림: %s", received).isEqualTo(1);
+        JsonNode first = received.path("notifications").get(0);
+        assertThat(first.path("type").asString()).isEqualTo("FRIEND_REQUEST_RECEIVED");
+        assertThat(first.path("referenceId").asLong()).isEqualTo(requestId);
+        assertThat(first.path("member").path("userUuid").asString()).isEqualTo(me);
+        assertThat(received.toString()).as("실명은 없다").doesNotContain("홍길동");
+
+        // 보낸 회원이 정지되면 목록과 안 읽은 수에서 빠졌다가 풀리면 돌아온다
+        jdbc.update("update tb_user set status_code = 'SUSPENDED' where user_id = ?", meId);
+        assertThat(notificationsOf(otherId, "").path("unreadCount").asLong()).isZero();
+        assertThat(notificationsOf(otherId, "").path("notifications").size()).isZero();
+        jdbc.update("update tb_user set status_code = 'NORMAL' where user_id = ?", meId);
+
+        assertThat(asUser("POST", "/v1/friend-requests/" + requestId + "/accept", null, otherId, other, asMember).status()).isEqualTo(200);
+        JsonNode accepted = notificationsOf(meId, "").path("notifications").get(0);
+        assertThat(accepted.path("type").asString()).isEqualTo("FRIEND_ACCEPTED");
+        assertThat(accepted.path("referenceId").asLong()).isEqualTo(jdbc.queryForObject(
+                "select chat_room_id from tb_chat_room where user1_id = ? and user2_id = ?", Long.class, Math.min(meId, otherId), Math.max(meId, otherId)));
+
+        // 승인 대기 회원도 반려·승인 결과를 본다
+        jdbc.update("update tb_user set status_code = 'PENDING' where user_id = ?", meId);
+        assertThat(asAdmin("POST", "/v1/admin/members/" + me + "/reject", Map.of("reason", "사진")).status()).isEqualTo(200);
+        assertThat(asUser("GET", "/v1/notifications", null, meId, me, Map.of("X-User-Role", "ROLE_USER", "X-User-Status", "PENDING")).body()
+                .path("data").path("notifications").get(0).path("type").asString()).isEqualTo("SIGNUP_REJECTED");
+        assertThat(asAdmin("POST", "/v1/admin/members/" + me + "/approve", null).status()).isEqualTo(200);
+
+        // 제재 알림은 제재를 취소하면 사라진다
+        assertThat(report(me, otherId, other).status()).isEqualTo(200);
+        long sanctionId = confirmThreat(me).path("sanctionId").asLong();
+        JsonNode mine = notificationsOf(meId, "?size=2");
+        assertThat(mine.path("notifications").get(0).path("type").asString()).isEqualTo("SANCTIONED");
+        assertThat(mine.path("notifications").get(0).path("referenceId").asLong()).isEqualTo(sanctionId);
+        assertThat(mine.path("notifications").get(1).path("type").asString()).isEqualTo("SIGNUP_APPROVED");
+        assertThat(mine.path("unreadCount").asLong()).as("신고로 갈라선 상대의 수락 알림은 지워진다").isEqualTo(3);
+        JsonNode next = notificationsOf(meId, "?before=" + mine.path("nextBefore").asLong());
+        assertThat(next.path("notifications").size()).isEqualTo(1);
+        assertThat(next.path("nextBefore").isNull()).isTrue();
+        assertThat(asAdmin("POST", "/v1/admin/sanctions/" + sanctionId + "/cancel", Map.of("reason", "잘못 판단함")).status()).isEqualTo(200);
+        assertThat(notificationsOf(meId, "").path("unreadCount").asLong()).isEqualTo(2);
+        assertThat(notificationsOf(otherId, "").path("notifications").size()).as("신고한 회원의 알림도 지워진다").isZero();
+
+        // 읽음은 그 번호까지만, 내 것만
+        long rejectedId = next.path("notifications").get(0).path("notificationId").asLong();
+        assertThat(asUser("POST", "/v1/notifications/read", Map.of(), meId, me, asMember).status()).isEqualTo(400);
+        assertThat(asUser("POST", "/v1/notifications/read", Map.of("notificationId", Long.MAX_VALUE), otherId, other, asMember).status()).isEqualTo(200);
+        assertThat(asUser("POST", "/v1/notifications/read", Map.of("notificationId", rejectedId), meId, me, asMember).status()).isEqualTo(200);
+        JsonNode read = notificationsOf(meId, "");
+        assertThat(read.path("unreadCount").asLong()).isEqualTo(1);
+        assertThat(read.path("notifications").get(0).path("read").asBoolean()).isFalse();
+        assertThat(read.path("notifications").get(1).path("read").asBoolean()).isTrue();
+        assertThat(asUser("GET", "/v1/notifications?size=101", null, meId, me, asMember).status()).isEqualTo(400);
+
+        jdbc.update("update tb_user_notification set notified_at = ? where notification_id = ?", java.time.LocalDateTime.now().minusDays(91), rejectedId);
+        notificationService.deleteExpired();
+        assertThat(notificationsOf(meId, "").path("notifications").size()).isEqualTo(1);
+    }
+
+    @Autowired
+    com.nova.anonymousplanet.auth.member.service.NotificationService notificationService;
+
+    private JsonNode notificationsOf(Long userId, String query) throws Exception {
+        Result result = asUser("GET", "/v1/notifications" + query, null, userId, uuidOf(userId), Map.of("X-User-Role", "ROLE_USER"));
+        assertThat(result.status()).as("알림 응답: %s", result.body()).isEqualTo(200);
+        return result.body().path("data");
+    }
+
+    @Test
     @DisplayName("채팅 사진과 신고 증거: 사진은 두 사람만 보고, 신고하면 최근 50개가 저장되어 관리자가 보며, 채팅방은 사라진다")
     void chatImageAndReport() throws Exception {
         Long meId = signupForMatch("evidence-me", "01011110811", "F");

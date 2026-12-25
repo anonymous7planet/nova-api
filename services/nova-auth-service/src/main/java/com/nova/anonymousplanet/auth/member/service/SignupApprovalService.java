@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.auth.member.constant.NotificationTypeCode;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
@@ -47,6 +48,7 @@ public class SignupApprovalService {
     private final UserProfileRepository userProfileRepository;
     private final ServiceModeService serviceModeService;
     private final TokenService tokenService;
+    private final NotificationService notificationService;
     private final Clock clock;
 
     @Transactional(readOnly = true)
@@ -74,6 +76,7 @@ public class SignupApprovalService {
         user.approveRegistration();
         profile.approve(serviceModeService.resolve(profile.getBirthDate(), profile.getSelectedMode()));
         tokenService.logoutAll(user.getUuid());
+        notificationService.notify(user.getId(), NotificationTypeCode.SIGNUP_APPROVED, null, null);
         log.info("가입 승인 userUuid={}, operatorUuid={}", userUuid, operator.userUuid());
     }
 
@@ -83,6 +86,7 @@ public class SignupApprovalService {
         UserProfileEntity profile = findWaiting(userUuid);
         AdminActivityContext.change("가입 승인", profile.getApproval().getDesc(), SignupApprovalCode.REJECTED.getDesc());
         profile.reject(reason.trim(), LocalDateTime.now(clock));
+        notificationService.notify(profile.getUser().getId(), NotificationTypeCode.SIGNUP_REJECTED, null, null);
         log.info("가입 반려 userUuid={}, operatorUuid={}", userUuid, operator.userUuid());
     }
 
