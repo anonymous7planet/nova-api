@@ -61,21 +61,14 @@ public class UserReportFileService {
         if (files == null || files.isEmpty() || files.size() > MAX_COUNT) {
             throw new BadRequestException(AuthErrorCode.REPORT_FILE_COUNT);
         }
-        return files.stream().map(UserReportFileService::check).toList();
+        return files.stream().map(UserReportFileService::checkOne).toList();
     }
 
     /** 부르는 쪽의 트랜잭션에 참여한다. 신고 저장이 취소되면 저장한 파일도 지운다 */
     @Transactional
     public void save(Long reportId, List<CheckedFile> files) {
         List<String> keys = new ArrayList<>();
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCompletion(int status) {
-                if (status != STATUS_COMMITTED) {
-                    keys.forEach(UserReportFileService.this::deleteQuietly);
-                }
-            }
-        });
+        deleteOnRollback(fileStorage, keys);
         for (CheckedFile file : files) {
             String key = "reports/" + reportId + "/" + UUID.randomUUID() + "." + file.extension();
             keys.add(key);
@@ -97,7 +90,20 @@ public class UserReportFileService {
                 fileStorage.load(file.getStorageKey()).orElseThrow(() -> notFound(fileId)));
     }
 
-    private static CheckedFile check(MultipartFile file) {
+    /** 지금 트랜잭션이 취소되면 그때까지 keys 에 담긴 파일을 지운다 */
+    static void deleteOnRollback(FileStorage fileStorage, List<String> keys) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status != STATUS_COMMITTED) {
+                    keys.forEach(key -> deleteQuietly(fileStorage, key));
+                }
+            }
+        });
+    }
+
+    /** 파일 하나의 형식을 확인한다. 문의 첨부 파일도 같은 규칙을 쓴다 */
+    static CheckedFile checkOne(MultipartFile file) {
         String name = cleanName(file.getOriginalFilename());
         String extension = name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
         byte[] content;
@@ -145,11 +151,11 @@ public class UserReportFileService {
         return head.startsWith("RIFF") && head.startsWith("WEBP", 8) ? "image/webp" : null;
     }
 
-    private void deleteQuietly(String key) {
+    private static void deleteQuietly(FileStorage fileStorage, String key) {
         try {
             fileStorage.delete(key);
         } catch (RuntimeException e) {
-            log.warn("신고 첨부 파일 삭제 실패 key={}", key, e);
+            log.warn("첨부 파일 삭제 실패 key={}", key, e);
         }
     }
 

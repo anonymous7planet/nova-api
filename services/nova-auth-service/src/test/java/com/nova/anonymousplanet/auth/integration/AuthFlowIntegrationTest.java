@@ -334,13 +334,14 @@ class AuthFlowIntegrationTest {
         JdbcTemplate existingJdbc = new JdbcTemplate(existing);
         existingJdbc.execute("create table tb_user like " + MYSQL.getDatabaseName() + ".tb_user");
         existingJdbc.execute("create table tb_user_privacy like " + MYSQL.getDatabaseName() + ".tb_user_privacy"); // V2 가 고치는 테이블
+        existingJdbc.execute("alter table tb_user_privacy drop index idx_user_privacy_city_hash, drop column city_hash"); // V29 가 추가하는 칸
         existingJdbc.execute("create table tb_user_profile like " + MYSQL.getDatabaseName() + ".tb_user_profile"); // V3 가 고치는 테이블
         // V3 가 추가하는 칸·제약을 지워 V3 이전 모양으로 만든다 (LIKE 는 지금 모양을 복사하므로)
         existingJdbc.execute("alter table tb_user_profile drop index uk_user_profile_nickname, drop column nickname, drop column body_type,"
                 + " drop column income_range, drop column marital_status, drop column has_children, drop column marriage_plan, drop column sibling_order,"
                 + " drop column rejected_reason, drop column rejected_at, drop column selected_mode");
         existingJdbc.execute("alter table tb_user drop index uk_user_login_id, drop column login_id, drop column password_change_required_yn,"
-                + " drop column suspended_reason, drop column suspended_at, drop column suspended_until, drop column purged_at, drop index idx_user_created_at"); // V6·V7·V8·V17·V27 이 추가하는 칸, V13 이 추가하는 인덱스
+                + " drop column suspended_reason, drop column suspended_at, drop column suspended_until, drop column purged_at, drop index idx_user_created_at, drop index idx_user_report_count"); // V6·V7·V8·V17·V27·V29 가 추가하는 칸, V13 이 추가하는 인덱스
         existingJdbc.update("insert into tb_user (email_hash, phone_number_hash, user_uuid, active_yn, location_agreed_yn, marketing_agreed_yn,"
                 + " privacy_agreed_yn, terms_agreed_yn, login_provider, report_count, role_code, status_code)"
                 + " values ('old-email', 'old-phone', 'old-uuid', 'Y', 'Y', 'N', 'Y', 'Y', 'LOCAL', 0, 'USER', 'NORMAL')");
@@ -1053,6 +1054,48 @@ class AuthFlowIntegrationTest {
         assertThat(jdbc.queryForObject("select suspended_reason from tb_user where user_id = ?", String.class, userId)).isNull();
     }
 
+    @Test
+    @DisplayName("회원 목록 조건: 나이·사는 곳·신고·마지막 로그인으로 찾고, 여러 개면 모두 맞는 회원만, 정한 순서로 나온다")
+    void memberSearch() throws Exception {
+        java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul"));
+        String[] keys = {"search-a", "search-b", "search-c"};
+        java.time.LocalDate[] births = {today.minusYears(24), today.minusYears(31).plusDays(1), today.minusYears(31)}; // 만 24세, 30세, 31세
+        String[] cities = {"부산", "제주", "제주"};
+        int[] reports = {0, 2, 5};
+        String[] logins = {"2026-11-30T23:59:59", "2026-12-01T00:00:00", null};
+        List<String> uuids = new java.util.ArrayList<>();
+        for (int i = 0; i < keys.length; i++) {
+            Long id = signupForMatch(keys[i], "0101111094" + i, "F");
+            uuids.add(uuidOf(id));
+            assertThat(jdbc.queryForObject("select city_hash from tb_user_privacy where user_id = ?", String.class, id)).as("가입할 때 저장").isNotBlank();
+            jdbc.update("update tb_user_profile set nickname = ?, birthDate = ? where user_id = ?", "조건검색" + i, births[i], id);
+            jdbc.update("update tb_user_privacy set city = ?, city_hash = null where user_id = ?", encryptionProvider.encrypt(cities[i]), id);
+            jdbc.update("update tb_user set report_count = ?, last_login_at = ? where user_id = ?", reports[i],
+                    logins[i] == null ? null : java.time.LocalDateTime.parse(logins[i]), id);
+        }
+        cityHashInitializer.fill(); // 해시가 없던 기존 회원과 같은 상황
+        String a = uuids.get(0), b = uuids.get(1), c = uuids.get(2);
+        String all = "?nickname=" + java.net.URLEncoder.encode("조건검색", StandardCharsets.UTF_8);
+        String jeju = "&city=" + java.net.URLEncoder.encode("제주", StandardCharsets.UTF_8);
+
+        assertThat(memberUuids(all)).as("조건이 없으면 최근 가입 순").containsExactly(c, b, a);
+        assertThat(memberUuids(all + "&minAge=24&maxAge=30")).containsExactly(b, a);
+        assertThat(memberUuids(all + "&minAge=25")).containsExactly(c, b);
+        assertThat(memberUuids(all + "&maxAge=23")).isEmpty();
+        assertThat(memberUuids(all + jeju)).containsExactly(c, b);
+        assertThat(memberUuids(all + "&reported=true")).containsExactly(c, b);
+        assertThat(memberUuids(all + "&reported=false")).containsExactly(a);
+        assertThat(memberUuids(all + "&lastLoginTo=2026-11-30")).as("끝 날짜 포함, 로그인한 적 없으면 빠진다").containsExactly(a);
+        assertThat(memberUuids(all + "&lastLoginFrom=2026-12-01")).containsExactly(b);
+        assertThat(memberUuids(all + jeju + "&reported=true&maxAge=30&lastLoginFrom=2026-12-01")).containsExactly(b);
+        assertThat(memberUuids(all + "&sort=REPORT_COUNT")).containsExactly(c, b, a);
+        assertThat(memberUuids(all + "&sort=LAST_LOGIN")).as("로그인한 적 없는 회원은 맨 뒤").containsExactly(b, a, c);
+        assertThat(asManager("GET", "/v1/admin/members?sort=nickname", null).status()).isEqualTo(400);
+    }
+
+    @Autowired
+    com.nova.anonymousplanet.auth.service.CityHashInitializer cityHashInitializer;
+
     /** 이미지와 음성 파일을 붙여 신고한다 */
     private Result report(String targetUuid, Long userId, String userUuid) throws Exception {
         return report(targetUuid, userId, userUuid, "NORMAL");
@@ -1543,6 +1586,124 @@ class AuthFlowIntegrationTest {
         jdbc.update("update tb_user_notification set notified_at = ? where notification_id = ?", java.time.LocalDateTime.now().minusDays(91), rejectedId);
         notificationService.deleteExpired();
         assertThat(notificationsOf(meId, "").path("notifications").size()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("고객센터 문의: 암호화해 저장되고, 승인 대기 회원도 하며, 답변하면 알림이 오고 할 일이 줄고, 다른 회원은 볼 수 없으며, 하루 5개까지다")
+    void inquiries() throws Exception {
+        long before = todos().path("unansweredInquiries").asLong();
+        Long meId = signupForMatch("inquiry-me", "01011110931", "F");
+        Long otherId = signupForMatch("inquiry-other", "01011110932", "M");
+        String me = uuidOf(meId);
+        Map<String, String> asMember = Map.of("X-User-Role", "ROLE_USER");
+
+        Result created = inquire(meId, me, "제목 & 1", "PENDING");
+        assertThat(created.status()).as("문의 응답: %s", created.body()).isEqualTo(200);
+        long id = created.body().path("data").path("inquiryId").asLong();
+        assertThat(jdbc.queryForObject("select title from tb_inquiry where inquiry_id = ?", String.class, id)).doesNotContain("제목");
+        for (int i = 2; i <= 5; i++) {
+            assertThat(inquire(meId, me, "제목 " + i, "NORMAL").status()).isEqualTo(200);
+        }
+        assertThat(inquire(meId, me, "제목 6", "NORMAL").code()).isEqualTo("AUTH-429-02");
+        assertThat(todos().path("unansweredInquiries").asLong() - before).isEqualTo(5);
+
+        JsonNode mine = asUser("GET", "/v1/inquiries?size=2", null, meId, me, asMember).body().path("data");
+        assertThat(mine.path("totalElements").asLong()).isEqualTo(5);
+        assertThat(mine.path("content").get(0).path("title").asString()).as("최근 순").isEqualTo("제목 5");
+        JsonNode detail = asUser("GET", "/v1/inquiries/" + id, null, meId, me, asMember).body().path("data");
+        assertThat(detail.path("summary").path("title").asString()).isEqualTo("제목 & 1");
+        assertThat(detail.path("content").asString()).as("원래 글자 그대로").isEqualTo("내용 <b>\n둘째 줄");
+        assertThat(detail.path("answer").isNull()).isTrue();
+        String fileUrl = detail.path("files").get(0).path("url").asString().replace("/api/auth", "");
+        assertThat(inquiryFileStatus(fileUrl, meId, me, "ROLE_USER")).isEqualTo(200);
+        assertThat(inquiryFileStatus(fileUrl, otherId, uuidOf(otherId), "ROLE_USER")).as("다른 회원의 파일").isEqualTo(404);
+        assertThat(asUser("GET", "/v1/inquiries/" + id, null, otherId, uuidOf(otherId), asMember).code()).isEqualTo("AUTH-404-09");
+        assertThat(asUser("GET", "/v1/admin/inquiries", null, meId, me, asMember).status()).isEqualTo(403);
+        assertThat(asAnalyst("/v1/admin/inquiries").status()).isEqualTo(403);
+
+        String today = java.time.LocalDate.now().toString();
+        String list = "/v1/admin/inquiries?category=ERROR&size=100&from=" + today + "&to=" + today;
+        assertThat(inquiryIds(list + "&status=RECEIVED")).as("오래 기다린 순서").containsSubsequence(id, id + 1);
+        assertThat(inquiryIds(list + "&status=ANSWERED")).doesNotContain(id);
+        assertThat(inquiryIds("/v1/admin/inquiries?size=100&to=2000-01-01")).isEmpty();
+        String path = "/v1/admin/inquiries/" + id;
+        JsonNode adminDetail = asManager("GET", path, null).body().path("data");
+        assertThat(adminDetail.path("member").path("userUuid").asString()).isEqualTo(me);
+        assertThat(inquiryFileStatus(adminDetail.path("inquiry").path("files").get(0).path("url").asString().replace("/api/auth", ""), 9_001L, "test-manager", "ROLE_MANAGER")).isEqualTo(200);
+
+        Result answered = asManager("POST", path + "/answer", Map.of("answer", "답변 <확인>"));
+        assertThat(answered.status()).as("답변 응답: %s", answered.body()).isEqualTo(200);
+        assertThat(asManager("POST", path + "/answer", Map.of("answer", "또")).code()).isEqualTo("AUTH-409-18");
+        assertThat(inquiryIds(list)).as("답변한 것은 뒤로 간다").containsSubsequence(id + 1, id);
+        assertThat(asUser("GET", "/v1/inquiries/" + id, null, meId, me, asMember).body().path("data").path("answer").asString()).isEqualTo("답변 <확인>");
+        JsonNode notice = asUser("GET", "/v1/notifications", null, meId, me, asMember).body().path("data").path("notifications").get(0);
+        assertThat(notice.path("type").asString()).isEqualTo("INQUIRY_ANSWERED");
+        assertThat(notice.path("referenceId").asLong()).isEqualTo(id);
+        assertThat(todos().path("unansweredInquiries").asLong() - before).isEqualTo(4);
+
+        // 탈퇴하고 보관 기간이 지나면 문의와 첨부 파일도 지워진다
+        String key = jdbc.queryForObject("select storage_key from tb_inquiry_file where inquiry_id = ?", String.class, id);
+        assertThat(fileStorage.load(key)).isPresent();
+        assertThat(asUser("POST", "/v1/members/me/withdraw", Map.of("password", PASSWORD), meId, me, asMember).status()).isEqualTo(200);
+        jdbc.update("update tb_user set withdrawn_at = ? where user_id = ?", java.time.LocalDateTime.now().minusMonths(7), meId);
+        withdrawnMemberCleaner.purgeExpired();
+        assertThat(count("select count(*) from tb_inquiry where user_id = ?", meId)).isZero();
+        assertThat(count("select count(*) from tb_inquiry_file where inquiry_id between ? and ?", id, id + 4)).isZero();
+        assertThat(fileStorage.load(key)).isEmpty();
+        assertThat(todos().path("unansweredInquiries").asLong()).isEqualTo(before);
+    }
+
+    /** 문의 첨부 파일은 올린 형식(PNG) 그대로 받는다 */
+    private int inquiryFileStatus(String path, Long userId, String userUuid, String role) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
+                .header("X-Gateway-Secret", GATEWAY_SECRET)
+                .header("X-User-Id", userId.toString())
+                .header("X-User-Uuid", userUuid)
+                .header("X-User-Role", role)
+                .header("X-User-Status", "NORMAL")
+                .build();
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            HttpResponse<byte[]> response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
+            if (response.statusCode() == 200) {
+                assertThat(response.headers().firstValue("Content-Type")).contains("image/png");
+                assertThat(response.body()).isEqualTo(TestImages.png(20, 10));
+            }
+            return response.statusCode();
+        }
+    }
+
+    private List<Long> inquiryIds(String path) throws Exception {
+        Result result = asManager("GET", path, null);
+        assertThat(result.status()).as("문의 목록 응답: %s", result.body()).isEqualTo(200);
+        List<Long> ids = new java.util.ArrayList<>();
+        result.body().path("data").path("content").forEach(row -> ids.add(row.path("inquiry").path("inquiryId").asLong()));
+        return ids;
+    }
+
+    /** 이미지 하나를 붙여 문의한다 */
+    private Result inquire(Long userId, String userUuid, String title, String userStatus) throws Exception {
+        String boundary = "nova-" + UUID.randomUUID();
+        ByteArrayOutputStream body = new ByteArrayOutputStream();
+        for (var field : Map.of("category", "ERROR", "title", title, "content", "내용 <b>\n둘째 줄").entrySet()) {
+            body.writeBytes(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + field.getKey() + "\"\r\n\r\n"
+                    + field.getValue() + "\r\n").getBytes(StandardCharsets.UTF_8));
+        }
+        body.writeBytes(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"files\"; filename=\"화면.png\"\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+        body.writeBytes(TestImages.png(20, 10));
+        body.writeBytes(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/v1/inquiries"))
+                .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                .header("X-Gateway-Secret", GATEWAY_SECRET)
+                .header("X-User-Id", userId.toString())
+                .header("X-User-Uuid", userUuid)
+                .header("X-User-Role", "ROLE_USER")
+                .header("X-User-Status", userStatus)
+                .POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray()))
+                .build();
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            return new Result(response.statusCode(), JSON.readTree(response.body()));
+        }
     }
 
     @Test

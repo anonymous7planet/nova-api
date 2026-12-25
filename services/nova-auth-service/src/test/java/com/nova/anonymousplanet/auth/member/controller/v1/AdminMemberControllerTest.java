@@ -1,6 +1,7 @@
 package com.nova.anonymousplanet.auth.member.controller.v1;
 
 import com.nova.anonymousplanet.auth.handler.RestExceptionHandler;
+import com.nova.anonymousplanet.auth.member.constant.MemberSortCode;
 import com.nova.anonymousplanet.auth.member.constant.SignupApprovalCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.AdminMemberDto;
 import com.nova.anonymousplanet.auth.member.service.AdminMemberService;
@@ -28,7 +29,6 @@ import java.time.LocalDate;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -78,21 +78,25 @@ class AdminMemberControllerTest {
     @Test
     @DisplayName("목록: 조건을 코드 값으로 받고, 보내지 않으면 첫 페이지 20명이다")
     void list() throws Exception {
-        when(memberService.getMembers(any(), anyInt(), anyInt())).thenReturn(NovaPagingResponse.empty(0, 20));
+        when(memberService.getMembers(any())).thenReturn(NovaPagingResponse.empty(0, 20));
 
         mockMvc.perform(get("/v1/admin/members")).andExpect(status().isOk()).andExpect(jsonPath("$.data.totalElements").value(0));
-        verify(memberService).getMembers(new AdminMemberDto.SearchQuery(null, null, null, null, null, null, null), 0, 20);
+        verify(memberService).getMembers(new AdminMemberDto.SearchRequest(null, null, null, null, null, null, null, null, null, null, null, null, null, MemberSortCode.JOINED, 0, 20));
 
         mockMvc.perform(get("/v1/admin/members").param("nickname", "별빛").param("status", "SUSPENDED").param("gender", "M")
                         .param("serviceMode", "FRIEND").param("approval", "APPROVED").param("joinedFrom", "2026-12-01").param("joinedTo", "2026-12-31")
+                        .param("minAge", "24").param("maxAge", "30").param("city", " 서울 ").param("reported", "true")
+                        .param("lastLoginFrom", "2026-12-02").param("lastLoginTo", "2026-12-03").param("sort", "REPORT_COUNT")
                         .param("page", "1").param("size", "100"))
                 .andExpect(status().isOk());
-        verify(memberService).getMembers(new AdminMemberDto.SearchQuery("별빛", UserStatusCode.SUSPENDED, GenderCode.MALE, ServiceModeCode.FRIEND, SignupApprovalCode.APPROVED,
-                LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)), 1, 100);
+        verify(memberService).getMembers(new AdminMemberDto.SearchRequest("별빛", UserStatusCode.SUSPENDED, GenderCode.MALE, ServiceModeCode.FRIEND, SignupApprovalCode.APPROVED,
+                LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31), 24, 30, "서울", true, LocalDate.of(2026, 12, 2), LocalDate.of(2026, 12, 3),
+                MemberSortCode.REPORT_COUNT, 1, 100));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"page=-1", "size=0", "size=101", "nickname=123456789012345678901", "status=NOPE", "approval=NOPE", "joinedFrom=20261201"})
+    @ValueSource(strings = {"page=-1", "size=0", "size=101", "nickname=123456789012345678901", "status=NOPE", "approval=NOPE", "joinedFrom=20261201",
+            "minAge=-1", "maxAge=121", "reported=maybe", "lastLoginTo=20261201", "sort=nickname", "sort=PASSWORD"})
     @DisplayName("목록: 잘못된 조건은 400")
     void invalidList(String query) throws Exception {
         mockMvc.perform(get("/v1/admin/members?" + query)).andExpect(status().isBadRequest());

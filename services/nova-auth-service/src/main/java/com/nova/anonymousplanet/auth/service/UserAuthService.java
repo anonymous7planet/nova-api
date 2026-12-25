@@ -155,7 +155,7 @@ public class UserAuthService {
 
                 // 암호화한 개인정보 연결
                 user.registerPrivacy(new UserAuthCommand.UserPrivacyCommand(
-                        encryptedEmail, encryptedPhoneNumber, encryptedCi, encryptedName, encryptedCity, encryptedDistrict));
+                        encryptedEmail, encryptedPhoneNumber, encryptedCi, encryptedName, encryptedCity, encryptionProvider.hashForSearch(command.city()), encryptedDistrict));
 
                 // 저장 시도
                 userRepository.save(user);
@@ -430,7 +430,7 @@ public class UserAuthService {
         UserEntity admin = UserEntity.createAdminUser(uuid, loginId, passwordEncoder.encode(password), role);
         admin.registerPrivacy(new UserAuthCommand.UserPrivacyCommand(
                 encryptionProvider.encrypt(noContact), encryptionProvider.encrypt(noContact), null,
-                encryptionProvider.encrypt(name), encryptionProvider.encrypt("-"), encryptionProvider.encrypt("-")));
+                encryptionProvider.encrypt(name), encryptionProvider.encrypt("-"), encryptionProvider.hashForSearch("-"), encryptionProvider.encrypt("-")));
         return admin;
     }
 
@@ -530,7 +530,7 @@ public class UserAuthService {
      */
     @Transactional
     public void changeAddress(Long userId, String city, String district) {
-        findUser(userId).getPrivacy().changeAddress(encryptionProvider.encrypt(city), encryptionProvider.encrypt(district));
+        findUser(userId).getPrivacy().changeAddress(encryptionProvider.encrypt(city), encryptionProvider.hashForSearch(city), encryptionProvider.encrypt(district));
     }
 
     /**

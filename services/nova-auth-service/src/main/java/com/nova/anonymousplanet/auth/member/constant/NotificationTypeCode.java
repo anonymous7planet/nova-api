@@ -29,7 +29,8 @@ public enum NotificationTypeCode implements BaseEnum<String> {
     FRIEND_ACCEPTED("FRIEND_ACCEPTED", "내 친구 요청이 수락됨"),              // 관련 번호: 채팅방
     SIGNUP_APPROVED("SIGNUP_APPROVED", "가입이 승인됨"),
     SIGNUP_REJECTED("SIGNUP_REJECTED", "가입이 반려됨"),
-    SANCTIONED("SANCTIONED", "제재를 받음")                                   // 관련 번호: 제재
+    SANCTIONED("SANCTIONED", "제재를 받음"),                                  // 관련 번호: 제재
+    INQUIRY_ANSWERED("INQUIRY_ANSWERED", "문의에 답변이 달림")                // 관련 번호: 문의
     ;
 
     private final String code;

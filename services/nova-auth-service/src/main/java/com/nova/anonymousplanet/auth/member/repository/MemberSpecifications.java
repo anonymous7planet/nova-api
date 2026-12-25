@@ -10,6 +10,7 @@ import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import org.springframework.data.jpa.domain.Specification;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -63,6 +64,27 @@ public final class MemberSpecifications {
             }
             if (query.joinedTo() != null) {
                 conditions.add(cb.lessThan(joinedAt, query.joinedTo().plusDays(1).atStartOfDay())); // 끝 날짜도 포함
+            }
+            Path<LocalDate> birthDate = profile.get("birthDate");
+            if (query.bornAfter() != null) {
+                conditions.add(cb.greaterThan(birthDate, query.bornAfter()));
+            }
+            if (query.bornUntil() != null) {
+                conditions.add(cb.lessThanOrEqualTo(birthDate, query.bornUntil()));
+            }
+            if (query.cityHash() != null) {
+                conditions.add(cb.equal(user.get("privacy").get("cityHash"), query.cityHash()));
+            }
+            if (query.reported() != null) {
+                Path<Integer> reportCount = user.get("reportCount");
+                conditions.add(query.reported() ? cb.greaterThan(reportCount, 0) : cb.equal(reportCount, 0));
+            }
+            Path<LocalDateTime> lastLoginAt = user.get("lastLoginAt");
+            if (query.lastLoginFrom() != null) {
+                conditions.add(cb.greaterThanOrEqualTo(lastLoginAt, query.lastLoginFrom().atStartOfDay()));
+            }
+            if (query.lastLoginTo() != null) {
+                conditions.add(cb.lessThan(lastLoginAt, query.lastLoginTo().plusDays(1).atStartOfDay()));
             }
             return cb.and(conditions.toArray(Predicate[]::new));
         };

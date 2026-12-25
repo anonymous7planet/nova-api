@@ -88,7 +88,7 @@ public enum AuthErrorCode implements ErrorCode {
             DisplayTypeCode.ALERT),
     REPORT_FILE_INVALID(HttpStatus.BAD_REQUEST, "AUTH-400-16",
             "첨부할 수 없는 파일입니다. 이미지, 음성, 영상, PDF, TXT 파일만 올릴 수 있습니다.",
-            "신고 첨부 파일 형식 오류 (허용하지 않는 확장자, 빈 파일, 이미지가 아닌 이미지 파일)",
+            "첨부 파일 형식 오류 (허용하지 않는 확장자, 빈 파일, 이미지가 아닌 이미지 파일)",
             DisplayTypeCode.ALERT),
     REPORT_VIOLATION_REQUIRED(HttpStatus.BAD_REQUEST, "AUTH-400-17",
             "위반 항목을 선택해 주세요.",
@@ -97,6 +97,10 @@ public enum AuthErrorCode implements ErrorCode {
     REPORT_POINTS_REQUIRED(HttpStatus.BAD_REQUEST, "AUTH-400-18",
             "기타 위반은 점수(1~3점)를 선택해 주세요.",
             "점수 없는 기타 위반 검토",
+            DisplayTypeCode.ALERT),
+    INQUIRY_FILE_COUNT(HttpStatus.BAD_REQUEST, "AUTH-400-21",
+            "파일은 3개까지 첨부할 수 있습니다.",
+            "문의 첨부 파일 개수 오류",
             DisplayTypeCode.ALERT),
     SERVICE_MODE_NOT_SELECTABLE(HttpStatus.BAD_REQUEST, "AUTH-400-20",
             "지금 나이에는 고를 수 없는 서비스입니다.",
@@ -186,7 +190,7 @@ public enum AuthErrorCode implements ErrorCode {
             DisplayTypeCode.ALERT),
     REPORT_FILE_NOT_FOUND(HttpStatus.NOT_FOUND, "AUTH-404-04",
             "존재하지 않는 파일입니다.",
-            "신고 첨부 파일 조회 결과 없음 fileId={}",
+            "신고·문의 첨부 파일 조회 결과 없음 fileId={}",
             DisplayTypeCode.ALERT),
     SANCTION_NOT_FOUND(HttpStatus.NOT_FOUND, "AUTH-404-05",
             "존재하지 않는 제재입니다.",
@@ -203,6 +207,10 @@ public enum AuthErrorCode implements ErrorCode {
     CHAT_IMAGE_NOT_FOUND(HttpStatus.NOT_FOUND, "AUTH-404-08",
             "존재하지 않는 사진입니다.",
             "대화의 사진 조회 결과 없음 (글인 대화·다른 채팅방이나 신고의 대화 포함) messageId={}",
+            DisplayTypeCode.ALERT),
+    INQUIRY_NOT_FOUND(HttpStatus.NOT_FOUND, "AUTH-404-09",
+            "존재하지 않는 문의입니다.",
+            "문의 조회 결과 없음 (다른 회원의 문의 포함) inquiryId={}",
             DisplayTypeCode.ALERT),
 
     // --- [409] 중복 ---
@@ -274,6 +282,10 @@ public enum AuthErrorCode implements ErrorCode {
             "친구가 아니어서 메시지를 보낼 수 없습니다.",
             "친구를 끊은 채팅방에 보내기 시도",
             DisplayTypeCode.ALERT),
+    INQUIRY_ALREADY_ANSWERED(HttpStatus.CONFLICT, "AUTH-409-18",
+            "이미 답변한 문의입니다.",
+            "답변한 문의에 다시 답변 시도",
+            DisplayTypeCode.ALERT),
 
     // --- [410] 탈퇴 ---
     USER_WITHDRAWN(HttpStatus.GONE, "AUTH-410-01",
@@ -292,6 +304,10 @@ public enum AuthErrorCode implements ErrorCode {
             "인증번호 요청 횟수를 초과했습니다. 잠시 후 다시 시도해주세요.",
             "인증번호 요청 횟수 제한 초과",
             DisplayTypeCode.TOAST),
+    INQUIRY_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "AUTH-429-02",
+            "문의는 하루에 5개까지 할 수 있습니다. 내일 다시 문의해 주세요.",
+            "하루 문의 횟수 초과",
+            DisplayTypeCode.ALERT),
     ;
 
     private final HttpStatus status;            // HTTP 응답 상태

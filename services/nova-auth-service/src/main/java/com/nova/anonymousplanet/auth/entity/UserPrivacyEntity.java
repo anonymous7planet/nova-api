@@ -23,7 +23,7 @@ import java.io.Serializable;
  * ==============================================
  */
 @Entity
-@Table(name = "tb_user_privacy")
+@Table(name = "tb_user_privacy", indexes = @Index(name = "idx_user_privacy_city_hash", columnList = "city_hash"))
 @Getter
 @NoArgsConstructor(access = lombok.AccessLevel.PROTECTED)
 @Builder
@@ -54,6 +54,10 @@ public class UserPrivacyEntity extends BaseEntity {
     @Column(nullable = false, comment = "거주 시/도(암호화)")
     private String city;
 
+    /** 암호화한 값은 저장할 때마다 달라서, 같은 시/도의 회원을 찾을 때는 이 값을 쓴다 */
+    @Column(name = "city_hash", length = 100, comment = "거주 시/도 해시 (검색용)")
+    private String cityHash;
+
     @Column(nullable = false, comment = "거주 구/군(암호화)")
     private String district;
 
@@ -69,6 +73,7 @@ public class UserPrivacyEntity extends BaseEntity {
         privacy.ci = command.ci();
         privacy.name = command.name();
         privacy.city = command.city();
+        privacy.cityHash = command.cityHash();
         privacy.district = command.district();
 
         return privacy;
@@ -84,10 +89,11 @@ public class UserPrivacyEntity extends BaseEntity {
     }
 
     /**
-     * 사는 곳을 바꾼다 (암호화한 값)
+     * 사는 곳을 바꾼다 (암호화한 값과 시/도의 검색용 해시)
      */
-    public void changeAddress(String encryptedCity, String encryptedDistrict) {
+    public void changeAddress(String encryptedCity, String cityHash, String encryptedDistrict) {
         this.city = encryptedCity;
+        this.cityHash = cityHash;
         this.district = encryptedDistrict;
     }
 }

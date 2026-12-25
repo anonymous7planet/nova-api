@@ -68,7 +68,7 @@ class PasswordResetServiceTest {
     private UserEntity saved(String password, UserRoleCode role) {
         UserEntity user = UserEntity.createUser("uuid-7", HASH, "phone-hash", null, password, LoginProviderCode.LOCAL, role,
                 YesNoCode.YES, YesNoCode.YES, YesNoCode.NO, YesNoCode.NO);
-        user.registerPrivacy(new UserAuthCommand.UserPrivacyCommand("enc-email", "enc-phone", null, "enc-name", "enc-city", "enc-district"));
+        user.registerPrivacy(new UserAuthCommand.UserPrivacyCommand("enc-email", "enc-phone", null, "enc-name", "enc-city", "hash-city", "enc-district"));
         when(userRepository.findByEmailHash(HASH)).thenReturn(Optional.of(user));
         return user;
     }

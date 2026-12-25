@@ -4,6 +4,7 @@ import com.nova.anonymousplanet.auth.dto.v1.AccountDto;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.entity.UserPrivacyEntity;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
+import com.nova.anonymousplanet.auth.member.constant.MemberSortCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.AdminMemberDto;
 import com.nova.anonymousplanet.auth.member.dto.v1.MemberProfileDto;
 import com.nova.anonymousplanet.auth.member.dto.v1.MemberSignupDto;
@@ -26,6 +27,9 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 
 /**
@@ -46,18 +50,21 @@ import java.util.List;
 @Transactional(readOnly = true)
 public class AdminMemberService {
 
-    private static final Sort NEWEST_FIRST = Sort.by(Sort.Direction.DESC, "id"); // 회원 번호는 가입 순서다
+    private static final Sort NEWEST_FIRST = MemberSortCode.JOINED.getSort();
+    private static final ZoneId DAY_ZONE = ZoneId.of("Asia/Seoul");
 
     private final UserProfileRepository userProfileRepository;
     private final UserHobbyRepository userHobbyRepository;
     private final UserIntroductionRepository userIntroductionRepository;
     private final UserProfileImageRepository userProfileImageRepository;
     private final EncryptionProvider encryptionProvider;
+    private final Clock clock;
 
-    /** 회원 목록 (최근 가입 순) */
-    public NovaPagingResponse<AdminMemberDto.MemberSummary> getMembers(AdminMemberDto.SearchQuery query, int page, int size) {
+    /** 회원 목록. 정렬을 정하지 않으면 최근 가입 순 */
+    public NovaPagingResponse<AdminMemberDto.MemberSummary> getMembers(AdminMemberDto.SearchRequest request) {
+        AdminMemberDto.SearchQuery query = request.toQuery(LocalDate.now(clock.withZone(DAY_ZONE)), encryptionProvider.hashForSearch(request.city()));
         return NovaPagingUtils.from(
-                userProfileRepository.findAll(MemberSpecifications.matches(query), PageRequest.of(page, size, NEWEST_FIRST)),
+                userProfileRepository.findAll(MemberSpecifications.matches(query), PageRequest.of(request.page(), request.size(), request.sort().getSort())),
                 this::toSummary);
     }
 

@@ -73,7 +73,7 @@ class AdminAccountServiceTest {
     @Test
     @DisplayName("목록: 탈퇴를 뺀 관리자 권한 계정을 복호화한 이름, 상태, 초기 비밀번호 사용 여부와 함께 돌려준다")
     void list() {
-        manager.registerPrivacy(new UserAuthCommand.UserPrivacyCommand("e", "p", null, "enc-name", "c", "d"));
+        manager.registerPrivacy(new UserAuthCommand.UserPrivacyCommand("e", "p", null, "enc-name", "c", null, "d"));
         manager.assignInitialPassword("encoded");
         when(encryptionProvider.decrypt("enc-name")).thenReturn("김매니저");
         when(userRepository.findAllByRoleInAndStatusNotOrderById(UserAuthService.ADMIN_ROLES, UserStatusCode.WITHDRAWN)).thenReturn(List.of(manager));

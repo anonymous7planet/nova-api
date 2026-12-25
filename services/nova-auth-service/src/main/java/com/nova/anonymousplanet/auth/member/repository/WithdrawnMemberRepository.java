@@ -68,6 +68,17 @@ public interface WithdrawnMemberRepository extends Repository<UserEntity, Long> 
     @Query("delete from ChatRoomEntity r where r.id in :roomIds")
     void deleteRooms(@Param("roomIds") Collection<Long> roomIds);
 
+    @Query("select f.storageKey from InquiryFileEntity f where f.inquiryId in (select i.id from InquiryEntity i where i.userId = :userId)")
+    List<String> findInquiryFileKeys(@Param("userId") Long userId);
+
+    @Modifying
+    @Query("delete from InquiryFileEntity f where f.inquiryId in (select i.id from InquiryEntity i where i.userId = :userId)")
+    void deleteInquiryFiles(@Param("userId") Long userId);
+
+    @Modifying
+    @Query("delete from InquiryEntity i where i.userId = :userId")
+    void deleteInquiries(@Param("userId") Long userId);
+
     /** 이 회원이 받았거나 이 회원 때문에 생긴 알림 */
     @Modifying
     @Query("delete from UserNotificationEntity n where n.userId = :userId or n.actorUserId = :userId")

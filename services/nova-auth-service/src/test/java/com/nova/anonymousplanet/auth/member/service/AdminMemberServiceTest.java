@@ -60,7 +60,7 @@ class AdminMemberServiceTest {
     private final UserProfileImageRepository imageRepository = mock(UserProfileImageRepository.class);
     private final EncryptionProvider encryptionProvider = mock(EncryptionProvider.class);
     private final AdminMemberService service = new AdminMemberService(
-            profileRepository, hobbyRepository, introductionRepository, imageRepository, encryptionProvider);
+            profileRepository, hobbyRepository, introductionRepository, imageRepository, encryptionProvider, java.time.Clock.systemUTC());
 
     private UserEntity user;
     private final UserProfileEntity profile = mock(UserProfileEntity.class);
@@ -70,7 +70,7 @@ class AdminMemberServiceTest {
         user = UserEntity.createUser("member", "e", "p", null, "encoded", LoginProviderCode.LOCAL, UserRoleCode.USER,
                 YesNoCode.YES, YesNoCode.YES, YesNoCode.NO, YesNoCode.NO);
         user.approveRegistration();
-        user.registerPrivacy(new UserAuthCommand.UserPrivacyCommand("enc:user@example.com", "enc:01012345678", null, "enc:홍길동", "enc:서울", "enc:강남구"));
+        user.registerPrivacy(new UserAuthCommand.UserPrivacyCommand("enc:user@example.com", "enc:01012345678", null, "enc:홍길동", "enc:서울", "hash", "enc:강남구"));
         when(profile.getUser()).thenReturn(user);
         when(profile.getNickname()).thenReturn("별빛");
         when(profile.getGender()).thenReturn(GenderCode.MALE);
@@ -92,7 +92,7 @@ class AdminMemberServiceTest {
                 .thenAnswer(call -> new PageImpl<>(List.of(profile), call.getArgument(1), 41));
 
         NovaPagingResponse<AdminMemberDto.MemberSummary> result =
-                service.getMembers(new AdminMemberDto.SearchQuery(null, null, null, null, null, null, null), 2, 20);
+                service.getMembers(new AdminMemberDto.SearchRequest(null, null, null, null, null, null, null, null, null, null, null, null, null, null, 2, 20));
 
         assertThat(result.totalElements()).isEqualTo(41);
         assertThat(result.page()).isEqualTo(2);
