@@ -158,6 +158,8 @@
 | PUT | `/api/auth/v1/members/me/agreements` | `{isLocationAgreed, isMarketingAgreed}` (선택 약관만) |
 | POST | `/api/auth/v1/members/me/withdraw` | 탈퇴. `{password, reason(선택, 200자)}` |
 | POST | `/api/auth/v1/reports` | 다른 회원 신고. **`multipart/form-data`**로 `reportedUserUuid`, `reasonCode`, `description`(선택, 1000자), `files`(증거 파일 1~5개) |
+| GET | `/api/auth/v1/members/me/preference` | 내 이상형. 모양은 아래 "이상형 조건" |
+| PUT | `/api/auth/v1/members/me/preference` | 내 이상형 변경. 보낸 값으로 모두 바꾸고, 비운 항목은 상관없다는 뜻입니다 |
 | GET | `/api/auth/v1/members/me/sanctions` | 내가 받은 경고·정지 `{currentPoints, sanctions}` |
 
 - 이름·휴대폰·생년월일·성별·이메일은 바꿀 수 없습니다(보내도 무시). 다른 회원과 같은 닉네임이면 409 `AUTH-409-03`.
@@ -183,6 +185,12 @@
 | DELETE | `/api/auth/v1/blocks/{userUuid}` | 차단 해제 |
 
 - 이성 회원만 소개합니다. 한국 시간으로 날짜가 바뀌기 전에는 같은 회원이 나오고, 한 번 소개한 회원은 다시 소개하지 않습니다.
+- 이상형 조건 (모두 선택)
+  - 범위: `minAge`·`maxAge`(만 19~99세), `minHeight`·`maxHeight`(50~250cm)
+  - 여러 개 고르기: `cities`(최대 3곳, 가입할 때 보내는 `city`와 같은 값), `mbtis`, `bloodTypes`, `educationLevels`, `jobCategories`, `religions`, `bodyTypes`, `incomeRanges`, `maritalStatuses`, `marriagePlans`, `siblingOrders`, `hobbies`. 가입할 때 쓰는 코드를 그대로 보냅니다.
+  - 하나 고르기(`Y`/`N`): `smoker`, `drinker`, `hasChildren`
+- **나이만 꼭 지키고**, 나머지는 맞는 조건이 많은 회원부터 소개합니다. 조건에 맞지 않는 회원도 나올 수 있으므로 화면에 "먼저 소개해 드려요"처럼 안내해 주세요.
+- 이상형을 바꿔도 이미 나온 오늘의 소개는 바뀌지 않습니다. 다음 날 소개부터 반영됩니다.
 - 소개할 회원이 모자라면 3명보다 적거나 빈 배열입니다. 성별이 기타(`O`)인 회원에게는 아직 소개하지 않으므로 빈 배열입니다.
 - `score`는 관심사(40), 나이(25), 사는 곳(20), 생활 습관(15)을 더한 "잘 맞는 정도"입니다. 성사 확률이 아니므로 "매칭 확률"로 표시하지 마세요.
 - 프로필은 **나에게 소개된 회원(지난 소개 포함), 나에게 친구 요청을 보낸 회원, 친구만** 볼 수 있습니다. 그 밖이거나 정지·탈퇴했거나 차단·신고한 사이면 404 `AUTH-404-01`입니다.

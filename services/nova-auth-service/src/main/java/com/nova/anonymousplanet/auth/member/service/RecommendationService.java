@@ -4,14 +4,17 @@ import com.nova.anonymousplanet.auth.entity.UserPrivacyEntity;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.auth.member.constant.FriendRequestStatusCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.MemberSignupDto;
+import com.nova.anonymousplanet.auth.member.dto.v1.PreferenceDto;
 import com.nova.anonymousplanet.auth.member.dto.v1.ProfileImageDto;
 import com.nova.anonymousplanet.auth.member.dto.v1.RecommendationDto;
 import com.nova.anonymousplanet.auth.member.entity.UserHobbyEntity;
+import com.nova.anonymousplanet.auth.member.entity.UserIdealEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileImageEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserRecommendationEntity;
 import com.nova.anonymousplanet.auth.member.repository.FriendRequestRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserHobbyRepository;
+import com.nova.anonymousplanet.auth.member.repository.UserIdealRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserIntroductionRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileImageRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
@@ -67,12 +70,15 @@ public class RecommendationService {
     static final int DAILY_EXPOSURE_LIMIT = 10;
     /** 점수를 계산할 회원 수. 최근에 로그인한 회원부터 */
     private static final int CANDIDATE_LIMIT = 500;
+    /** 이상형을 정한 회원에게 무작위 한 명을 뽑을 범위. 조건에 많이 맞는 회원부터 이만큼 */
+    static final int RANDOM_RANGE = 20;
     private static final ZoneId DAY_ZONE = ZoneId.of("Asia/Seoul");
 
     private final UserRecommendationRepository recommendationRepository;
     private final UserProfileRepository userProfileRepository;
     private final FriendRequestRepository friendRequestRepository;
     private final UserRepository userRepository;
+    private final UserIdealRepository userIdealRepository;
     private final UserHobbyRepository userHobbyRepository;
     private final UserIntroductionRepository userIntroductionRepository;
     private final UserProfileImageRepository userProfileImageRepository;
@@ -115,14 +121,20 @@ public class RecommendationService {
                         .map(i -> new MemberSignupDto.IntroductionRequest(i.getTitle(), i.getContent())).toList());
     }
 
-    /** 점수가 높은 회원으로 채우되, 마지막 한 명은 점수와 상관없이 뽑는다. 점수가 낮은 회원의 반응도 있어야 나중에 학습할 수 있다 */
+    /**
+     * 이상형의 나이는 꼭 지키고, 나머지 조건은 많이 맞는 회원을 먼저 소개한다. 맞는 수가 같으면 점수가 높은 회원으로 채우되,
+     * 마지막 한 명은 점수와 상관없이 뽑는다. 점수가 낮은 회원의 반응도 있어야 나중에 학습할 수 있다
+     */
     private List<UserRecommendationEntity> recommend(UserProfileEntity me) {
         GenderCode gender = opposite(me.getGender());
         if (gender == null) {
             return List.of();
         }
+        PreferenceDto.Preference wanted = userIdealRepository.findById(me.getId()).map(UserIdealEntity::getPreference).orElse(PreferenceDto.Preference.NONE);
+        LocalDate bornAfter = wanted.maxAge() == null ? null : today().minusYears(wanted.maxAge() + 1L);
+        LocalDate bornUntil = wanted.minAge() == null ? null : today().minusYears(wanted.minAge());
         List<UserProfileEntity> profiles = recommendationRepository.findCandidates(
-                me.getId(), gender, UserRoleCode.USER, UserStatusCode.NORMAL, Limit.of(CANDIDATE_LIMIT));
+                me.getId(), gender, UserRoleCode.USER, UserStatusCode.NORMAL, bornAfter, bornUntil, Limit.of(CANDIDATE_LIMIT));
         if (profiles.isEmpty()) {
             return List.of();
         }
@@ -134,14 +146,19 @@ public class RecommendationService {
         Set<HobbyCode> myHobbies = hobbies.getOrDefault(me.getId(), Set.of());
         MatchScore.Region myRegion = regionOf(me);
         List<Candidate> candidates = profiles.stream()
-                .map(p -> new Candidate(p.getId(), crowded.contains(p.getId()),
-                        MatchScore.of(me, myHobbies, myRegion, p, hobbies.getOrDefault(p.getId(), Set.of()), regionOf(p))))
+                .map(p -> {
+                    MatchScore.Region region = regionOf(p);
+                    Set<HobbyCode> theirs = hobbies.getOrDefault(p.getId(), Set.of());
+                    return new Candidate(p.getId(), crowded.contains(p.getId()), PreferenceMatch.count(wanted, p, theirs, region.city()),
+                            MatchScore.of(me, myHobbies, myRegion, p, theirs, region));
+                })
                 .collect(Collectors.toCollection(ArrayList::new));
         Collections.shuffle(candidates); // 점수가 같으면 무작위
-        candidates.sort(Comparator.comparing(Candidate::crowded).thenComparing(c -> -c.score().total()));
+        candidates.sort(Comparator.comparing(Candidate::crowded).thenComparing(c -> -c.matched()).thenComparing(c -> -c.score().total()));
 
         List<Candidate> picked = new ArrayList<>(candidates.subList(0, Math.min(DAILY_COUNT, candidates.size())));
-        List<Candidate> rest = candidates.stream().skip(DAILY_COUNT - 1L).filter(c -> !c.crowded()).toList();
+        List<Candidate> rest = candidates.stream().skip(DAILY_COUNT - 1L).filter(c -> !c.crowded())
+                .limit(PreferenceDto.Preference.NONE.equals(wanted) ? CANDIDATE_LIMIT : RANDOM_RANGE).toList();
         boolean random = candidates.size() > DAILY_COUNT && rest.size() > 1;
         if (random) {
             picked.set(DAILY_COUNT - 1, rest.get((int) (Math.random() * rest.size())));
@@ -215,6 +232,6 @@ public class RecommendationService {
         return gender == GenderCode.FEMALE ? GenderCode.MALE : null;
     }
 
-    private record Candidate(Long userId, boolean crowded, MatchScore score) {
+    private record Candidate(Long userId, boolean crowded, int matched, MatchScore score) {
     }
 }
