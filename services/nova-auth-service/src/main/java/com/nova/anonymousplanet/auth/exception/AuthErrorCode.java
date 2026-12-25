@@ -216,6 +216,10 @@ public enum AuthErrorCode implements ErrorCode {
             "존재하지 않는 메모입니다.",
             "없는 회원 메모 삭제 시도 (memoId: {})",
             DisplayTypeCode.ALERT),
+    GUEST_INQUIRY_MISMATCH(HttpStatus.NOT_FOUND, "AUTH-404-11",
+            "접수 번호 또는 비밀번호가 맞지 않습니다.",
+            "비회원 문의 접수 번호 또는 비밀번호 불일치",
+            DisplayTypeCode.ALERT),
 
     // --- [409] 중복 ---
     EMAIL_ALREADY_EXISTS(HttpStatus.CONFLICT, "AUTH-409-01",
@@ -319,6 +323,10 @@ public enum AuthErrorCode implements ErrorCode {
     INQUIRY_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "AUTH-429-02",
             "문의는 하루에 5개까지 할 수 있습니다. 내일 다시 문의해 주세요.",
             "하루 문의 횟수 초과",
+            DisplayTypeCode.ALERT),
+    GUEST_INQUIRY_LOOKUP_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "AUTH-429-03",
+            "여러 번 틀려 잠시 확인할 수 없습니다. 10분 뒤에 다시 시도해 주세요.",
+            "비회원 문의 비밀번호 입력 횟수 초과",
             DisplayTypeCode.ALERT),
     ;
 

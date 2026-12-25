@@ -251,6 +251,20 @@
 - 신고한 사이도 양쪽 모두 똑같이 막힙니다. 기각된 신고도 포함하고, 차단과 달리 풀 수 없습니다. 상대의 카드는 오늘 소개 목록에서도 빠지므로 신고한 뒤에는 목록을 다시 조회해 주세요.
 - 사진은 아래 "프로필 사진"처럼 토큰을 함께 보내 받습니다.
 
+### 비회원 1:1 문의 (광고 사이트용, 로그인 없이)
+
+| 메서드 | 주소 | 내용 |
+|---|---|---|
+| POST | `/api/auth/v1/guest-inquiries` | 문의하기. `{category, name, email, title, content, password, privacyAgreedYn}`. 응답 `{inquiryNo, inquiredAt}` |
+| POST | `/api/auth/v1/guest-inquiries/lookup` | 답변 확인. `{inquiryNo, password}`. 응답 `{category, title, content, status, inquiredAt, answer, answeredAt}` |
+
+- `category`: `SERVICE`(서비스 이용), `SIGNUP`(가입), `PARTNERSHIP`(제휴·광고), `OTHER`(기타). 이름 50자, 이메일 100자, 제목 100자, 내용 2,000자, 조회 비밀번호 6~20자이고 `privacyAgreedYn`은 `"Y"`만 받습니다.
+- **답변을 메일로 보내지 않습니다.** 접수 번호(`7KQ2-M9XD-R4TA` 모양)와 조회 비밀번호로만 볼 수 있고 다시 찾을 수 없으니, 접수 화면에서 번호를 크게 보여 주고 보관하라고 안내하세요. 확인할 때는 소문자이거나 `-`가 없어도 됩니다.
+- 접수 번호나 비밀번호가 틀리면 404 `AUTH-404-11`이고 어느 쪽이 틀렸는지는 알려 주지 않습니다. 한 접수 번호에 10분 안에 5번 틀리면 429 `AUTH-429-03`입니다.
+- 같은 IP에서 하루 5건(한국 시간 0시부터)을 넘으면 429 `AUTH-429-02`입니다. 파일은 붙일 수 없습니다.
+- 답변하고 서버 설정 `nova.auth.guest-inquiry.purge-after`(예: `1y` = 1년, 비우면 지우지 않음)가 지나면 매일 새벽에 지웁니다. 답변하지 않은 문의는 지우지 않습니다. 개인정보 동의 문구의 보관 기간과 같아야 합니다.
+- 제목·내용·답변은 원래 글자이므로 **HTML로 넣지 말고 글자로만** 보여 주세요. 접수 번호와 비밀번호를 주소(URL)에 넣지 마세요.
+
 ### 관리자 (관리자 화면용)
 
 | 메서드 | 주소 | 내용 |
@@ -277,7 +291,7 @@
 | POST | `/api/auth/v1/admin/members/{userUuid}/reject` | 가입 반려 (매니저 이상). 본문 `{reason}`(200자). 사유가 회원에게 보임 |
 | GET | `/api/auth/v1/admin/signup-approval` | 가입 승인제 설정 (매니저 이상) `{required}` |
 | PUT | `/api/auth/v1/admin/signup-approval` | 가입 승인제 켜기·끄기 (관리자 이상) `{required}`. 응답은 조회와 같음 |
-| GET | `/api/auth/v1/admin/todos` | 지금 처리할 일의 개수 (매니저 이상) `{receivedReports, reviewedReports, waitingApprovals, permanentReviews, unansweredInquiries}` |
+| GET | `/api/auth/v1/admin/todos` | 지금 처리할 일의 개수 (매니저 이상) `{receivedReports, reviewedReports, waitingApprovals, permanentReviews, unansweredInquiries, unansweredGuestInquiries}` |
 | GET | `/api/auth/v1/admin/reports?status=&reasonCode=&reportedUserUuid=&page=&size=` | 신고 목록 (매니저 이상). 조건은 모두 선택 |
 | GET | `/api/auth/v1/admin/reports/{reportId}` | 신고 상세. 내용, 증거 파일, 1차 검토, 2차 확인, 받은 제재, 증거를 지운 일시(`evidencePurgedAt`) (매니저 이상) |
 | GET | `/api/auth/v1/admin/reports/{reportId}/files/{fileId}` | 신고 증거 파일 (매니저 이상). 응답 본문이 파일 |
@@ -292,6 +306,9 @@
 | GET | `/api/auth/v1/admin/inquiries/{inquiryId}` | 문의 상세 (매니저 이상) `{inquiry, member, overdue, answeredBy}` |
 | GET | `/api/auth/v1/admin/inquiries/{inquiryId}/files/{fileId}` | 문의 첨부 파일 (매니저 이상). 응답 본문이 파일 |
 | POST | `/api/auth/v1/admin/inquiries/{inquiryId}/answer` | 문의 답변 (매니저 이상). `{answer}`(2000자). 응답은 상세와 같음 |
+| GET | `/api/auth/v1/admin/guest-inquiries?status=&category=&from=&to=&page=&size=` | 비회원 문의 목록 (매니저 이상). 조건은 모두 선택. 한 줄은 `{inquiryId, inquiryNo, category, title, name, status, inquiredAt, answeredAt, overdue}` |
+| GET | `/api/auth/v1/admin/guest-inquiries/{inquiryId}` | 비회원 문의 상세 (매니저 이상). 목록의 한 줄에 `email, content, answer, answeredBy` 추가 |
+| POST | `/api/auth/v1/admin/guest-inquiries/{inquiryId}/answer` | 비회원 문의 답변 (매니저 이상). `{answer}`(2000자). 응답은 상세와 같음 |
 | GET | `/api/auth/v1/admin/account-limit` | 관리자 인원 제한과 지금 인원 (최고관리자만) `{maxSystem, maxAdmin, maxManager, maxAnalyst, currentSystem, currentAdmin, currentManager, currentAnalyst}` |
 | PUT | `/api/auth/v1/admin/account-limit` | 관리자 인원 제한 변경 (최고관리자만) `{maxSystem, maxAdmin, maxManager, maxAnalyst}`. 응답은 조회와 같음 |
 | GET | `/api/system/v1/admin/codes?groupCode=` | DB 공통 코드 조회 (숨긴 것 포함, 매니저 이상). `groupCode`를 비우면 모든 그룹 |
@@ -337,13 +354,14 @@
   - `receivedReports`는 1차 검토, `reviewedReports`는 2차 확인(관리자 이상)을 기다리는 신고입니다. 목록은 `/admin/reports?status=RECEIVED`, `REVIEWED`입니다.
   - `waitingApprovals`는 가입 승인 대기 회원이고 반려한 회원은 뺍니다. 가입 승인제를 꺼도 남은 회원은 셉니다. 목록은 `/admin/members?approval=WAITING`입니다.
   - `permanentReviews`는 최고관리자의 영구 정지 결정을 기다리는 제재입니다. 취소한 제재는 세지 않으므로 `/admin/sanctions?type=PERMANENT_REVIEW` 목록보다 적을 수 있습니다.
-  - `unansweredInquiries`는 답변하지 않은 고객센터 문의입니다. 목록은 `/admin/inquiries?status=RECEIVED`입니다.
+  - `unansweredInquiries`는 답변하지 않은 고객센터 문의입니다. 목록은 `/admin/inquiries?status=RECEIVED`입니다. `unansweredGuestInquiries`는 비회원 문의이고 목록은 `/admin/guest-inquiries?status=RECEIVED`입니다.
 - 신고 증거 보관: 처리가 끝나고 서버 설정 `nova.auth.report-evidence.purge-after`(예: `2y` = 2년, 비우면 지우지 않음)가 지나면 매일 새벽에 신고 내용, 증거 파일, 복사한 대화를 **되돌릴 수 없게 지웁니다**.
   - 지운 신고는 상세의 `evidencePurgedAt`에 일시가 있고 `description`은 `null`, `files`는 빈 배열, `chatMessageCount`는 0입니다. "보관 기간이 지나 삭제됨"으로 안내해 주세요. 처리 결과와 판단 근거, 회원 정보는 남습니다.
   - 처리하지 않은 신고는 지우지 않습니다. 확정한 신고는 신고당한 회원에게 유효한 제재(2년 안에 받은 제재, 영구 정지, 영구 정지 검토)가 하나라도 있으면 남깁니다.
 - 문의 목록은 답변하지 않은 것이 오래 기다린 순서로 먼저 나오고, 그 뒤에 답변한 것이 최근 순서로 나옵니다. `from`·`to`는 문의한 날짜이고 그날을 포함합니다.
   - 24시간이 지나도록 답변하지 않으면 `overdue`가 `true`입니다. `inquiry`는 회원 화면의 목록 한 줄(목록)이나 상세(상세)와 같은 모양입니다.
   - 답변은 **한 번만 할 수 있고 고칠 수 없으므로** 보내기 전에 확인 창을 띄워 주세요. 다른 관리자가 먼저 답했으면 409 `AUTH-409-18`입니다.
+- 비회원 문의는 광고 사이트에서 온 문의이고 회원 문의와 따로 관리합니다. 정렬, `overdue`, 답변 규칙은 회원 문의와 같습니다. 이메일은 상세에만 있습니다.
 - 관리자 권한은 4단계입니다. 모자라면 403이고, 분석가는 통계 조회(`/v1/admin/statistics/**`)와 본인 비밀번호 변경만 됩니다(나머지 `/v1/admin/**`는 403).
 
   | 권한 | 코드 | 할 수 있는 일 |
@@ -431,7 +449,7 @@
   - `changes`는 바꾸기 전/후 값 `[{field, before, after}]`입니다(예: `상태`, `정상 이용 중`, `이용 정지`). 바꾼 것이 없거나 실패했으면 빈 배열입니다. 비밀번호를 바꾼 일은 값 없이 `action`으로만 남습니다.
   - CSV는 한 번에 10,000건까지입니다. 넘으면 400 `AUTH-400-11`이니 기간을 줄이라고 안내하세요. 토큰이 필요하므로 링크가 아니라 요청으로 받아 파일로 저장합니다.
   - 1년이 지난 기록은 매일 새벽 4시 30분(한국 시간)에 지웁니다. 기간은 서버 설정 `nova.auth.admin-activity.retention`(기본 `365d`, 30일 이상)으로 바꿉니다.
-  - `action` 코드: `ACTIVITY_LOG_VIEW`(활동 기록 조회), `ACTIVITY_LOG_EXPORT`(활동 기록 CSV 다운로드), `MEMBER_LIST`(회원 목록 조회), `MEMBER_SEARCH`(이메일·휴대폰으로 회원 찾기), `MEMBER_VIEW`(회원 상세 조회), `MEMBER_MEMO_LIST`(회원 메모 목록 조회), `MEMBER_MEMO_CREATE`(회원 메모 쓰기), `MEMBER_MEMO_DELETE`(회원 메모 삭제), `MATCHING_STATISTICS_VIEW`(매칭 통계 조회), `MATCHING_DAILY_STATISTICS_VIEW`(일별 매칭 추이 조회), `TODO_VIEW`(할 일 개수 조회), `MEMBER_SUSPEND`(회원 정지), `MEMBER_RESUME`(회원 정지 해제), `MEMBER_APPROVE`(가입 승인), `MEMBER_REJECT`(가입 반려), `SIGNUP_APPROVAL_SETTING_VIEW`(가입 승인제 설정 조회), `SIGNUP_APPROVAL_SETTING_CHANGE`(가입 승인제 설정 변경), `REPORT_LIST`(신고 목록 조회), `REPORT_VIEW`(신고 상세 조회), `REPORT_FILE_VIEW`(신고 증거 파일 보기), `REPORT_CHAT_VIEW`(신고된 대화 보기), `REPORT_CHAT_IMAGE_VIEW`(신고된 대화의 사진 보기), `REPORT_HANDLE`(신고 1차 검토), `REPORT_CONFIRM`(신고 2차 확인), `SANCTION_LIST`(제재 목록 조회), `SANCTION_CANCEL`(제재 취소), `SANCTION_PERMANENT`(영구 정지 결정), `SIGNUP_LIMIT_VIEW`(가입 인원 제한 조회), `SIGNUP_LIMIT_CHANGE`(가입 인원 제한 변경), `ADMIN_LOGIN`(관리자 로그인), `INITIAL_PASSWORD_CHANGE`(초기 비밀번호 변경 후 로그인), `LOGOUT`(로그아웃), `LOGOUT_ALL`(모든 기기 로그아웃), `PASSWORD_CHANGE`(본인 비밀번호 변경), `ADMIN_WITHDRAW`(관리자 본인 탈퇴), `ADMIN_ROLE_CHANGE`(관리자 권한 변경), `ADMIN_DELETE`(관리자 삭제), `ADMIN_PASSWORD_RESET`(관리자 비밀번호 초기화), `SESSION_LIST`(로그인 기기 목록 조회), `SESSION_LOGOUT_ALL`(모든 기기 강제 로그아웃), `SESSION_LOGOUT`(특정 기기 강제 로그아웃), `ADMIN_LIST`(관리자 목록 조회), `ADMIN_SUSPEND`(관리자 사용 중지), `ADMIN_RESUME`(관리자 다시 사용), `ADMIN_LIMIT_VIEW`(관리자 인원 제한 조회), `ADMIN_LIMIT_CHANGE`(관리자 인원 제한 변경), `ADMIN_CREATE`(관리자 계정 추가), `CODE_LIST`(공통 코드 조회), `CODE_CREATE`(공통 코드 추가), `CODE_UPDATE`(공통 코드 수정), `CODE_VISIBILITY_CHANGE`(공통 코드 숨김·다시 표시), `DISPLAY_LIST`(팝업·배너 목록 조회), `DISPLAY_VIEW`(팝업·배너 상세 조회), `DISPLAY_CREATE`(팝업·배너 등록), `DISPLAY_UPDATE`(팝업·배너 수정), `DISPLAY_VISIBILITY_CHANGE`(팝업·배너 끄기·다시 켜기), `NOTICE_LIST`(공지사항 목록 조회), `NOTICE_VIEW`(공지사항 상세 조회), `NOTICE_CREATE`(공지사항 등록), `NOTICE_UPDATE`(공지사항 수정), `NOTICE_VISIBILITY_CHANGE`(공지사항 숨김·공개), `FAQ_LIST`(FAQ 목록 조회), `FAQ_VIEW`(FAQ 상세 조회), `FAQ_CREATE`(FAQ 등록), `FAQ_UPDATE`(FAQ 수정), `FAQ_VISIBILITY_CHANGE`(FAQ 숨김·공개), `FAQ_DELETE`(FAQ 삭제), `NOTICE_DELETE`(공지사항 삭제)
+  - `action` 코드: `ACTIVITY_LOG_VIEW`(활동 기록 조회), `ACTIVITY_LOG_EXPORT`(활동 기록 CSV 다운로드), `MEMBER_LIST`(회원 목록 조회), `MEMBER_SEARCH`(이메일·휴대폰으로 회원 찾기), `MEMBER_VIEW`(회원 상세 조회), `MEMBER_MEMO_LIST`(회원 메모 목록 조회), `MEMBER_MEMO_CREATE`(회원 메모 쓰기), `MEMBER_MEMO_DELETE`(회원 메모 삭제), `GUEST_INQUIRY_LIST`(비회원 문의 목록 조회), `GUEST_INQUIRY_VIEW`(비회원 문의 상세 조회), `GUEST_INQUIRY_ANSWER`(비회원 문의 답변), `MATCHING_STATISTICS_VIEW`(매칭 통계 조회), `MATCHING_DAILY_STATISTICS_VIEW`(일별 매칭 추이 조회), `TODO_VIEW`(할 일 개수 조회), `MEMBER_SUSPEND`(회원 정지), `MEMBER_RESUME`(회원 정지 해제), `MEMBER_APPROVE`(가입 승인), `MEMBER_REJECT`(가입 반려), `SIGNUP_APPROVAL_SETTING_VIEW`(가입 승인제 설정 조회), `SIGNUP_APPROVAL_SETTING_CHANGE`(가입 승인제 설정 변경), `REPORT_LIST`(신고 목록 조회), `REPORT_VIEW`(신고 상세 조회), `REPORT_FILE_VIEW`(신고 증거 파일 보기), `REPORT_CHAT_VIEW`(신고된 대화 보기), `REPORT_CHAT_IMAGE_VIEW`(신고된 대화의 사진 보기), `REPORT_HANDLE`(신고 1차 검토), `REPORT_CONFIRM`(신고 2차 확인), `SANCTION_LIST`(제재 목록 조회), `SANCTION_CANCEL`(제재 취소), `SANCTION_PERMANENT`(영구 정지 결정), `SIGNUP_LIMIT_VIEW`(가입 인원 제한 조회), `SIGNUP_LIMIT_CHANGE`(가입 인원 제한 변경), `ADMIN_LOGIN`(관리자 로그인), `INITIAL_PASSWORD_CHANGE`(초기 비밀번호 변경 후 로그인), `LOGOUT`(로그아웃), `LOGOUT_ALL`(모든 기기 로그아웃), `PASSWORD_CHANGE`(본인 비밀번호 변경), `ADMIN_WITHDRAW`(관리자 본인 탈퇴), `ADMIN_ROLE_CHANGE`(관리자 권한 변경), `ADMIN_DELETE`(관리자 삭제), `ADMIN_PASSWORD_RESET`(관리자 비밀번호 초기화), `SESSION_LIST`(로그인 기기 목록 조회), `SESSION_LOGOUT_ALL`(모든 기기 강제 로그아웃), `SESSION_LOGOUT`(특정 기기 강제 로그아웃), `ADMIN_LIST`(관리자 목록 조회), `ADMIN_SUSPEND`(관리자 사용 중지), `ADMIN_RESUME`(관리자 다시 사용), `ADMIN_LIMIT_VIEW`(관리자 인원 제한 조회), `ADMIN_LIMIT_CHANGE`(관리자 인원 제한 변경), `ADMIN_CREATE`(관리자 계정 추가), `CODE_LIST`(공통 코드 조회), `CODE_CREATE`(공통 코드 추가), `CODE_UPDATE`(공통 코드 수정), `CODE_VISIBILITY_CHANGE`(공통 코드 숨김·다시 표시), `DISPLAY_LIST`(팝업·배너 목록 조회), `DISPLAY_VIEW`(팝업·배너 상세 조회), `DISPLAY_CREATE`(팝업·배너 등록), `DISPLAY_UPDATE`(팝업·배너 수정), `DISPLAY_VISIBILITY_CHANGE`(팝업·배너 끄기·다시 켜기), `NOTICE_LIST`(공지사항 목록 조회), `NOTICE_VIEW`(공지사항 상세 조회), `NOTICE_CREATE`(공지사항 등록), `NOTICE_UPDATE`(공지사항 수정), `NOTICE_VISIBILITY_CHANGE`(공지사항 숨김·공개), `FAQ_LIST`(FAQ 목록 조회), `FAQ_VIEW`(FAQ 상세 조회), `FAQ_CREATE`(FAQ 등록), `FAQ_UPDATE`(FAQ 수정), `FAQ_VISIBILITY_CHANGE`(FAQ 숨김·공개), `FAQ_DELETE`(FAQ 삭제), `NOTICE_DELETE`(공지사항 삭제)
   - 공통 코드, 팝업·배너, 공지사항 관리의 기록은 다른 서비스에서 보내므로 보통 1~2초 늦게 보입니다
 - 로그인할 수 있는 마지막 최고관리자는 탈퇴·삭제·사용 중지·권한 변경을 할 수 없습니다(사용 중지한 최고관리자는 세지 않음): 409 `AUTH-409-04`.
 - 첫 관리자 계정은 서버가 켜질 때 환경 변수 `NOVA_ADMIN_LOGIN_ID`, `NOVA_ADMIN_PASSWORD`로 한 번만 만들어집니다. 비밀번호는 가입 규칙과 같습니다. 값은 저장소에 넣지 말고 실행 환경(IntelliJ 실행 설정, `.env`)에만 두세요.

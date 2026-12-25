@@ -157,6 +157,7 @@ class AuthFlowIntegrationTest {
         properties.add("nova.storage.profile-image.dir", () -> IMAGE_DIR.toString());
         properties.add("nova.auth.withdrawal.purge-after", () -> "6m"); // 탈퇴 회원 개인정보 삭제까지 확인
         properties.add("nova.auth.report-evidence.purge-after", () -> "2y");
+        properties.add("nova.auth.guest-inquiry.purge-after", () -> "1y");
         properties.add("nova.auth.withdrawal.rejoin-after", () -> "30d"); // 재가입 허용 흐름까지 확인 (기본은 막기)
         properties.add("nova.auth.initial-admin.login-id", () -> ADMIN_LOGIN_ID);
         properties.add("nova.auth.initial-admin.password", () -> ADMIN_PASSWORD);
@@ -1732,6 +1733,79 @@ class AuthFlowIntegrationTest {
         assertThat(count("select count(*) from tb_inquiry_file where inquiry_id between ? and ?", id, id + 4)).isZero();
         assertThat(fileStorage.load(key)).isEmpty();
         assertThat(todos().path("unansweredInquiries").asLong()).isEqualTo(before);
+    }
+
+    @Autowired
+    com.nova.anonymousplanet.auth.member.service.GuestInquiryCleaner guestInquiryCleaner;
+
+    @Test
+    @DisplayName("비회원 문의: 로그인 없이 문의하고 번호와 비밀번호로 답변을 보며, 암호화해 저장하고, 여러 번 틀리면 막히고, IP마다 하루 5건, 1년 뒤 지운다")
+    void guestInquiries() throws Exception {
+        long before = todos().path("unansweredGuestInquiries").asLong();
+        Map<String, String> ip = Map.of("X-Client-IP", "203.0.113.7");
+        Map<String, Object> body = Map.of("category", "PARTNERSHIP", "name", "김손님", "email", "guest-flow@example.com",
+                "title", "제목 & 1", "content", "내용 <b>\n둘째 줄", "password", "pass12", "privacyAgreedYn", "Y");
+
+        Result created = post("/v1/guest-inquiries", body, ip);
+        assertThat(created.status()).as("문의 응답: %s", created.body()).isEqualTo(200);
+        String no = created.body().path("data").path("inquiryNo").asString();
+        Map<String, Object> row = jdbc.queryForMap("select * from tb_guest_inquiry where inquiry_no = ?", no);
+        assertThat(row.values().stream().map(String::valueOf)).as("암호화와 해시")
+                .noneMatch(value -> value.contains("김손님") || value.contains("guest-flow") || value.contains("제목") || value.contains("둘째") || value.contains("pass12"));
+        long id = ((Number) row.get("inquiry_id")).longValue();
+
+        // 같은 IP는 동시에 보내도 하루 5건까지, 다른 IP는 된다
+        assertThat(together(java.util.Collections.nCopies(6, () -> post("/v1/guest-inquiries", body, ip)))).containsExactlyInAnyOrder(200, 200, 200, 200, 429, 429);
+        assertThat(post("/v1/guest-inquiries", body, ip).code()).isEqualTo("AUTH-429-02");
+        String otherNo = post("/v1/guest-inquiries", body, Map.of("X-Client-IP", "203.0.113.8")).body().path("data").path("inquiryNo").asString();
+        assertThat(todos().path("unansweredGuestInquiries").asLong() - before).isEqualTo(6);
+
+        // 답변 확인
+        Map<String, String> right = Map.of("inquiryNo", no.toLowerCase().replace("-", ""), "password", "pass12");
+        JsonNode mine = post("/v1/guest-inquiries/lookup", right, Map.of()).body().path("data");
+        assertThat(mine.path("title").asString()).as("원래 글자 그대로").isEqualTo("제목 & 1");
+        assertThat(mine.path("content").asString()).isEqualTo("내용 <b>\n둘째 줄");
+        assertThat(mine.path("status").asString()).isEqualTo("RECEIVED");
+        assertThat(mine.toString()).as("이름과 이메일은 돌려주지 않는다").doesNotContain("김손님", "guest-flow");
+
+        // 관리자
+        Long memberId = signupForMatch("guest-inquiry-member", "01011110971", "F");
+        String admin = "/v1/admin/guest-inquiries";
+        assertThat(asUser("GET", admin, null, memberId, uuidOf(memberId), Map.of("X-User-Role", "ROLE_USER")).status()).isEqualTo(403);
+        assertThat(asAnalyst(admin).status()).isEqualTo(403);
+        String today = java.time.LocalDate.now().toString();
+        String list = admin + "?category=PARTNERSHIP&size=100&from=" + today + "&to=" + today;
+        JsonNode waiting = asManager("GET", list + "&status=RECEIVED", null).body().path("data");
+        assertThat(waiting.path("totalElements").asLong()).isEqualTo(6);
+        assertThat(waiting.path("content").get(0).path("inquiryId").asLong()).as("오래 기다린 것 먼저").isEqualTo(id);
+        assertThat(waiting.path("content").get(0).path("name").asString()).isEqualTo("김손님");
+        assertThat(waiting.toString()).as("이메일은 상세에만").doesNotContain("guest-flow");
+        assertThat(asManager("GET", admin + "/" + id, null).body().path("data").path("email").asString()).isEqualTo("guest-flow@example.com");
+        assertThat(together(List.of(
+                () -> asManager("POST", admin + "/" + id + "/answer", Map.of("answer", "답변 <확인>")),
+                () -> asManager("POST", admin + "/" + id + "/answer", Map.of("answer", "답변 <확인>"))))).as("동시에 답하면 하나만").containsExactlyInAnyOrder(200, 409);
+        assertThat(asManager("GET", list, null).body().path("data").path("content").get(5).path("inquiryId").asLong()).as("답변한 것은 뒤로").isEqualTo(id);
+        assertThat(todos().path("unansweredGuestInquiries").asLong() - before).isEqualTo(5);
+        assertThat(post("/v1/guest-inquiries/lookup", right, Map.of()).body().path("data").path("answer").asString()).isEqualTo("답변 <확인>");
+
+        // 틀리면 404, 5번 틀린 뒤에는 맞는 비밀번호도 429. 다른 문의에는 영향이 없다
+        assertThat(post("/v1/guest-inquiries/lookup", Map.of("inquiryNo", "2222-2222-2222", "password", "pass12"), Map.of()).code()).isEqualTo("AUTH-404-11");
+        for (int i = 0; i < 5; i++) {
+            assertThat(post("/v1/guest-inquiries/lookup", Map.of("inquiryNo", no, "password", "wrong1"), Map.of()).code()).isEqualTo("AUTH-404-11");
+        }
+        assertThat(post("/v1/guest-inquiries/lookup", right, Map.of()).code()).isEqualTo("AUTH-429-03");
+        assertThat(post("/v1/guest-inquiries/lookup", Map.of("inquiryNo", otherNo, "password", "pass12"), Map.of()).status()).isEqualTo(200);
+
+        // 답변하고 1년이 지난 것만 지운다. 답변하지 않은 것은 오래돼도 남는다
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
+        jdbc.update("update tb_guest_inquiry set inquired_at = ? where inquiry_no = ?", now.minusYears(3), otherNo);
+        jdbc.update("update tb_guest_inquiry set answered_at = ? where inquiry_id = ?", now.minusYears(1).plusDays(1), id);
+        guestInquiryCleaner.deleteExpired();
+        assertThat(count("select count(*) from tb_guest_inquiry where inquiry_no in (?, ?)", no, otherNo)).isEqualTo(2);
+        jdbc.update("update tb_guest_inquiry set answered_at = ? where inquiry_id = ?", now.minusYears(1).minusDays(1), id);
+        guestInquiryCleaner.deleteExpired();
+        assertThat(count("select count(*) from tb_guest_inquiry where inquiry_no in (?, ?)", no, otherNo)).isEqualTo(1);
+        jdbc.update("delete from tb_guest_inquiry");
     }
 
     /** 문의 첨부 파일은 올린 형식(PNG) 그대로 받는다 */
