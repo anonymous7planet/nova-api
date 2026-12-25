@@ -1893,10 +1893,34 @@ class AuthFlowIntegrationTest {
         assertThat(mine.path("content").get(0).path("question").path("questionId").asLong()).as("최근에 답한 것부터").isEqualTo(ids.get(2));
         assertThat(mine.path("content").get(0).path("choiceNo").asInt()).isEqualTo(2);
 
-        jdbc.update("update tb_survey_answer set survey_date = '2026-01-01' where user_id = ?", meId);
+        jdbc.update("update tb_survey_answer set survey_date = ? where user_id = ?", java.time.LocalDate.now().minusDays(30), meId);
         JsonNode nextDay = asUser("GET", "/v1/surveys/today", null, meId, me, asMember).body().path("data").path("questions");
         assertThat(nextDay.size()).as("숨긴 문항은 묻지 않는다").isEqualTo(1);
         assertThat(nextDay.get(0).path("questionId").asLong()).isEqualTo(ids.get(3));
+
+        // 답한 지 1년이 지나면 새 질문 뒤에 다시 묻고, 답하면 예전 답이 바뀐다
+        jdbc.update("update tb_survey_answer set survey_date = ? where user_id = ? and question_id = ?",
+                java.time.LocalDate.now().minusYears(2), meId, ids.getFirst());
+        JsonNode again = asUser("GET", "/v1/surveys/today", null, meId, me, asMember).body().path("data").path("questions");
+        assertThat(again.size()).isEqualTo(2);
+        assertThat(again.get(1).path("questionId").asLong()).isEqualTo(ids.getFirst());
+        assertThat(asUser("POST", "/v1/surveys/today", Map.of("answers", List.of(Map.of("questionId", ids.get(3), "choiceNo", 1),
+                Map.of("questionId", ids.getFirst(), "choiceNo", 2))), meId, me, asMember).status()).isEqualTo(200);
+        assertThat(jdbc.queryForList("select choice_no from tb_survey_answer where user_id = ? and question_id = ?", Integer.class, meId, ids.getFirst()))
+                .containsExactly(2);
+
+        // 통계: 답변이 5개가 되기 전에는 보기별 수를 가린다. 분석가도 볼 수 있다
+        JsonNode few = asAnalyst("/v1/admin/statistics/surveys").body().path("data").path("content").get(0);
+        assertThat(few.path("answers").asLong()).isEqualTo(1);
+        assertThat(few.path("hidden").asBoolean()).isTrue();
+        assertThat(few.path("choices").get(1).path("count").isNull()).isTrue();
+        for (int i = 1; i <= 4; i++) {
+            jdbc.update("insert into tb_survey_answer (user_id, question_id, choice_no, survey_date) values (?, ?, 1, '2026-01-01')", -i, ids.getFirst());
+        }
+        JsonNode enough = asAnalyst("/v1/admin/statistics/surveys").body().path("data").path("content").get(0);
+        assertThat(enough.path("choices").get(0).path("count").asLong()).isEqualTo(4);
+        assertThat(enough.path("choices").get(0).path("rate").asDouble()).isEqualTo(80.0);
+        assertThat(enough.path("choices").get(1).path("count").asLong()).isEqualTo(1);
         jdbc.update("delete from tb_survey_answer");
         jdbc.update("delete from tb_survey_question");
     }

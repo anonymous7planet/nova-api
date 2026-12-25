@@ -12,6 +12,7 @@ import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.auth.member.repository.SurveyAnswerRepository;
 import com.nova.anonymousplanet.auth.member.repository.SurveyQuestionRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
+import com.nova.anonymousplanet.core.constant.YesNoCode;
 import com.nova.anonymousplanet.core.exception.NovaApplicationException;
 import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
 import org.junit.jupiter.api.BeforeEach;
@@ -152,6 +153,35 @@ class SurveyServiceTest {
         assertRejected(submit(7, 1, 7, 2), AuthErrorCode.SURVEY_CHANGED);
         assertRejected(submit(7, 1, 9, 1, 8, 1), AuthErrorCode.SURVEY_CHANGED);
         assertRejected(submit(7, 1, 9, 3), AuthErrorCode.SURVEY_CHANGED);
+    }
+
+    @Test
+    @DisplayName("새 질문이 모자란 날에만 1년이 지난 질문으로 채운다. 1년이 되는 날부터 다시 묻는다")
+    void asksAgain() {
+        service.getToday(USER, "ko");
+        verify(questions, never()).findOutdated(any(), any(), any(), any());
+
+        List<SurveyQuestionEntity> fresh = List.of(question(7L, null));
+        List<SurveyQuestionEntity> old = List.of(question(3L, null));
+        when(questions.findUnanswered(eq(USER), any(), eq(Limit.of(2)))).thenReturn(fresh);
+        when(questions.findOutdated(USER, LocalDate.of(2025, 12, 25), YesNoCode.YES, Limit.of(1))).thenReturn(old);
+        assertThat(service.getToday(USER, "ko").questions()).extracting(SurveyDto.QuestionItem::questionId).containsExactly(7L, 3L);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    @DisplayName("다시 물은 질문은 예전 답을 새 답으로 바꾸고, 처음 답한 질문만 새로 저장한다")
+    void replacesOldAnswer() {
+        SurveyAnswerEntity old = SurveyAnswerEntity.create(USER, 9L, 1, LocalDate.of(2025, 12, 1));
+        when(answers.findByUserIdAndQuestionIdIn(eq(USER), any())).thenReturn(List.of(old));
+
+        service.submit(USER, submit(7, 1, 9, 2));
+
+        assertThat(old.getChoiceNo()).isEqualTo(2);
+        assertThat(old.getSurveyDate()).isEqualTo(TODAY);
+        ArgumentCaptor<List<SurveyAnswerEntity>> saved = ArgumentCaptor.forClass(List.class);
+        verify(answers).saveAll(saved.capture());
+        assertThat(saved.getValue()).extracting(SurveyAnswerEntity::getQuestionId).containsExactly(7L);
     }
 
     @Test

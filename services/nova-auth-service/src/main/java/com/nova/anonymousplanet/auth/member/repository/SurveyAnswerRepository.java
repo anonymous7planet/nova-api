@@ -32,6 +32,15 @@ public interface SurveyAnswerRepository extends JpaRepository<SurveyAnswerEntity
 
     boolean existsByQuestionId(Long questionId);
 
+    List<SurveyAnswerEntity> findByUserIdAndQuestionIdIn(Long userId, Collection<Long> questionIds);
+
+    /** 이 문항들의 보기별 답변 수. 아무도 고르지 않은 보기는 나오지 않는다 */
+    @Query("""
+            select new com.nova.anonymousplanet.auth.member.repository.SurveyAnswerRepository$ChoiceCount(a.questionId, a.choiceNo, count(a))
+            from SurveyAnswerEntity a where a.questionId in :questionIds group by a.questionId, a.choiceNo
+            """)
+    List<ChoiceCount> countChoices(@Param("questionIds") Collection<Long> questionIds);
+
     /** 이 중에서 답변이 있는 문항 번호 */
     @Query("select distinct a.questionId from SurveyAnswerEntity a where a.questionId in :questionIds")
     Set<Long> findAnsweredQuestionIds(@Param("questionIds") Collection<Long> questionIds);
@@ -40,7 +49,7 @@ public interface SurveyAnswerRepository extends JpaRepository<SurveyAnswerEntity
     @Query(value = """
             select new com.nova.anonymousplanet.auth.member.repository.SurveyAnswerRepository$Row(a, q)
             from SurveyAnswerEntity a join SurveyQuestionEntity q on q.id = a.questionId
-            where a.userId = :userId order by a.id desc
+            where a.userId = :userId order by a.surveyDate desc, a.id desc
             """, countQuery = "select count(a) from SurveyAnswerEntity a where a.userId = :userId")
     Page<Row> findMine(@Param("userId") Long userId, Pageable pageable);
 
@@ -59,6 +68,9 @@ public interface SurveyAnswerRepository extends JpaRepository<SurveyAnswerEntity
             where a.userId in :userIds and a.questionId in (select m.questionId from SurveyAnswerEntity m where m.userId = :userId)
             """)
     List<Choice> findShared(@Param("userId") Long userId, @Param("userIds") Collection<Long> userIds);
+
+    record ChoiceCount(Long questionId, Integer choiceNo, long count) {
+    }
 
     record Choice(Long userId, Long questionId, Integer choiceNo) {
     }
