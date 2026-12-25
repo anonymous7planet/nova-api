@@ -110,8 +110,8 @@ class UserReportServiceTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"USER, WITHDRAWN", "ADMIN, NORMAL", "ANALYST, NORMAL"})
-    @DisplayName("탈퇴한 회원과 관리자 계정, 없는 회원은 404")
+    @CsvSource({"USER, WITHDRAWN", "USER, PENDING", "ADMIN, NORMAL", "ANALYST, NORMAL"})
+    @DisplayName("탈퇴한 회원, 승인 전 회원, 관리자 계정, 없는 회원은 404")
     void targetNotFound(UserRoleCode role, UserStatusCode status) {
         user(3L, "other", role, status);
         assertError(() -> service.report(1L, request("other", ReportReasonCode.SPAM, null), List.of()), AuthErrorCode.USER_NOT_FOUND);

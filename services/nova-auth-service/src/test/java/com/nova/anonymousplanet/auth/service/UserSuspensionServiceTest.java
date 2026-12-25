@@ -85,6 +85,19 @@ class UserSuspensionServiceTest {
     }
 
     @Test
+    @DisplayName("승인 대기 회원은 정지할 수 없다 (정지를 풀면 승인 없이 정상이 되므로)")
+    void cannotSuspendWaitingMember() {
+        member.waitForApproval();
+
+        assertThatThrownBy(() -> service.suspend(ADMIN, "member", "사유"))
+                .isInstanceOf(com.nova.anonymousplanet.core.exception.category.ConflictException.class);
+        service.resume(ADMIN, "member");
+
+        assertThat(member.getStatus()).isEqualTo(UserStatusCode.PENDING);
+        verifyNoInteractions(tokenService);
+    }
+
+    @Test
     @DisplayName("매니저·분석가는 403이고 조회도 하지 않는다")
     void onlySuperAdmin() {
         UserInfo manager = operator(UserRoleCode.MANAGER);

@@ -158,6 +158,10 @@ public enum AuthErrorCode implements ErrorCode {
             "1차 검토한 사람은 2차 확인을 할 수 없습니다.",
             "1차 검토자의 2차 확인 시도",
             DisplayTypeCode.ALERT),
+    SIGNUP_APPROVAL_REQUIRED(HttpStatus.FORBIDDEN, "AUTH-403-08",
+            "가입 승인을 받은 뒤 이용할 수 있습니다.",
+            "승인 대기 회원의 소개·친구·신고 기능 사용 시도",
+            DisplayTypeCode.ALERT),
 
     // --- [404] 리소스 없음 ---
     USER_NOT_FOUND(HttpStatus.NOT_FOUND, "AUTH-404-01",
@@ -241,6 +245,14 @@ public enum AuthErrorCode implements ErrorCode {
     FRIEND_REQUEST_CLOSED(HttpStatus.CONFLICT, "AUTH-409-14",
             "이미 끝난 친구 요청입니다.",
             "답했거나 취소했거나 기간이 지난 친구 요청의 처리 시도",
+            DisplayTypeCode.ALERT),
+    SIGNUP_NOT_WAITING(HttpStatus.CONFLICT, "AUTH-409-15",
+            "가입 승인을 기다리는 회원이 아닙니다.",
+            "승인 대기가 아닌 회원의 승인·반려 시도",
+            DisplayTypeCode.ALERT),
+    SIGNUP_WAITING_SUSPEND(HttpStatus.CONFLICT, "AUTH-409-16",
+            "가입 승인을 기다리는 회원은 정지할 수 없습니다. 가입을 반려해 주세요.",
+            "승인 대기 회원의 정지 시도 (정지를 풀 때 승인 없이 정상이 되는 것을 막는다)",
             DisplayTypeCode.ALERT),
 
     // --- [410] 탈퇴 ---

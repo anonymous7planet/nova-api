@@ -59,6 +59,7 @@ class MemberSignupServiceTest {
     @Mock private UserAuthService userAuthService;
     @Mock private SignupEmailService signupEmailService;
     @Mock private SignupLimitService signupLimitService;
+    @Mock private SignupApprovalService signupApprovalService;
     @Mock private UserProfileRepository userProfileRepository;
     @Mock private UserIntroductionRepository userIntroductionRepository;
     @Mock private UserHobbyRepository userHobbyRepository;
@@ -97,7 +98,7 @@ class MemberSignupServiceTest {
         assertThat(profile.getValue().getUser()).isSameAs(user);
         assertThat(profile.getValue().getHeight()).isEqualByComparingTo("175.5");
         assertThat(profile.getValue().getMbti()).isEqualTo(MbtiCode.values()[0]);
-        assertThat(profile.getValue().getServiceMode()).as("승인 절차가 없으므로 가입 직후 친구 모드").isEqualTo(ServiceModeCode.FRIEND);
+        assertThat(profile.getValue().getServiceMode()).as("승인제가 꺼져 있으면 가입 직후 친구 모드").isEqualTo(ServiceModeCode.FRIEND);
         assertThat(profile.getValue().getNickname()).isEqualTo("별빛여행자");
         assertThat(profile.getValue().getBodyType()).isEqualTo(BodyTypeCode.NORMAL);
         assertThat(profile.getValue().getIncomeRange()).isEqualTo(IncomeRangeCode.PRIVATE);
@@ -113,6 +114,23 @@ class MemberSignupServiceTest {
             assertThat(registered.email()).isEqualTo("user@example.com");
             assertThat(registered.registeredAt()).isNotNull();
         });
+    }
+
+    @Test
+    @DisplayName("승인제를 켰으면 계정과 프로필을 승인 대기로 저장하고, 꺼져 있으면 계정 상태를 바꾸지 않는다")
+    void waitsForApproval() {
+        UserEntity user = mock(UserEntity.class);
+        when(userAuthService.register(any())).thenReturn(user);
+
+        memberSignupService.signup(request());
+        verify(user, never()).waitForApproval();
+
+        when(signupApprovalService.isRequired()).thenReturn(true);
+        memberSignupService.signup(request());
+        verify(user).waitForApproval();
+        ArgumentCaptor<UserProfileEntity> profile = ArgumentCaptor.forClass(UserProfileEntity.class);
+        verify(userProfileRepository, org.mockito.Mockito.times(2)).save(profile.capture());
+        assertThat(profile.getAllValues()).extracting(UserProfileEntity::getServiceMode).containsExactly(ServiceModeCode.FRIEND, ServiceModeCode.NONE);
     }
 
     @Test

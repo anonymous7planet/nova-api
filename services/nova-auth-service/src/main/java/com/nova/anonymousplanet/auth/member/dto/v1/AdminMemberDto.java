@@ -1,14 +1,17 @@
 package com.nova.anonymousplanet.auth.member.dto.v1;
 
+import com.nova.anonymousplanet.auth.member.constant.SignupApprovalCode;
 import com.nova.anonymousplanet.core.constant.GenderCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
 import com.nova.anonymousplanet.security.activity.ActivityReason;
+import com.nova.anonymousplanet.security.xss.PlainTextSerializer;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import tools.jackson.databind.annotation.JsonSerialize;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import java.time.LocalDate;
@@ -41,6 +44,8 @@ public record AdminMemberDto() {
             GenderCode gender,
             @Schema(description = "이용 모드 코드", example = "FRIEND")
             ServiceModeCode serviceMode,
+            @Schema(description = "가입 승인 상태 코드 (WAITING, REJECTED, APPROVED)", example = "WAITING")
+            SignupApprovalCode approval,
             @Schema(description = "가입일 시작 (포함)", example = "2026-12-01")
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
             LocalDate joinedFrom,
@@ -61,13 +66,13 @@ public record AdminMemberDto() {
         }
 
         public SearchQuery toQuery() {
-            return new SearchQuery(nickname, status, gender, serviceMode, joinedFrom, joinedTo);
+            return new SearchQuery(nickname, status, gender, serviceMode, approval, joinedFrom, joinedTo);
         }
     }
 
     /** 목록 조건. null 이면 그 조건을 쓰지 않는다 */
     public record SearchQuery(String nickname, UserStatusCode status, GenderCode gender, ServiceModeCode serviceMode,
-                              LocalDate joinedFrom, LocalDate joinedTo) {
+                              SignupApprovalCode approval, LocalDate joinedFrom, LocalDate joinedTo) {
     }
 
     @Schema(description = "이메일·휴대폰으로 회원 찾기 요청")
@@ -99,7 +104,8 @@ public record AdminMemberDto() {
             @Schema(description = "생년월일", example = "1990-01-01") LocalDate birthDate,
             @Schema(description = "가입 일시", example = "2026-12-24T09:00:00") LocalDateTime joinedAt,
             @Schema(description = "마지막 로그인 일시 (1시간 단위로 갱신)", example = "2026-12-24T10:00:00") LocalDateTime lastLoginAt,
-            @Schema(description = "누적 신고 횟수", example = "0") Integer reportCount
+            @Schema(description = "누적 신고 횟수", example = "0") Integer reportCount,
+            @Schema(description = "가입 승인 상태 코드 (WAITING, REJECTED, APPROVED)", example = "APPROVED") SignupApprovalCode approval
     ) {
     }
 
@@ -110,6 +116,9 @@ public record AdminMemberDto() {
             @Schema(description = "정지 일시. 정지 중일 때만 있다", example = "2026-12-24T11:00:00") LocalDateTime suspendedAt,
             @Schema(description = "정지가 끝나는 일시. 정지 중이 아니거나 기간이 없는 정지면 null", example = "2027-01-09 10:00:00") LocalDateTime suspendedUntil,
             @Schema(description = "탈퇴 일시. 탈퇴한 회원만 있다", example = "2026-12-24T12:00:00") LocalDateTime withdrawnAt,
+            @JsonSerialize(using = PlainTextSerializer.class)
+            @Schema(description = "가입 반려 사유. 반려 중일 때만 있다. 글자로만 보여 준다", example = "얼굴이 보이는 사진으로 바꿔 주세요") String rejectedReason,
+            @Schema(description = "가입 반려 일시. 반려 중일 때만 있다", example = "2026-12-26 10:00:00") LocalDateTime rejectedAt,
             @Schema(description = "계정·프로필·관심사·자기소개. account 의 이름·이메일·휴대폰은 가린 값이다") MemberProfileDto.MyInfoResponse info,
             @Schema(description = "프로필 사진 (노출 순서)") List<ProfileImageDto.ImageResponse> images
     ) {

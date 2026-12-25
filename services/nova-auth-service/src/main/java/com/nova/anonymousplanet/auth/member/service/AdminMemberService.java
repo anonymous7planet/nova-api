@@ -79,6 +79,7 @@ public class AdminMemberService {
         Long userId = user.getId();
         return new AdminMemberDto.MemberDetail(
                 toSummary(profile), user.getSuspendedReason(), user.getSuspendedAt(), user.getSuspendedUntil(), user.getWithdrawnAt(),
+                profile.getRejectedReason(), profile.getRejectedAt(),
                 MemberProfileDto.MyInfoResponse.of(
                         maskedAccount(user),
                         profile,
@@ -95,7 +96,7 @@ public class AdminMemberService {
         UserEntity user = profile.getUser();
         return new AdminMemberDto.MemberSummary(user.getUuid(), profile.getNickname(), maskedName(user), user.getStatus(),
                 profile.getServiceMode(), profile.getGender(), profile.getBirthDate(), user.getCreatedAt(), user.getLastLoginAt(),
-                user.getReportCount());
+                user.getReportCount(), profile.getApproval());
     }
 
     private String maskedName(UserEntity user) {

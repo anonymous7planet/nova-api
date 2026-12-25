@@ -1,6 +1,7 @@
 package com.nova.anonymousplanet.auth.member.controller.v1;
 
 import com.nova.anonymousplanet.auth.handler.RestExceptionHandler;
+import com.nova.anonymousplanet.auth.member.constant.SignupApprovalCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.AdminMemberDto;
 import com.nova.anonymousplanet.auth.member.service.AdminMemberService;
 import com.nova.anonymousplanet.auth.service.UserSuspensionService;
@@ -80,18 +81,18 @@ class AdminMemberControllerTest {
         when(memberService.getMembers(any(), anyInt(), anyInt())).thenReturn(NovaPagingResponse.empty(0, 20));
 
         mockMvc.perform(get("/v1/admin/members")).andExpect(status().isOk()).andExpect(jsonPath("$.data.totalElements").value(0));
-        verify(memberService).getMembers(new AdminMemberDto.SearchQuery(null, null, null, null, null, null), 0, 20);
+        verify(memberService).getMembers(new AdminMemberDto.SearchQuery(null, null, null, null, null, null, null), 0, 20);
 
         mockMvc.perform(get("/v1/admin/members").param("nickname", "별빛").param("status", "SUSPENDED").param("gender", "M")
-                        .param("serviceMode", "FRIEND").param("joinedFrom", "2026-12-01").param("joinedTo", "2026-12-31")
+                        .param("serviceMode", "FRIEND").param("approval", "APPROVED").param("joinedFrom", "2026-12-01").param("joinedTo", "2026-12-31")
                         .param("page", "1").param("size", "100"))
                 .andExpect(status().isOk());
-        verify(memberService).getMembers(new AdminMemberDto.SearchQuery("별빛", UserStatusCode.SUSPENDED, GenderCode.MALE, ServiceModeCode.FRIEND,
+        verify(memberService).getMembers(new AdminMemberDto.SearchQuery("별빛", UserStatusCode.SUSPENDED, GenderCode.MALE, ServiceModeCode.FRIEND, SignupApprovalCode.APPROVED,
                 LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)), 1, 100);
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"page=-1", "size=0", "size=101", "nickname=123456789012345678901", "status=NOPE", "joinedFrom=20261201"})
+    @ValueSource(strings = {"page=-1", "size=0", "size=101", "nickname=123456789012345678901", "status=NOPE", "approval=NOPE", "joinedFrom=20261201"})
     @DisplayName("목록: 잘못된 조건은 400")
     void invalidList(String query) throws Exception {
         mockMvc.perform(get("/v1/admin/members?" + query)).andExpect(status().isBadRequest());

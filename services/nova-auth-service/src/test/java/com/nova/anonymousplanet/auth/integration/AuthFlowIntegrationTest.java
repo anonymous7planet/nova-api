@@ -333,7 +333,8 @@ class AuthFlowIntegrationTest {
         existingJdbc.execute("create table tb_user_profile like " + MYSQL.getDatabaseName() + ".tb_user_profile"); // V3 가 고치는 테이블
         // V3 가 추가하는 칸·제약을 지워 V3 이전 모양으로 만든다 (LIKE 는 지금 모양을 복사하므로)
         existingJdbc.execute("alter table tb_user_profile drop index uk_user_profile_nickname, drop column nickname, drop column body_type,"
-                + " drop column income_range, drop column marital_status, drop column has_children, drop column marriage_plan, drop column sibling_order");
+                + " drop column income_range, drop column marital_status, drop column has_children, drop column marriage_plan, drop column sibling_order,"
+                + " drop column rejected_reason, drop column rejected_at");
         existingJdbc.execute("alter table tb_user drop index uk_user_login_id, drop column login_id, drop column password_change_required_yn,"
                 + " drop column suspended_reason, drop column suspended_at, drop column suspended_until, drop index idx_user_created_at"); // V6·V7·V8·V17 이 추가하는 칸, V13 이 추가하는 인덱스
         existingJdbc.update("insert into tb_user (email_hash, phone_number_hash, user_uuid, active_yn, location_agreed_yn, marketing_agreed_yn,"
@@ -1019,6 +1020,10 @@ class AuthFlowIntegrationTest {
 
     /** 이미지와 음성 파일을 붙여 신고한다 */
     private Result report(String targetUuid, Long userId, String userUuid) throws Exception {
+        return report(targetUuid, userId, userUuid, "NORMAL");
+    }
+
+    private Result report(String targetUuid, Long userId, String userUuid, String userStatus) throws Exception {
         String boundary = "nova-" + UUID.randomUUID();
         ByteArrayOutputStream body = new ByteArrayOutputStream();
         for (var field : Map.of("reportedUserUuid", targetUuid, "reasonCode", "ABUSE", "description", "욕설 & <b>\n둘째 줄").entrySet()) {
@@ -1035,6 +1040,7 @@ class AuthFlowIntegrationTest {
                 .header("X-User-Id", userId.toString())
                 .header("X-User-Uuid", userUuid)
                 .header("X-User-Role", "ROLE_USER")
+                .header("X-User-Status", userStatus)
                 .POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray()))
                 .build();
         try (HttpClient client = HttpClient.newHttpClient()) {
@@ -1534,6 +1540,75 @@ class AuthFlowIntegrationTest {
 
         jdbc.update("delete from tb_friend_request where requester_user_id = 990000");
         jdbc.update("delete from tb_user_recommendation where user_id = 990000");
+    }
+
+    @Test
+    @DisplayName("가입 승인제: 대기 회원은 로그인만 되고 소개·친구·신고가 막히며, 반려 → 다시 신청 → 승인을 거쳐 정상이 된다")
+    void signupApproval() throws Exception {
+        String setting = "/v1/admin/signup-approval";
+        Map<String, String> managerRole = Map.of("X-User-Role", "ROLE_MANAGER");
+        assertThat(asUser("PUT", setting, Map.of("required", true), 9_005L, "test-manager", managerRole).status()).as("매니저는 켤 수 없음").isEqualTo(403);
+        assertThat(asAdmin("PUT", setting, Map.of("required", true)).status()).isEqualTo(200);
+        try {
+            Result signup = signup("wait@example.com", "01011110501", "ci-wait");
+            assertThat(signup.status()).as("가입 응답: %s", signup.body()).isEqualTo(200);
+            Long userId = jdbc.queryForObject("select max(user_id) from tb_user_profile", Long.class);
+            String uuid = jdbc.queryForObject("select user_uuid from tb_user where user_id = ?", String.class, userId);
+            assertThat(statusOf(userId)).isEqualTo("PENDING");
+            assertThat(serviceMode(userId)).isEqualTo("NONE");
+
+            Result login = login("wait@example.com", "wait-phone");
+            assertThat(login.status()).isEqualTo(200);
+            assertThat(redis.opsForHash().values("refresh:" + uuid)).as("게이트웨이가 읽는 세션 상태").allMatch(value -> value.toString().contains("PENDING"));
+            Map<String, String> waiting = Map.of("X-User-Role", "ROLE_USER", "X-User-Status", "PENDING");
+            for (String path : List.of("/v1/recommendations", "/v1/recommendations/" + uuid, "/v1/friend-requests?direction=RECEIVED", "/v1/friends", "/v1/blocks")) {
+                assertThat(asUser("GET", path, null, userId, uuid, waiting).code()).as(path).isEqualTo("AUTH-403-08");
+            }
+            for (String path : List.of("/v1/friend-requests", "/v1/blocks")) {
+                assertThat(asUser("POST", path, Map.of(), userId, uuid, waiting).code()).as(path).isEqualTo("AUTH-403-08");
+            }
+            assertThat(report("someone", userId, uuid, "PENDING").code()).as("신고").isEqualTo("AUTH-403-08");
+            assertThat(asUser("GET", "/v1/members/me", null, userId, uuid, waiting).status()).as("프로필은 볼 수 있음").isEqualTo(200);
+
+            assertThat(membersBy("WAITING")).contains(uuid);
+            assertThat(membersBy("REJECTED")).doesNotContain(uuid);
+            assertThat(membersBy("APPROVED")).isNotEmpty().doesNotContain(uuid);
+            String member = "/v1/admin/members/" + uuid;
+            assertThat(asAdmin("POST", member + "/suspend", Map.of("reason", "사유")).code()).isEqualTo("AUTH-409-16");
+
+            assertThat(asUser("POST", member + "/reject", Map.of("reason", "얼굴이 보이는 사진 & 소개"), 9_005L, "test-manager", managerRole).status()).isEqualTo(200);
+            assertThat(membersBy("REJECTED")).contains(uuid);
+            JsonNode detail = asAdmin("GET", member, null).body().path("data");
+            assertThat(detail.path("summary").path("approval").asString()).isEqualTo("REJECTED");
+            assertThat(detail.path("rejectedReason").asString()).isEqualTo("얼굴이 보이는 사진 & 소개");
+            JsonNode mine = asUser("GET", "/v1/members/me/approval", null, userId, uuid, waiting).body().path("data");
+            assertThat(mine.path("approval").asString()).isEqualTo("REJECTED");
+            assertThat(mine.path("rejectedReason").asString()).isEqualTo("얼굴이 보이는 사진 & 소개");
+            assertThat(asUser("POST", "/v1/members/me/approval", null, userId, uuid, waiting).body().path("data").path("approval").asString()).isEqualTo("WAITING");
+            assertThat(membersBy("WAITING")).contains(uuid);
+
+            assertThat(asUser("POST", member + "/approve", null, 9_005L, "test-manager", managerRole).status()).isEqualTo(200);
+            assertThat(statusOf(userId)).isEqualTo("NORMAL");
+            assertThat(serviceMode(userId)).isEqualTo("FRIEND");
+            assertThat(refresh(login.token().path("refreshToken").asString()).status()).as("옛 상태가 담긴 세션은 끊는다").isEqualTo(401);
+            assertThat(asAdmin("POST", member + "/approve", null).code()).isEqualTo("AUTH-409-15");
+            assertThat(asUser("GET", "/v1/friends", null, userId, uuid, Map.of("X-User-Role", "ROLE_USER", "X-User-Status", "NORMAL")).status()).isEqualTo(200);
+        } finally {
+            asAdmin("PUT", setting, Map.of("required", false));
+        }
+        signupAndActivate("nowait@example.com", "01011110502", "ci-nowait");
+        assertThat(statusOf(jdbc.queryForObject("select max(user_id) from tb_user_profile", Long.class))).as("끄면 바로 정상").isEqualTo("NORMAL");
+    }
+
+    private String statusOf(Long userId) {
+        return jdbc.queryForObject("select status_code from tb_user where user_id = ?", String.class, userId);
+    }
+
+    private List<String> membersBy(String approval) throws Exception {
+        List<String> uuids = new java.util.ArrayList<>();
+        asAdmin("GET", "/v1/admin/members?size=100&approval=" + approval, null).body().path("data").path("content")
+                .forEach(row -> uuids.add(row.path("userUuid").asString()));
+        return uuids;
     }
 
     private static List<Long> increases(JsonNode before, JsonNode after, String... fields) {

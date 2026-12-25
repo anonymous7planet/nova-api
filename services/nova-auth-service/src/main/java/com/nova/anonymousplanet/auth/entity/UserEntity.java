@@ -149,7 +149,7 @@ public class UserEntity extends BaseEntity implements Serializable {
                 .password(encodedPassword)                  // 암호화된 비밀번호
                 .loginProvider(loginProvider)               // 가입 경로 (LOCAL, KAKAO 등)
                 .role(role)                                 // 기본 권한: USER
-                .status(UserStatusCode.NORMAL)              // 가입 승인 절차가 없으므로 가입하면 바로 정상 (가입 후 바로 로그인)
+                .status(UserStatusCode.NORMAL)              // 승인제를 켰으면 가입 처리에서 waitForApproval() 로 바꾼다
                 .isActive(YesNoCode.YES)
                 .reportCount(0)                             // 초기 신고 횟수: 0
                 .isTermsAgreed(isTermsAgreed)               // 서비스 이용약관 동의
@@ -352,9 +352,12 @@ public class UserEntity extends BaseEntity implements Serializable {
         return releasedValue().equals(this.emailHash);
     }
 
-    /**
-     * 관리자 가입 승인 시. 지금은 가입하면 바로 정상(NORMAL)이라 부르는 곳이 없다 (승인 절차를 다시 쓸 때를 위해 남겨 둔다). 예시 회원의 서비스 모드는 UserProfileEntity.startFriendMode()로 함께 바꾼다.
-     */
+    /** 가입 승인 대기. 로그인해서 프로필·사진을 올릴 수 있고, 다른 기능은 부르는 쪽이 막는다 */
+    public void waitForApproval() {
+        this.status = UserStatusCode.PENDING;
+    }
+
+    /** 가입 승인. 부르는 쪽(SignupApprovalService)이 세션을 지운다 */
     public void approveRegistration() {
         this.status = UserStatusCode.NORMAL;
         this.isActive = YesNoCode.YES;

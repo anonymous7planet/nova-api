@@ -64,7 +64,8 @@ public class UserReportService {
                 .filter(user -> user.getRole() == UserRoleCode.USER)
                 .orElseThrow(() -> new ForbiddenException(CommonErrorCode.AUTH_FORBIDDEN)); // 관리자 계정은 신고할 수 없다
         UserEntity reported = userRepository.findByUuid(request.reportedUserUuid())
-                .filter(user -> user.getRole() == UserRoleCode.USER && user.getStatus() != UserStatusCode.WITHDRAWN)
+                .filter(user -> user.getRole() == UserRoleCode.USER && user.getStatus() != UserStatusCode.WITHDRAWN
+                        && user.getStatus() != UserStatusCode.PENDING) // 승인 전 회원은 아무에게도 보이지 않는다
                 .orElseThrow(UserNotFoundException::new);
         if (reported.getId().equals(reporterUserId)) {
             throw new BadRequestException(AuthErrorCode.SELF_REPORT);

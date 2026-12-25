@@ -1,11 +1,13 @@
 package com.nova.anonymousplanet.auth.service;
 
 import com.nova.anonymousplanet.auth.entity.UserEntity;
+import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.core.constant.YesNoCode;
+import com.nova.anonymousplanet.core.exception.category.ConflictException;
 import com.nova.anonymousplanet.security.activity.AdminActivityContext;
 import com.nova.anonymousplanet.security.context.UserInfo;
 import com.nova.anonymousplanet.security.permission.AdminPermissions;
@@ -44,6 +46,9 @@ public class UserSuspensionService {
     @Transactional
     public void suspend(UserInfo operator, String userUuid, String reason) {
         UserEntity user = findMember(operator, userUuid);
+        if (user.getStatus() == UserStatusCode.PENDING) { // 정지를 풀면 정상이 되므로, 승인을 건너뛰게 된다
+            throw new ConflictException(AuthErrorCode.SIGNUP_WAITING_SUSPEND);
+        }
         AdminActivityContext.change("상태", user.getStatus().getDesc(), UserStatusCode.SUSPENDED.getDesc());
         user.suspend(reason.trim(), LocalDateTime.now(clock));
         tokenService.logoutAll(user.getUuid());
