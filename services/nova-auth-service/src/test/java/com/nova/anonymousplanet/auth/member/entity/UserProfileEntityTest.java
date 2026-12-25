@@ -24,7 +24,9 @@ class UserProfileEntityTest {
     void modeFlow() {
         UserProfileEntity profile = new UserProfileEntity();
 
-        profile.startFriendMode();
+        profile.waitForApproval();
+        assertThat(profile.getServiceMode()).isEqualTo(ServiceModeCode.NONE);
+        profile.approve();
         assertThat(profile.getServiceMode()).isEqualTo(ServiceModeCode.FRIEND);
         profile.applyForMatchMode();
         assertThat(profile.getServiceMode()).isEqualTo(ServiceModeCode.MATCH_PENDING);

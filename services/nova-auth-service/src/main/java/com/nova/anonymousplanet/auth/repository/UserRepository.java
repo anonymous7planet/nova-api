@@ -58,6 +58,11 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
     @Query("select u from UserEntity u where u.id = :userId")
     Optional<UserEntity> findForUpdate(@Param("userId") Long userId);
 
+    /** findForUpdate 와 같고 uuid 로 찾는다 */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from UserEntity u where u.uuid = :uuid")
+    Optional<UserEntity> findByUuidForUpdate(@Param("uuid") String uuid);
+
     /** 기간이 끝난 정지를 모두 푼다 */
     @Modifying
     @Query("""

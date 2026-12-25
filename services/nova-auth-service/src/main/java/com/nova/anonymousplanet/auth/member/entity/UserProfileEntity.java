@@ -1,7 +1,11 @@
 package com.nova.anonymousplanet.auth.member.entity;
 
+import com.nova.anonymousplanet.auth.entity.UserEntity;
+import com.nova.anonymousplanet.auth.member.constant.SignupApprovalCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.command.MemberCommand;
 import com.nova.anonymousplanet.core.constant.*;
+import com.nova.anonymousplanet.core.constant.UserStatusCode;
+import com.nova.anonymousplanet.persistence.common.BaseEntity;
 import com.nova.anonymousplanet.sample.constant.BloodTypeCode;
 import com.nova.anonymousplanet.sample.constant.BodyTypeCode;
 import com.nova.anonymousplanet.sample.constant.EducationLevelCode;
@@ -13,12 +17,12 @@ import com.nova.anonymousplanet.sample.constant.MbtiCode;
 import com.nova.anonymousplanet.sample.constant.ReligionCode;
 import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
 import com.nova.anonymousplanet.sample.constant.SiblingOrderCode;
-import com.nova.anonymousplanet.auth.entity.UserEntity;
-import com.nova.anonymousplanet.persistence.common.BaseEntity;
 import jakarta.persistence.*;
+import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
@@ -39,6 +43,7 @@ import java.time.LocalDate;
  * ==============================================
  */
 @Entity
+@DynamicUpdate // 바뀐 칸만 저장한다. 회원이 프로필을 고치는 사이에 관리자가 승인·반려한 값을 옛 값으로 덮어쓰지 않게 한다
 @Table(name = "tb_user_profile")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -143,6 +148,13 @@ public class UserProfileEntity extends BaseEntity implements Serializable {
     @Column(name = "sibling_order", length = 20, comment = "형제 관계")
     private SiblingOrderCode siblingOrder;
 
+    // --- 가입 승인 (V21) ---
+    @Column(name = "rejected_reason", length = 200, comment = "가입 반려 사유 (반려 중일 때만)")
+    private String rejectedReason;
+
+    @Column(name = "rejected_at", comment = "가입 반려 일시 (반려 중일 때만)")
+    private LocalDateTime rejectedAt;
+
 
     /**
      * 정적 팩토리 메서드 (Command 객체를 받아 생성)
@@ -150,7 +162,7 @@ public class UserProfileEntity extends BaseEntity implements Serializable {
     public static UserProfileEntity create(UserEntity user, MemberCommand.UserProfileCommand command) {
         UserProfileEntity profile = new UserProfileEntity();
         profile.user = user;
-        profile.serviceMode = ServiceModeCode.FRIEND; // 가입 승인 절차가 없으므로 가입 직후 친구 모드로 시작한다
+        profile.serviceMode = ServiceModeCode.FRIEND; // 승인제를 켰으면 가입 처리에서 waitForApproval() 로 바꾼다
         profile.nickname = command.nickname();
         profile.gender = command.gender();
         profile.birthDate = command.birthDate();
@@ -225,11 +237,34 @@ public class UserProfileEntity extends BaseEntity implements Serializable {
         this.siblingOrder = command.siblingOrder();
     }
 
-    /**
-     * 친구 모드로 바꾼다. 지금은 가입할 때 바로 친구 모드라서 부르는 곳이 없다 (승인 절차를 다시 쓰면 계정 승인(UserEntity.approveRegistration)과 함께 부른다).
-     */
-    public void startFriendMode() {
+    /** 가입 승인 대기로 시작한다. 계정 상태(UserEntity.waitForApproval)와 함께 부른다 */
+    public void waitForApproval() {
+        this.serviceMode = ServiceModeCode.NONE;
+    }
+
+    /** 가입 승인. 친구 모드로 시작한다. 계정 승인(UserEntity.approveRegistration)과 함께 부른다 */
+    public void approve() {
         this.serviceMode = ServiceModeCode.FRIEND;
+        clearRejection();
+    }
+
+    /** 가입 반려. 계정은 대기 상태 그대로라, 고쳐서 다시 신청할 수 있다 */
+    public void reject(String reason, LocalDateTime now) {
+        this.rejectedReason = reason;
+        this.rejectedAt = now;
+    }
+
+    /** 반려를 지우고 승인 대기로 돌아간다 (다시 신청) */
+    public void clearRejection() {
+        this.rejectedReason = null;
+        this.rejectedAt = null;
+    }
+
+    public SignupApprovalCode getApproval() {
+        if (user.getStatus() != UserStatusCode.PENDING) {
+            return SignupApprovalCode.APPROVED;
+        }
+        return rejectedAt == null ? SignupApprovalCode.WAITING : SignupApprovalCode.REJECTED;
     }
 
     /**

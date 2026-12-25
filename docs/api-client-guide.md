@@ -79,7 +79,7 @@
 ### 회원가입 (`POST /api/auth/v1/signup`)
 
 1. 가입 요청을 보냅니다. 헤더 `X-Device-Id`가 필요합니다.
-2. 가입하면 바로 정상 회원이 되고(승인 절차 없음), 응답 `data`는 **로그인 응답과 같습니다**(이메일, 이름, 성별, `tokenInfo`). 저장해 두고 로그인한 것처럼 씁니다.
+2. 가입하면 바로 정상 회원이 되고(승인제를 켰으면 승인 대기, 아래 "가입 승인"), 응답 `data`는 **로그인 응답과 같습니다**(이메일, 이름, 성별, `tokenInfo`). 저장해 두고 로그인한 것처럼 씁니다.
 3. 그 토큰으로 프로필 사진을 올립니다(3~5장, 아래 "프로필 사진").
 
 | 항목 | 규칙 |
@@ -91,6 +91,22 @@
 | `elementarySchool`, `middleSchool`, `highSchool` | 선택 |
 
 토큰 발급만 실패하면 가입은 된 상태이므로, 로그인 API로 다시 로그인하면 됩니다.
+
+#### 가입 승인
+
+관리자가 승인제를 켰을 때만 해당합니다(처음에는 꺼짐). 새 회원은 승인받을 때까지 로그인·내 정보·프로필 사진만 쓸 수 있습니다.
+
+| 메서드 | 주소 | 내용 |
+|---|---|---|
+| GET | `/api/auth/v1/members/me/approval` | 내 승인 상태 `{approval, rejectedReason, rejectedAt}` |
+| POST | `/api/auth/v1/members/me/approval` | 반려됐을 때 다시 신청. 본문 없음, 응답은 조회와 같음 |
+
+1. 가입·로그인한 뒤 상태를 조회합니다. `APPROVED`면 평소대로 진행합니다.
+2. `WAITING`이면 "승인을 기다리는 중" 화면을 보여 줍니다. 프로필과 사진은 이때도 고칠 수 있습니다.
+3. `REJECTED`면 `rejectedReason`을 글자로 보여 주고, 고친 뒤 다시 신청하게 합니다.
+
+- 대기·반려 중에 소개·친구·차단·신고 API를 부르면 403 `AUTH-403-08`입니다.
+- 승인되면 모든 기기에서 로그아웃됩니다. 다음 요청이 401이면 다시 로그인하게 하세요. 메일·푸시 알림은 보내지 않습니다.
 
 #### 가입 인원 제한
 
@@ -194,11 +210,15 @@
 | PUT | `/api/auth/v1/admin/accounts/{loginId}/role` | 다른 관리자 권한 변경 (최고관리자만). 본문 `{role}` |
 | DELETE | `/api/auth/v1/admin/accounts/{loginId}` | 다른 관리자 삭제 (최고관리자만). 본문 없음 |
 | POST | `/api/auth/v1/admin/me/withdraw` | 관리자 본인 탈퇴 (관리자 토큰 필요). `{password, reason(선택)}` |
-| GET | `/api/auth/v1/admin/members` | 회원 목록. 조건(모두 선택) `nickname, status, gender, serviceMode, joinedFrom, joinedTo, page(0부터), size(기본 20, 최대 100)` |
+| GET | `/api/auth/v1/admin/members` | 회원 목록. 조건(모두 선택) `nickname, status, gender, serviceMode, approval, joinedFrom, joinedTo, page(0부터), size(기본 20, 최대 100)` |
 | POST | `/api/auth/v1/admin/members/search` | 이메일·휴대폰으로 회원 찾기. 본문 `{contact}`, 응답은 목록 한 줄의 배열 |
-| GET | `/api/auth/v1/admin/members/{userUuid}` | 회원 상세 `{summary, suspendedReason, suspendedAt, withdrawnAt, info, images}` |
+| GET | `/api/auth/v1/admin/members/{userUuid}` | 회원 상세 `{summary, suspendedReason, suspendedAt, suspendedUntil, withdrawnAt, rejectedReason, rejectedAt, info, images}` |
 | POST | `/api/auth/v1/admin/members/{userUuid}/suspend` | 회원 정지 (관리자 이상). 본문 `{reason}` |
 | POST | `/api/auth/v1/admin/members/{userUuid}/resume` | 회원 정지 해제 (관리자 이상). 본문 없음 |
+| POST | `/api/auth/v1/admin/members/{userUuid}/approve` | 가입 승인 (매니저 이상). 본문 없음 |
+| POST | `/api/auth/v1/admin/members/{userUuid}/reject` | 가입 반려 (매니저 이상). 본문 `{reason}`(200자). 사유가 회원에게 보임 |
+| GET | `/api/auth/v1/admin/signup-approval` | 가입 승인제 설정 (매니저 이상) `{required}` |
+| PUT | `/api/auth/v1/admin/signup-approval` | 가입 승인제 켜기·끄기 (관리자 이상) `{required}`. 응답은 조회와 같음 |
 | GET | `/api/auth/v1/admin/reports?status=&reasonCode=&reportedUserUuid=&page=&size=` | 신고 목록 (매니저 이상). 조건은 모두 선택 |
 | GET | `/api/auth/v1/admin/reports/{reportId}` | 신고 상세. 내용, 증거 파일, 1차 검토, 2차 확인, 받은 제재 (매니저 이상) |
 | GET | `/api/auth/v1/admin/reports/{reportId}/files/{fileId}` | 신고 증거 파일 (매니저 이상). 응답 본문이 파일 |
@@ -247,11 +267,14 @@
   | 권한 | 코드 | 할 수 있는 일 |
   |---|---|---|
   | 최고관리자 | `ROLE_SYSTEM` | 전부. 관리자 계정·관리자 인원 제한·활동 기록은 최고관리자만 |
-  | 관리자 | `ROLE_ADMIN` | 회원 정지·해제, 신고 2차 확인, 제재 취소, 가입 인원 제한 변경, 공통 코드 추가·수정·숨김, 팝업·배너 등록·수정·끄기, 공지사항 등록·수정·숨김·삭제, 매니저가 하는 일 |
-  | 매니저 | `ROLE_MANAGER` | 회원 조회, 회원의 로그인 기기 조회·강제 로그아웃, 가입 인원 제한 조회, 공통 코드 조회, 팝업·배너 조회, 공지사항 조회, 신고 조회·1차 검토, 제재 조회 |
+  | 관리자 | `ROLE_ADMIN` | 회원 정지·해제, 신고 2차 확인, 제재 취소, 가입 인원 제한 변경, 가입 승인제 켜기·끄기, 공통 코드 추가·수정·숨김, 팝업·배너 등록·수정·끄기, 공지사항 등록·수정·숨김·삭제, 매니저가 하는 일 |
+  | 매니저 | `ROLE_MANAGER` | 회원 조회, 가입 승인·반려, 가입 승인제 설정 조회, 회원의 로그인 기기 조회·강제 로그아웃, 가입 인원 제한 조회, 공통 코드 조회, 팝업·배너 조회, 공지사항 조회, 신고 조회·1차 검토, 제재 조회 |
   | 분석가 | `ROLE_ANALYST` | 통계 조회 |
 
 - 관리자 계정의 로그인 기기 조회·강제 로그아웃은 최고관리자만 할 수 있습니다(403).
+- 가입 승인: 회원 목록 한 줄의 `approval`은 `WAITING`(승인 대기), `REJECTED`(반려), `APPROVED`(승인됨, 승인 없이 가입한 회원 포함)입니다. 대기 목록은 `approval=WAITING`으로 조회합니다.
+  - 켜면 **그 뒤에 가입한 회원만** 승인을 기다립니다. 꺼도 이미 기다리는 회원은 승인·반려해야 합니다. 대기·반려 중인 회원도 가입 정원에 들어갑니다.
+  - 대기 중이 아닌 회원을 승인·반려하면 409 `AUTH-409-15`, 대기 중인 회원을 정지하면 409 `AUTH-409-16`입니다. 반려한 회원도 승인할 수 있습니다.
 - 가입 인원 제한은 **통째로 바뀝니다.** 보내지 않거나 `null`인 항목은 제한이 없어지고, `0`이면 가입을 받지 않습니다. 성별 "기타"(`maxOther`)도 함께 정하세요. 비우면 기타를 골라 정원을 피할 수 있습니다.
 - 정원은 탈퇴한 회원만 빼고 세고(정지 포함), 하루 가입자 수는 그날 가입하고 탈퇴한 사람도 셉니다. 지금 인원보다 작게 줄여도 기존 회원은 그대로입니다.
 - 일반 로그인(`/v1/login`)은 일반 회원만, 관리자 로그인은 관리자 권한(SYSTEM·ADMIN·MANAGER·ANALYST) 계정만 받습니다. 다른 쪽 계정이면 비밀번호가 맞아도 `AUTH-400-03`입니다(계정 종류를 알려 주지 않음).
@@ -311,7 +334,7 @@
   - `changes`는 바꾸기 전/후 값 `[{field, before, after}]`입니다(예: `상태`, `정상 이용 중`, `이용 정지`). 바꾼 것이 없거나 실패했으면 빈 배열입니다. 비밀번호를 바꾼 일은 값 없이 `action`으로만 남습니다.
   - CSV는 한 번에 10,000건까지입니다. 넘으면 400 `AUTH-400-11`이니 기간을 줄이라고 안내하세요. 토큰이 필요하므로 링크가 아니라 요청으로 받아 파일로 저장합니다.
   - 1년이 지난 기록은 매일 새벽 4시 30분(한국 시간)에 지웁니다. 기간은 서버 설정 `nova.auth.admin-activity.retention`(기본 `365d`, 30일 이상)으로 바꿉니다.
-  - `action` 코드: `ACTIVITY_LOG_VIEW`(활동 기록 조회), `ACTIVITY_LOG_EXPORT`(활동 기록 CSV 다운로드), `MEMBER_LIST`(회원 목록 조회), `MEMBER_SEARCH`(이메일·휴대폰으로 회원 찾기), `MEMBER_VIEW`(회원 상세 조회), `MATCHING_STATISTICS_VIEW`(매칭 통계 조회), `MATCHING_DAILY_STATISTICS_VIEW`(일별 매칭 추이 조회), `MEMBER_SUSPEND`(회원 정지), `MEMBER_RESUME`(회원 정지 해제), `REPORT_LIST`(신고 목록 조회), `REPORT_VIEW`(신고 상세 조회), `REPORT_FILE_VIEW`(신고 증거 파일 보기), `REPORT_HANDLE`(신고 1차 검토), `REPORT_CONFIRM`(신고 2차 확인), `SANCTION_LIST`(제재 목록 조회), `SANCTION_CANCEL`(제재 취소), `SANCTION_PERMANENT`(영구 정지 결정), `SIGNUP_LIMIT_VIEW`(가입 인원 제한 조회), `SIGNUP_LIMIT_CHANGE`(가입 인원 제한 변경), `ADMIN_LOGIN`(관리자 로그인), `INITIAL_PASSWORD_CHANGE`(초기 비밀번호 변경 후 로그인), `LOGOUT`(로그아웃), `LOGOUT_ALL`(모든 기기 로그아웃), `PASSWORD_CHANGE`(본인 비밀번호 변경), `ADMIN_WITHDRAW`(관리자 본인 탈퇴), `ADMIN_ROLE_CHANGE`(관리자 권한 변경), `ADMIN_DELETE`(관리자 삭제), `ADMIN_PASSWORD_RESET`(관리자 비밀번호 초기화), `SESSION_LIST`(로그인 기기 목록 조회), `SESSION_LOGOUT_ALL`(모든 기기 강제 로그아웃), `SESSION_LOGOUT`(특정 기기 강제 로그아웃), `ADMIN_LIST`(관리자 목록 조회), `ADMIN_SUSPEND`(관리자 사용 중지), `ADMIN_RESUME`(관리자 다시 사용), `ADMIN_LIMIT_VIEW`(관리자 인원 제한 조회), `ADMIN_LIMIT_CHANGE`(관리자 인원 제한 변경), `ADMIN_CREATE`(관리자 계정 추가), `CODE_LIST`(공통 코드 조회), `CODE_CREATE`(공통 코드 추가), `CODE_UPDATE`(공통 코드 수정), `CODE_VISIBILITY_CHANGE`(공통 코드 숨김·다시 표시), `DISPLAY_LIST`(팝업·배너 목록 조회), `DISPLAY_VIEW`(팝업·배너 상세 조회), `DISPLAY_CREATE`(팝업·배너 등록), `DISPLAY_UPDATE`(팝업·배너 수정), `DISPLAY_VISIBILITY_CHANGE`(팝업·배너 끄기·다시 켜기), `NOTICE_LIST`(공지사항 목록 조회), `NOTICE_VIEW`(공지사항 상세 조회), `NOTICE_CREATE`(공지사항 등록), `NOTICE_UPDATE`(공지사항 수정), `NOTICE_VISIBILITY_CHANGE`(공지사항 숨김·공개), `NOTICE_DELETE`(공지사항 삭제)
+  - `action` 코드: `ACTIVITY_LOG_VIEW`(활동 기록 조회), `ACTIVITY_LOG_EXPORT`(활동 기록 CSV 다운로드), `MEMBER_LIST`(회원 목록 조회), `MEMBER_SEARCH`(이메일·휴대폰으로 회원 찾기), `MEMBER_VIEW`(회원 상세 조회), `MATCHING_STATISTICS_VIEW`(매칭 통계 조회), `MATCHING_DAILY_STATISTICS_VIEW`(일별 매칭 추이 조회), `MEMBER_SUSPEND`(회원 정지), `MEMBER_RESUME`(회원 정지 해제), `MEMBER_APPROVE`(가입 승인), `MEMBER_REJECT`(가입 반려), `SIGNUP_APPROVAL_SETTING_VIEW`(가입 승인제 설정 조회), `SIGNUP_APPROVAL_SETTING_CHANGE`(가입 승인제 설정 변경), `REPORT_LIST`(신고 목록 조회), `REPORT_VIEW`(신고 상세 조회), `REPORT_FILE_VIEW`(신고 증거 파일 보기), `REPORT_HANDLE`(신고 1차 검토), `REPORT_CONFIRM`(신고 2차 확인), `SANCTION_LIST`(제재 목록 조회), `SANCTION_CANCEL`(제재 취소), `SANCTION_PERMANENT`(영구 정지 결정), `SIGNUP_LIMIT_VIEW`(가입 인원 제한 조회), `SIGNUP_LIMIT_CHANGE`(가입 인원 제한 변경), `ADMIN_LOGIN`(관리자 로그인), `INITIAL_PASSWORD_CHANGE`(초기 비밀번호 변경 후 로그인), `LOGOUT`(로그아웃), `LOGOUT_ALL`(모든 기기 로그아웃), `PASSWORD_CHANGE`(본인 비밀번호 변경), `ADMIN_WITHDRAW`(관리자 본인 탈퇴), `ADMIN_ROLE_CHANGE`(관리자 권한 변경), `ADMIN_DELETE`(관리자 삭제), `ADMIN_PASSWORD_RESET`(관리자 비밀번호 초기화), `SESSION_LIST`(로그인 기기 목록 조회), `SESSION_LOGOUT_ALL`(모든 기기 강제 로그아웃), `SESSION_LOGOUT`(특정 기기 강제 로그아웃), `ADMIN_LIST`(관리자 목록 조회), `ADMIN_SUSPEND`(관리자 사용 중지), `ADMIN_RESUME`(관리자 다시 사용), `ADMIN_LIMIT_VIEW`(관리자 인원 제한 조회), `ADMIN_LIMIT_CHANGE`(관리자 인원 제한 변경), `ADMIN_CREATE`(관리자 계정 추가), `CODE_LIST`(공통 코드 조회), `CODE_CREATE`(공통 코드 추가), `CODE_UPDATE`(공통 코드 수정), `CODE_VISIBILITY_CHANGE`(공통 코드 숨김·다시 표시), `DISPLAY_LIST`(팝업·배너 목록 조회), `DISPLAY_VIEW`(팝업·배너 상세 조회), `DISPLAY_CREATE`(팝업·배너 등록), `DISPLAY_UPDATE`(팝업·배너 수정), `DISPLAY_VISIBILITY_CHANGE`(팝업·배너 끄기·다시 켜기), `NOTICE_LIST`(공지사항 목록 조회), `NOTICE_VIEW`(공지사항 상세 조회), `NOTICE_CREATE`(공지사항 등록), `NOTICE_UPDATE`(공지사항 수정), `NOTICE_VISIBILITY_CHANGE`(공지사항 숨김·공개), `NOTICE_DELETE`(공지사항 삭제)
   - 공통 코드, 팝업·배너, 공지사항 관리의 기록은 다른 서비스에서 보내므로 보통 1~2초 늦게 보입니다
 - 로그인할 수 있는 마지막 최고관리자는 탈퇴·삭제·사용 중지·권한 변경을 할 수 없습니다(사용 중지한 최고관리자는 세지 않음): 409 `AUTH-409-04`.
 - 첫 관리자 계정은 서버가 켜질 때 환경 변수 `NOVA_ADMIN_LOGIN_ID`, `NOVA_ADMIN_PASSWORD`로 한 번만 만들어집니다. 비밀번호는 가입 규칙과 같습니다. 값은 저장소에 넣지 말고 실행 환경(IntelliJ 실행 설정, `.env`)에만 두세요.
@@ -388,6 +411,7 @@ await api.put('/api/auth/v1/members/me/profile-images', form); // Content-Type �
 | `AUTH-401-03` ~ `AUTH-401-06` | 재발급 실패 (세션 만료, 다른 기기 등) | 저장된 토큰을 지우고 로그인 화면으로 |
 | `GATEWAY-403-04`, `AUTH-403-04` | 이용 정지 회원 | 안내 후 로그아웃 |
 | `AUTH-403-06` (403) | 기간이 정해진 이용 정지. `message`에 종료일과 사유가 들어 있음 | `message`를 그대로 안내 |
+| `AUTH-403-08` (403) | 가입 승인을 기다리는 회원이 소개·친구·차단·신고를 씀 | 승인 상태 화면으로 이동 |
 | `AUTH-403-05` (403) | 초기 비밀번호를 쓰는 관리자의 로그인 | 새 비밀번호 입력 화면으로 이동 |
 | `AUTH-410-01` (410) | 탈퇴한 회원 (비밀번호가 맞을 때만) | 탈퇴 안내. 저장된 토큰 지우기 |
 | `AUTH-400-03` | 이메일 또는 비밀번호가 틀림 (없는 이메일도 같은 응답) | 같은 문구로 안내. 어느 쪽이 틀렸는지 알려 주지 않기 |

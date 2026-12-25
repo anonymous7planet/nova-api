@@ -92,7 +92,7 @@ class AdminMemberServiceTest {
                 .thenAnswer(call -> new PageImpl<>(List.of(profile), call.getArgument(1), 41));
 
         NovaPagingResponse<AdminMemberDto.MemberSummary> result =
-                service.getMembers(new AdminMemberDto.SearchQuery(null, null, null, null, null, null), 2, 20);
+                service.getMembers(new AdminMemberDto.SearchQuery(null, null, null, null, null, null, null), 2, 20);
 
         assertThat(result.totalElements()).isEqualTo(41);
         assertThat(result.page()).isEqualTo(2);

@@ -324,15 +324,15 @@ class UserAuthServiceTest {
     }
 
     @Test
-    @DisplayName("로그인이 허용되지 않는 상태(승인 대기)면 LOGIN_FAILED이고 토큰을 발급하지 않는다")
-    void loginNotAllowedStatus() {
+    @DisplayName("승인 대기 회원도 로그인되고, 토큰에 대기 상태를 담는다 (사진·프로필을 올려 심사받을 수 있게)")
+    void loginWaitingMember() {
         when(user.getStatus()).thenReturn(UserStatusCode.PENDING);
         when(userRepository.findByEmailHash(EMAIL_HASH)).thenReturn(Optional.of(user));
         when(passwordEncoder.matches(PASSWORD, "encoded")).thenReturn(true);
 
-        assertThrows(LoginFailedException.class, () -> userAuthService.login(request(), DEVICE_ID));
-        verify(tokenService, never()).Issue(any());
-        verify(user, never()).updateLastLogin();
+        userAuthService.login(request(), DEVICE_ID);
+
+        verify(tokenService).Issue(new TokenDto.IssueRequest(10L, "user-uuid", DEVICE_ID, UserRoleCode.USER, UserStatusCode.PENDING));
     }
 
     @Test

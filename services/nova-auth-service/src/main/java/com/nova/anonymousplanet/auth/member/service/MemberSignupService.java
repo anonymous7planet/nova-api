@@ -48,13 +48,14 @@ public class MemberSignupService {
     private final UserAuthService userAuthService;
     private final SignupEmailService signupEmailService;
     private final SignupLimitService signupLimitService;
+    private final SignupApprovalService signupApprovalService;
     private final UserProfileRepository userProfileRepository;
     private final UserIntroductionRepository userIntroductionRepository;
     private final UserHobbyRepository userHobbyRepository;
     private final ApplicationEventPublisher eventPublisher;
 
     /**
-     * 회원가입: 계정 → 프로필 → 자기소개·관심사 저장. 가입하면 바로 정상(NORMAL) 상태라 로그인할 수 있다.
+     * 회원가입: 계정 → 프로필 → 자기소개·관심사 저장. 가입하면 바로 로그인할 수 있다. 승인제를 켰으면 대기(PENDING), 아니면 정상(NORMAL) 상태다.
      * 프로필 사진은 가입 뒤 별도 API로 올린다.
      * READ_COMMITTED: 가입 인원을 셀 때 방금 끝난 다른 사람의 가입까지 보이게 한다 (SignupLimitService 참고).
      */
@@ -75,7 +76,12 @@ public class MemberSignupService {
         signupLimitService.checkForSignup(request.gender());
 
         // 2. 예시 프로필
-        userProfileRepository.save(UserProfileEntity.create(user, request.toProfileCommand()));
+        UserProfileEntity profile = UserProfileEntity.create(user, request.toProfileCommand());
+        if (signupApprovalService.isRequired()) { // 승인제: 관리자가 승인할 때까지 대기
+            user.waitForApproval();
+            profile.waitForApproval();
+        }
+        userProfileRepository.save(profile);
 
         // 3. 자기소개·관심사
         userIntroductionRepository.saveAll(request.toIntroductionsCommand().stream()

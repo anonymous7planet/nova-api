@@ -3,6 +3,7 @@ package com.nova.anonymousplanet.auth.member.repository;
 import com.nova.anonymousplanet.auth.member.dto.v1.AdminMemberDto;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
+import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
 import lombok.AccessLevel;
@@ -47,6 +48,14 @@ public final class MemberSpecifications {
             }
             if (query.serviceMode() != null) {
                 conditions.add(cb.equal(profile.get("serviceMode"), query.serviceMode()));
+            }
+            if (query.approval() != null) {
+                Predicate pending = cb.equal(user.get("status"), UserStatusCode.PENDING);
+                conditions.add(switch (query.approval()) { // UserProfileEntity.getApproval 과 같은 기준
+                    case WAITING -> cb.and(pending, cb.isNull(profile.get("rejectedAt")));
+                    case REJECTED -> cb.and(pending, cb.isNotNull(profile.get("rejectedAt")));
+                    case APPROVED -> cb.notEqual(user.get("status"), UserStatusCode.PENDING);
+                });
             }
             Path<LocalDateTime> joinedAt = user.get("createdAt");
             if (query.joinedFrom() != null) {
