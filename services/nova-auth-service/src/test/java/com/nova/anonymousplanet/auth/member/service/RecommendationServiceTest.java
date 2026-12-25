@@ -4,9 +4,14 @@ import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.entity.UserPrivacyEntity;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
+import com.nova.anonymousplanet.auth.member.constant.SurveyCategoryCode;
+import com.nova.anonymousplanet.auth.member.dto.v1.SurveyQuestionDto;
+import com.nova.anonymousplanet.auth.member.entity.SurveyAnswerEntity;
+import com.nova.anonymousplanet.auth.member.entity.SurveyQuestionEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserRecommendationEntity;
 import com.nova.anonymousplanet.auth.member.repository.FriendRequestRepository;
+import com.nova.anonymousplanet.auth.member.repository.SurveyAnswerRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserHobbyRepository;
 import com.nova.anonymousplanet.auth.member.dto.v1.PreferenceDto;
 import com.nova.anonymousplanet.auth.member.entity.UserIdealEntity;
@@ -28,6 +33,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.springframework.data.domain.Limit;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -72,9 +78,10 @@ class RecommendationServiceTest {
     private final UserProfileRepository profiles = mock(UserProfileRepository.class);
     private final UserRepository users = mock(UserRepository.class);
     private final UserIdealRepository ideals = mock(UserIdealRepository.class);
+    private final SurveyAnswerRepository surveyAnswers = mock(SurveyAnswerRepository.class);
     private final EncryptionProvider encryption = mock(EncryptionProvider.class);
     private final RecommendationService service = new RecommendationService(recommendations, profiles, mock(FriendRequestRepository.class), users, ideals, mock(UserHobbyRepository.class),
-            mock(UserIntroductionRepository.class), mock(UserProfileImageRepository.class), encryption, CLOCK);
+            mock(UserIntroductionRepository.class), mock(UserProfileImageRepository.class), surveyAnswers, encryption, CLOCK);
     private final List<UserRecommendationEntity> saved = new ArrayList<>();
 
     @BeforeEach
@@ -162,6 +169,47 @@ class RecommendationServiceTest {
         verify(recommendations).findCandidates(eq(0L), any(), any(), any(), any(), eq(LocalDate.of(1990, 12, 25)), eq(LocalDate.of(2001, 12, 25)), any());
     }
 
+    /** 나와 6번 회원만 설문 6개에 똑같이 답했다 */
+    private void sameAnswers() {
+        SurveyQuestionDto.Choice choice = new SurveyQuestionDto.Choice("보기", "Choice", null, null);
+        when(surveyAnswers.findAllMine(0L)).thenReturn(LongStream.rangeClosed(1, 6).mapToObj(id -> {
+            SurveyQuestionEntity question = SurveyQuestionEntity.create(
+                    new SurveyQuestionDto.SaveRequest(SurveyCategoryCode.MONEY, "질문", "Question", null, null, List.of(choice, choice)), 10);
+            ReflectionTestUtils.setField(question, "id", id);
+            return new SurveyAnswerRepository.Row(SurveyAnswerEntity.create(0L, id, 1, TODAY), question);
+        }).toList());
+        when(surveyAnswers.findShared(eq(0L), any())).thenReturn(
+                LongStream.rangeClosed(1, 6).mapToObj(id -> new SurveyAnswerRepository.Choice(6L, id, 1)).toList());
+    }
+
+    @Test
+    @DisplayName("맞선: 설문 답이 비슷한 회원을 먼저 소개하고, 점수를 남기고, 비슷한 분류를 카드에 넣는다")
+    void survey() {
+        candidates(GenderCode.MALE, GenderCode.FEMALE, 6);
+        List<UserProfileEntity> targets = recommendations.findVisible(0L, List.of(), null);
+        UserProfileEntity me = profiles.findForUpdate(0L).orElseThrow();
+        when(me.getServiceMode()).thenReturn(ServiceModeCode.MATCH);
+        targets.forEach(target -> when(target.getServiceMode()).thenReturn(ServiceModeCode.MATCH));
+        when(recommendations.findCandidates(eq(0L), eq(ServiceModeCode.MATCH), any(), any(), any(), any(), any(), any(Limit.class)))
+                .thenReturn(targets.subList(3, 6)); // 나이 점수: 4번 13점, 5번 10점, 6번 7점
+        sameAnswers();
+
+        assertThat(service.getToday(0L).getFirst().similarCategories()).containsExactly(SurveyCategoryCode.MONEY);
+        assertThat(saved).extracting(UserRecommendationEntity::getTargetUserId).containsExactly(6L, 4L, 5L);
+        assertThat(saved.getFirst().getSurveyScore()).isEqualTo(100);
+        assertThat(saved.getFirst().getSurveyCount()).isEqualTo(6);
+        assertThat(saved.get(1).getSurveyCount()).isZero();
+    }
+
+    @Test
+    @DisplayName("소개팅에서는 설문을 보지 않는다")
+    void surveyOnlyInMatchMode() {
+        candidates(GenderCode.MALE, GenderCode.FEMALE, 3);
+        sameAnswers();
+        assertThat(service.getToday(0L)).allSatisfy(card -> assertThat(card.similarCategories()).isEmpty());
+        verify(surveyAnswers, never()).findAllMine(any());
+    }
+
     @Test
     @DisplayName("이상형 지역: 점수가 낮아도 먼저 소개하고, 모자라면 다른 지역으로 채운다")
     void idealCity() {
@@ -209,7 +257,7 @@ class RecommendationServiceTest {
     @DisplayName("오늘 이미 소개했으면 새로 뽑지 않고, 지금 볼 수 없는 회원은 뺀다")
     void sameDay() {
         candidates(GenderCode.MALE, GenderCode.FEMALE, 1);
-        MatchScore score = new MatchScore(10, 5, 10, 5);
+        MatchScore score = new MatchScore(10, 5, 10, 5, SurveyMatch.NONE);
         List<UserRecommendationEntity> today = List.of(
                 UserRecommendationEntity.create(0L, 9L, TODAY, 1, score, false), UserRecommendationEntity.create(0L, 1L, TODAY, 2, score, false));
         when(recommendations.findByUserIdAndRecommendedOnOrderBySortOrderAsc(0L, TODAY)).thenReturn(today);

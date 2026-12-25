@@ -1,6 +1,7 @@
 package com.nova.anonymousplanet.auth.member.entity;
 
 import com.nova.anonymousplanet.auth.member.constant.SurveyCategoryCode;
+import com.nova.anonymousplanet.auth.member.constant.SurveyCompareCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.SurveyQuestionDto;
 import com.nova.anonymousplanet.core.constant.YesNoCode;
 import com.nova.anonymousplanet.persistence.common.BaseEntity;
@@ -41,6 +42,8 @@ import java.util.List;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class SurveyQuestionEntity extends BaseEntity {
 
+    private static final int DEFAULT_IMPORTANCE = 2;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "question_id")
@@ -68,6 +71,12 @@ public class SurveyQuestionEntity extends BaseEntity {
     @Column(name = "sort_order", nullable = false, comment = "묻는 순서 (작은 수가 먼저)")
     private Integer sortOrder;
 
+    @Column(name = "importance", nullable = false, comment = "중요도 (1~3). 클수록 소개 점수에 크게 반영")
+    private Integer importance;
+
+    @Column(name = "compare_code", nullable = false, length = 10, comment = "비교 방법 (SAME: 같아야 맞음, CLOSE: 가까울수록 맞음)")
+    private SurveyCompareCode compare;
+
     @Column(name = "visible_yn", nullable = false, length = 1, comment = "공개 여부 (Y/N)")
     private YesNoCode visible;
 
@@ -75,12 +84,14 @@ public class SurveyQuestionEntity extends BaseEntity {
     public static SurveyQuestionEntity create(SurveyQuestionDto.SaveRequest request, int sortOrder) {
         SurveyQuestionEntity entity = new SurveyQuestionEntity();
         entity.sortOrder = sortOrder;
+        entity.importance = DEFAULT_IMPORTANCE;
+        entity.compare = SurveyCompareCode.SAME;
         entity.visible = YesNoCode.NO;
         entity.update(request);
         return entity;
     }
 
-    /** 순서와 공개 여부만 빼고 통째로 바꾼다 */
+    /** 순서, 공개 여부, 매칭 설정만 빼고 통째로 바꾼다 */
     public void update(SurveyQuestionDto.SaveRequest request) {
         this.category = request.category();
         this.question = request.question();
@@ -92,6 +103,11 @@ public class SurveyQuestionEntity extends BaseEntity {
 
     public void changeOrder(int sortOrder) {
         this.sortOrder = sortOrder;
+    }
+
+    public void changeMatching(int importance, SurveyCompareCode compare) {
+        this.importance = importance;
+        this.compare = compare;
     }
 
     public void changeVisibility(boolean visible) {

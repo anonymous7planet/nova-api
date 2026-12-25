@@ -1,6 +1,7 @@
 package com.nova.anonymousplanet.auth.member.dto.v1;
 
 import com.nova.anonymousplanet.auth.member.constant.SurveyCategoryCode;
+import com.nova.anonymousplanet.auth.member.constant.SurveyCompareCode;
 import com.nova.anonymousplanet.auth.member.entity.SurveyQuestionEntity;
 import com.nova.anonymousplanet.core.constant.YesNoCode;
 import com.nova.anonymousplanet.security.xss.PlainTextSerializer;
@@ -122,6 +123,19 @@ public record SurveyQuestionDto() {
     ) {
     }
 
+    @Schema(name = "SurveyQuestionMatchingRequest", description = "문항을 소개 점수에 반영하는 방법")
+    public record MatchingRequest(
+            @Schema(description = "중요도 (1~3). 클수록 크게 반영한다", example = "3")
+            @NotNull(message = "{violation.survey.importance.range}")
+            @Min(value = 1, message = "{violation.survey.importance.range}")
+            @Max(value = 3, message = "{violation.survey.importance.range}")
+            Integer importance,
+            @Schema(description = "비교 방법 (SAME: 같은 보기를 골라야 맞음, CLOSE: 가까운 보기일수록 맞음. 보기에 순서가 있는 문항에만 쓴다)", example = "SAME")
+            @NotNull(message = "{violation.survey.compare.required}")
+            SurveyCompareCode compare
+    ) {
+    }
+
     @Schema(name = "SurveyQuestionVisibilityRequest", description = "문항 숨김·공개")
     public record VisibilityRequest(
             @Schema(description = "true 면 공개, false 면 숨김", example = "true")
@@ -169,13 +183,15 @@ public record SurveyQuestionDto() {
             @Schema(description = "중국어 질문", example = "你想怎样度过周末？") String questionZh,
             @Schema(description = "보기 2~4개. 보여 줄 순서대로") List<Choice> choices,
             @Schema(description = "순서 (작은 수가 먼저)", example = "10") Integer sortOrder,
+            @Schema(description = "중요도 (1~3)", example = "2") Integer importance,
+            @Schema(description = "비교 방법 (SAME: 같은 보기를 골라야 맞음, CLOSE: 가까운 보기일수록 맞음)", example = "SAME") SurveyCompareCode compare,
             @Schema(description = "공개 여부", example = "true") boolean visible,
             @Schema(description = "답변한 회원이 있는지. 있으면 수정할 수 없다", example = "false") boolean answered
     ) {
         public static QuestionResponse of(SurveyQuestionEntity question, boolean answered) {
             return new QuestionResponse(question.getId(), question.getCategory(), question.getCategory().getDesc(), question.getQuestion(),
                     question.getQuestionEn(), question.getQuestionJa(), question.getQuestionZh(), question.getChoices(),
-                    question.getSortOrder(), question.isVisible(), answered);
+                    question.getSortOrder(), question.getImportance(), question.getCompare(), question.isVisible(), answered);
         }
     }
 

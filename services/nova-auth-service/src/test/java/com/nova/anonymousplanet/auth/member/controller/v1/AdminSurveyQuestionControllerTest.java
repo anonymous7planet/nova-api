@@ -2,6 +2,7 @@ package com.nova.anonymousplanet.auth.member.controller.v1;
 
 import com.nova.anonymousplanet.auth.handler.RestExceptionHandler;
 import com.nova.anonymousplanet.auth.member.constant.SurveyCategoryCode;
+import com.nova.anonymousplanet.auth.member.constant.SurveyCompareCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.SurveyQuestionDto;
 import com.nova.anonymousplanet.auth.member.service.SurveyQuestionService;
 import com.nova.anonymousplanet.security.activity.AdminActivity;
@@ -62,7 +63,7 @@ class AdminSurveyQuestionControllerTest {
     }
 
     @Test
-    @DisplayName("주소 6개가 서비스로 이어진다")
+    @DisplayName("주소 7개가 서비스로 이어진다")
     void urls() throws Exception {
         mockMvc.perform(get(URL)).andExpect(status().isOk());
         mockMvc.perform(get(URL + "?category=MONEY&visible=false&page=1&size=100")).andExpect(status().isOk());
@@ -70,6 +71,7 @@ class AdminSurveyQuestionControllerTest {
         send(post(URL), VALID, 200);
         send(put(URL + "/7"), VALID, 200);
         send(put(URL + "/7/order"), "{\"sortOrder\":15}", 200);
+        send(put(URL + "/7/matching"), "{\"importance\":3,\"compare\":\"CLOSE\"}", 200);
         send(put(URL + "/7/visibility"), "{\"visible\":true}", 200);
         verify(service).getQuestions(new SurveyQuestionDto.SearchRequest(null, null, 0, 20));
         verify(service).getQuestions(new SurveyQuestionDto.SearchRequest(SurveyCategoryCode.MONEY, false, 1, 100));
@@ -77,6 +79,7 @@ class AdminSurveyQuestionControllerTest {
         verify(service).create(any(), any());
         verify(service).update(any(), eq(7L), any());
         verify(service).changeOrder(any(), eq(7L), eq(15));
+        verify(service).changeMatching(any(), eq(7L), eq(new SurveyQuestionDto.MatchingRequest(3, SurveyCompareCode.CLOSE)));
         verify(service).changeVisibility(any(), eq(7L), eq(true));
     }
 
@@ -101,6 +104,10 @@ class AdminSurveyQuestionControllerTest {
             send(put(URL + "/7/order"), "{\"sortOrder\":" + order + "}", 400);
         }
         send(put(URL + "/7/visibility"), "{}", 400);
+        for (String matching : new String[]{"{\"compare\":\"SAME\"}", "{\"importance\":0,\"compare\":\"SAME\"}", "{\"importance\":4,\"compare\":\"SAME\"}",
+                "{\"importance\":1}", "{\"importance\":1,\"compare\":\"NONE\"}"}) {
+            send(put(URL + "/7/matching"), matching, 400);
+        }
         verifyNoInteractions(service);
         send(post(URL), choices(4), 200);
         send(post(URL), VALID.replace("질문", "가".repeat(200)).replace("집", "가".repeat(50)), 200);

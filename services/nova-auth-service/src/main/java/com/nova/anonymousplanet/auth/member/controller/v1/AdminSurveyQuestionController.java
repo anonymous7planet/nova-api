@@ -68,7 +68,7 @@ public class AdminSurveyQuestionController {
         return ResponseEntity.ok(NovaResponse.success(surveyQuestionService.create(UserContext.getUserInfo(), request.body())));
     }
 
-    @Operation(summary = "설문 문항 수정", description = "순서와 공개 여부만 빼고 통째로 바꾼다. 답변한 회원이 있으면 409(AUTH-409-22)이므로 숨기고 새로 등록한다. 없는 번호면 404(AUTH-404-12). 관리자 이상.")
+    @Operation(summary = "설문 문항 수정", description = "순서, 공개 여부, 매칭 설정만 빼고 통째로 바꾼다. 답변한 회원이 있으면 409(AUTH-409-22)이므로 숨기고 새로 등록한다. 없는 번호면 404(AUTH-404-12). 관리자 이상.")
     @AdminActivity(code = "SURVEY_QUESTION_UPDATE", name = "설문 문항 수정")
     @PutMapping("/{questionId}")
     public ResponseEntity<NovaResponse<SurveyQuestionDto.QuestionResponse>> update(
@@ -84,6 +84,15 @@ public class AdminSurveyQuestionController {
             @Parameter(description = "문항 번호", example = "1") @PathVariable Long questionId,
             @RequestBody @Valid NovaRequest<SurveyQuestionDto.OrderRequest> request) {
         return ResponseEntity.ok(NovaResponse.success(surveyQuestionService.changeOrder(UserContext.getUserInfo(), questionId, request.body().sortOrder())));
+    }
+
+    @Operation(summary = "설문 문항 매칭 설정 변경", description = "소개 점수에 반영할 중요도와 비교 방법을 정한다. 답변한 회원이 있어도 바꿀 수 있고, 다음 소개부터 반영된다. 없는 번호면 404(AUTH-404-12). 관리자 이상.")
+    @AdminActivity(code = "SURVEY_QUESTION_MATCHING_CHANGE", name = "설문 문항 매칭 설정 변경")
+    @PutMapping("/{questionId}/matching")
+    public ResponseEntity<NovaResponse<SurveyQuestionDto.QuestionResponse>> changeMatching(
+            @Parameter(description = "문항 번호", example = "1") @PathVariable Long questionId,
+            @RequestBody @Valid NovaRequest<SurveyQuestionDto.MatchingRequest> request) {
+        return ResponseEntity.ok(NovaResponse.success(surveyQuestionService.changeMatching(UserContext.getUserInfo(), questionId, request.body())));
     }
 
     @Operation(summary = "설문 문항 숨김·공개", description = "공개한 문항만 회원에게 묻는다. 없는 번호면 404(AUTH-404-12). 관리자 이상.")

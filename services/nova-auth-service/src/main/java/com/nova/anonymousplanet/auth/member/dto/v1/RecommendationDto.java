@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.member.dto.v1;
 
+import com.nova.anonymousplanet.auth.member.constant.SurveyCategoryCode;
 import com.nova.anonymousplanet.sample.constant.HobbyCode;
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -28,7 +29,8 @@ public record RecommendationDto() {
             @Schema(description = "사는 시/도", example = "서울") String city,
             @Schema(description = "대표 사진. 없으면 null") ProfileImageDto.ImageResponse mainImage,
             @Schema(description = "나와 겹치는 관심사 코드", example = "[\"TRAVEL\"]") List<HobbyCode> commonHobbies,
-            @Schema(description = "잘 맞는 정도 (0~100). 성사 확률이 아니다", example = "82") Integer score
+            @Schema(description = "잘 맞는 정도 (0~100). 성사 확률이 아니다", example = "82") Integer score,
+            @Schema(description = "맞선 설문에서 생각이 비슷한 분류 (최대 3개, 비슷한 것부터). 없으면 빈 목록", example = "[\"MONEY\"]") List<SurveyCategoryCode> similarCategories
     ) {
     }
 
