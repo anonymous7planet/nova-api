@@ -87,12 +87,12 @@ Eureka 대시보드: http://localhost:8761 (계정 admin / admin)
 
 ### C. 샘플 데이터 넣기 (선택)
 
-앱과 관리자 화면을 실제 서버로 확인할 때 씁니다. `AuthServiceApplication` 실행 설정의 환경 변수에 두 값을 넣고 켜면 한 번만 만듭니다.
+앱과 관리자 화면을 실제 서버로 확인할 때 씁니다. `AuthServiceApplication`과 `SystemServiceApplication` 실행 설정의 환경 변수에 넣고 켜면 한 번만 만듭니다.
 
 | 환경 변수 | 넣을 값 |
 |---|---|
-| `NOVA_SAMPLEDATA_ENABLED` | `true` |
-| `NOVA_SAMPLEDATA_PASSWORD` | 샘플 계정의 로그인 비밀번호. 직접 정합니다 (8~25자, 영문 대소문자·숫자·특수문자) |
+| `NOVA_SAMPLEDATA_ENABLED` | `true` (auth, system 모두) |
+| `NOVA_SAMPLEDATA_PASSWORD` | auth만. 샘플 계정의 로그인 비밀번호. 직접 정합니다 (8~25자, 영문 대소문자·숫자·특수문자) |
 
 | 로그인 | 계정 |
 |---|---|
@@ -100,7 +100,8 @@ Eureka 대시보드: http://localhost:8761 (계정 admin / admin)
 | 앱 (맞선) | `member03@example.com`(남), `member04@example.com`(여) |
 | 관리자 | `samplesuper`(최고관리자), `sampleadmin`(관리자), `samplemanager`(매니저), `sampleanalyst`(분석가) |
 
-- 회원 60명(정상 48, 승인 대기 5, 반려 2, 정지 3, 탈퇴 2)과 소개, 친구, 채팅, 신고, 제재, 문의, 알림, 메모, 맞선 설문이 생깁니다.
+- auth 서버에는 회원 60명(정상 48, 승인 대기 5, 반려 2, 정지 3, 탈퇴 2)과 소개, 친구, 채팅, 신고, 제재, 문의, 알림, 메모, 맞선 설문이 생깁니다.
+- system 서버에는 앱과 광고 사이트의 공지사항, 팝업, 배너, FAQ가 생깁니다. 이미 하나라도 등록한 것이 있는 표에는 만들지 않습니다.
 - 비회원 문의 접수 번호: `SAMP-2222-AAAA`, `SAMP-3333-BBBB`, `SAMP-4444-CCCC`(답변 완료). 비밀번호는 위에서 정한 값입니다.
 - 이미 만들었으면 다시 만들지 않습니다. 비밀번호를 바꾸거나 처음 상태로 돌리려면 `docker compose down -v`로 DB를 비우고 다시 켭니다. **PC의 DB 데이터가 모두 지워집니다.**
 - `local`, `docker` 프로필이 아니면 서버가 시작되지 않습니다.
