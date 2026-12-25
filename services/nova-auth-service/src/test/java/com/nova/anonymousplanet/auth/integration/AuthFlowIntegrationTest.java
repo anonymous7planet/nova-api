@@ -351,7 +351,14 @@ class AuthFlowIntegrationTest {
         // V11 직전에 관리자 인원 제한을 정해 둔 서버
         Flyway.configure().dataSource(existing).baselineOnMigrate(true).target("10").load().migrate();
         existingJdbc.update("update tb_admin_account_limit set max_admin = 15, max_manager = 5");
+        // V24 직전에 이미 친구인 회원(3-7)과 친구가 아닌 회원(3-8)이 있는 서버
+        Flyway.configure().dataSource(existing).target("23").load().migrate();
+        existingJdbc.update("insert into tb_friend_request (requester_user_id, receiver_user_id, status_code, requested_at, accepted_at)"
+                + " values (7, 3, 'ACCEPTED', '2026-12-20 10:00:00', '2026-12-21 10:00:00'), (3, 8, 'ENDED', '2026-12-20 10:00:00', '2026-12-21 10:00:00')");
         Flyway.configure().dataSource(existing).load().migrate();
+
+        assertThat(existingJdbc.queryForList("select concat(user1_id, '-', user2_id, ' ', date(last_active_at)) from tb_chat_room", String.class))
+                .as("이미 친구인 회원만 채팅방이 생긴다").containsExactly("3-7 2026-12-21");
 
         assertThat(existingJdbc.queryForObject("select role_code from tb_user where user_uuid = 'admin-uuid'", String.class)).isEqualTo("ROLE_SYSTEM");
         assertThat(existingJdbc.queryForMap("select max_system, max_admin, max_manager, max_analyst from tb_admin_account_limit"))
@@ -1390,6 +1397,80 @@ class AuthFlowIntegrationTest {
         // 요청이 오간 사이는 소개 기록이 없어도 다시 소개하지 않는다
         jdbc.update("delete from tb_user_recommendation where user_id = ?", meId);
         assertThat(asUser("GET", "/v1/recommendations", null, meId, me, asMember).body().path("data").toString()).doesNotContain(other);
+    }
+
+    @Test
+    @DisplayName("채팅: 친구가 되면 방이 생기고, 암호화해서 저장하며, 새 대화·안 읽은 수·읽음이 맞고, 친구를 끊으면 보기만, 차단하면 양쪽에서 사라진다")
+    void chat() throws Exception {
+        Long meId = signupForMatch("chat-me", "01011110801", "F");
+        Long otherId = signupForMatch("chat-other", "01011110802", "M");
+        Long strangerId = signupForMatch("chat-stranger", "01011110803", "M");
+        String me = uuidOf(meId);
+        String other = uuidOf(otherId);
+        Map<String, String> asMember = Map.of("X-User-Role", "ROLE_USER");
+        String api = "/v1/chat-rooms";
+        assertThat(asUser("GET", api, null, meId, me, asMember).body().path("data").size()).isZero();
+        introduce(meId, otherId);
+        long requestId = asUser("POST", "/v1/friend-requests", Map.of("userUuid", other), meId, me, asMember).body().path("data").path("requestId").asLong();
+        assertThat(asUser("POST", "/v1/friend-requests/" + requestId + "/accept", null, otherId, other, asMember).status()).isEqualTo(200);
+
+        JsonNode rooms = asUser("GET", api, null, meId, me, asMember).body().path("data");
+        assertThat(rooms.size()).as("목록: %s", rooms).isEqualTo(1);
+        assertThat(rooms.get(0).path("member").path("userUuid").asString()).isEqualTo(other);
+        assertThat(rooms.get(0).path("lastMessage").isNull()).isTrue();
+        long roomId = rooms.get(0).path("roomId").asLong();
+        String messages = api + "/" + roomId + "/messages";
+
+        // 가장 긴 글(한글 1,000자)도 저장되고, 특수문자는 그대로 돌아온다
+        assertThat(asUser("POST", messages, Map.of("content", "가".repeat(1001)), meId, me, asMember).status()).isEqualTo(400);
+        assertThat(asUser("POST", messages, Map.of("content", " "), meId, me, asMember).status()).isEqualTo(400);
+        assertThat(asUser("POST", messages, Map.of("content", "가".repeat(1000)), meId, me, asMember).status()).isEqualTo(200);
+        Result sent = asUser("POST", messages, Map.of("content", "커피 & <b>케이크</b>"), meId, me, asMember);
+        assertThat(sent.body().path("data").path("content").asString()).isEqualTo("커피 & <b>케이크</b>");
+        assertThat(jdbc.queryForList("select content from tb_chat_message where chat_room_id = ?", String.class, roomId))
+                .hasSize(2).noneMatch(content -> content.contains("커피") || content.contains("가가"));
+
+        // 동시에 보내도 모두 저장되고, 마지막 대화가 가장 큰 번호다
+        assertThat(together(List.of(
+                () -> asUser("POST", messages, Map.of("content", "하나"), meId, me, asMember),
+                () -> asUser("POST", messages, Map.of("content", "둘"), otherId, other, asMember),
+                () -> asUser("POST", messages, Map.of("content", "셋"), meId, me, asMember)))).containsOnly(200);
+        long last = jdbc.queryForObject("select max(chat_message_id) from tb_chat_message where chat_room_id = ?", Long.class, roomId);
+        assertThat(jdbc.queryForObject("select last_message_id from tb_chat_room where chat_room_id = ?", Long.class, roomId)).isEqualTo(last);
+
+        JsonNode page = asUser("GET", messages + "?size=2", null, otherId, other, asMember).body().path("data");
+        assertThat(page.path("messages").size()).isEqualTo(2);
+        assertThat(page.path("hasMore").asBoolean()).isTrue();
+        assertThat(page.path("messages").get(1).path("messageId").asLong()).isEqualTo(last);
+        long oldest = page.path("messages").get(0).path("messageId").asLong();
+        assertThat(asUser("GET", messages + "?before=" + oldest, null, otherId, other, asMember).body().path("data").path("messages").size()).isEqualTo(3);
+        assertThat(asUser("GET", messages + "?after=0", null, otherId, other, asMember).body().path("data").path("messages").size()).isEqualTo(5);
+        assertThat(asUser("GET", messages + "?after=" + last, null, otherId, other, asMember).body().path("data").path("messages").size()).isZero();
+        assertThat(asUser("GET", messages + "?size=101", null, otherId, other, asMember).status()).isEqualTo(400);
+
+        // 안 읽은 수는 상대가 보낸 것만 센다
+        assertThat(asUser("GET", api, null, otherId, other, asMember).body().path("data").get(0).path("unreadCount").asLong()).isEqualTo(4);
+        assertThat(asUser("GET", api, null, meId, me, asMember).body().path("data").get(0).path("unreadCount").asLong()).isEqualTo(1);
+        assertThat(asUser("POST", api + "/" + roomId + "/read", Map.of("messageId", last), otherId, other, asMember).status()).isEqualTo(200);
+        assertThat(asUser("GET", api, null, otherId, other, asMember).body().path("data").get(0).path("unreadCount").asLong()).isZero();
+        assertThat(asUser("GET", messages, null, meId, me, asMember).body().path("data").path("partnerReadMessageId").asLong()).isEqualTo(last);
+
+        assertThat(asUser("GET", messages, null, strangerId, uuidOf(strangerId), asMember).code()).as("남의 채팅방").isEqualTo("AUTH-404-07");
+        assertThat(asUser("GET", api, null, meId, me, Map.of("X-User-Role", "ROLE_USER", "X-User-Status", "PENDING")).status()).as("승인 대기 회원").isEqualTo(403);
+
+        // 친구를 끊으면 볼 수만 있다
+        assertThat(asUser("DELETE", "/v1/friends/" + other, null, meId, me, asMember).status()).isEqualTo(200);
+        assertThat(asUser("POST", messages, Map.of("content", "글"), otherId, other, asMember).code()).isEqualTo("AUTH-409-17");
+        JsonNode ended = asUser("GET", messages, null, otherId, other, asMember).body().path("data");
+        assertThat(ended.path("messages").size()).isEqualTo(5);
+        assertThat(ended.path("sendable").asBoolean()).isFalse();
+
+        // 차단하면 양쪽에서 사라지고, 풀어도 돌아오지 않는다
+        assertThat(asUser("POST", "/v1/blocks", Map.of("userUuid", me), otherId, other, asMember).status()).isEqualTo(200);
+        assertThat(asUser("DELETE", "/v1/blocks/" + me, null, otherId, other, asMember).status()).isEqualTo(200);
+        assertThat(asUser("GET", api, null, meId, me, asMember).body().path("data").size()).isZero();
+        assertThat(asUser("GET", api, null, otherId, other, asMember).body().path("data").size()).isZero();
+        assertThat(asUser("GET", messages, null, meId, me, asMember).code()).isEqualTo("AUTH-404-07");
     }
 
     private void introduce(Long userId, Long targetId) {

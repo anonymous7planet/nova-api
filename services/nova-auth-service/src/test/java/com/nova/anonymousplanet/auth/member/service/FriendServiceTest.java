@@ -5,8 +5,10 @@ import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.member.constant.FriendRequestDirectionCode;
 import com.nova.anonymousplanet.auth.member.constant.FriendRequestStatusCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.RecommendationDto;
+import com.nova.anonymousplanet.auth.member.entity.ChatRoomEntity;
 import com.nova.anonymousplanet.auth.member.entity.FriendRequestEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserRecommendationEntity;
+import com.nova.anonymousplanet.auth.member.repository.ChatRoomRepository;
 import com.nova.anonymousplanet.auth.member.repository.FriendRequestRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserRecommendationRepository;
@@ -19,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import org.mockito.ArgumentCaptor;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -53,10 +56,11 @@ class FriendServiceTest {
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 25, 10, 0);
 
     private final FriendRequestRepository requests = mock(FriendRequestRepository.class);
+    private final ChatRoomRepository rooms = mock(ChatRoomRepository.class);
     private final UserRecommendationRepository recommendations = mock(UserRecommendationRepository.class);
     private final UserRepository users = mock(UserRepository.class);
     private final RecommendationService recommendationService = mock(RecommendationService.class);
-    private final FriendService service = new FriendService(requests, recommendations, mock(UserProfileRepository.class), users,
+    private final FriendService service = new FriendService(requests, rooms, recommendations, mock(UserProfileRepository.class), users,
             recommendationService, Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
 
     @BeforeEach
@@ -73,6 +77,27 @@ class FriendServiceTest {
         when(requests.findById(10L)).thenReturn(Optional.of(request));
         when(requests.findBetween(1L, 2L)).thenReturn(List.of(request));
         return request;
+    }
+
+    @Test
+    @DisplayName("친구가 되면 채팅방이 생기고(이미 있으면 그대로), 차단·신고하면 닫힌다")
+    void chatRoom() {
+        existing(2, 1, NOW);
+        service.accept(1L, 10L);
+        ArgumentCaptor<ChatRoomEntity> saved = ArgumentCaptor.forClass(ChatRoomEntity.class);
+        verify(rooms).save(saved.capture());
+        ChatRoomEntity room = saved.getValue();
+        assertThat(List.of(room.getUser1Id(), room.getUser2Id())).containsExactly(1L, 2L);
+        assertThat(room.getLastActiveAt()).isEqualTo(NOW);
+
+        when(rooms.findByUser1IdAndUser2Id(1L, 2L)).thenReturn(Optional.of(room));
+        existing(2, 1, NOW);
+        service.accept(1L, 10L);
+        verify(rooms).save(any()); // 새로 만들지 않는다
+
+        service.separate(2L, 1L);
+        assertThat(room.getClosedAt()).isEqualTo(NOW);
+        assertThat(room.isOpenTo(1L)).isFalse();
     }
 
     private static void assertError(ThrowingCallable call, AuthErrorCode expected) {

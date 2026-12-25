@@ -196,6 +196,10 @@ public enum AuthErrorCode implements ErrorCode {
             "존재하지 않는 친구 요청입니다.",
             "친구 요청 조회 결과 없음 (남의 요청 포함) requestId={}",
             DisplayTypeCode.ALERT),
+    CHAT_ROOM_NOT_FOUND(HttpStatus.NOT_FOUND, "AUTH-404-07",
+            "존재하지 않는 채팅방입니다.",
+            "채팅방 조회 결과 없음 (남의 채팅방·닫힌 채팅방 포함) roomId={}",
+            DisplayTypeCode.ALERT),
 
     // --- [409] 중복 ---
     EMAIL_ALREADY_EXISTS(HttpStatus.CONFLICT, "AUTH-409-01",
@@ -261,6 +265,10 @@ public enum AuthErrorCode implements ErrorCode {
     SIGNUP_WAITING_SUSPEND(HttpStatus.CONFLICT, "AUTH-409-16",
             "가입 승인을 기다리는 회원은 정지할 수 없습니다. 가입을 반려해 주세요.",
             "승인 대기 회원의 정지 시도 (정지를 풀 때 승인 없이 정상이 되는 것을 막는다)",
+            DisplayTypeCode.ALERT),
+    CHAT_NOT_FRIEND(HttpStatus.CONFLICT, "AUTH-409-17",
+            "친구가 아니어서 메시지를 보낼 수 없습니다.",
+            "친구를 끊은 채팅방에 보내기 시도",
             DisplayTypeCode.ALERT),
 
     // --- [410] 탈퇴 ---

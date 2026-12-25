@@ -25,7 +25,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
 public class SignupApprovalInterceptor implements HandlerInterceptor {
 
     /** 막을 주소. 다른 회원을 보거나 연락하는 API를 새로 만들면 여기에도 넣는다 */
-    static final String[] PATHS = {"/v1/recommendations/**", "/v1/friend-requests/**", "/v1/friends/**", "/v1/blocks/**", "/v1/reports/**"};
+    static final String[] PATHS = {"/v1/recommendations/**", "/v1/friend-requests/**", "/v1/friends/**", "/v1/chat-rooms/**", "/v1/blocks/**", "/v1/reports/**"};
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
