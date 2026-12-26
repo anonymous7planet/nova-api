@@ -102,7 +102,7 @@ class AdminMemberServiceTest {
                 .thenAnswer(call -> new PageImpl<>(List.of(profile), call.getArgument(1), 41));
 
         NovaPagingResponse<AdminMemberDto.MemberSummary> result =
-                service.getMembers(ADMIN, new AdminMemberDto.SearchRequest(null, null, null, null, null, null, null, null, null, null, null, null, null, null, 2, 20));
+                service.getMembers(ADMIN, new AdminMemberDto.SearchRequest(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 2, 20));
 
         assertThat(result.totalElements()).isEqualTo(41);
         assertThat(result.page()).isEqualTo(2);
@@ -132,7 +132,7 @@ class AdminMemberServiceTest {
     private boolean excludesPurged(UserInfo operator) {
         ArgumentCaptor<Specification<UserProfileEntity>> condition = ArgumentCaptor.forClass(Specification.class);
         when(profileRepository.findAll(condition.capture(), any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
-        service.getMembers(operator, new AdminMemberDto.SearchRequest(null, null, null, null, null, null, null, null, null, null, null, null, null, null, 0, 20));
+        service.getMembers(operator, new AdminMemberDto.SearchRequest(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 0, 20));
 
         Root<UserProfileEntity> root = mock(Root.class);
         Path<Object> member = mock(Path.class);
@@ -214,5 +214,17 @@ class AdminMemberServiceTest {
     @DisplayName("상세: 없는 회원은 404")
     void notFound() {
         assertThatThrownBy(() -> service.getMember("nobody")).isInstanceOf(UserNotFoundException.class);
+    }
+
+    @ParameterizedTest(name = "{0}: memberType={1}, serviceMode={2}")
+    @CsvSource({"MANAGER, MATCH, ", "MANAGER, , MATCH", "ANALYST, MATCH, "})
+    @DisplayName("맞선 회원만 찾는 것은 관리자 이상만 할 수 있다")
+    void matchMembersNeedAdmin(UserRoleCode role, com.nova.anonymousplanet.auth.member.constant.MemberTypeCode type,
+                               com.nova.anonymousplanet.sample.constant.ServiceModeCode mode) {
+        AdminMemberDto.SearchRequest request = new AdminMemberDto.SearchRequest(null, null, null, mode, type, null, null, null, null, null, null, null, null, null, null, null, null);
+        when(profileRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
+
+        assertThatThrownBy(() -> service.getMembers(operator(role), request)).isInstanceOf(com.nova.anonymousplanet.core.exception.category.ForbiddenException.class);
+        assertThat(service.getMembers(ADMIN, request).content()).isEmpty();
     }
 }

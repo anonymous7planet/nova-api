@@ -9,6 +9,8 @@ import com.nova.anonymousplanet.auth.member.repository.InquiryRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserReportRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserSanctionRepository;
+import com.nova.anonymousplanet.core.constant.UserRoleCode;
+import com.nova.anonymousplanet.security.context.UserInfo;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.jpa.domain.Specification;
@@ -42,7 +44,7 @@ class AdminTodoServiceTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    @DisplayName("신고 상태별 수, 승인 대기, 영구 정지 검토, 미답변 문의와 비회원 문의 수를 각 칸에 담는다")
+    @DisplayName("신고 상태별 수, 승인 대기, 영구 정지 검토, 미답변 문의와 비회원 문의 수를 각 칸에 담고, 처리할 수 없는 일은 비운다")
     void getTodos() {
         when(reports.countByStatus(ReportStatusCode.RECEIVED)).thenReturn(3L);
         when(reports.countByStatus(ReportStatusCode.REVIEWED)).thenReturn(1L);
@@ -50,12 +52,25 @@ class AdminTodoServiceTest {
         when(sanctions.countByTypeAndCancelledAtIsNull(SanctionTypeCode.PERMANENT_REVIEW)).thenReturn(2L);
         when(inquiries.countByAnsweredAtIsNull()).thenReturn(4L);
         when(guestInquiries.countByAnsweredAtIsNull()).thenReturn(6L);
-        assertThat(service.getTodos()).isEqualTo(new AdminTodoDto.TodoResponse(3, 1, 5, 2, 4, 6));
+        assertThat(service.getTodos(as(UserRoleCode.SYSTEM))).isEqualTo(new AdminTodoDto.TodoResponse(3, 1L, 5, 2L, 4, 6));
+        assertThat(service.getTodos(as(UserRoleCode.ADMIN))).as("영구 정지는 최고관리자만").isEqualTo(new AdminTodoDto.TodoResponse(3, 1L, 5, null, 4, 6));
+        assertThat(service.getTodos(as(UserRoleCode.MANAGER))).as("2차 확인은 관리자 이상").isEqualTo(new AdminTodoDto.TodoResponse(3, null, 5, null, 4, 6));
     }
 
     @Test
     @DisplayName("할 일이 없으면 모두 0")
     void empty() {
-        assertThat(service.getTodos()).isEqualTo(new AdminTodoDto.TodoResponse(0, 0, 0, 0, 0, 0));
+        assertThat(service.getTodos(as(UserRoleCode.SYSTEM))).isEqualTo(new AdminTodoDto.TodoResponse(0, 0L, 0, 0L, 0, 0));
+    }
+
+    @Test
+    @DisplayName("처리할 수 없는 일은 응답에 항목이 없다")
+    void hiddenItems() {
+        assertThat(com.nova.anonymousplanet.core.util.JsonUtils.toJson(service.getTodos(as(UserRoleCode.MANAGER))))
+                .contains("receivedReports").doesNotContain("reviewedReports", "permanentReviews");
+    }
+
+    private static UserInfo as(UserRoleCode role) {
+        return new UserInfo(1L, "admin", role, null, "127.0.0.1");
     }
 }

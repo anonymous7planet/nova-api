@@ -52,7 +52,7 @@ public class AdminMemberController {
     private final UserSanctionService userSanctionService;
 
     @Operation(summary = "회원 목록 조회",
-            description = "정렬(sort)을 정하지 않으면 최근 가입 순이다. 조건은 모두 선택이고 함께 쓰면 모두 맞는 회원만 나온다. 이메일·휴대폰으로는 회원 찾기(/search)를 쓴다. 탈퇴 뒤 개인정보를 지운 회원은 관리자 이상에게만 나온다.")
+            description = "정렬(sort)을 정하지 않으면 최근 가입 순이다. 조건은 모두 선택이고 함께 쓰면 모두 맞는 회원만 나온다. 이메일·휴대폰으로는 회원 찾기(/search)를 쓴다. 맞선 회원과 탈퇴 뒤 개인정보를 지운 회원은 관리자 이상에게만 나온다. 매니저가 맞선 회원만 찾으면(memberType·serviceMode가 MATCH) 403.")
     @AdminActivity(code = "MEMBER_LIST", name = "회원 목록 조회")
     @GetMapping
     public ResponseEntity<NovaResponse<NovaPagingResponse<AdminMemberDto.MemberSummary>>> getMembers(

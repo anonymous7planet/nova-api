@@ -11,6 +11,7 @@ import com.nova.anonymousplanet.auth.member.repository.MemberSpecifications;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserReportRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserSanctionRepository;
+import com.nova.anonymousplanet.security.context.UserInfo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,13 +43,14 @@ public class AdminTodoService {
     private final InquiryRepository inquiryRepository;
     private final GuestInquiryRepository guestInquiryRepository;
 
+    /** 권한이 모자라 처리할 수 없는 일은 세지 않고 null 로 둔다. 기준은 신고 확정(UserReportService)·영구 정지(UserSanctionService)와 같다 */
     @Transactional(readOnly = true)
-    public AdminTodoDto.TodoResponse getTodos() {
+    public AdminTodoDto.TodoResponse getTodos(UserInfo operator) {
         return new AdminTodoDto.TodoResponse(
                 userReportRepository.countByStatus(ReportStatusCode.RECEIVED),
-                userReportRepository.countByStatus(ReportStatusCode.REVIEWED),
+                operator.isAdminOrAbove() ? userReportRepository.countByStatus(ReportStatusCode.REVIEWED) : null,
                 userProfileRepository.count(MemberSpecifications.matches(WAITING)),
-                userSanctionRepository.countByTypeAndCancelledAtIsNull(SanctionTypeCode.PERMANENT_REVIEW),
+                operator.isSuperAdmin() ? userSanctionRepository.countByTypeAndCancelledAtIsNull(SanctionTypeCode.PERMANENT_REVIEW) : null,
                 inquiryRepository.countByAnsweredAtIsNull(),
                 guestInquiryRepository.countByAnsweredAtIsNull());
     }

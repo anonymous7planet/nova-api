@@ -323,7 +323,7 @@
 | PUT | `/api/auth/v1/admin/accounts/{loginId}/role` | 다른 관리자 권한 변경 (최고관리자만). 본문 `{role}` |
 | DELETE | `/api/auth/v1/admin/accounts/{loginId}` | 다른 관리자 삭제 (최고관리자만). 본문 없음 |
 | POST | `/api/auth/v1/admin/me/withdraw` | 관리자 본인 탈퇴 (관리자 토큰 필요). `{password, reason(선택)}` |
-| GET | `/api/auth/v1/admin/members` | 회원 목록. 조건(모두 선택) `nickname, status, gender, serviceMode, approval, joinedFrom, joinedTo, minAge, maxAge, city, reported, lastLoginFrom, lastLoginTo, sort, page(0부터), size(기본 20, 최대 100)` |
+| GET | `/api/auth/v1/admin/members` | 회원 목록. 조건(모두 선택) `nickname, status, gender, serviceMode, memberType, approval, joinedFrom, joinedTo, minAge, maxAge, city, reported, lastLoginFrom, lastLoginTo, sort, page(0부터), size(기본 20, 최대 100)` |
 | POST | `/api/auth/v1/admin/members/search` | 이메일·휴대폰으로 회원 찾기. 본문 `{contact}`, 응답은 목록 한 줄의 배열 |
 | GET | `/api/auth/v1/admin/members/{userUuid}` | 회원 상세 `{summary, suspendedReason, suspendedAt, suspendedUntil, withdrawnAt, purgedAt, rejectedReason, rejectedAt, info, images}`. `purgedAt`이 있으면 개인정보를 지운 탈퇴 회원 |
 | GET | `/api/auth/v1/admin/members/{userUuid}/memos?page=&size=` | 회원 메모 목록 (매니저 이상, 최근 순). 한 줄은 `{memoId, content, writtenBy, writtenAt, deletable}` |
@@ -338,7 +338,7 @@
 | POST | `/api/auth/v1/admin/members/{userUuid}/reject` | 가입 반려 (매니저 이상). 본문 `{reason}`(200자). 사유가 회원에게 보임 |
 | GET | `/api/auth/v1/admin/signup-approval` | 가입 승인제 설정 (매니저 이상) `{required}` |
 | PUT | `/api/auth/v1/admin/signup-approval` | 가입 승인제 켜기·끄기 (관리자 이상) `{required}`. 응답은 조회와 같음 |
-| GET | `/api/auth/v1/admin/todos` | 지금 처리할 일의 개수 (매니저 이상) `{receivedReports, reviewedReports, waitingApprovals, permanentReviews, unansweredInquiries, unansweredGuestInquiries}` |
+| GET | `/api/auth/v1/admin/todos` | 지금 처리할 일의 개수 (매니저 이상). 처리할 수 없는 일은 항목이 없음 `{receivedReports, reviewedReports, waitingApprovals, permanentReviews, unansweredInquiries, unansweredGuestInquiries}` |
 | GET | `/api/auth/v1/admin/reports?status=&reasonCode=&reportedUserUuid=&page=&size=` | 신고 목록 (매니저 이상). 조건은 모두 선택 |
 | GET | `/api/auth/v1/admin/reports/{reportId}` | 신고 상세. 내용, 증거 파일, 1차 검토, 2차 확인, 받은 제재, 증거를 지운 일시(`evidencePurgedAt`) (매니저 이상) |
 | GET | `/api/auth/v1/admin/reports/{reportId}/files/{fileId}` | 신고 증거 파일 (매니저 이상). 응답 본문이 파일 |
@@ -417,7 +417,7 @@
   - 다음 소개부터 적용되고 이미 나온 소개의 점수는 바뀌지 않습니다. 0으로 정한 항목은 점수에 넣지 않습니다. 맞선 설문은 이 점수를 올리거나 내리는 방식이라 비율에 들어 있지 않습니다.
 - `genders`·`ageGroups`·`serviceModes`는 `[{code, count}]`이고 회원이 없는 항목도 0으로 들어 있습니다. 연령대 코드는 `UNDER_20, 20S, 30S, 40S, 50S, OVER_60`(만 나이)입니다. 값을 정하지 않은 회원이 있을 때만 끝에 `UNKNOWN`이 붙습니다. `serviceModes`는 `NONE`(가입 승인 전), `DATE`(소개팅), `MATCH_PENDING`, `MATCH`(맞선)이고 소개팅/맞선을 켜지 않은 회원은 세지 않아 합계가 `totalMembers`보다 작을 수 있습니다.
 - `recentLoginMembers`는 최근 7일 안에 **직접 로그인한** 회원 수입니다. 자동 로그인(토큰 재발급)은 세지 않으므로 실제 이용자보다 적을 수 있습니다. 화면에는 "활성 회원"이 아니라 "최근 로그인 회원"으로 적으세요.
-- 할 일 개수(`/admin/todos`)는 관리자 홈에 씁니다. 분석가는 403이므로 부르지 마세요. 부를 때마다 활동 기록이 남으니 몇 초마다 다시 부르지 마세요.
+- 할 일 개수(`/admin/todos`)는 관리자 홈에 씁니다. `reviewedReports`는 관리자 이상, `permanentReviews`는 최고관리자에게만 있습니다. 분석가는 403이므로 부르지 마세요. 부를 때마다 활동 기록이 남으니 몇 초마다 다시 부르지 마세요.
   - `receivedReports`는 1차 검토, `reviewedReports`는 2차 확인(관리자 이상)을 기다리는 신고입니다. 목록은 `/admin/reports?status=RECEIVED`, `REVIEWED`입니다.
   - `waitingApprovals`는 가입 승인 대기 회원이고 반려한 회원은 뺍니다. 가입 승인제를 꺼도 남은 회원은 셉니다. 목록은 `/admin/members?approval=WAITING`입니다.
   - `permanentReviews`는 최고관리자의 영구 정지 결정을 기다리는 제재입니다. 취소한 제재는 세지 않으므로 `/admin/sanctions?type=PERMANENT_REVIEW` 목록보다 적을 수 있습니다.
@@ -468,6 +468,8 @@
   - 고칠 수 없으므로 잘못 쓰면 지우고 새로 씁니다. 삭제 버튼은 `deletable`이 `true`일 때만 보여 주세요. 지울 수 없는데 부르면 403입니다.
   - 회원마다 100개까지이고 넘으면 409 `AUTH-409-19`입니다. 오래된 메모를 자동으로 지우지 않습니다.
   - 개인정보를 지운 탈퇴 회원은 메모도 함께 지워지고, 새로 쓰면 409 `AUTH-409-20`입니다. 없는 메모는 404 `AUTH-404-10`입니다.
+- 회원 구분 `memberType`: `GENERAL`(일반회원, 소개팅/맞선을 켜지 않은 회원), `DATE`(소개팅 회원), `MATCH`(맞선 회원). 서로 겹치지 않습니다. 가입 승인을 기다리는 회원은 어느 구분에도 나오지 않으니 `approval=WAITING`으로 찾습니다. 탈퇴한 회원은 나오므로 필요하면 `status`와 함께 씁니다.
+- **맞선 회원 목록은 관리자 이상만 봅니다.** 매니저가 `memberType=MATCH`나 `serviceMode=MATCH`를 보내면 403이고, 조건 없이 조회하면 맞선 회원은 빠집니다. 회원 찾기(`/search`)와 회원 상세는 신고·문의 처리에 필요해 매니저도 그대로 씁니다.
 - 개인정보를 지운 탈퇴 회원(`purgedAt`이 있는 회원)은 회원 목록과 `totalElements`에서 매니저에게는 빠지고 관리자 이상에게만 나옵니다. 회원 상세와 신고 화면은 매니저도 그대로 볼 수 있습니다.
 - 회원 목록은 정렬을 정하지 않으면 최근 가입 순이고 한 줄은 `{userUuid, nickname, name, status, serviceMode, gender, birthDate, joinedAt, lastLoginAt, reportCount}`입니다. `joinedFrom`·`joinedTo`는 `2026-12-24` 모양이고 그날을 포함합니다. 닉네임은 일부만 보내도 됩니다. `serviceMode`는 소개팅/맞선을 켠 회원만 `DATE`·`MATCH`이고, 켜지 않은 회원은 `null`입니다. 검색 조건도 같은 기준입니다.
   - `minAge`·`maxAge`는 만 나이(0~120)이고 그 나이를 포함합니다. `city`는 사는 시/도이고 **가입할 때 보내는 `city`와 똑같은 값**이어야 찾습니다(`서울`과 `서울시`는 다름).
