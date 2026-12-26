@@ -92,7 +92,7 @@ class CodeTranslationTest {
             "zh, 使用服务, 约会交友, 相亲"
     })
     @DisplayName("이용 서비스는 소개팅·맞선으로 나가고, 코드 값은 그대로다")
-    void serviceModeNames(String language, String title, String friend, String match) {
+    void serviceModeNames(String language, String title, String date, String match) {
         LocaleContextHolder.setLocale(Locale.forLanguageTag(language));
 
         JsonNode serviceMode = json(codeService.getSpecificSystemCode("serviceMode"));
@@ -100,8 +100,8 @@ class CodeTranslationTest {
         assertThat(serviceMode.get("title").asString()).isEqualTo(title);
         Map<String, String> names = new TreeMap<>();
         serviceMode.get("codes").forEach(code -> names.put(code.get("code").asString(), code.get("desc").asString()));
-        assertThat(names).containsOnlyKeys("NONE", "FRIEND", "MATCH_PENDING", "MATCH")
-                .containsEntry("FRIEND", friend)
+        assertThat(names).containsOnlyKeys("NONE", "DATE", "MATCH_PENDING", "MATCH")
+                .containsEntry("DATE", date)
                 .containsEntry("MATCH", match);
     }
 

@@ -18,7 +18,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  */
 @ConfigurationProperties(prefix = "nova.auth.service-mode")
 public record ServiceModeProperties(
-        /* 이 나이부터 맞선도 고를 수 있다. 그 전에는 소개팅(FRIEND)만 */
+        /* 이 나이부터 맞선도 고를 수 있다. 그 전에는 소개팅(DATE)만 */
         @DefaultValue("24") int matchFrom,
         /* 이 나이부터 맞선(MATCH)만 */
         @DefaultValue("31") int matchOnlyFrom

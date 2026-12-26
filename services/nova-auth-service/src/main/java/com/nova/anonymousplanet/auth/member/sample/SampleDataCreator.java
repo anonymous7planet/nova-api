@@ -2,6 +2,7 @@ package com.nova.anonymousplanet.auth.member.sample;
 
 import com.nova.anonymousplanet.auth.dto.v1.command.UserAuthCommand;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
+import com.nova.anonymousplanet.auth.member.constant.MemberModeCode;
 import com.nova.anonymousplanet.auth.member.constant.GuestInquiryCategoryCode;
 import com.nova.anonymousplanet.auth.member.constant.InquiryCategoryCode;
 import com.nova.anonymousplanet.auth.member.constant.NotificationTypeCode;
@@ -233,9 +234,11 @@ public class SampleDataCreator {
                 YesNoCode.YES, YesNoCode.YES, YesNoCode.YES, i % 3 == 0 ? YesNoCode.YES : YesNoCode.NO));
         LocalDateTime joinedAt = joinedAt(i, now);
         LocalDate birthDate = now.toLocalDate().minusYears(match ? 27 + i * 7 % 16 : 20 + i * 5 % 10).minusDays(30 + i * 11L % 300);
-        ServiceModeCode mode = match ? ServiceModeCode.MATCH : ServiceModeCode.FRIEND;
+        ServiceModeCode mode = match ? ServiceModeCode.MATCH : ServiceModeCode.DATE;
         UserProfileEntity profile = UserProfileEntity.create(user, profileOf(i, birthDate));
         profile.selectMode(mode, serviceModeService.resolve(birthDate, mode));
+        profile.changeMode(MemberModeCode.DATING, true);
+        profile.changeMode(MemberModeCode.FRIEND, i % 3 != 2);
         if (i >= NORMAL_COUNT && i < SANCTIONED_FROM) {
             user.waitForApproval();
             profile.waitForApproval();

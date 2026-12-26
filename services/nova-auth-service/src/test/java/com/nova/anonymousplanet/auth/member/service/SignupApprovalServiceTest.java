@@ -104,7 +104,7 @@ class SignupApprovalServiceTest {
         service.approve(MANAGER, "member");
 
         assertThat(user.getStatus()).isEqualTo(UserStatusCode.NORMAL);
-        assertThat(profile.getServiceMode().getCode()).isEqualTo("FRIEND");
+        assertThat(profile.getServiceMode().getCode()).isEqualTo("DATE");
         assertThat(service.getMyApproval(1L).approval()).isEqualTo(SignupApprovalCode.APPROVED);
         verify(tokenService).logoutAll("member");
     }

@@ -88,7 +88,7 @@
 | `bodyType`, `incomeRange`, `maritalStatus`, `hasChildren`, `marriagePlan`, `siblingOrder` | 필수. 코드 값은 `GET /api/system/v1/codes/enums/{이름}`으로 받습니다 (`hobby`, `bodyType` 등) |
 | `hobbies` | 관심사 코드 1~5개. 같은 값은 한 번만 저장합니다 |
 | `introductions` | 자기소개 1~3개 `[{"title": "...(100자)", "content": "...(1000자)"}]` |
-| `serviceMode` | 선택. `FRIEND`(소개팅) 또는 `MATCH`(맞선). 만 24~30세만 고르고, 없으면 나이에 맞게 정합니다. 나이에 맞지 않으면 400 `AUTH-400-20` |
+| `serviceMode` | 선택. `DATE`(소개팅) 또는 `MATCH`(맞선). **보내면 소개팅/맞선 모드가 켜지고, 없으면 꺼진 채 가입합니다**(나중에 켤 수 있음). 나이에 맞지 않으면 400 `AUTH-400-20`, 성별이 `M`·`F`가 아닌데 보내면 400 `AUTH-400-24` |
 | `elementarySchool`, `middleSchool`, `highSchool` | 선택 |
 
 토큰 발급만 실패하면 가입은 된 상태이므로, 로그인 API로 다시 로그인하면 됩니다.
@@ -162,7 +162,9 @@
 | GET | `/api/auth/v1/members/me/preference` | 내 이상형. 모양은 아래 "이상형 조건" |
 | PUT | `/api/auth/v1/members/me/preference` | 내 이상형 변경. 보낸 값으로 모두 바꾸고, 비운 항목은 상관없다는 뜻입니다 |
 | GET | `/api/auth/v1/members/me/service-mode` | 내 이용 서비스 `{serviceMode, selectable}` |
-| PUT | `/api/auth/v1/members/me/service-mode` | 내 이용 서비스 변경 `{serviceMode}`. 응답은 조회와 같음 |
+| PUT | `/api/auth/v1/members/me/service-mode` | 내 이용 서비스 변경 `{serviceMode}` (`DATE` 소개팅, `MATCH` 맞선). 응답은 조회와 같음. 모드를 켜거나 끄지는 않음 |
+| GET | `/api/auth/v1/members/me/modes` | 내 모드 `{friendEnabled, datingEnabled, datingAvailable, serviceMode, selectable}`. `datingAvailable`이 `false`면 성별 때문에 소개팅/맞선을 켤 수 없음 |
+| PUT | `/api/auth/v1/members/me/modes/{mode}` | 모드 켜기·끄기. `mode`는 `FRIEND`(친구찾기), `DATING`(소개팅/맞선). 요청 `{enabled, serviceMode}`이고 `serviceMode`는 소개팅/맞선을 켤 때만 쓰는 선택 값. 응답은 조회와 같음. 끄면 새 소개만 멈추고 친구·채팅은 남음 |
 | GET | `/api/auth/v1/surveys/today` | 오늘의 맞선 설문 `{submitted, nextOpensAt, questions}` |
 | POST | `/api/auth/v1/surveys/today` | 오늘의 설문 제출 `{answers: [{questionId, choiceNo}]}`. 응답은 조회와 같음 |
 | GET | `/api/auth/v1/surveys/answers?page=&size=` | 내 설문 답변 (최근 순). 한 줄은 `{question, choiceNo, surveyDate}` |
@@ -394,7 +396,7 @@
   - 기록의 `introduced`는 이번에 소개받았는지, `viewed`는 이번 소개로 프로필을 봤는지, `requested`는 친구 요청을 보냈는지, `friends`는 친구가 된 적이 있는지입니다. `reason`과 `nickname`은 탈퇴 후 개인정보를 지우면 `null`입니다.
 - 소개 점수 비율은 회원을 소개할 때 관심사(`hobby`), 나이(`age`), 사는 곳(`region`), 생활 습관(`lifestyle`)을 얼마나 볼지 정합니다. **네 값을 모두 보내고 더해서 100**이어야 합니다. 아니면 400 `AUTH-400-23`입니다. 처음 값은 40, 25, 20, 15입니다.
   - 다음 소개부터 적용되고 이미 나온 소개의 점수는 바뀌지 않습니다. 0으로 정한 항목은 점수에 넣지 않습니다. 맞선 설문은 이 점수를 올리거나 내리는 방식이라 비율에 들어 있지 않습니다.
-- `genders`·`ageGroups`·`serviceModes`는 `[{code, count}]`이고 회원이 없는 항목도 0으로 들어 있습니다. 연령대 코드는 `UNDER_20, 20S, 30S, 40S, 50S, OVER_60`(만 나이)입니다. 값을 정하지 않은 회원이 있을 때만 끝에 `UNKNOWN`이 붙습니다.
+- `genders`·`ageGroups`·`serviceModes`는 `[{code, count}]`이고 회원이 없는 항목도 0으로 들어 있습니다. 연령대 코드는 `UNDER_20, 20S, 30S, 40S, 50S, OVER_60`(만 나이)입니다. 값을 정하지 않은 회원이 있을 때만 끝에 `UNKNOWN`이 붙습니다. `serviceModes`는 `NONE`(가입 승인 전), `DATE`(소개팅), `MATCH_PENDING`, `MATCH`(맞선)이고 소개팅/맞선을 켜지 않은 회원은 세지 않아 합계가 `totalMembers`보다 작을 수 있습니다.
 - `recentLoginMembers`는 최근 7일 안에 **직접 로그인한** 회원 수입니다. 자동 로그인(토큰 재발급)은 세지 않으므로 실제 이용자보다 적을 수 있습니다. 화면에는 "활성 회원"이 아니라 "최근 로그인 회원"으로 적으세요.
 - 할 일 개수(`/admin/todos`)는 관리자 홈에 씁니다. 분석가는 403이므로 부르지 마세요. 부를 때마다 활동 기록이 남으니 몇 초마다 다시 부르지 마세요.
   - `receivedReports`는 1차 검토, `reviewedReports`는 2차 확인(관리자 이상)을 기다리는 신고입니다. 목록은 `/admin/reports?status=RECEIVED`, `REVIEWED`입니다.
@@ -448,7 +450,7 @@
   - 회원마다 100개까지이고 넘으면 409 `AUTH-409-19`입니다. 오래된 메모를 자동으로 지우지 않습니다.
   - 개인정보를 지운 탈퇴 회원은 메모도 함께 지워지고, 새로 쓰면 409 `AUTH-409-20`입니다. 없는 메모는 404 `AUTH-404-10`입니다.
 - 개인정보를 지운 탈퇴 회원(`purgedAt`이 있는 회원)은 회원 목록과 `totalElements`에서 매니저에게는 빠지고 관리자 이상에게만 나옵니다. 회원 상세와 신고 화면은 매니저도 그대로 볼 수 있습니다.
-- 회원 목록은 정렬을 정하지 않으면 최근 가입 순이고 한 줄은 `{userUuid, nickname, name, status, serviceMode, gender, birthDate, joinedAt, lastLoginAt, reportCount}`입니다. `joinedFrom`·`joinedTo`는 `2026-12-24` 모양이고 그날을 포함합니다. 닉네임은 일부만 보내도 됩니다.
+- 회원 목록은 정렬을 정하지 않으면 최근 가입 순이고 한 줄은 `{userUuid, nickname, name, status, serviceMode, gender, birthDate, joinedAt, lastLoginAt, reportCount}`입니다. `joinedFrom`·`joinedTo`는 `2026-12-24` 모양이고 그날을 포함합니다. 닉네임은 일부만 보내도 됩니다. `serviceMode`는 소개팅/맞선을 켠 회원만 `DATE`·`MATCH`이고, 켜지 않은 회원은 `null`입니다. 검색 조건도 같은 기준입니다.
   - `minAge`·`maxAge`는 만 나이(0~120)이고 그 나이를 포함합니다. `city`는 사는 시/도이고 **가입할 때 보내는 `city`와 똑같은 값**이어야 찾습니다(`서울`과 `서울시`는 다름).
   - `reported`가 `true`면 신고받은 적 있는 회원, `false`면 없는 회원입니다. 기각된 신고도 셉니다.
   - `lastLoginFrom`·`lastLoginTo`는 **직접 로그인한** 날짜이고 그날을 포함합니다. 자동 로그인(토큰 재발급)은 세지 않고, 로그인한 적 없는 회원은 이 조건을 쓰면 빠집니다.

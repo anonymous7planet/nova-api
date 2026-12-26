@@ -61,6 +61,8 @@ public interface MemberStatisticsRepository extends Repository<UserProfileEntity
             select new com.nova.anonymousplanet.auth.member.repository.MemberStatisticsRepository$ServiceModeCount(p.serviceMode, count(p))
             from UserProfileEntity p
             where p.user.role = :role and p.user.status <> :withdrawn
+              and (p.serviceMode = com.nova.anonymousplanet.sample.constant.ServiceModeCode.NONE
+                   or p.datingEnabled = com.nova.anonymousplanet.core.constant.YesNoCode.YES)
             group by p.serviceMode
             """)
     List<ServiceModeCount> countByServiceMode(@Param("role") UserRoleCode role, @Param("withdrawn") UserStatusCode withdrawn);

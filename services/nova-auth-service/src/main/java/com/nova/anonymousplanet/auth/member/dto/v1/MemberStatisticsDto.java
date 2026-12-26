@@ -41,7 +41,7 @@ public record MemberStatisticsDto() {
             @Schema(description = "최근 7일 안에 로그인한 회원 수. 자동 로그인(토큰 재발급)은 세지 않는다", example = "40") long recentLoginMembers,
             @Schema(description = "성별 회원 수. code는 성별 코드 (M, F, O)") List<CountResponse> genders,
             @Schema(description = "만 나이 연령대별 회원 수. code는 UNDER_20, 20S, 30S, 40S, 50S, OVER_60") List<CountResponse> ageGroups,
-            @Schema(description = "이용 모드별 회원 수. code는 이용 모드 코드 (NONE, FRIEND, MATCH_PENDING, MATCH)") List<CountResponse> serviceModes
+            @Schema(description = "이용 서비스별 회원 수. code는 NONE(가입 승인 전), DATE(소개팅), MATCH_PENDING, MATCH(맞선). 소개팅/맞선을 켜지 않은 회원은 세지 않는다") List<CountResponse> serviceModes
     ) {}
 
     @Schema(description = "항목별 회원 수. 회원이 없는 항목도 0으로 넣는다. 값을 정하지 않은 회원이 있을 때만 끝에 UNKNOWN을 붙인다")

@@ -128,7 +128,7 @@ public class SurveyService {
     }
 
     private void requireMatch(UserProfileEntity profile) {
-        if (serviceModeService.resolve(profile.getBirthDate(), profile.getSelectedMode()) != ServiceModeCode.MATCH) {
+        if (!profile.isDatingEnabled() || serviceModeService.resolve(profile.getBirthDate(), profile.getSelectedMode()) != ServiceModeCode.MATCH) {
             throw new ForbiddenException(AuthErrorCode.SURVEY_MATCH_ONLY);
         }
     }

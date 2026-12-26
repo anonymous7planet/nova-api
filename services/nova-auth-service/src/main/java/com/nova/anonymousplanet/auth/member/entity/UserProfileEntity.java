@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.member.entity;
 
+import com.nova.anonymousplanet.auth.member.constant.MemberModeCode;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.member.constant.SignupApprovalCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.command.MemberCommand;
@@ -58,7 +59,7 @@ public class UserProfileEntity extends BaseEntity implements Serializable {
     private UserEntity user;
 
     // 가장 긴 코드는 MATCH_PENDING(13자)
-    @Column(name = "service_mode_code", nullable = false, length = 20, comment = "서비스 이용 단계 (친구모드, 맞선모드 등)")
+    @Column(name = "service_mode_code", nullable = false, length = 20, comment = "서비스 이용 단계 (소개팅, 맞선 등)")
     private ServiceModeCode serviceMode;
 
     @Column(name = "nickname", length = 20, unique = true, comment = "닉네임 (중복 불가)")
@@ -151,6 +152,13 @@ public class UserProfileEntity extends BaseEntity implements Serializable {
     @Column(name = "selected_mode", length = 20, comment = "회원이 고른 서비스 (고르지 않았으면 NULL)")
     private ServiceModeCode selectedMode;
 
+    // --- 모드 (V38) ---
+    @Column(name = "friend_enabled_yn", nullable = false, length = 1, comment = "친구찾기 모드 사용 여부")
+    private YesNoCode friendEnabled;
+
+    @Column(name = "dating_enabled_yn", nullable = false, length = 1, comment = "소개팅/맞선 모드 사용 여부")
+    private YesNoCode datingEnabled;
+
     // --- 가입 승인 (V21) ---
     @Column(name = "rejected_reason", length = 200, comment = "가입 반려 사유 (반려 중일 때만)")
     private String rejectedReason;
@@ -165,7 +173,9 @@ public class UserProfileEntity extends BaseEntity implements Serializable {
     public static UserProfileEntity create(UserEntity user, MemberCommand.UserProfileCommand command) {
         UserProfileEntity profile = new UserProfileEntity();
         profile.user = user;
-        profile.serviceMode = ServiceModeCode.FRIEND; // 가입 처리에서 selectMode() 로 나이에 맞게, 승인제를 켰으면 waitForApproval() 로 바꾼다
+        profile.serviceMode = ServiceModeCode.DATE; // 가입 처리에서 selectMode() 로 나이에 맞게, 승인제를 켰으면 waitForApproval() 로 바꾼다
+        profile.friendEnabled = YesNoCode.YES; // 가입하면 바로 친구찾기를 쓴다. 소개팅/맞선은 회원이 켠다
+        profile.datingEnabled = YesNoCode.NO;
         profile.nickname = command.nickname();
         profile.gender = command.gender();
         profile.birthDate = command.birthDate();
@@ -253,6 +263,28 @@ public class UserProfileEntity extends BaseEntity implements Serializable {
         }
     }
 
+    /** 모드 켜기·끄기. 쓰는 서비스(소개팅·맞선)와 승인 상태는 그대로다 */
+    public void changeMode(MemberModeCode mode, boolean enabled) {
+        YesNoCode value = enabled ? YesNoCode.YES : YesNoCode.NO;
+        switch (mode) {
+            case FRIEND -> this.friendEnabled = value;
+            case DATING -> this.datingEnabled = value;
+        }
+    }
+
+    public boolean isFriendEnabled() {
+        return friendEnabled == YesNoCode.YES;
+    }
+
+    public boolean isDatingEnabled() {
+        return datingEnabled == YesNoCode.YES;
+    }
+
+    /** 관리자에게 보여 줄 이용 서비스. 소개팅/맞선을 켜지 않은 회원은 null. MemberSpecifications 의 검색 조건과 같은 기준 */
+    public ServiceModeCode getUsedServiceMode() {
+        return serviceMode == ServiceModeCode.NONE || isDatingEnabled() ? serviceMode : null;
+    }
+
     /** 가입 승인. 나이와 고른 값에 맞는 서비스로 시작한다. 계정 승인(UserEntity.approveRegistration)과 함께 부른다 */
     public void approve(ServiceModeCode mode) {
         this.serviceMode = mode;
@@ -271,7 +303,7 @@ public class UserProfileEntity extends BaseEntity implements Serializable {
         this.rejectedAt = null;
     }
 
-    /** 탈퇴 회원의 프로필을 비운다. 되돌릴 수 없다. 누구인지 알 수 없는 성별·서비스만 남긴다. 칸을 추가하면 여기에도 넣는다 */
+    /** 탈퇴 회원의 프로필을 비운다. 되돌릴 수 없다. 누구인지 알 수 없는 성별·서비스·모드만 남긴다. 칸을 추가하면 여기에도 넣는다 */
     public void purge() {
         this.nickname = null;
         this.mbti = null;
@@ -315,7 +347,7 @@ public class UserProfileEntity extends BaseEntity implements Serializable {
      * 맞선 모드 가입 신청 시
      */
     public void applyForMatchMode() {
-        if (this.serviceMode == ServiceModeCode.FRIEND) {
+        if (this.serviceMode == ServiceModeCode.DATE) {
             this.serviceMode = ServiceModeCode.MATCH_PENDING;
         }
     }

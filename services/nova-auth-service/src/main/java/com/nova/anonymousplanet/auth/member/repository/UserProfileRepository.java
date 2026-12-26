@@ -51,7 +51,7 @@ public interface UserProfileRepository extends JpaRepository<UserProfileEntity, 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""
             update UserProfileEntity p set p.serviceMode = com.nova.anonymousplanet.sample.constant.ServiceModeCode.MATCH
-            where p.birthDate <= :bornUntil and p.serviceMode in (com.nova.anonymousplanet.sample.constant.ServiceModeCode.FRIEND,
+            where p.birthDate <= :bornUntil and p.serviceMode in (com.nova.anonymousplanet.sample.constant.ServiceModeCode.DATE,
                                                                   com.nova.anonymousplanet.sample.constant.ServiceModeCode.MATCH_PENDING)
             """)
     int moveToMatch(@Param("bornUntil") LocalDate bornUntil);
@@ -59,11 +59,11 @@ public interface UserProfileRepository extends JpaRepository<UserProfileEntity, 
     /** 이 날보다 뒤에 태어난 회원을 소개팅으로 옮긴다 */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""
-            update UserProfileEntity p set p.serviceMode = com.nova.anonymousplanet.sample.constant.ServiceModeCode.FRIEND
+            update UserProfileEntity p set p.serviceMode = com.nova.anonymousplanet.sample.constant.ServiceModeCode.DATE
             where p.birthDate > :bornAfter and p.serviceMode in (com.nova.anonymousplanet.sample.constant.ServiceModeCode.MATCH,
                                                                  com.nova.anonymousplanet.sample.constant.ServiceModeCode.MATCH_PENDING)
             """)
-    int moveToFriend(@Param("bornAfter") LocalDate bornAfter);
+    int moveToDate(@Param("bornAfter") LocalDate bornAfter);
 
     /** 닉네임 중복 검사 */
     boolean existsByNickname(String nickname);

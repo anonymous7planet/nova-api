@@ -4,6 +4,8 @@ import com.nova.anonymousplanet.auth.member.dto.v1.AdminMemberDto;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
+import com.nova.anonymousplanet.core.constant.YesNoCode;
+import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
 import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
 import lombok.AccessLevel;
@@ -49,6 +51,9 @@ public final class MemberSpecifications {
             }
             if (query.serviceMode() != null) {
                 conditions.add(cb.equal(profile.get("serviceMode"), query.serviceMode()));
+                if (query.serviceMode() != ServiceModeCode.NONE) { // UserProfileEntity.getUsedServiceMode 와 같은 기준
+                    conditions.add(cb.equal(profile.get("datingEnabled"), YesNoCode.YES));
+                }
             }
             if (query.approval() != null) {
                 Predicate pending = cb.equal(user.get("status"), UserStatusCode.PENDING);

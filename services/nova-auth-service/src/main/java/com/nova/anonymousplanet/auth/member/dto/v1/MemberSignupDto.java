@@ -257,7 +257,7 @@ public record MemberSignupDto() {
             @Size(max = 100, message = "{violation.emailVerificationToken.size}")
             String emailVerificationToken,
 
-            @Schema(description = "쓸 서비스 (FRIEND: 소개팅, MATCH: 맞선). 둘 다 쓸 수 있는 나이만 고르고, 없으면 나이에 맞게 정한다", example = "FRIEND")
+            @Schema(description = "쓸 서비스 (DATE: 소개팅, MATCH: 맞선). 보내면 소개팅/맞선 모드도 켜진다. 없으면 꺼진 채 가입하고 나중에 켤 수 있다", example = "DATE")
             ServiceModeCode serviceMode
     ) {
         /**

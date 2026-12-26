@@ -341,7 +341,8 @@ class AuthFlowIntegrationTest {
         // V3 가 추가하는 칸·제약을 지워 V3 이전 모양으로 만든다 (LIKE 는 지금 모양을 복사하므로)
         existingJdbc.execute("alter table tb_user_profile drop index uk_user_profile_nickname, drop column nickname, drop column body_type,"
                 + " drop column income_range, drop column marital_status, drop column has_children, drop column marriage_plan, drop column sibling_order,"
-                + " drop column rejected_reason, drop column rejected_at, drop column selected_mode");
+                + " drop column rejected_reason, drop column rejected_at, drop column selected_mode,"
+                + " drop column friend_enabled_yn, drop column dating_enabled_yn");
         existingJdbc.execute("alter table tb_user drop index uk_user_login_id, drop column login_id, drop column password_change_required_yn,"
                 + " drop column suspended_reason, drop column suspended_at, drop column suspended_until, drop column purged_at, drop index idx_user_created_at, drop index idx_user_report_count"); // V6·V7·V8·V17·V27·V29 가 추가하는 칸, V13 이 추가하는 인덱스
         existingJdbc.update("insert into tb_user (email_hash, phone_number_hash, user_uuid, active_yn, location_agreed_yn, marketing_agreed_yn,"
@@ -359,8 +360,15 @@ class AuthFlowIntegrationTest {
         Flyway.configure().dataSource(existing).target("23").load().migrate();
         existingJdbc.update("insert into tb_friend_request (requester_user_id, receiver_user_id, status_code, requested_at, accepted_at)"
                 + " values (7, 3, 'ACCEPTED', '2026-12-20 10:00:00', '2026-12-21 10:00:00'), (3, 8, 'ENDED', '2026-12-20 10:00:00', '2026-12-21 10:00:00')");
+        // V38 직전에 소개팅(FRIEND)·맞선·성별 기타 회원이 있는 서버
+        Flyway.configure().dataSource(existing).target("37").load().migrate();
+        existingJdbc.update("insert into tb_user_profile (user_id, height, gender, service_mode_code, selected_mode)"
+                + " values (101, 170, 'M', 'FRIEND', 'FRIEND'), (102, 160, 'F', 'MATCH', null), (103, 165, 'O', 'FRIEND', null)");
         Flyway.configure().dataSource(existing).load().migrate();
 
+        assertThat(existingJdbc.queryForList("select concat_ws(' ', user_id, service_mode_code, ifnull(selected_mode, '-'), friend_enabled_yn, dating_enabled_yn)"
+                + " from tb_user_profile order by user_id", String.class))
+                .as("소개팅은 DATE 가 되고, 기존 회원은 소개팅/맞선만 켜진다").containsExactly("101 DATE DATE N Y", "102 MATCH - N Y", "103 DATE - N N");
         assertThat(existingJdbc.queryForList("select concat(user1_id, '-', user2_id, ' ', date(last_active_at)) from tb_chat_room", String.class))
                 .as("이미 친구인 회원만 채팅방이 생긴다").containsExactly("3-7 2026-12-21");
 
@@ -500,7 +508,7 @@ class AuthFlowIntegrationTest {
         body.remove("serviceMode");
         assertThat(post("/v1/signup", body, Map.of("X-Device-Id", "d")).status()).isEqualTo(200);
         Long userId = jdbc.queryForObject("select max(user_id) from tb_user_profile", Long.class);
-        assertThat(serviceMode(userId)).isEqualTo("FRIEND");
+        assertThat(serviceMode(userId)).isEqualTo("DATE");
 
         UserProfileEntity profile = userProfileRepository.findById(userId).orElseThrow();
         profile.applyForMatchMode();
@@ -514,17 +522,17 @@ class AuthFlowIntegrationTest {
         jdbc.update("update tb_user_profile set birthDate = ? where user_id = ?", today.minusYears(24), userId);
         assertThat(asUser("PUT", api, Map.of("serviceMode", "MATCH"), userId, uuid, asMember).body().path("data").path("selectable").size()).isEqualTo(2);
         assertThat(serviceMode(userId)).isEqualTo("MATCH");
-        assertThat(asUser("PUT", api, Map.of("serviceMode", "FRIEND"), userId, uuid, asMember).status()).isEqualTo(200);
+        assertThat(asUser("PUT", api, Map.of("serviceMode", "DATE"), userId, uuid, asMember).status()).isEqualTo(200);
 
         serviceModeService.moveByAge();
-        assertThat(serviceMode(userId)).as("24~30세는 고른 대로").isEqualTo("FRIEND");
+        assertThat(serviceMode(userId)).as("24~30세는 고른 대로").isEqualTo("DATE");
         jdbc.update("update tb_user_profile set birthDate = ? where user_id = ?", today.minusYears(31), userId);
         serviceModeService.moveByAge();
         assertThat(serviceMode(userId)).as("31세가 되면 맞선").isEqualTo("MATCH");
         assertThat(asUser("GET", api, null, userId, uuid, asMember).body().path("data").path("selectable").size()).isEqualTo(1);
         jdbc.update("update tb_user_profile set birthDate = ? where user_id = ?", today.minusYears(23), userId);
         serviceModeService.moveByAge();
-        assertThat(serviceMode(userId)).as("나이 설정이 바뀐 경우").isEqualTo("FRIEND");
+        assertThat(serviceMode(userId)).as("나이 설정이 바뀐 경우").isEqualTo("DATE");
     }
 
     private String serviceMode(Long userId) {
@@ -1018,7 +1026,7 @@ class AuthFlowIntegrationTest {
         signupAndActivate("target_1@example.com", "01011110091", "ci-target-1");
         Long userId = jdbc.queryForObject("select max(user_id) from tb_user_profile", Long.class);
         String uuid = jdbc.queryForObject("select user_uuid from tb_user where user_id = ?", String.class, userId);
-        jdbc.update("update tb_user_profile set nickname = '찾는_회원' where user_id = ?", userId);
+        jdbc.update("update tb_user_profile set nickname = '찾는_회원', dating_enabled_yn = 'Y' where user_id = ?", userId);
         String refreshToken = login("target_1@example.com", "phone").token().path("refreshToken").asString();
 
         String keyword = java.net.URLEncoder.encode("는_회", java.nio.charset.StandardCharsets.UTF_8); // _ 는 아무 글자가 아니라 글자 그대로
@@ -1332,7 +1340,7 @@ class AuthFlowIntegrationTest {
     private Long signupForMatch(String key, String phone, String gender) throws Exception {
         Map<String, Object> body = signupBody(key + "@example.com", phone, "ci-" + key);
         body.putAll(Map.of("gender", gender, "birthDate", "1980-05-05", "city", "제주", "district", "서귀포시",
-                "hobbies", List.of("WINE", "ART", "PET", "GAME")));
+                "hobbies", List.of("WINE", "ART", "PET", "GAME"), "serviceMode", "MATCH"));
         Result result = post("/v1/signup", body, Map.of("X-Device-Id", "d"));
         assertThat(result.status()).as("가입 응답: %s", result.body()).isEqualTo(200);
         return jdbc.queryForObject("select max(user_id) from tb_user_profile", Long.class);
@@ -1548,11 +1556,55 @@ class AuthFlowIntegrationTest {
         assertThat(cards.get(0).path("userUuid").asString()).isEqualTo(young);
 
         jdbc.update("delete from tb_user_recommendation where user_id = ?", meId);
-        jdbc.update("update tb_user_profile set service_mode_code = 'FRIEND' where user_id = ?", youngId);
+        jdbc.update("update tb_user_profile set service_mode_code = 'DATE' where user_id = ?", youngId);
         assertThat(asUser("GET", "/v1/recommendations", null, meId, me, asMember).body().path("data").size()).as("소개팅 회원은 맞선 회원에게 소개하지 않는다").isZero();
 
         assertThat(asUser("PUT", api, Map.of(), meId, me, asMember).status()).isEqualTo(200);
         assertThat(asUser("GET", "/v1/recommendations", null, meId, me, asMember).body().path("data").size()).as("제한을 풀면 다른 회원도").isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("모드: 새 회원은 친구찾기만 켜져 있고, 소개팅/맞선을 켠 회원끼리만 소개되며, 관리자 검색과 통계도 켠 회원만 센다")
+    void memberModes() throws Exception {
+        String count = "select count(*) from tb_user_profile p join tb_user u on u.user_id = p.user_id where p.service_mode_code = 'MATCH' and p.dating_enabled_yn = 'Y' and u.role_code = 'ROLE_USER' and u.status_code <> 'WITHDRAWN'";
+        Map<String, Object> other = signupBody("mode-other@example.com", "01011110984", "ci-mode-other");
+        other.putAll(Map.of("gender", "O", "serviceMode", "MATCH"));
+        assertThat(post("/v1/signup", other, Map.of("X-Device-Id", "d")).code()).as("성별 기타").isEqualTo("AUTH-400-24");
+
+        Long meId = signupForMatch("mode-me", "01011110985", "F");
+        Long targetId = signupForMatch("mode-target", "01011110986", "M");
+        signupAndActivate("mode-friend@example.com", "01011110987", "ci-mode-friend");
+        Long friendOnlyId = jdbc.queryForObject("select max(user_id) from tb_user_profile", Long.class);
+        String friendOnly = uuidOf(friendOnlyId);
+        String api = "/v1/members/me/modes";
+        Map<String, String> asMember = Map.of("X-User-Role", "ROLE_USER");
+        for (Long id : List.of(meId, targetId, friendOnlyId)) { // 다른 테스트의 회원과 섞이지 않는 나이
+            jdbc.update("update tb_user_profile set birthDate = ? where user_id = ?", java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul")).minusYears(48).minusDays(1), id);
+        }
+        assertThat(asUser("PUT", "/v1/members/me/preference", Map.of("minAge", 48, "maxAge", 48), meId, uuidOf(meId), asMember).status()).isEqualTo(200);
+
+        JsonNode modes = asUser("GET", api, null, friendOnlyId, friendOnly, asMember).body().path("data");
+        assertThat(modes.path("friendEnabled").asBoolean()).isTrue();
+        assertThat(modes.path("datingEnabled").asBoolean()).isFalse();
+        assertThat(asUser("GET", "/v1/recommendations", null, friendOnlyId, friendOnly, asMember).body().path("data").size()).as("켜지 않은 회원은 소개받지 않는다").isZero();
+        JsonNode cards = asUser("GET", "/v1/recommendations", null, meId, uuidOf(meId), asMember).body().path("data");
+        assertThat(cards.toString()).contains(uuidOf(targetId)).doesNotContain(friendOnly);
+
+        assertThat(asUser("PUT", api + "/DATING", Map.of("enabled", true), friendOnlyId, friendOnly, asMember).body().path("data").path("serviceMode").asString()).isEqualTo("MATCH");
+        jdbc.update("delete from tb_user_recommendation where user_id = ?", meId);
+        assertThat(asUser("GET", "/v1/recommendations", null, meId, uuidOf(meId), asMember).body().path("data").toString()).contains(uuidOf(targetId), friendOnly);
+
+        String search = "/v1/admin/members?size=100&serviceMode=MATCH&minAge=48&maxAge=48";
+        assertThat(asManager("GET", search, null).body().path("data").toString()).contains(uuidOf(targetId), friendOnly);
+        assertThat(asUser("PUT", api + "/DATING", Map.of("enabled", false), targetId, uuidOf(targetId), asMember).status()).isEqualTo(200);
+        assertThat(asManager("GET", search, null).body().path("data").toString()).contains(friendOnly).doesNotContain(uuidOf(targetId));
+        JsonNode counts = asManager("GET", "/v1/admin/statistics/members", null).body().path("data").path("serviceModes");
+        for (JsonNode row : counts) {
+            if (row.path("code").asString().equals("MATCH")) {
+                assertThat(row.path("count").asLong()).isEqualTo(jdbc.queryForObject(count, Long.class));
+            }
+        }
+        assertThat(counts.toString()).contains("\"DATE\"").doesNotContain("UNKNOWN");
     }
 
     @Test
@@ -2636,7 +2688,7 @@ class AuthFlowIntegrationTest {
         assertThat(increase(before, after, "recentLoginMembers")).isZero();
         assertThat(after.path("totalMembers").asLong()).isEqualTo(jdbc.queryForObject(
                 "select count(*) from tb_user where role_code = 'ROLE_USER' and status_code <> 'WITHDRAWN'", Long.class));
-        for (String group : List.of("genders", "ageGroups", "serviceModes")) {
+        for (String group : List.of("genders", "ageGroups")) {
             long sum = 0;
             for (JsonNode row : after.path(group)) {
                 sum += row.path("count").asLong();

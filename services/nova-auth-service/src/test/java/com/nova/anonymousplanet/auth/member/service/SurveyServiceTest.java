@@ -93,6 +93,7 @@ class SurveyServiceTest {
     @BeforeEach
     void setUp() {
         when(profile.getBirthDate()).thenReturn(LocalDate.of(1980, 5, 5)); // 맞선만 쓰는 나이
+        when(profile.isDatingEnabled()).thenReturn(true);
         when(profiles.findById(USER)).thenReturn(Optional.of(profile));
         when(profiles.findForUpdate(USER)).thenReturn(Optional.of(profile));
         List<SurveyQuestionEntity> today = List.of(question(7L, "質問"), question(9L, null));
@@ -201,5 +202,12 @@ class SurveyServiceTest {
     void dailyCount(int count) {
         assertThatThrownBy(() -> new SurveyProperties(count)).isInstanceOf(IllegalArgumentException.class);
         assertThat(List.of(new SurveyProperties(1), new SurveyProperties(3))).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("소개팅/맞선을 끈 회원은 설문에 답할 수 없다")
+    void datingOff() {
+        when(profile.isDatingEnabled()).thenReturn(false);
+        assertRejected(submit(7, 1, 9, 2), AuthErrorCode.SURVEY_MATCH_ONLY);
     }
 }

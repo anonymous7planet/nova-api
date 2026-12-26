@@ -162,7 +162,7 @@ public class RecommendationService {
         return recommendationRepository.saveAll(recommendations);
     }
 
-    /** 지금 다른 회원에게 소개할 수 있는 회원인지. 정지·탈퇴·승인 대기, 만 19세 미만, 성별이 기타인 회원은 안 된다 */
+    /** 지금 다른 회원에게 소개할 수 있는 회원인지. 정지·탈퇴·승인 대기, 만 19세 미만, 성별이 기타인 회원, 소개팅/맞선을 끈 회원은 안 된다 */
     public boolean isRecommendable(UserProfileEntity member) {
         return member.getUser().getRole() == UserRoleCode.USER && member.getUser().getStatus() == UserStatusCode.NORMAL && isMatchable(member);
     }
@@ -212,9 +212,9 @@ public class RecommendationService {
                 .collect(Collectors.toCollection(ArrayList::new));
     }
 
-    /** 나이 제한이 생기기 전에 가입한 만 19세 미만 회원은 누구와도 소개하지 않는다 */
+    /** 소개팅/맞선을 켠 회원만. 나이 제한이 생기기 전에 가입한 만 19세 미만 회원은 누구와도 소개하지 않는다 */
     private boolean isMatchable(UserProfileEntity member) {
-        return opposite(member.getGender()) != null && member.getBirthDate() != null && !member.getBirthDate().isAfter(adultUntil());
+        return member.isDatingEnabled() && opposite(member.getGender()) != null && member.getBirthDate() != null && !member.getBirthDate().isAfter(adultUntil());
     }
 
     private LocalDate adultUntil() {
