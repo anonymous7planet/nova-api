@@ -3,6 +3,7 @@ package com.nova.anonymousplanet.auth.member.service;
 import com.nova.anonymousplanet.auth.member.dto.v1.PreferenceDto;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.sample.constant.HobbyCode;
+import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -27,8 +28,14 @@ final class PreferenceMatch {
     private PreferenceMatch() {
     }
 
-    /** 정하지 않은 조건과, 상대가 값을 입력하지 않은 조건은 세지 않는다 */
-    static int count(PreferenceDto.Preference wanted, UserProfileEntity target, Set<HobbyCode> targetHobbies, String targetCity) {
+    /**
+     * 정하지 않은 조건과, 상대가 값을 입력하지 않은 조건은 세지 않는다.
+     * 연 소득과 결혼·가족 조건은 맞선에서만 센다. 맞선에서 소개팅으로 돌아온 회원은 이 조건을 화면에서 볼 수 없다. 저장된 값은 지우지 않으므로 맞선으로 돌아가면 다시 센다
+     *
+     * @param mode 소개받는 회원의 서비스
+     */
+    static int count(ServiceModeCode mode, PreferenceDto.Preference wanted, UserProfileEntity target, Set<HobbyCode> targetHobbies, String targetCity) {
+        boolean match = mode == ServiceModeCode.MATCH;
         return (int) Stream.of(
                 heightMatches(wanted, target.getHeight()),
                 contains(wanted.cities(), targetCity),
@@ -38,14 +45,14 @@ final class PreferenceMatch {
                 contains(wanted.jobCategories(), target.getJobCategory()),
                 contains(wanted.religions(), target.getReligion()),
                 contains(wanted.bodyTypes(), target.getBodyType()),
-                contains(wanted.incomeRanges(), target.getIncomeRange()),
-                contains(wanted.maritalStatuses(), target.getMaritalStatus()),
-                contains(wanted.marriagePlans(), target.getMarriagePlan()),
-                contains(wanted.siblingOrders(), target.getSiblingOrder()),
+                match && contains(wanted.incomeRanges(), target.getIncomeRange()),
+                match && contains(wanted.maritalStatuses(), target.getMaritalStatus()),
+                match && contains(wanted.marriagePlans(), target.getMarriagePlan()),
+                match && contains(wanted.siblingOrders(), target.getSiblingOrder()),
                 wanted.hobbies().stream().anyMatch(targetHobbies::contains),
                 same(wanted.smoker(), target.getIsSmoker()),
                 same(wanted.drinker(), target.getIsDrinker()),
-                same(wanted.hasChildren(), target.getHasChildren())
+                match && same(wanted.hasChildren(), target.getHasChildren())
         ).filter(matched -> matched).count();
     }
 

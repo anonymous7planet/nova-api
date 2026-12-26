@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.sample.constant.IncomeRangeCode;
 import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.entity.UserPrivacyEntity;
@@ -244,6 +245,23 @@ class RecommendationServiceTest {
         ideal(null, null, "서울특별시", "경기도");
         service.getToday(0L);
         assertThat(saved).extracting(UserRecommendationEntity::getTargetUserId).hasSize(3).startsWith(5L, 6L);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"DATE, 1", "MATCH, 6"})
+    @DisplayName("이상형 연 소득: 맞선에서는 맞는 회원을 먼저 소개하고, 소개팅에서는 저장돼 있어도 순서가 바뀌지 않는다")
+    void idealIncomeOnlyForMatch(ServiceModeCode mode, long first) {
+        candidates(GenderCode.MALE, GenderCode.FEMALE, 6);
+        UserProfileEntity me = profiles.findForUpdate(0L).orElseThrow();
+        when(me.getServiceMode()).thenReturn(mode);
+        List<UserProfileEntity> targets = recommendations.findVisible(0L, null, null);
+        when(targets.getLast().getIncomeRange()).thenReturn(IncomeRangeCode.values()[0]);
+        when(recommendations.findCandidates(eq(0L), eq(mode), any(), any(), any(), any(), any(), any(Limit.class))).thenReturn(targets);
+        UserIdealEntity ideal = UserIdealEntity.create(0L, new PreferenceDto.Preference(null, null, null, null, null, null, null, null, null,
+                null, null, List.of(IncomeRangeCode.values()), null, null, null, null, null, null, null));
+        when(ideals.findById(0L)).thenReturn(Optional.of(ideal));
+        service.getToday(0L);
+        assertThat(saved).extracting(UserRecommendationEntity::getTargetUserId).startsWith(first);
     }
 
     @ParameterizedTest

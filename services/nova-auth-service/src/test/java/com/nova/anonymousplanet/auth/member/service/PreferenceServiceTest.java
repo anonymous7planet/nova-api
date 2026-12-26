@@ -17,6 +17,7 @@ import com.nova.anonymousplanet.sample.constant.MaritalStatusCode;
 import com.nova.anonymousplanet.sample.constant.MarriagePlanCode;
 import com.nova.anonymousplanet.sample.constant.MbtiCode;
 import com.nova.anonymousplanet.sample.constant.ReligionCode;
+import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
 import com.nova.anonymousplanet.sample.constant.SiblingOrderCode;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
@@ -132,7 +133,25 @@ class PreferenceServiceTest {
         when(target.getReligion()).thenReturn(ReligionCode.NONE);
         when(target.getIsSmoker()).thenReturn(YesNoCode.NO);
         when(target.getIsDrinker()).thenReturn(YesNoCode.YES);
-        assertThat(PreferenceMatch.count(parse(json), target, Set.of(HobbyCode.TRAVEL), "경기도")).isEqualTo(expected);
+        assertThat(PreferenceMatch.count(ServiceModeCode.MATCH, parse(json), target, Set.of(HobbyCode.TRAVEL), "경기도")).isEqualTo(expected);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"MATCH, 7", "DATE, 2"})
+    @DisplayName("소개팅에서는 연 소득·결혼·가족 조건을 빼고 세고, 최종 학력과 종교는 그대로 센다")
+    void matchCountByService(ServiceModeCode mode, int expected) {
+        UserProfileEntity target = mock(UserProfileEntity.class);
+        when(target.getIncomeRange()).thenReturn(IncomeRangeCode.values()[0]);
+        when(target.getMaritalStatus()).thenReturn(MaritalStatusCode.values()[0]);
+        when(target.getMarriagePlan()).thenReturn(MarriagePlanCode.values()[0]);
+        when(target.getSiblingOrder()).thenReturn(SiblingOrderCode.values()[0]);
+        when(target.getHasChildren()).thenReturn(YesNoCode.NO);
+        when(target.getEducationLevel()).thenReturn(EducationLevelCode.values()[0]);
+        when(target.getReligion()).thenReturn(ReligionCode.values()[0]);
+        PreferenceDto.Preference wanted = new PreferenceDto.Preference(null, null, null, null, null, null, null, List.of(EducationLevelCode.values()), null,
+                List.of(ReligionCode.values()), null, List.of(IncomeRangeCode.values()), List.of(MaritalStatusCode.values()),
+                List.of(MarriagePlanCode.values()), List.of(SiblingOrderCode.values()), null, null, null, YesNoCode.NO);
+        assertThat(PreferenceMatch.count(mode, wanted, target, Set.of(), null)).isEqualTo(expected);
     }
 
     private static PreferenceDto.PatchRequest patch(String json) {
