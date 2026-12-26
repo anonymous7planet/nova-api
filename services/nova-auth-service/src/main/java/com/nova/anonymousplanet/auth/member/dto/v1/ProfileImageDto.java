@@ -23,7 +23,7 @@ public record ProfileImageDto() {
 
     @Schema(description = "내 프로필 사진 전체 교체")
     public record ReplaceRequest(
-            @Schema(description = "사진 3~5장 (JPEG·PNG). 보낸 순서가 노출 순서다")
+            @Schema(description = "사진 1~5장, 소개팅/맞선을 켰으면 3~5장 (JPEG·PNG). 보낸 순서가 노출 순서다")
             List<MultipartFile> files
     ) {
     }

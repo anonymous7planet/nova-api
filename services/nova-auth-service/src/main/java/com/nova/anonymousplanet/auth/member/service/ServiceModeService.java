@@ -46,6 +46,7 @@ public class ServiceModeService {
 
     private final ServiceModeProperties properties;
     private final UserProfileRepository userProfileRepository;
+    private final DatingItemService datingItemService;
     private final Clock clock;
 
     /** 이 나이에 쓸 수 있는 서비스. 생년월일이 없으면 소개팅만 */
@@ -80,6 +81,9 @@ public class ServiceModeService {
     public ServiceModeDto.ServiceModeResponse change(Long userId, ServiceModeCode selected) {
         UserProfileEntity profile = userProfileRepository.findForUpdate(userId).orElseThrow(UserNotFoundException::new);
         check(profile.getBirthDate(), selected);
+        if (profile.isDatingEnabled() && profile.getServiceMode() != ServiceModeCode.NONE && profile.getServiceMode() != selected) {
+            datingItemService.requireComplete(profile, selected); // 쓰고 있는 서비스를 바꿀 때만. 꺼져 있으면 켤 때 검사한다
+        }
         profile.selectMode(selected, resolve(profile.getBirthDate(), selected));
         return toResponse(profile);
     }

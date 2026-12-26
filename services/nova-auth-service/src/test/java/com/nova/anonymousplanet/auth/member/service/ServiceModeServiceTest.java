@@ -48,7 +48,8 @@ class ServiceModeServiceTest {
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-24T15:30:00Z"), ZoneOffset.UTC);
 
     private final UserProfileRepository profiles = mock(UserProfileRepository.class);
-    private final ServiceModeService service = new ServiceModeService(new ServiceModeProperties(24, 31), profiles, CLOCK);
+    private final DatingItemService items = mock(DatingItemService.class);
+    private final ServiceModeService service = new ServiceModeService(new ServiceModeProperties(24, 31), profiles, items, CLOCK);
 
     private UserProfileEntity member(LocalDate birthDate) {
         MemberCommand.UserProfileCommand command = mock(MemberCommand.UserProfileCommand.class);
@@ -107,5 +108,20 @@ class ServiceModeServiceTest {
     @DisplayName("성인보다 낮거나 순서가 거꾸로인 설정이면 서버가 시작되지 않는다")
     void invalidSetting(int matchFrom, int matchOnlyFrom) {
         assertThatThrownBy(() -> new ServiceModeProperties(matchFrom, matchOnlyFrom)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("소개팅/맞선을 켠 회원이 다른 서비스로 바꿀 때만 필수 항목을 검사하고, 모자라면 바뀌지 않는다")
+    void changeRequiresItems() {
+        UserProfileEntity profile = member(LocalDate.of(2000, 1, 1));
+        org.mockito.Mockito.doThrow(new BadRequestException(com.nova.anonymousplanet.auth.exception.AuthErrorCode.DATING_ITEM_REQUIRED))
+                .when(items).requireComplete(profile, MATCH);
+        profile.changeMode(com.nova.anonymousplanet.auth.member.constant.MemberModeCode.DATING, true);
+        assertThatThrownBy(() -> service.change(1L, MATCH)).isInstanceOf(BadRequestException.class);
+        assertThat(profile.getServiceMode()).isEqualTo(DATE);
+        assertThat(service.change(1L, DATE).serviceMode()).as("쓰던 서비스를 다시 고르는 것은 된다").isEqualTo(DATE);
+
+        profile.changeMode(com.nova.anonymousplanet.auth.member.constant.MemberModeCode.DATING, false);
+        assertThat(service.change(1L, MATCH).serviceMode()).as("꺼져 있으면 켤 때 검사한다").isEqualTo(MATCH);
     }
 }

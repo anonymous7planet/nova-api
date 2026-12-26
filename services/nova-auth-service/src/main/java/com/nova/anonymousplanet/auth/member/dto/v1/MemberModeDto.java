@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.member.dto.v1;
 
+import com.nova.anonymousplanet.auth.member.constant.DatingItemCode;
 import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
@@ -41,7 +42,15 @@ public final class MemberModeDto {
             @Schema(description = "소개팅/맞선을 켰는지", example = "false") boolean datingEnabled,
             @Schema(description = "소개팅/맞선을 켤 수 있는지. 성별이 남성·여성이 아니면 false", example = "true") boolean datingAvailable,
             @Schema(description = "소개팅/맞선 중 쓰는 서비스 (DATE: 소개팅, MATCH: 맞선). 꺼져 있으면 켰을 때 쓸 서비스", example = "DATE") ServiceModeCode serviceMode,
-            @Schema(description = "내 나이에 고를 수 있는 서비스", example = "[\"DATE\", \"MATCH\"]") List<ServiceModeCode> selectable
+            @Schema(description = "내 나이에 고를 수 있는 서비스", example = "[\"DATE\", \"MATCH\"]") List<ServiceModeCode> selectable,
+            @Schema(description = "고를 수 있는 서비스마다 더 채워야 하는 항목") List<RequirementResponse> requirements
+    ) {
+    }
+
+    @Schema(name = "MemberModeRequirementResponse", description = "서비스를 쓰려면 더 채워야 하는 항목")
+    public record RequirementResponse(
+            @Schema(description = "서비스 (DATE: 소개팅, MATCH: 맞선)", example = "DATE") ServiceModeCode serviceMode,
+            @Schema(description = "모자란 항목. 비어 있으면 바로 켤 수 있다. 이미 켠 회원은 다 채울 때까지 소개가 멈춘다", example = "[\"PHOTO\", \"PREFERENCE\"]") List<DatingItemCode> missingItems
     ) {
     }
 }

@@ -25,6 +25,8 @@ public interface UserProfileImageRepository extends JpaRepository<UserProfileIma
     /** 회원의 사진 (노출 순서대로) */
     List<UserProfileImageEntity> findByUserIdOrderBySortOrderAsc(Long userId);
 
+    long countByUserId(Long userId);
+
     /** 여러 회원의 대표 사진을 한 번에 */
     List<UserProfileImageEntity> findByUserIdInAndIsMain(Collection<Long> userIds, YesNoCode isMain);
 

@@ -7,9 +7,11 @@ import com.nova.anonymousplanet.auth.exception.user.ProfileImageCountException;
 import com.nova.anonymousplanet.auth.exception.user.ProfileImageNotFoundException;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.auth.member.dto.v1.ProfileImageDto;
+import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileImageEntity;
 import com.nova.anonymousplanet.auth.member.image.ProfileImageProcessor;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileImageRepository;
+import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.auth.storage.FileStorage;
 import lombok.RequiredArgsConstructor;
@@ -32,7 +34,7 @@ import java.util.regex.Pattern;
  * fileName : ProfileImageService
  * author : Jinhong Min
  * date : 2026-12-22
- * description : 프로필 사진 전체 교체·목록·보기 (예시 도메인). 사진은 3~5장, 압축해 파일 저장소에 두고 DB에는 저장 키를 남긴다
+ * description : 프로필 사진 전체 교체·목록·보기 (예시 도메인). 사진은 1~5장(소개팅/맞선을 켰으면 3~5장), 압축해 파일 저장소에 두고 DB에는 저장 키를 남긴다
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
@@ -44,27 +46,31 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 public class ProfileImageService {
 
-    public static final int MIN_COUNT = 3;
+    public static final int MIN_COUNT = 1;
+    /** 소개팅/맞선을 켠 회원의 최소 장수 */
+    public static final int DATING_MIN_COUNT = 3;
     public static final int MAX_COUNT = 5;
 
     /** 저장 파일 이름: UUID.jpg (사용자가 보낸 이름은 쓰지 않는다) */
     private static final Pattern FILE_NAME = Pattern.compile("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.jpg$");
 
     private final UserRepository userRepository;
+    private final UserProfileRepository userProfileRepository;
     private final UserProfileImageRepository imageRepository;
     private final ProfileImageProcessor imageProcessor;
     private final FileStorage fileStorage;
 
     /**
      * 사진 전체 교체. 보낸 순서가 노출 순서이고 첫 장이 대표 사진이다.
-     * 1. 개수(3~5장) 확인, 모든 사진을 검사·압축 (하나라도 잘못되면 아무것도 바꾸지 않는다)
+     * 1. 개수(1~5장, 소개팅/맞선을 켰으면 3~5장) 확인, 모든 사진을 검사·압축 (하나라도 잘못되면 아무것도 바꾸지 않는다)
      * 2. 새 파일 저장 → DB 교체
      * 3. 저장이 확정되면 예전 파일을, 실패하면 새 파일을 지운다
      */
     @Transactional
     public List<ProfileImageDto.ImageResponse> replace(Long userId, List<MultipartFile> files) {
         UserEntity user = findUser(userId);
-        if (files == null || files.size() < MIN_COUNT || files.size() > MAX_COUNT) {
+        int minCount = userProfileRepository.findById(userId).filter(UserProfileEntity::isDatingEnabled).isPresent() ? DATING_MIN_COUNT : MIN_COUNT;
+        if (files == null || files.size() < minCount || files.size() > MAX_COUNT) {
             throw new ProfileImageCountException();
         }
         List<byte[]> jpegs = files.stream().map(this::compress).toList();

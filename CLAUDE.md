@@ -106,7 +106,7 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
   - 가입은 `MemberSignupService` → `UserAuthService.register`(계정 만들기) → 프로필 저장 순서이고, 한 트랜잭션입니다.
   - 공통 로그인에 프로필 값이 필요하면 엔티티를 직접 쓰지 않고 `LoginProfileProvider`로 받습니다.
   - 가입 승인제(`SignupApprovalService`)를 켜면 새 회원은 승인받을 때까지 `PENDING`입니다. 로그인은 되므로, 다른 회원을 보거나 연락하는 API를 새로 만들면 `SignupApprovalInterceptor`의 주소 목록에 넣습니다.
-  - 모드는 친구찾기(`MemberModeCode.FRIEND`)와 소개팅/맞선(`DATING`)이고 회원이 따로 켭니다(`MemberModeService`). 소개는 소개팅/맞선을 켠 회원끼리만 합니다.
+  - 모드는 친구찾기(`MemberModeCode.FRIEND`)와 소개팅/맞선(`DATING`)이고 회원이 따로 켭니다(`MemberModeService`). 소개는 소개팅/맞선을 켜고 필수 항목을 다 채운 회원끼리만 합니다. 필수 항목을 바꾸면 `DatingItemService`와 소개 조회 조건 `UserRecommendationRepository.COMPLETE`를 함께 고칩니다.
   - 소개팅/맞선 안에서 소개팅(`ServiceModeCode.DATE`)·맞선(`MATCH`)은 나이로 나눕니다(`ServiceModeService`). 회원끼리 이어 주는 기능은 같은 서비스끼리만 되게 하고, 만 19세 미만은 누구와도 잇지 않습니다.
   - 이메일·비밀번호 가입은 요청 값과 관계없이 서버가 `LoginProviderCode.LOCAL`로 저장합니다.
   - CI(`ci_hash`)는 없을 수 있습니다(관리자, 일부 소셜). 값이 있으면 중복될 수 없고, CI 조회는 값이 있을 때만 합니다. 예시 가입 API에서는 필수입니다.

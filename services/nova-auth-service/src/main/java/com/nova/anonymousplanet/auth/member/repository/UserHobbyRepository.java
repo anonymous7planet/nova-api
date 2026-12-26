@@ -26,6 +26,8 @@ public interface UserHobbyRepository extends JpaRepository<UserHobbyEntity, Long
     /** 내 관심사 (저장한 순서) */
     List<UserHobbyEntity> findByUserIdOrderByIdAsc(Long userId);
 
+    boolean existsByUserId(Long userId);
+
     /** 여러 회원의 관심사를 한 번에 */
     List<UserHobbyEntity> findByUserIdIn(Collection<Long> userIds);
 

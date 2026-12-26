@@ -40,13 +40,13 @@ public class MemberModeController {
 
     private final MemberModeService memberModeService;
 
-    @Operation(summary = "내 모드", description = "켜 둔 모드와, 소개팅/맞선에서 고를 수 있는 서비스를 준다.")
+    @Operation(summary = "내 모드", description = "켜 둔 모드와, 소개팅/맞선에서 고를 수 있는 서비스, 서비스마다 더 채워야 하는 항목을 준다.")
     @GetMapping
     public ResponseEntity<NovaResponse<MemberModeDto.ModesResponse>> getModes(@Parameter(hidden = true) @CurrentUserId Long userId) {
         return ResponseEntity.ok(NovaResponse.success(memberModeService.get(userId)));
     }
 
-    @Operation(summary = "모드 켜기·끄기", description = "끄면 새 소개만 멈추고 친구와 채팅은 남는다. 성별이 남성·여성이 아닌 회원이 소개팅/맞선을 켜거나, 나이에 맞지 않는 서비스를 고르면 400.")
+    @Operation(summary = "모드 켜기·끄기", description = "끄면 새 소개만 멈추고 친구와 채팅은 남는다. 성별이 남성·여성이 아닌 회원이 소개팅/맞선을 켜거나, 나이에 맞지 않는 서비스를 고르거나, 필수 항목이 모자라면 400.")
     @PutMapping("/{mode}")
     public ResponseEntity<NovaResponse<MemberModeDto.ModesResponse>> changeMode(
             @Parameter(hidden = true) @CurrentUserId Long userId,

@@ -6,10 +6,12 @@ import com.nova.anonymousplanet.auth.exception.user.InvalidProfileImageException
 import com.nova.anonymousplanet.auth.exception.user.ProfileImageCountException;
 import com.nova.anonymousplanet.auth.exception.user.ProfileImageNotFoundException;
 import com.nova.anonymousplanet.auth.member.dto.v1.ProfileImageDto;
+import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileImageEntity;
 import com.nova.anonymousplanet.auth.member.image.ProfileImageProcessor;
 import com.nova.anonymousplanet.auth.member.image.TestImages;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileImageRepository;
+import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.auth.storage.LocalFileStorage;
 import com.nova.anonymousplanet.core.constant.YesNoCode;
@@ -58,6 +60,7 @@ class ProfileImageServiceTest {
     Path root;
 
     private final UserRepository userRepository = mock(UserRepository.class);
+    private final UserProfileRepository profileRepository = mock(UserProfileRepository.class);
     private final UserProfileImageRepository imageRepository = mock(UserProfileImageRepository.class);
     private final UserEntity user = mock(UserEntity.class);
     private LocalFileStorage storage;
@@ -66,7 +69,7 @@ class ProfileImageServiceTest {
     @BeforeEach
     void setUp() {
         storage = new LocalFileStorage(root);
-        service = new ProfileImageService(userRepository, imageRepository, new ProfileImageProcessor(1280, 0.8f), storage);
+        service = new ProfileImageService(userRepository, profileRepository, imageRepository, new ProfileImageProcessor(1280, 0.8f), storage);
         when(user.getId()).thenReturn(7L);
         when(user.getUuid()).thenReturn(UUID);
         when(userRepository.findById(7L)).thenReturn(Optional.of(user));
@@ -93,12 +96,24 @@ class ProfileImageServiceTest {
 
     @ParameterizedTest(name = "{0}장")
     @ValueSource(ints = {0, 2, 6})
-    @DisplayName("사진이 3장보다 적거나 5장보다 많으면 400이고 아무것도 저장하지 않는다")
+    @DisplayName("소개팅/맞선을 켠 회원의 사진이 3장보다 적거나 5장보다 많으면 400이고 아무것도 저장하지 않는다")
     void rejectsWrongCount(int count) throws Exception {
+        UserProfileEntity profile = mock(UserProfileEntity.class);
+        when(profile.isDatingEnabled()).thenReturn(true);
+        when(profileRepository.findById(7L)).thenReturn(Optional.of(profile));
         assertThatThrownBy(() -> service.replace(7L, photos(count))).isInstanceOf(ProfileImageCountException.class);
 
         assertThat(storedFiles()).isEmpty();
         verify(imageRepository, never()).saveAll(anyList());
+    }
+
+    @Test
+    @DisplayName("친구찾기만 쓰는 회원은 1장부터 올릴 수 있다")
+    void friendModeCount() {
+        when(profileRepository.findById(7L)).thenReturn(Optional.of(mock(UserProfileEntity.class)));
+        assertThat(service.replace(7L, photos(1))).hasSize(1);
+        assertThatThrownBy(() -> service.replace(7L, photos(0))).isInstanceOf(ProfileImageCountException.class);
+        assertThatThrownBy(() -> service.replace(7L, photos(6))).isInstanceOf(ProfileImageCountException.class);
     }
 
     @Test

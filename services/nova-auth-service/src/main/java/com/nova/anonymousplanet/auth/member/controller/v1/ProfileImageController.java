@@ -29,14 +29,14 @@ import java.util.List;
  * fileName : ProfileImageController
  * author : Jinhong Min
  * date : 2026-12-22
- * description : 프로필 사진 API (예시 도메인). 3~5장 전체 교체, 내 사진 목록, 사진 보기
+ * description : 프로필 사진 API (예시 도메인). 전체 교체, 내 사진 목록, 사진 보기
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-12-22      Jinhong Min      최초 생성
  * ==============================================
  */
-@Tag(name = "프로필 사진 (예시)", description = "회원 프로필 사진 3~5장. 서버가 줄여(긴 변 1280px) JPEG로 저장한다. 모두 로그인이 필요하다")
+@Tag(name = "프로필 사진 (예시)", description = "회원 프로필 사진 1~5장, 소개팅/맞선을 켰으면 3~5장. 서버가 줄여(긴 변 1280px) JPEG로 저장한다. 모두 로그인이 필요하다")
 @RestController
 @RequestMapping("/v1/members")
 @RequiredArgsConstructor
@@ -48,7 +48,7 @@ public class ProfileImageController {
      * 사진 전체 교체 (가입 직후 첫 등록도 이것으로 한다)
      */
     @Operation(summary = "내 프로필 사진 전체 교체",
-            description = "multipart 의 files 로 사진 3~5장(JPEG·PNG, 장당 10MB)을 보낸다. 보낸 순서가 노출 순서이고 첫 장이 대표 사진이다. "
+            description = "multipart 의 files 로 사진 1~5장(소개팅/맞선을 켰으면 3~5장, JPEG·PNG, 장당 10MB)을 보낸다. 보낸 순서가 노출 순서이고 첫 장이 대표 사진이다. "
                     + "개수가 맞지 않으면 400 AUTH-400-08, 사진이 아니거나 깨졌으면 400 AUTH-400-09. 하나라도 잘못되면 아무것도 바뀌지 않는다.")
     @PutMapping(path = "/me/profile-images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<NovaResponse<List<ProfileImageDto.ImageResponse>>> replace(

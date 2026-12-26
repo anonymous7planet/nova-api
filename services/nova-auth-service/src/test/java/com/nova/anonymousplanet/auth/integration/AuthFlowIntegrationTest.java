@@ -306,6 +306,7 @@ class AuthFlowIntegrationTest {
         assertThat(getImage(oldUrl, userId).statusCode()).as("교체된 사진은 볼 수 없다").isEqualTo(404);
         assertThat(IMAGE_DIR.resolve(oldKey)).as("트랜잭션이 끝나면 예전 파일을 지운다").doesNotExist();
 
+        jdbc.update("update tb_user_profile set dating_enabled_yn = 'Y' where user_id = ?", userId); // 소개팅/맞선을 켠 회원은 3장부터
         HttpResponse<String> tooFew = putImages(userId, uuid, 2);
         assertThat(tooFew.statusCode()).isEqualTo(400);
         assertThat(tooFew.body()).contains("AUTH-400-08");
@@ -1343,7 +1344,19 @@ class AuthFlowIntegrationTest {
                 "hobbies", List.of("WINE", "ART", "PET", "GAME"), "serviceMode", "MATCH"));
         Result result = post("/v1/signup", body, Map.of("X-Device-Id", "d"));
         assertThat(result.status()).as("가입 응답: %s", result.body()).isEqualTo(200);
-        return jdbc.queryForObject("select max(user_id) from tb_user_profile", Long.class);
+        Long userId = jdbc.queryForObject("select max(user_id) from tb_user_profile", Long.class);
+        fillPhotosAndPreference(userId);
+        return userId;
+    }
+
+    /** 가입할 때 받지 않는 소개팅/맞선 필수 항목: 사진 3장과 이상형(모두 상관없음) */
+    private void fillPhotosAndPreference(Long userId) throws Exception {
+        String uuid = uuidOf(userId);
+        for (int i = 1; i <= 3; i++) {
+            jdbc.update("insert into tb_profile_image (user_id, imageUrl, isMain, sortOrder) values (?, ?, ?, ?)",
+                    userId, uuid + "/" + UUID.randomUUID() + ".jpg", i == 1 ? "Y" : "N", i);
+        }
+        assertThat(asUser("PUT", "/v1/members/me/preference", Map.of(), userId, uuid, Map.of("X-User-Role", "ROLE_USER")).status()).isEqualTo(200);
     }
 
     @Test
@@ -1590,6 +1603,9 @@ class AuthFlowIntegrationTest {
         JsonNode cards = asUser("GET", "/v1/recommendations", null, meId, uuidOf(meId), asMember).body().path("data");
         assertThat(cards.toString()).contains(uuidOf(targetId)).doesNotContain(friendOnly);
 
+        assertThat(modes.path("requirements").toString()).isEqualTo("[{\"serviceMode\":\"MATCH\",\"missingItems\":[\"PHOTO\",\"PREFERENCE\"]}]");
+        assertThat(asUser("PUT", api + "/DATING", Map.of("enabled", true), friendOnlyId, friendOnly, asMember).code()).as("사진과 이상형이 없다").isEqualTo("AUTH-400-25");
+        fillPhotosAndPreference(friendOnlyId);
         assertThat(asUser("PUT", api + "/DATING", Map.of("enabled", true), friendOnlyId, friendOnly, asMember).body().path("data").path("serviceMode").asString()).isEqualTo("MATCH");
         jdbc.update("delete from tb_user_recommendation where user_id = ?", meId);
         assertThat(asUser("GET", "/v1/recommendations", null, meId, uuidOf(meId), asMember).body().path("data").toString()).contains(uuidOf(targetId), friendOnly);
@@ -1605,6 +1621,39 @@ class AuthFlowIntegrationTest {
             }
         }
         assertThat(counts.toString()).contains("\"DATE\"").doesNotContain("UNKNOWN");
+    }
+
+    @Test
+    @DisplayName("필수 항목: 하나라도 모자라면 소개하지 않고, 소개할 회원을 찾는 조건이 모자란 항목 계산과 항목마다 같다")
+    void datingItems() throws Exception {
+        Long meId = signupForMatch("item-me", "01011110988", "F");
+        Long targetId = signupForMatch("item-target", "01011110989", "M");
+        var items = beanFactory.getBean(com.nova.anonymousplanet.auth.member.service.DatingItemService.class);
+        var profiles = beanFactory.getBean(com.nova.anonymousplanet.auth.member.repository.UserProfileRepository.class);
+        Map<String, String> sqls = new java.util.LinkedHashMap<>(Map.of(
+                "PHOTO", "delete from tb_profile_image where sortOrder = 3 and user_id = ?",
+                "HOBBY", "delete from tb_user_hobby where user_id = ?",
+                "INTRODUCTION", "delete from tb_user_introduction where user_id = ?",
+                "PREFERENCE", "delete from tb_user_ideal where user_id = ?"));
+        Map.ofEntries(Map.entry("JOB", "jobCategory"), Map.entry("SMOKING", "isSmoker"), Map.entry("DRINKING", "isDrinker"),
+                Map.entry("EDUCATION", "educationLevel"), Map.entry("INCOME", "income_range"), Map.entry("BODY_TYPE", "body_type"),
+                Map.entry("RELIGION", "religion"), Map.entry("MARITAL_STATUS", "marital_status"), Map.entry("CHILDREN", "has_children"),
+                Map.entry("MARRIAGE_PLAN", "marriage_plan"), Map.entry("SIBLING", "sibling_order"), Map.entry("MBTI", "mbti"), Map.entry("BLOOD_TYPE", "bloodType"))
+                .forEach((item, column) -> sqls.put(item, "update tb_user_profile set " + column + " = null where user_id = ?"));
+        sqls.put("없음", "select 1 from tb_user where user_id = ?");
+        assertThat(sqls).as("키는 비울 수 없는 칸이다").hasSize(com.nova.anonymousplanet.auth.member.constant.DatingItemCode.values().length);
+
+        sqls.forEach((item, sql) -> new org.springframework.transaction.support.TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            status.setRollbackOnly();
+            boolean complete = item.equals("없음");
+            if (!complete) {
+                jdbc.update(sql, targetId);
+            }
+            var target = profiles.findById(targetId).orElseThrow();
+            assertThat(items.findMissing(target, target.getServiceMode()).stream().map(Enum::name).toList()).as(item).isEqualTo(complete ? List.of() : List.of(item));
+            assertThat(recommendationService.isRecommendable(target)).as(item).isEqualTo(complete);
+            assertThat(recommendationService.findManualCandidates(profiles.findById(meId).orElseThrow(), targetId)).as(item).hasSize(complete ? 1 : 0);
+        }));
     }
 
     @Test

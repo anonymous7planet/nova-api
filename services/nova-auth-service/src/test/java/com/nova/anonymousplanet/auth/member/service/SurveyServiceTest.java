@@ -69,7 +69,7 @@ class SurveyServiceTest {
     private SurveyService service(String now, String zone) {
         Clock clock = Clock.fixed(Instant.parse(now), ZoneId.of(zone));
         return new SurveyService(questions, answers, profiles,
-                new ServiceModeService(new ServiceModeProperties(24, 31), profiles, clock), new SurveyProperties(2), clock);
+                new ServiceModeService(new ServiceModeProperties(24, 31), profiles, mock(DatingItemService.class), clock), new SurveyProperties(2), clock);
     }
 
     private static SurveyQuestionEntity question(Long id, String questionJa) {

@@ -80,7 +80,7 @@
 
 1. 가입 요청을 보냅니다. 헤더 `X-Device-Id`가 필요합니다.
 2. 가입하면 바로 정상 회원이 되고(승인제를 켰으면 승인 대기, 아래 "가입 승인"), 응답 `data`는 **로그인 응답과 같습니다**(이메일, 이름, 성별, `tokenInfo`). 저장해 두고 로그인한 것처럼 씁니다.
-3. 그 토큰으로 프로필 사진을 올립니다(3~5장, 아래 "프로필 사진").
+3. 그 토큰으로 프로필 사진을 올립니다(1~5장, 아래 "프로필 사진").
 
 | 항목 | 규칙 |
 |---|---|
@@ -162,14 +162,18 @@
 | GET | `/api/auth/v1/members/me/preference` | 내 이상형. 모양은 아래 "이상형 조건" |
 | PUT | `/api/auth/v1/members/me/preference` | 내 이상형 변경. 보낸 값으로 모두 바꾸고, 비운 항목은 상관없다는 뜻입니다 |
 | GET | `/api/auth/v1/members/me/service-mode` | 내 이용 서비스 `{serviceMode, selectable}` |
-| PUT | `/api/auth/v1/members/me/service-mode` | 내 이용 서비스 변경 `{serviceMode}` (`DATE` 소개팅, `MATCH` 맞선). 응답은 조회와 같음. 모드를 켜거나 끄지는 않음 |
-| GET | `/api/auth/v1/members/me/modes` | 내 모드 `{friendEnabled, datingEnabled, datingAvailable, serviceMode, selectable}`. `datingAvailable`이 `false`면 성별 때문에 소개팅/맞선을 켤 수 없음 |
-| PUT | `/api/auth/v1/members/me/modes/{mode}` | 모드 켜기·끄기. `mode`는 `FRIEND`(친구찾기), `DATING`(소개팅/맞선). 요청 `{enabled, serviceMode}`이고 `serviceMode`는 소개팅/맞선을 켤 때만 쓰는 선택 값. 응답은 조회와 같음. 끄면 새 소개만 멈추고 친구·채팅은 남음 |
+| PUT | `/api/auth/v1/members/me/service-mode` | 내 이용 서비스 변경 `{serviceMode}` (`DATE` 소개팅, `MATCH` 맞선). 응답은 조회와 같음. 모드를 켜거나 끄지는 않음. 소개팅/맞선을 켠 회원이 바꿀 때 필수 항목이 모자라면 400 `AUTH-400-25` |
+| GET | `/api/auth/v1/members/me/modes` | 내 모드 `{friendEnabled, datingEnabled, datingAvailable, serviceMode, selectable, requirements}`. `datingAvailable`이 `false`면 성별 때문에 소개팅/맞선을 켤 수 없음. `requirements`는 고를 수 있는 서비스마다 더 채워야 하는 항목 `[{serviceMode, missingItems}]`(아래 "소개팅/맞선 필수 항목") |
+| PUT | `/api/auth/v1/members/me/modes/{mode}` | 모드 켜기·끄기. `mode`는 `FRIEND`(친구찾기), `DATING`(소개팅/맞선). 요청 `{enabled, serviceMode}`이고 `serviceMode`는 소개팅/맞선을 켤 때만 쓰는 선택 값. 응답은 조회와 같음. 필수 항목이 모자라면 400 `AUTH-400-25`이고 켜지지 않음. 끄면 새 소개만 멈추고 친구·채팅은 남음 |
 | GET | `/api/auth/v1/surveys/today` | 오늘의 맞선 설문 `{submitted, nextOpensAt, questions}` |
 | POST | `/api/auth/v1/surveys/today` | 오늘의 설문 제출 `{answers: [{questionId, choiceNo}]}`. 응답은 조회와 같음 |
 | GET | `/api/auth/v1/surveys/answers?page=&size=` | 내 설문 답변 (최근 순). 한 줄은 `{question, choiceNo, surveyDate}` |
 | GET | `/api/auth/v1/members/me/sanctions` | 내가 받은 경고·정지 `{currentPoints, sanctions}` |
 
+- 소개팅/맞선 필수 항목: 다 채운 회원만 켤 수 있고 소개됩니다. 이미 켠 회원이 모자라면 모드는 켜진 채 소개만 멈추고, 채우면 다시 소개됩니다.
+  - 소개팅과 맞선 공통: `PHOTO`(사진 3장), `HOBBY`(관심사), `INTRODUCTION`(자기소개), `HEIGHT`(키), `JOB`(직업), `SMOKING`(흡연), `DRINKING`(음주), `PREFERENCE`(이상형. 모두 비워도 한 번 저장하면 됨)
+  - 맞선만: `EDUCATION`(학력), `INCOME`(소득), `BODY_TYPE`(체형), `RELIGION`(종교), `MARITAL_STATUS`(결혼 여부), `CHILDREN`(자녀), `MARRIAGE_PLAN`(결혼 계획), `SIBLING`(형제 관계), `MBTI`, `BLOOD_TYPE`(혈액형)
+  - 가입할 때 `serviceMode`를 보낸 회원은 모드가 켜지지만, 사진과 이상형을 채울 때까지 소개되지 않습니다.
 - 이름·휴대폰·생년월일·성별·이메일은 바꿀 수 없습니다(보내도 무시). 다른 회원과 같은 닉네임이면 409 `AUTH-409-03`.
 - 비밀번호를 바꾸면 **다른 기기는 모두 로그아웃**되고, 응답 `data.tokenInfo`의 새 토큰으로 이 기기의 로그인을 이어 갑니다(저장된 토큰을 바꿔 두세요).
 - 탈퇴: 바로 상태가 탈퇴로 바뀌고 **모든 기기가 로그아웃**됩니다(저장된 토큰을 지우세요). 이후 로그인은 410 `AUTH-410-01`, 같은 이메일·휴대폰·CI로 가입하면 403 `AUTH-403-01`. 재가입 허용 기간은 서버 설정 `nova.auth.withdrawal.rejoin-after`(예: `30d`, 비우면 재가입 불가)로 정합니다.
@@ -517,7 +521,7 @@
 
 | 메서드 | 주소 | 내용 |
 |---|---|---|
-| PUT | `/api/auth/v1/members/me/profile-images` | `multipart/form-data`의 `files`로 3~5장을 보내 **전체 교체**. 보낸 순서가 노출 순서, 첫 장이 대표 |
+| PUT | `/api/auth/v1/members/me/profile-images` | `multipart/form-data`의 `files`로 1~5장(소개팅/맞선을 켰으면 3~5장)을 보내 **전체 교체**. 보낸 순서가 노출 순서, 첫 장이 대표 |
 | GET | `/api/auth/v1/members/me/profile-images` | 내 사진 목록 `[{imageId, sortOrder, isMain, url}]` |
 | GET | 목록의 `url` | 사진 파일(JPEG) |
 
