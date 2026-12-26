@@ -8,7 +8,7 @@ export ONLY="${*:-app admin web}"   # 바뀐 문서만 만들 수 있다: run.sh
 npm i --prefix "$OUT/tools" --no-audit --no-fund tsx >/dev/null
 for p in nova-app-client nova-web-admin nova-web; do [ -d "$ROOT/$p/node_modules" ] || (cd "$ROOT/$p" && npm ci --no-audit --no-fund); done
 
-git -C "$ROOT/nova-app-client" diff --quiet || { echo "nova-app-client 에 저장하지 않은 변경이 있습니다"; exit 1; }
+git -C "$ROOT/nova-app-client" diff --quiet -- src || { echo "nova-app-client 에 저장하지 않은 변경이 있습니다"; exit 1; }
 PIDS=()
 cleanup() {
   for pid in "${PIDS[@]:-}"; do kill -- "-$pid" 2>/dev/null || true; done

@@ -30,6 +30,7 @@ for (const [section, id, name, path, o, marks] of spec) {
   items.forEach(function (c) { list.appendChild(c); });
   const ops = group.cloneNode(true);
   const opsList = ops.querySelector(list.tagName.toLowerCase()); opsList.replaceChildren.apply(opsList, rest); group.after(ops);
+  const meet = rest[0].cloneNode(true); texts(meet).pop().textContent = '모임 글 관리'; opsList.appendChild(meet);
   texts(ops).forEach(function (n) { if (n.textContent.trim() === '회원') n.textContent = '회원 운영'; });
   texts(group).forEach(function (n) { if (n.textContent.trim() === '회원') n.textContent = '회원관리'; });
 })()`);
