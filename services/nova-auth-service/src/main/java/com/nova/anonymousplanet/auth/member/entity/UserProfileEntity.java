@@ -3,6 +3,7 @@ package com.nova.anonymousplanet.auth.member.entity;
 import com.nova.anonymousplanet.auth.member.constant.MemberModeCode;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.member.constant.SignupApprovalCode;
+import com.nova.anonymousplanet.auth.member.dto.v1.MemberProfileDto;
 import com.nova.anonymousplanet.auth.member.dto.v1.command.MemberCommand;
 import com.nova.anonymousplanet.core.constant.*;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
@@ -248,6 +249,54 @@ public class UserProfileEntity extends BaseEntity implements Serializable {
         this.hasChildren = command.hasChildren();
         this.marriagePlan = command.marriagePlan();
         this.siblingOrder = command.siblingOrder();
+    }
+
+    public void changeNickname(String nickname) {
+        this.nickname = nickname;
+    }
+
+    /** 외모·성향 묶음 수정 */
+    public void changeAppearance(MemberProfileDto.AppearanceGroup group) {
+        this.height = group.height();
+        this.bodyType = group.bodyType();
+        this.mbti = group.mbti();
+        this.bloodType = group.bloodType();
+    }
+
+    /** 직업·소득 묶음 수정 */
+    public void changeJob(MemberProfileDto.JobGroup group) {
+        this.jobCategory = group.jobCategory();
+        this.jobDetail = group.jobDetail();
+        this.incomeRange = group.incomeRange();
+    }
+
+    /** 생활 습관 묶음 수정 */
+    public void changeLifestyle(MemberProfileDto.LifestyleGroup group) {
+        this.isSmoker = group.isSmoker();
+        this.smokingAmount = group.smokingAmount() != null ? group.smokingAmount() : 0;
+        this.smokeType = group.smokeType();
+        this.isDrinker = group.isDrinker();
+        this.drinkingAmount = group.drinkingAmount() != null ? group.drinkingAmount() : 0.0;
+        this.drinkingType = group.drinkingType();
+        this.religion = group.religion();
+    }
+
+    /** 학력 묶음 수정 */
+    public void changeEducation(MemberProfileDto.EducationGroup group) {
+        this.educationLevel = group.educationLevel();
+        this.elementarySchool = group.elementarySchool();
+        this.middleSchool = group.middleSchool();
+        this.highSchool = group.highSchool();
+        this.university = group.university();
+        this.major = group.major();
+    }
+
+    /** 결혼·가족 묶음 수정 */
+    public void changeFamily(MemberProfileDto.FamilyGroup group) {
+        this.maritalStatus = group.maritalStatus();
+        this.hasChildren = group.hasChildren();
+        this.marriagePlan = group.marriagePlan();
+        this.siblingOrder = group.siblingOrder();
     }
 
     /** 가입 승인 대기로 시작한다. 계정 상태(UserEntity.waitForApproval)와 함께 부른다 */

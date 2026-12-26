@@ -711,6 +711,50 @@ class AuthFlowIntegrationTest {
     }
 
     @Test
+    @DisplayName("묶음별 저장: 보낸 묶음만 바뀌고, 필수 항목을 비우면 아무것도 바뀌지 않으며, 다른 묶음을 동시에 저장해도 모두 남는다")
+    void patchProfileAndPreference() throws Exception {
+        Long userId = signupForMatch("patch-me", "01011110990", "F");
+        String uuid = uuidOf(userId);
+        Map<String, String> asMember = Map.of("X-User-Role", "ROLE_USER");
+        String api = "/v1/members/me/profile";
+        JsonNode before = asUser("GET", "/v1/members/me", null, userId, uuid, asMember).body().path("data");
+
+        Result job = asUser("PATCH", api, Map.of("job", Map.of("jobCategory", before.path("jobCategory").asString(), "jobDetail", "디자이너",
+                "incomeRange", before.path("incomeRange").asString())), userId, uuid, asMember);
+        assertThat(job.status()).as("수정 응답: %s", job.body()).isEqualTo(200);
+        assertThat(job.body().path("data").path("jobDetail").asString()).isEqualTo("디자이너");
+        assertThat(job.body().path("data").path("nickname")).isEqualTo(before.path("nickname"));
+        assertThat(job.body().path("data").path("hobbies")).isEqualTo(before.path("hobbies"));
+        assertThat(asUser("PATCH", api, Map.of(), userId, uuid, asMember).status()).as("묶음 없음").isEqualTo(400);
+
+        // 맞선을 켠 회원: 관심사를 비우면 함께 보낸 학력도 바뀌지 않는다
+        Result cleared = asUser("PATCH", api, Map.of("hobby", Map.of("hobbies", List.of()),
+                "education", Map.of("educationLevel", before.path("educationLevel").asString(), "university", "바뀌면안됨")), userId, uuid, asMember);
+        assertThat(cleared.code()).isEqualTo("AUTH-400-27");
+        JsonNode after = asUser("GET", "/v1/members/me", null, userId, uuid, asMember).body().path("data");
+        assertThat(after.path("hobbies")).isEqualTo(before.path("hobbies"));
+        assertThat(after.path("university")).isEqualTo(before.path("university"));
+
+        // 친구찾기만 쓰면 비울 수 있다
+        assertThat(asUser("PUT", "/v1/members/me/modes/DATING", Map.of("enabled", false), userId, uuid, asMember).status()).isEqualTo(200);
+        Result empty = asUser("PATCH", api, Map.of("hobby", Map.of("hobbies", List.of()), "introduction", Map.of()), userId, uuid, asMember);
+        assertThat(empty.status()).as("비우기 응답: %s", empty.body()).isEqualTo(200);
+        assertThat(count("select count(*) from tb_user_hobby where user_id = ?", userId)).isZero();
+        assertThat(count("select count(*) from tb_user_introduction where user_id = ?", userId)).isZero();
+
+        // 이상형: 처음 저장하는 회원이 서로 다른 묶음을 동시에 보낸다
+        jdbc.update("delete from tb_user_ideal where user_id = ?", userId);
+        String ideal = "/v1/members/me/preference";
+        assertThat(together(List.of(
+                () -> asUser("PATCH", ideal, Map.of("basic", Map.of("minAge", 30, "cities", List.of("제주"))), userId, uuid, asMember),
+                () -> asUser("PATCH", ideal, Map.of("lifestyle", Map.of("smoker", "N")), userId, uuid, asMember)))).containsExactly(200, 200);
+        JsonNode saved = asUser("GET", ideal, null, userId, uuid, asMember).body().path("data");
+        assertThat(saved.path("minAge").asInt()).isEqualTo(30);
+        assertThat(saved.path("cities").toString()).contains("제주");
+        assertThat(saved.path("smoker").asString()).isEqualTo("N");
+    }
+
+    @Test
     @DisplayName("비밀번호 찾기: 잠긴 계정도 메일의 번호로 새 비밀번호를 정하면 풀리고, 예전 토큰은 끊기며, 번호는 한 번만 쓸 수 있다")
     void resetPassword() throws Exception {
         String email = "forgot@example.com";

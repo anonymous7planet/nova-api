@@ -14,6 +14,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -49,5 +50,12 @@ public class PreferenceController {
     public ResponseEntity<NovaResponse<PreferenceDto.Preference>> updatePreference(
             @Parameter(hidden = true) @CurrentUserId Long userId, @RequestBody @Valid NovaRequest<PreferenceDto.Preference> request) {
         return ResponseEntity.ok(NovaResponse.success(preferenceService.update(userId, request.body())));
+    }
+
+    @Operation(summary = "내 이상형 묶음별 변경", description = "보낸 묶음만 바꾼다. 묶음 안에서 뺀 항목은 상관없다는 뜻이다. 묶음을 하나도 보내지 않으면 400. 바뀐 이상형 전체를 돌려준다.")
+    @PatchMapping
+    public ResponseEntity<NovaResponse<PreferenceDto.Preference>> patchPreference(
+            @Parameter(hidden = true) @CurrentUserId Long userId, @RequestBody @Valid NovaRequest<PreferenceDto.PatchRequest> request) {
+        return ResponseEntity.ok(NovaResponse.success(preferenceService.patch(userId, request.body())));
     }
 }

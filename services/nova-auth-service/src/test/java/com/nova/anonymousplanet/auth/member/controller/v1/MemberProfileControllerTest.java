@@ -174,4 +174,37 @@ class MemberProfileControllerTest {
 
         verify(service).updateProfile(eq(7L), any());
     }
+
+    private ResultActions patchProfile(Map<String, ?> body) throws Exception {
+        return mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch("/v1/members/me/profile")
+                .header("Accept-Language", "ko").contentType(MediaType.APPLICATION_JSON).characterEncoding("UTF-8")
+                .content(JsonUtils.toJson(Map.of("body", body))));
+    }
+
+    @Test
+    @DisplayName("PATCH /v1/members/me/profile: 보낸 묶음만 전달되고, 필수가 아닌 항목은 빼도 된다")
+    void patchGroup() throws Exception {
+        patchProfile(Map.of("appearance", Map.of("height", 170.5))).andExpect(status().isOk());
+
+        ArgumentCaptor<MemberProfileDto.ProfilePatchRequest> request = ArgumentCaptor.forClass(MemberProfileDto.ProfilePatchRequest.class);
+        verify(service).patchProfile(eq(7L), request.capture());
+        assertThat(request.getValue().appearance().height()).isEqualByComparingTo("170.5");
+        assertThat(request.getValue().appearance().mbti()).isNull();
+        assertThat(request.getValue().job()).isNull();
+    }
+
+    @Test
+    @DisplayName("PATCH: 묶음이 없거나(전체 저장 모양 포함), 묶음 안의 값이 규칙에 맞지 않으면 400")
+    void patchValidation() throws Exception {
+        patchProfile(Map.of()).andExpect(status().isBadRequest()).andExpect(content().string(containsString("묶음")));
+        patchProfile(validBody()).andExpect(status().isBadRequest());
+        patchProfile(Map.of("basic", Map.of("nickname", "새닉네임", "city", "서울"))).andExpect(status().isBadRequest());
+        patchProfile(Map.of("basic", Map.of("nickname", "공백 닉", "city", "서울", "district", "강남구"))).andExpect(status().isBadRequest());
+        patchProfile(Map.of("appearance", Map.of("mbti", "INTJ"))).andExpect(status().isBadRequest());
+        patchProfile(Map.of("hobby", Map.of("hobbies", List.of("TRAVEL", "MOVIE", "READING", "MUSIC", "COOKING", "GAME")))).andExpect(status().isBadRequest());
+        patchProfile(Map.of("introduction", Map.of("introductions", List.of(Map.of("title", " ", "content", "내용"))))).andExpect(status().isBadRequest());
+        patchProfile(Map.of("job", Map.of("jobDetail", "가".repeat(101)))).andExpect(status().isBadRequest());
+
+        verify(service, never()).patchProfile(any(), any());
+    }
 }
