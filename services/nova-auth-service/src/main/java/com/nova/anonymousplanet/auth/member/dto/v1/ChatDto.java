@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.member.dto.v1;
 
+import com.nova.anonymousplanet.auth.member.constant.MemberModeCode;
 import com.nova.anonymousplanet.security.xss.PlainTextSerializer;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
@@ -97,9 +98,19 @@ public record ChatDto() {
     ) {
     }
 
+    @Schema(name = "ChatRoomListRequest", description = "채팅방 목록 조건")
+    public record RoomsRequest(
+            @Schema(description = "모드 (FRIEND: 친구찾기, DATING: 소개팅/맞선). 비우면 DATING", example = "DATING", defaultValue = "DATING") MemberModeCode mode
+    ) {
+        public RoomsRequest {
+            mode = mode == null ? MemberModeCode.DATING : mode;
+        }
+    }
+
     @Schema(name = "ChatRoomResponse", description = "채팅방")
     public record RoomResponse(
             @Schema(description = "채팅방 번호", example = "1") Long roomId,
+            @Schema(description = "모드 (FRIEND: 친구찾기, DATING: 소개팅/맞선)", example = "DATING") MemberModeCode mode,
             @Schema(description = "상대 회원") RecommendationDto.CardResponse member,
             @Schema(description = "마지막 대화. 아직 없으면 null") MessageResponse lastMessage,
             @Schema(description = "마지막 대화 일시. 아직 없으면 친구가 된 일시", example = "2026-12-25 10:00:00") LocalDateTime lastActiveAt,

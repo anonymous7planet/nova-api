@@ -201,22 +201,22 @@
 |---|---|---|
 | GET | `/api/auth/v1/recommendations` | 오늘 소개된 회원. 보통 3명이고 더 많을 수 있음 `[{userUuid, nickname, age, city, mainImage, commonHobbies, score, similarCategories}]` |
 | GET | `/api/auth/v1/recommendations/{userUuid}` | 소개된 회원의 프로필 `{summary, images, hobbies, introductions}` |
-| POST | `/api/auth/v1/friend-requests` | 친구 요청 보내기. `{userUuid}` → `{requestId, status}` |
-| GET | `/api/auth/v1/friend-requests?direction=` | 친구 요청 목록. `RECEIVED`(받은 것) 또는 `SENT`(보낸 것) `[{requestId, member, status, requestedAt, expiresAt}]` |
+| POST | `/api/auth/v1/friend-requests` | 친구 요청 보내기. `{userUuid, mode}` → `{requestId, status}` |
+| GET | `/api/auth/v1/friend-requests?direction=&mode=` | 친구 요청 목록. `RECEIVED`(받은 것) 또는 `SENT`(보낸 것) `[{requestId, mode, member, status, requestedAt, expiresAt}]` |
 | POST | `/api/auth/v1/friend-requests/{requestId}/accept` | 수락 (받은 사람) |
 | POST | `/api/auth/v1/friend-requests/{requestId}/reject` | 거절 (받은 사람) |
 | DELETE | `/api/auth/v1/friend-requests/{requestId}` | 요청 취소 (보낸 사람) |
-| GET | `/api/auth/v1/friends` | 친구 목록 `[{member, friendsSince}]` |
-| DELETE | `/api/auth/v1/friends/{userUuid}` | 친구 끊기 |
-| GET | `/api/auth/v1/chat-rooms` | 채팅방 목록 `[{roomId, member, lastMessage, lastActiveAt, unreadCount, sendable}]` |
+| GET | `/api/auth/v1/friends?mode=` | 친구 목록 `[{mode, member, friendsSince}]` |
+| DELETE | `/api/auth/v1/friends/{userUuid}?mode=` | 친구 끊기 (이 모드만) |
+| GET | `/api/auth/v1/chat-rooms?mode=` | 채팅방 목록 `[{roomId, mode, member, lastMessage, lastActiveAt, unreadCount, sendable}]` |
 | GET | `/api/auth/v1/chat-rooms/{roomId}/messages?before=&after=&size=` | 대화 보기와 새 대화 확인 `{messages, hasMore, partnerReadMessageId, sendable}` |
 | POST | `/api/auth/v1/chat-rooms/{roomId}/messages` | 보내기. `{content}` → `{messageId, mine, content, imageUrl, sentAt}` |
 | POST | `/api/auth/v1/chat-rooms/{roomId}/images` | 사진 보내기. **`multipart/form-data`**로 `file` 한 장. 응답은 보내기와 같음 |
 | GET | `/api/auth/v1/chat-rooms/{roomId}/messages/{messageId}/image` | 대화의 사진 보기. 응답 본문이 JPEG 파일 |
 | POST | `/api/auth/v1/chat-rooms/{roomId}/read` | 읽음 처리. `{messageId}` |
 | 웹소켓 | `/api/auth/v1/chat-socket` | 채팅 신호 받기. 새 대화와 읽음이 생기면 `{type, roomId}`를 보냄 |
-| GET | `/api/auth/v1/notifications?before=&size=` | 알림함 `{notifications: [{notificationId, type, member, referenceId, read, notifiedAt}], unreadCount, nextBefore}` |
-| POST | `/api/auth/v1/notifications/read` | 알림 읽음 처리. `{notificationId}`까지 모두 읽음 |
+| GET | `/api/auth/v1/notifications?before=&size=&mode=` | 알림함 `{notifications: [{notificationId, type, mode, member, referenceId, read, notifiedAt}], unreadCount, nextBefore}` |
+| POST | `/api/auth/v1/notifications/read` | 알림 읽음 처리. `{notificationId, mode}`의 번호까지 모두 읽음 |
 | POST | `/api/auth/v1/inquiries` | 고객센터에 문의하기. **`multipart/form-data`**로 `category`, `title`(100자), `content`(2000자), `files`(선택, 3개까지) |
 | GET | `/api/auth/v1/inquiries?page=&size=` | 내 문의 목록 (최근 순). 한 줄은 `{inquiryId, category, title, status, inquiredAt, answeredAt}` |
 | GET | `/api/auth/v1/inquiries/{inquiryId}` | 내 문의 상세 `{summary, content, files, answer}` |
@@ -247,6 +247,12 @@
   - 맞선에서 두 회원이 함께 답한 설문 문항이 5개 이상이면 설문으로 점수를 올리거나 내립니다. 답이 반보다 많이 비슷하면 오르고, 적게 비슷하면 내려갑니다. 바뀌는 폭은 5개면 최대 10%, 30개부터 최대 40%입니다. 5개보다 적으면 설문은 빼고 계산합니다.
   - `similarCategories`는 설문에서 생각이 비슷한 분류 코드(최대 3개, 비슷한 것부터)입니다. "돈에 대한 생각이 비슷해요"처럼 보여 주세요. 상대가 고른 답은 알려 주지 않습니다. 함께 답한 문항이 분류마다 3개 이상일 때만 나오고, 없으면 빈 목록입니다. 분류 이름은 아래 맞선 설문 문항의 `category`와 같습니다.
 - 프로필은 **나에게 소개된 회원(지난 소개 포함), 나에게 친구 요청을 보낸 회원, 친구만** 볼 수 있습니다. 그 밖이거나 정지·탈퇴했거나 차단·신고한 사이면 404 `AUTH-404-01`입니다.
+- **친구·채팅·알림은 모드별로 나뉩니다.** `mode`는 `FRIEND`(친구찾기), `DATING`(소개팅/맞선)이고, 같은 회원과 두 모드에서 따로 친구가 되고 채팅방도 따로 생깁니다.
+  - 친구 요청·친구·채팅방 목록에 `mode`를 넣지 않으면 `DATING`입니다. 이미 맺은 친구와 채팅방은 모두 `DATING`입니다. 요청 수락·거절·취소와 대화는 번호로 하므로 `mode`가 필요 없습니다.
+  - 알림함은 `mode`를 넣으면 그 모드의 알림과 계정 알림(제재·문의·가입 승인, `mode`가 `null`)만 주고, 넣지 않으면 전부 줍니다. 읽음 처리도 같습니다.
+  - 친구 끊기는 그 모드만 끝냅니다. 차단과 신고는 두 모드를 모두 끝냅니다.
+  - 친구찾기 친구 요청은 아직 보낼 수 없습니다(404 `AUTH-404-01`). 모임 참여 기능이 생기면 같은 모임의 확정자끼리 보냅니다.
+  - 프로필 보기(`/recommendations/{userUuid}`)는 소개팅/맞선용입니다. 친구찾기에서만 친구인 회원은 404입니다.
 - 친구 요청은 나에게 소개된 회원에게 **한 번만** 보낼 수 있습니다. 취소하거나 거절당하거나 친구를 끊은 뒤에도 다시 보낼 수 없습니다(409 `AUTH-409-13`). 상대가 먼저 보낸 요청이 있으면 `status`가 `ACCEPTED`이고 바로 친구가 됩니다.
   - 7일(`expiresAt`) 안에 답하지 않으면 끝납니다. 이미 끝난 요청에 수락·거절·취소하면 409 `AUTH-409-14`, 내 요청이 아니면 404 `AUTH-404-06`입니다.
   - 받은 요청은 아직 답할 수 있는 것만 옵니다. 푸시 알림이 없으므로 앱을 열 때 조회해 **개수를 표시**해 주세요.
@@ -273,7 +279,7 @@
   - 첨부 파일은 선택이고 3개까지, 개당 10MB까지입니다. 넘으면 400 `AUTH-400-21`, 받을 수 없는 형식이면 400 `AUTH-400-16`입니다. 형식은 회원 신고의 증거 파일과 같습니다.
   - `files`는 `[{fileId, fileName, image, size, url}]`이고, `url`은 토큰을 함께 보내 받습니다. 제목·내용·답변은 원래 글자이므로 **HTML로 넣지 말고 글자로만** 보여 주세요.
   - 답변이 달리면 알림함에 `INQUIRY_ANSWERED`가 옵니다. 내 문의가 아니거나 없으면 404 `AUTH-404-09`입니다.
-- 채팅방은 친구가 되면 자동으로 생깁니다. 만드는 API는 없습니다.
+- 채팅방은 친구가 되면 그 모드에 자동으로 생깁니다. 만드는 API는 없습니다.
   - 대화 보기: 처음에는 조건 없이 최근 50개, 위로 올리면 `before`에 가장 오래된 `messageId`, 새 대화는 `after`에 가장 최근 `messageId`(대화가 없으면 0)를 보냅니다. `messages`는 항상 오래된 것부터입니다.
   - 새 대화는 아래 "채팅 신호"가 오면 `after`로 받습니다. **신호 연결이 끊겨 있을 때만** 채팅 화면이 보이는 동안 3초마다 `after`로 확인하세요. `hasMore`가 `true`면 바로 이어서 조회합니다.
   - 화면에 보인 마지막 `messageId`로 읽음 처리합니다. 내가 보낸 대화의 번호가 `partnerReadMessageId`보다 크면 상대가 아직 읽지 않은 것입니다.

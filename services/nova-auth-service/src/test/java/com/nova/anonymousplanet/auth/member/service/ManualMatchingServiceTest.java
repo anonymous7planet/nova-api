@@ -3,6 +3,7 @@ package com.nova.anonymousplanet.auth.member.service;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
+import com.nova.anonymousplanet.auth.member.constant.MemberModeCode;
 import com.nova.anonymousplanet.auth.member.constant.NotificationTypeCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.ManualMatchingDto;
 import com.nova.anonymousplanet.auth.member.entity.ManualMatchingEntity;
@@ -111,7 +112,7 @@ class ManualMatchingServiceTest {
         assertThatThrownBy(() -> service.create(ADMIN, REQUEST))
                 .isInstanceOfSatisfying(NovaApplicationException.class, e -> assertThat(e.getErrorCode()).isEqualTo(code));
         verify(matchings, never()).save(any());
-        verify(notifications, never()).notify(anyLong(), any(), any(), any());
+        verify(notifications, never()).notify(anyLong(), any(), any(), any(), any());
     }
 
     @Test
@@ -121,8 +122,8 @@ class ManualMatchingServiceTest {
 
         verify(recommendationService).introduce(eq(1L), eq(2L), any(), eq(5L));
         verify(recommendationService).introduce(eq(2L), eq(1L), any(), eq(5L));
-        verify(notifications).notify(1L, NotificationTypeCode.NEW_RECOMMENDATION, 2L, null);
-        verify(notifications).notify(2L, NotificationTypeCode.NEW_RECOMMENDATION, 1L, null);
+        verify(notifications).notify(1L, NotificationTypeCode.NEW_RECOMMENDATION, MemberModeCode.DATING, 2L, null);
+        verify(notifications).notify(2L, NotificationTypeCode.NEW_RECOMMENDATION, MemberModeCode.DATING, 1L, null);
         ArgumentCaptor<ManualMatchingEntity> saved = ArgumentCaptor.forClass(ManualMatchingEntity.class);
         verify(matchings).save(saved.capture());
         assertThat(saved.getValue().getReason()).isEqualTo("enc:잘 맞음");
@@ -141,7 +142,7 @@ class ManualMatchingServiceTest {
 
         verify(recommendationService, never()).introduce(eq(1L), any(), any(), any());
         verify(recommendationService).introduce(eq(2L), eq(1L), any(), eq(5L));
-        verify(notifications).notify(2L, NotificationTypeCode.NEW_RECOMMENDATION, 1L, null);
+        verify(notifications).notify(2L, NotificationTypeCode.NEW_RECOMMENDATION, MemberModeCode.DATING, 1L, null);
         verifyNoMoreInteractions(notifications);
     }
 

@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.member.entity;
 
+import com.nova.anonymousplanet.auth.member.constant.MemberModeCode;
 import com.nova.anonymousplanet.auth.member.constant.NotificationTypeCode;
 import com.nova.anonymousplanet.persistence.common.BaseEntity;
 import jakarta.persistence.Column;
@@ -50,6 +51,9 @@ public class UserNotificationEntity extends BaseEntity {
     @Column(name = "type_code", nullable = false, updatable = false, length = 30, comment = "알림 종류")
     private NotificationTypeCode type;
 
+    @Column(name = "mode_code", updatable = false, length = 20, comment = "모드 (계정 알림은 NULL)")
+    private MemberModeCode mode;
+
     @Column(name = "actor_user_id", updatable = false, comment = "알림을 생기게 한 회원 ID (없으면 NULL)")
     private Long actorUserId;
 
@@ -62,10 +66,11 @@ public class UserNotificationEntity extends BaseEntity {
     @Column(name = "read_at", comment = "읽은 일시")
     private LocalDateTime readAt;
 
-    public static UserNotificationEntity create(Long userId, NotificationTypeCode type, Long actorUserId, Long referenceId, LocalDateTime now) {
+    public static UserNotificationEntity create(Long userId, NotificationTypeCode type, MemberModeCode mode, Long actorUserId, Long referenceId, LocalDateTime now) {
         UserNotificationEntity notification = new UserNotificationEntity();
         notification.userId = userId;
         notification.type = type;
+        notification.mode = mode;
         notification.actorUserId = actorUserId;
         notification.referenceId = referenceId;
         notification.notifiedAt = now;

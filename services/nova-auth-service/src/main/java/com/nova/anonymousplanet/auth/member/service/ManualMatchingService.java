@@ -3,6 +3,7 @@ package com.nova.anonymousplanet.auth.member.service;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
+import com.nova.anonymousplanet.auth.member.constant.MemberModeCode;
 import com.nova.anonymousplanet.auth.member.constant.NotificationTypeCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.ManualMatchingDto;
 import com.nova.anonymousplanet.auth.member.entity.FriendRequestEntity;
@@ -126,7 +127,7 @@ public class ManualMatchingService {
             return;
         }
         recommendationService.introduce(userId, otherId, target, matchingId);
-        notificationService.notify(userId, NotificationTypeCode.NEW_RECOMMENDATION, otherId, null);
+        notificationService.notify(userId, NotificationTypeCode.NEW_RECOMMENDATION, MemberModeCode.DATING, otherId, null);
     }
 
     private Set<Long> introducedWith(Long userId, List<Long> targetIds) {

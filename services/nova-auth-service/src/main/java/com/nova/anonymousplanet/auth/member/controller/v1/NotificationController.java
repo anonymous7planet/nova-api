@@ -48,12 +48,12 @@ public class NotificationController {
         return ResponseEntity.ok(NovaResponse.success(notificationService.getNotifications(userId, request)));
     }
 
-    @Operation(summary = "알림 읽음 처리", description = "보낸 번호까지 모두 읽은 것으로 한다.")
+    @Operation(summary = "알림 읽음 처리", description = "보낸 번호까지 모두 읽은 것으로 한다. mode 를 넣으면 그 모드의 알림과 계정 알림만 읽는다.")
     @PostMapping("/read")
     public ResponseEntity<NovaResponse<Void>> read(
             @Parameter(hidden = true) @CurrentUserId Long userId,
             @RequestBody @Valid NovaRequest<NotificationDto.ReadRequest> request) {
-        notificationService.read(userId, request.body().notificationId());
+        notificationService.read(userId, request.body().notificationId(), request.body().mode());
         return ResponseEntity.ok(NovaResponse.success());
     }
 }

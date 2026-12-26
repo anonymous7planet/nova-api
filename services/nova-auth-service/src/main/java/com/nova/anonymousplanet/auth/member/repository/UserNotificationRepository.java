@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.member.repository;
 
+import com.nova.anonymousplanet.auth.member.constant.MemberModeCode;
 import com.nova.anonymousplanet.auth.member.constant.NotificationTypeCode;
 import com.nova.anonymousplanet.auth.member.entity.UserNotificationEntity;
 import org.springframework.data.domain.Limit;
@@ -10,6 +11,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -27,20 +29,24 @@ import java.util.List;
  */
 public interface UserNotificationRepository extends JpaRepository<UserNotificationEntity, Long> {
 
+    /** 받은 모드의 알림과 계정 알림(모드 없음) */
+    String OF_MODES = " and (n.mode is null or n.mode in :modes)";
+
     /** 이 번호보다 앞의 알림. 최근 것부터 */
-    List<UserNotificationEntity> findByUserIdAndIdLessThanOrderByIdDesc(Long userId, Long before, Limit limit);
+    @Query("select n from UserNotificationEntity n where n.userId = :userId and n.id < :before" + OF_MODES + " order by n.id desc")
+    List<UserNotificationEntity> findBefore(@Param("userId") Long userId, @Param("modes") Collection<MemberModeCode> modes, @Param("before") Long before, Limit limit);
 
     /** 안 읽은 알림 수. 볼 수 없는 회원의 알림을 뺄 수 있게 상대 회원별로 센다 */
     @Query("""
             select new com.nova.anonymousplanet.auth.member.repository.UserNotificationRepository$Unread(n.actorUserId, count(n))
-            from UserNotificationEntity n where n.userId = :userId and n.readAt is null group by n.actorUserId
-            """)
-    List<Unread> countUnread(@Param("userId") Long userId);
+            from UserNotificationEntity n where n.userId = :userId and n.readAt is null
+            """ + OF_MODES + " group by n.actorUserId")
+    List<Unread> countUnread(@Param("userId") Long userId, @Param("modes") Collection<MemberModeCode> modes);
 
     /** 이 번호까지 읽은 것으로 한다. 이미 읽은 것의 일시는 바꾸지 않는다 */
     @Modifying
-    @Query("update UserNotificationEntity n set n.readAt = :now where n.userId = :userId and n.id <= :notificationId and n.readAt is null")
-    void read(@Param("userId") Long userId, @Param("notificationId") Long notificationId, @Param("now") LocalDateTime now);
+    @Query("update UserNotificationEntity n set n.readAt = :now where n.userId = :userId and n.id <= :notificationId and n.readAt is null" + OF_MODES)
+    void read(@Param("userId") Long userId, @Param("modes") Collection<MemberModeCode> modes, @Param("notificationId") Long notificationId, @Param("now") LocalDateTime now);
 
     /** 취소된 일의 알림을 지운다 */
     @Modifying

@@ -3,6 +3,8 @@ package com.nova.anonymousplanet.auth.member.constant;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.nova.anonymousplanet.core.constant.BaseEnum;
 import com.nova.anonymousplanet.core.util.EnumUtils;
+import com.nova.anonymousplanet.persistence.converter.BaseEnumConverter;
+import jakarta.persistence.Converter;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
@@ -36,5 +38,12 @@ public enum MemberModeCode implements BaseEnum<String> {
     @JsonCreator
     public static MemberModeCode fromCode(String code) {
         return EnumUtils.fromCode(MemberModeCode.class, code);
+    }
+
+    @Converter(autoApply = true)
+    public static class MemberModeCodeConverter extends BaseEnumConverter<MemberModeCode, String> {
+        public MemberModeCodeConverter() {
+            super(MemberModeCode.class);
+        }
     }
 }

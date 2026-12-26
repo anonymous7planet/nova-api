@@ -4,6 +4,7 @@ import com.nova.anonymousplanet.auth.member.configuration.SignupAgeProperties;
 import com.nova.anonymousplanet.auth.entity.UserPrivacyEntity;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.auth.member.constant.FriendRequestStatusCode;
+import com.nova.anonymousplanet.auth.member.constant.MemberModeCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.MemberSignupDto;
 import com.nova.anonymousplanet.auth.member.dto.v1.PreferenceDto;
 import com.nova.anonymousplanet.auth.member.dto.v1.ProfileImageDto;
@@ -105,13 +106,13 @@ public class RecommendationService {
         return toCards(userId, today);
     }
 
-    /** 나에게 소개됐거나, 나에게 친구 요청을 보냈거나, 친구인 회원의 프로필. 그 밖이거나 지금 볼 수 없는 회원이면 404 */
+    /** 나에게 소개됐거나, 소개팅/맞선에서 나에게 친구 요청을 보냈거나 친구인 회원의 프로필. 그 밖이거나 지금 볼 수 없는 회원이면 404 */
     @Transactional
     public RecommendationDto.ProfileResponse getProfile(Long userId, String targetUuid) {
         Long targetId = userRepository.findByUuid(targetUuid).orElseThrow(UserNotFoundException::new).getId();
         LocalDateTime now = LocalDateTime.now(clock);
         Optional<UserRecommendationEntity> recommendation = recommendationRepository.findByUserIdAndTargetUserId(userId, targetId);
-        boolean connected = friendRequestRepository.findBetween(userId, targetId).stream()
+        boolean connected = friendRequestRepository.findBetween(MemberModeCode.DATING, userId, targetId).stream()
                 .anyMatch(r -> r.getStatus() == FriendRequestStatusCode.ACCEPTED || (r.getReceiverUserId().equals(userId) && r.isAnswerable(now)));
         if (recommendation.isEmpty() && !connected) {
             throw new UserNotFoundException();

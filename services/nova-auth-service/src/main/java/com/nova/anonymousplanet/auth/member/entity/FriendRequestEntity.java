@@ -1,6 +1,7 @@
 package com.nova.anonymousplanet.auth.member.entity;
 
 import com.nova.anonymousplanet.auth.member.constant.FriendRequestStatusCode;
+import com.nova.anonymousplanet.auth.member.constant.MemberModeCode;
 import com.nova.anonymousplanet.persistence.common.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -31,7 +32,7 @@ import java.time.LocalDateTime;
  */
 @Entity
 @Table(name = "tb_friend_request",
-        uniqueConstraints = @UniqueConstraint(name = "uk_friend_request_users", columnNames = {"requester_user_id", "receiver_user_id"}),
+        uniqueConstraints = @UniqueConstraint(name = "uk_friend_request_users", columnNames = {"requester_user_id", "receiver_user_id", "mode_code"}),
         indexes = {
                 @Index(name = "idx_friend_request_receiver", columnList = "receiver_user_id, status_code"),
                 @Index(name = "idx_friend_request_requested_at", columnList = "requested_at"),
@@ -48,6 +49,9 @@ public class FriendRequestEntity extends BaseEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "friend_request_id")
     private Long id;
+
+    @Column(name = "mode_code", nullable = false, updatable = false, length = 20, comment = "모드 (FRIEND 친구찾기, DATING 소개팅/맞선)")
+    private MemberModeCode mode;
 
     @Column(name = "requester_user_id", nullable = false, updatable = false, comment = "요청을 보낸 회원 ID")
     private Long requesterUserId;
@@ -73,8 +77,9 @@ public class FriendRequestEntity extends BaseEntity {
     @Column(name = "ended_at", comment = "친구를 끊었거나 차단·신고로 끝난 일시")
     private LocalDateTime endedAt;
 
-    public static FriendRequestEntity create(Long requesterUserId, Long receiverUserId, LocalDateTime now) {
+    public static FriendRequestEntity create(MemberModeCode mode, Long requesterUserId, Long receiverUserId, LocalDateTime now) {
         FriendRequestEntity request = new FriendRequestEntity();
+        request.mode = mode;
         request.requesterUserId = requesterUserId;
         request.receiverUserId = receiverUserId;
         request.status = FriendRequestStatusCode.PENDING;

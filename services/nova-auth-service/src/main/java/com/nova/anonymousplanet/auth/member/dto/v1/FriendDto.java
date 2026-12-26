@@ -8,6 +8,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.time.LocalDateTime;
+import com.nova.anonymousplanet.auth.member.constant.MemberModeCode;
 
 /**
  * projectName : nova-api
@@ -29,16 +30,33 @@ public record FriendDto() {
             @Schema(description = "나에게 소개된 회원의 uuid", example = "0f8fad5b-d9cb-469f-a165-70867728950e")
             @NotBlank(message = "{violation.friend.target.required}")
             @Size(max = 40, message = "{violation.friend.target.size}")
-            String userUuid
+            String userUuid,
+            @Schema(description = "모드 (FRIEND: 친구찾기, DATING: 소개팅/맞선). 비우면 DATING", example = "DATING", defaultValue = "DATING") MemberModeCode mode
     ) {
+        public CreateRequest {
+            mode = mode == null ? MemberModeCode.DATING : mode;
+        }
     }
 
     @Schema(description = "친구 요청 목록 조건")
     public record ListRequest(
             @Schema(description = "방향 (RECEIVED: 받은 요청, SENT: 보낸 요청)", example = "RECEIVED", requiredMode = Schema.RequiredMode.REQUIRED)
             @NotNull(message = "{violation.friend.direction.required}")
-            FriendRequestDirectionCode direction
+            FriendRequestDirectionCode direction,
+            @Schema(description = "모드 (FRIEND: 친구찾기, DATING: 소개팅/맞선). 비우면 DATING", example = "DATING", defaultValue = "DATING") MemberModeCode mode
     ) {
+        public ListRequest {
+            mode = mode == null ? MemberModeCode.DATING : mode;
+        }
+    }
+
+    @Schema(description = "어느 모드의 친구인지")
+    public record ModeRequest(
+            @Schema(description = "모드 (FRIEND: 친구찾기, DATING: 소개팅/맞선). 비우면 DATING", example = "DATING", defaultValue = "DATING") MemberModeCode mode
+    ) {
+        public ModeRequest {
+            mode = mode == null ? MemberModeCode.DATING : mode;
+        }
     }
 
     @Schema(description = "친구 요청을 보낸 결과")
@@ -51,6 +69,7 @@ public record FriendDto() {
     @Schema(description = "친구 요청")
     public record RequestResponse(
             @Schema(description = "요청 번호", example = "1") Long requestId,
+            @Schema(description = "모드 (FRIEND: 친구찾기, DATING: 소개팅/맞선)", example = "DATING") MemberModeCode mode,
             @Schema(description = "상대 회원") RecommendationDto.CardResponse member,
             @Schema(description = "상태 (PENDING: 대기 중, ACCEPTED: 친구가 됨, ENDED: 종료). 받은 요청은 항상 PENDING", example = "PENDING") FriendRequestStatusCode status,
             @Schema(description = "요청 일시", example = "2026-12-25 10:00:00") LocalDateTime requestedAt,
@@ -60,6 +79,7 @@ public record FriendDto() {
 
     @Schema(description = "친구")
     public record FriendResponse(
+            @Schema(description = "모드 (FRIEND: 친구찾기, DATING: 소개팅/맞선)", example = "DATING") MemberModeCode mode,
             @Schema(description = "친구 회원") RecommendationDto.CardResponse member,
             @Schema(description = "친구가 된 일시", example = "2026-12-25 10:00:00") LocalDateTime friendsSince
     ) {

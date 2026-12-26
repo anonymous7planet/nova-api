@@ -126,7 +126,7 @@ public class InquiryService {
         inquiryRepository.flush(); // 아래 조회에 답변한 관리자가 보이게 한다
         InquiryDto.AdminDetail detail = getInquiry(inquiryId);
         if (detail.member().status() != UserStatusCode.WITHDRAWN) {
-            notificationService.notify(inquiry.getUserId(), NotificationTypeCode.INQUIRY_ANSWERED, null, inquiryId);
+            notificationService.notify(inquiry.getUserId(), NotificationTypeCode.INQUIRY_ANSWERED, null, null, inquiryId);
         }
         return detail;
     }

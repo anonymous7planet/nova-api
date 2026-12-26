@@ -347,7 +347,7 @@ public class SampleDataCreator {
         FriendRequestEntity request = request(requester, receiver, k + 20, now);
         LocalDateTime acceptedAt = request.getRequestedAt().plusHours(1);
         request.accept(acceptedAt);
-        ChatRoomEntity room = chatRoomRepository.save(ChatRoomEntity.open(requester.id(), receiver.id(), acceptedAt));
+        ChatRoomEntity room = chatRoomRepository.save(ChatRoomEntity.open(MemberModeCode.DATING, requester.id(), receiver.id(), acceptedAt));
         notify(requester.id(), NotificationTypeCode.FRIEND_ACCEPTED, receiver.id(), room.getId(), acceptedAt);
 
         int count = k == 0 ? CHATS.length : k % CHATS.length;
@@ -376,7 +376,7 @@ public class SampleDataCreator {
         LocalDateTime spread = now.minusDays(1 + k * 5L % 12).minusHours(k % 9);
         LocalDateTime requestedAt = earliest.isAfter(spread) ? earliest : spread;
         recommend(requester, receiver, k, true, requestedAt.minusMinutes(10));
-        FriendRequestEntity request = friendRequestRepository.save(FriendRequestEntity.create(requester.id(), receiver.id(), requestedAt));
+        FriendRequestEntity request = friendRequestRepository.save(FriendRequestEntity.create(MemberModeCode.DATING, requester.id(), receiver.id(), requestedAt));
         notify(receiver.id(), NotificationTypeCode.FRIEND_REQUEST_RECEIVED, requester.id(), request.getId(), requestedAt);
         return request;
     }
@@ -497,7 +497,7 @@ public class SampleDataCreator {
     // ---------------------------------------------------------------- 공통
 
     private void notify(Long userId, NotificationTypeCode type, Long actorUserId, Long referenceId, LocalDateTime at) {
-        notificationRepository.save(UserNotificationEntity.create(userId, type, actorUserId, referenceId, at));
+        notificationRepository.save(UserNotificationEntity.create(userId, type, actorUserId == null ? null : MemberModeCode.DATING, actorUserId, referenceId, at));
     }
 
     /** 저장이 취소되면 파일도 지운다 */

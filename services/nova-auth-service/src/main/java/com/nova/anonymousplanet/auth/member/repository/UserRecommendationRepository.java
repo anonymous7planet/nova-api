@@ -59,7 +59,7 @@ public interface UserRecommendationRepository extends JpaRepository<UserRecommen
             """;
 
     /**
-     * 소개팅/맞선을 켜고 같은 서비스를 쓰는, 소개할 수 있는 회원. 친구 요청이 오갔거나 어느 쪽이든 차단·신고한 사이는 뺀다.
+     * 소개팅/맞선을 켜고 같은 서비스를 쓰는, 소개할 수 있는 회원. 소개팅/맞선에서 친구 요청이 오갔거나 어느 쪽이든 차단·신고한 사이는 뺀다.
      * 태어난 날이 bornAfter 뒤이고 bornUntil 까지인 회원만. bornAfter 가 null 이면 나이가 많은 쪽은 제한하지 않는다
      */
     String RECOMMENDABLE = """
@@ -70,7 +70,8 @@ public interface UserRecommendationRepository extends JpaRepository<UserRecommen
               and (:bornAfter is null or p.birthDate > :bornAfter)
               and p.birthDate <= :bornUntil
               and not exists (select 1 from FriendRequestEntity f
-                              where (f.requesterUserId = :userId and f.receiverUserId = u.id) or (f.requesterUserId = u.id and f.receiverUserId = :userId))
+                              where f.mode = com.nova.anonymousplanet.auth.member.constant.MemberModeCode.DATING
+                                and ((f.requesterUserId = :userId and f.receiverUserId = u.id) or (f.requesterUserId = u.id and f.receiverUserId = :userId)))
             """ + COMPLETE + NOT_SEPARATED;
 
     /** 나에게 아직 소개하지 않은 회원. 최근에 로그인한 회원부터 */
