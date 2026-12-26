@@ -44,7 +44,7 @@ public record AdminMemberDto() {
             UserStatusCode status,
             @Schema(description = "성별 코드", example = "M")
             GenderCode gender,
-            @Schema(description = "이용 모드 코드", example = "FRIEND")
+            @Schema(description = "이용 서비스 코드. DATE(소개팅)와 MATCH(맞선)는 켠 회원만", example = "DATE")
             ServiceModeCode serviceMode,
             @Schema(description = "가입 승인 상태 코드 (WAITING, REJECTED, APPROVED)", example = "WAITING")
             SignupApprovalCode approval,
@@ -141,7 +141,7 @@ public record AdminMemberDto() {
             @Schema(description = "닉네임", example = "별빛여행자") String nickname,
             @Schema(description = "가린 이름", example = "홍*동") String name,
             @Schema(description = "상태 코드 (PENDING, NORMAL, SUSPENDED, WITHDRAWN)", example = "NORMAL") UserStatusCode status,
-            @Schema(description = "이용 모드 코드", example = "FRIEND") ServiceModeCode serviceMode,
+            @Schema(description = "이용 서비스 코드 (NONE: 가입 승인 전, DATE: 소개팅, MATCH: 맞선). 소개팅/맞선을 켜지 않은 회원은 null", example = "DATE") ServiceModeCode serviceMode,
             @Schema(description = "성별 코드", example = "M") GenderCode gender,
             @Schema(description = "생년월일", example = "1990-01-01") LocalDate birthDate,
             @Schema(description = "가입 일시", example = "2026-12-24T09:00:00") LocalDateTime joinedAt,

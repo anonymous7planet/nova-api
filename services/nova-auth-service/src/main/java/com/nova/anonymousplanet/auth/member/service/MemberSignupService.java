@@ -1,6 +1,7 @@
 package com.nova.anonymousplanet.auth.member.service;
 
 import com.nova.anonymousplanet.auth.entity.UserEntity;
+import com.nova.anonymousplanet.auth.member.constant.MemberModeCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.MemberSignupDto;
 import com.nova.anonymousplanet.auth.exception.user.DuplicateNicknameException;
 import com.nova.anonymousplanet.auth.member.entity.UserHobbyEntity;
@@ -66,6 +67,10 @@ public class MemberSignupService {
         // 나이. 가입할 수 없는 사람의 정보는 아무것도 처리하지 않는다
         signupAgePolicy.check(request.birthDate());
         serviceModeService.check(request.birthDate(), request.serviceMode());
+        boolean dating = request.serviceMode() != null; // 가입할 때 서비스를 골랐으면 소개팅/맞선도 켠다
+        if (dating) {
+            MemberModeService.requireDatable(request.gender());
+        }
 
         // 0. 이메일 인증 (설정을 켰을 때만)
         signupEmailService.checkVerified(request.email(), request.emailVerificationToken());
@@ -84,6 +89,7 @@ public class MemberSignupService {
         // 2. 예시 프로필
         UserProfileEntity profile = UserProfileEntity.create(user, request.toProfileCommand());
         profile.selectMode(request.serviceMode(), serviceModeService.resolve(request.birthDate(), request.serviceMode()));
+        profile.changeMode(MemberModeCode.DATING, dating);
         if (signupApprovalService.isRequired()) { // 승인제: 관리자가 승인할 때까지 대기
             user.waitForApproval();
             profile.waitForApproval();

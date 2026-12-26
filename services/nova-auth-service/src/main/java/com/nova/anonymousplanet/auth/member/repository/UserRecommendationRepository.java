@@ -44,14 +44,14 @@ public interface UserRecommendationRepository extends JpaRepository<UserRecommen
     Optional<UserRecommendationEntity> findByUserIdAndTargetUserId(Long userId, Long targetUserId);
 
     /**
-     * 같은 서비스를 쓰는, 소개할 수 있는 회원. 친구 요청이 오갔거나 어느 쪽이든 차단·신고한 사이는 뺀다.
+     * 소개팅/맞선을 켜고 같은 서비스를 쓰는, 소개할 수 있는 회원. 친구 요청이 오갔거나 어느 쪽이든 차단·신고한 사이는 뺀다.
      * 태어난 날이 bornAfter 뒤이고 bornUntil 까지인 회원만. bornAfter 가 null 이면 나이가 많은 쪽은 제한하지 않는다
      */
     String RECOMMENDABLE = """
             select p from UserProfileEntity p
             join fetch p.user u
             left join fetch u.privacy
-            where p.gender = :gender and p.serviceMode = :mode and u.role = :role and u.status = :status and u.id <> :userId
+            where p.gender = :gender and p.serviceMode = :mode and p.datingEnabled = com.nova.anonymousplanet.core.constant.YesNoCode.YES and u.role = :role and u.status = :status and u.id <> :userId
               and (:bornAfter is null or p.birthDate > :bornAfter)
               and p.birthDate <= :bornUntil
               and not exists (select 1 from FriendRequestEntity f

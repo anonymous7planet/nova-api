@@ -20,7 +20,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 
-import static com.nova.anonymousplanet.sample.constant.ServiceModeCode.FRIEND;
+import static com.nova.anonymousplanet.sample.constant.ServiceModeCode.DATE;
 import static com.nova.anonymousplanet.sample.constant.ServiceModeCode.MATCH;
 import static com.nova.anonymousplanet.sample.constant.ServiceModeCode.NONE;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -61,9 +61,9 @@ class ServiceModeServiceTest {
 
     @ParameterizedTest
     @CsvSource(nullValues = "-", value = {
-            "2002-12-26, -, FRIEND, false", "2002-12-26, MATCH, FRIEND, false",
-            "2002-12-25, -, FRIEND, true", "2002-12-25, MATCH, MATCH, true", "1995-12-26, FRIEND, FRIEND, true", "1995-12-26, MATCH, MATCH, true",
-            "1995-12-25, -, MATCH, false", "1995-12-25, FRIEND, MATCH, false", "-, MATCH, FRIEND, false"})
+            "2002-12-26, -, DATE, false", "2002-12-26, MATCH, DATE, false",
+            "2002-12-25, -, DATE, true", "2002-12-25, MATCH, MATCH, true", "1995-12-26, DATE, DATE, true", "1995-12-26, MATCH, MATCH, true",
+            "1995-12-25, -, MATCH, false", "1995-12-25, DATE, MATCH, false", "-, MATCH, DATE, false"})
     @DisplayName("23세까지 소개팅, 24~30세는 고른 것(없으면 소개팅), 31세부터 맞선")
     void byAge(LocalDate birthDate, ServiceModeCode selected, ServiceModeCode expected, boolean both) {
         assertThat(service.resolve(birthDate, selected)).isEqualTo(expected);
@@ -74,7 +74,7 @@ class ServiceModeServiceTest {
     @DisplayName("둘 다 쓸 수 있는 나이는 바꿀 수 있고, 아니거나 없는 서비스면 400 이며 그대로다")
     void change() {
         UserProfileEntity profile = member(LocalDate.of(2000, 1, 1));
-        assertThat(service.change(1L, MATCH)).isEqualTo(new ServiceModeDto.ServiceModeResponse(MATCH, List.of(FRIEND, MATCH)));
+        assertThat(service.change(1L, MATCH)).isEqualTo(new ServiceModeDto.ServiceModeResponse(MATCH, List.of(DATE, MATCH)));
         assertThat(profile.getServiceMode()).isEqualTo(MATCH);
         assertThatThrownBy(() -> service.change(1L, NONE)).isInstanceOf(BadRequestException.class);
         assertThat(profile.getServiceMode()).isEqualTo(MATCH);
@@ -99,7 +99,7 @@ class ServiceModeServiceTest {
     void moveByAge() {
         service.moveByAge();
         verify(profiles).moveToMatch(LocalDate.of(1995, 12, 25));
-        verify(profiles).moveToFriend(LocalDate.of(2002, 12, 25));
+        verify(profiles).moveToDate(LocalDate.of(2002, 12, 25));
     }
 
     @ParameterizedTest

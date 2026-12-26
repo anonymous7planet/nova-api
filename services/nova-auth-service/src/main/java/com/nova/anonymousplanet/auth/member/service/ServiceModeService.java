@@ -29,7 +29,7 @@ import java.util.List;
  * fileName : ServiceModeService
  * author : Jinhong Min
  * date : 2026-12-25
- * description : 나이에 따라 소개팅(FRIEND)과 맞선(MATCH)을 나눈다. 같은 서비스를 쓰는 회원끼리만 소개한다
+ * description : 나이에 따라 소개팅(DATE)과 맞선(MATCH)을 나눈다. 같은 서비스를 쓰는 회원끼리만 소개한다
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
@@ -52,9 +52,9 @@ public class ServiceModeService {
     public List<ServiceModeCode> selectable(LocalDate birthDate) {
         int age = birthDate == null ? 0 : Period.between(birthDate, today()).getYears();
         if (age < properties.matchFrom()) {
-            return List.of(ServiceModeCode.FRIEND);
+            return List.of(ServiceModeCode.DATE);
         }
-        return age < properties.matchOnlyFrom() ? List.of(ServiceModeCode.FRIEND, ServiceModeCode.MATCH) : List.of(ServiceModeCode.MATCH);
+        return age < properties.matchOnlyFrom() ? List.of(ServiceModeCode.DATE, ServiceModeCode.MATCH) : List.of(ServiceModeCode.MATCH);
     }
 
     /** 이 회원이 쓸 서비스. 고른 값이 나이에 맞지 않거나 고르지 않았으면 쓸 수 있는 첫 번째 */
@@ -94,9 +94,9 @@ public class ServiceModeService {
     public void moveByAge() {
         LocalDate today = today();
         int toMatch = userProfileRepository.moveToMatch(today.minusYears(properties.matchOnlyFrom()));
-        int toFriend = userProfileRepository.moveToFriend(today.minusYears(properties.matchFrom()));
-        if (toMatch + toFriend > 0) {
-            log.info("나이에 맞게 서비스 변경 toMatch={}, toFriend={}", toMatch, toFriend);
+        int toDate = userProfileRepository.moveToDate(today.minusYears(properties.matchFrom()));
+        if (toMatch + toDate > 0) {
+            log.info("나이에 맞게 서비스 변경 toMatch={}, toDate={}", toMatch, toDate);
         }
     }
 

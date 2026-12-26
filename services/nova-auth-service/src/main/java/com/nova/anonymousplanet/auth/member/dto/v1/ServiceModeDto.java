@@ -27,15 +27,15 @@ public final class ServiceModeDto {
     @Schema(name = "ServiceModeChangeRequest", description = "이용 서비스 변경")
     public record ChangeRequest(
             @NotNull(message = "{violation.serviceMode.required}")
-            @Schema(description = "쓸 서비스 (FRIEND: 소개팅, MATCH: 맞선). selectable 에 있는 값만", example = "MATCH", requiredMode = Schema.RequiredMode.REQUIRED)
+            @Schema(description = "쓸 서비스 (DATE: 소개팅, MATCH: 맞선). selectable 에 있는 값만", example = "MATCH", requiredMode = Schema.RequiredMode.REQUIRED)
             ServiceModeCode serviceMode
     ) {
     }
 
     @Schema(name = "ServiceModeResponse", description = "내 이용 서비스")
     public record ServiceModeResponse(
-            @Schema(description = "지금 쓰는 서비스 (FRIEND: 소개팅, MATCH: 맞선)", example = "FRIEND") ServiceModeCode serviceMode,
-            @Schema(description = "내 나이에 고를 수 있는 서비스. 하나뿐이면 바꿀 수 없다", example = "[\"FRIEND\", \"MATCH\"]") List<ServiceModeCode> selectable
+            @Schema(description = "지금 쓰는 서비스 (DATE: 소개팅, MATCH: 맞선)", example = "DATE") ServiceModeCode serviceMode,
+            @Schema(description = "내 나이에 고를 수 있는 서비스. 하나뿐이면 바꿀 수 없다", example = "[\"DATE\", \"MATCH\"]") List<ServiceModeCode> selectable
     ) {
     }
 }

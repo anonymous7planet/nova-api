@@ -124,7 +124,8 @@ class RecommendationServiceTest {
         when(profile.getId()).thenReturn(id);
         when(profile.getUser()).thenReturn(user);
         when(profile.getGender()).thenReturn(gender);
-        when(profile.getServiceMode()).thenReturn(ServiceModeCode.FRIEND);
+        when(profile.getServiceMode()).thenReturn(ServiceModeCode.DATE);
+        when(profile.isDatingEnabled()).thenReturn(true);
         when(profile.getBirthDate()).thenReturn(LocalDate.of(1990 + (int) id, 1, 1));
         return profile;
     }
@@ -133,7 +134,7 @@ class RecommendationServiceTest {
         UserProfileEntity myProfile = profile(0L, me);
         when(profiles.findForUpdate(0L)).thenReturn(Optional.of(myProfile));
         List<UserProfileEntity> targets = LongStream.rangeClosed(1, count).mapToObj(id -> profile(id, expected)).toList();
-        when(recommendations.findCandidates(eq(0L), eq(ServiceModeCode.FRIEND), eq(expected), any(), any(), any(), any(), any(Limit.class))).thenReturn(targets);
+        when(recommendations.findCandidates(eq(0L), eq(ServiceModeCode.DATE), eq(expected), any(), any(), any(), any(), any(Limit.class))).thenReturn(targets);
         when(recommendations.findVisible(anyLong(), any(), any())).thenReturn(targets);
     }
 
@@ -314,7 +315,7 @@ class RecommendationServiceTest {
     void manualCandidates() {
         UserProfileEntity me = profile(0L, GenderCode.MALE); // 1990-01-01, 만 36세
         List<UserProfileEntity> targets = LongStream.of(3, 1, 2, 4).mapToObj(id -> profile(id, GenderCode.FEMALE)).toList();
-        when(recommendations.findManualCandidates(eq(0L), eq(ServiceModeCode.FRIEND), eq(GenderCode.FEMALE), any(), any(), any(), any(), isNull(), any(Limit.class)))
+        when(recommendations.findManualCandidates(eq(0L), eq(ServiceModeCode.DATE), eq(GenderCode.FEMALE), any(), any(), any(), any(), isNull(), any(Limit.class)))
                 .thenReturn(targets);
         List<UserIdealEntity> wanted = List.of(wantedAge(1L, 30, 35), wantedAge(2L, 36, 36), wantedAge(4L, 37, null));
         when(ideals.findAllById(any())).thenReturn(wanted);

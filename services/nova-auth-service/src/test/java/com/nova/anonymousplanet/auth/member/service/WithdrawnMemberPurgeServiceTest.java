@@ -143,10 +143,10 @@ class WithdrawnMemberPurgeServiceTest {
     }
 
     @Test
-    @DisplayName("프로필은 성별·서비스만 남는다. 칸을 새로 추가하고 지우는 것을 잊으면 실패한다")
+    @DisplayName("프로필은 성별·서비스·모드만 남는다. 칸을 새로 추가하고 지우는 것을 잊으면 실패한다")
     void purgeProfile() throws Exception {
         UserProfileEntity profile = BeanUtils.instantiateClass(UserProfileEntity.class.getDeclaredConstructor());
-        Set<String> kept = Set.of("id", "user", "serviceMode", "gender", "height");
+        Set<String> kept = Set.of("id", "user", "serviceMode", "friendEnabled", "datingEnabled", "gender", "height");
         for (Field field : UserProfileEntity.class.getDeclaredFields()) {
             if (!Modifier.isStatic(field.getModifiers()) && !kept.contains(field.getName())) {
                 Class<?> type = field.getType();

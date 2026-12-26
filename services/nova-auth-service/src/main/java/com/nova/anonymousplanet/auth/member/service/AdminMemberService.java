@@ -108,7 +108,7 @@ public class AdminMemberService {
     private AdminMemberDto.MemberSummary toSummary(UserProfileEntity profile) {
         UserEntity user = profile.getUser();
         return new AdminMemberDto.MemberSummary(user.getUuid(), profile.getNickname(), maskedName(user), user.getStatus(),
-                profile.getServiceMode(), profile.getGender(), profile.getBirthDate(), user.getCreatedAt(), user.getLastLoginAt(),
+                profile.getUsedServiceMode(), profile.getGender(), profile.getBirthDate(), user.getCreatedAt(), user.getLastLoginAt(),
                 user.getReportCount(), profile.getApproval());
     }
 

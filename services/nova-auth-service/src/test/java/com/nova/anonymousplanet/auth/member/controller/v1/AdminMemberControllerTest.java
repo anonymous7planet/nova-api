@@ -84,12 +84,12 @@ class AdminMemberControllerTest {
         verify(memberService).getMembers(admin, new AdminMemberDto.SearchRequest(null, null, null, null, null, null, null, null, null, null, null, null, null, MemberSortCode.JOINED, 0, 20));
 
         mockMvc.perform(get("/v1/admin/members").param("nickname", "별빛").param("status", "SUSPENDED").param("gender", "M")
-                        .param("serviceMode", "FRIEND").param("approval", "APPROVED").param("joinedFrom", "2026-12-01").param("joinedTo", "2026-12-31")
+                        .param("serviceMode", "DATE").param("approval", "APPROVED").param("joinedFrom", "2026-12-01").param("joinedTo", "2026-12-31")
                         .param("minAge", "24").param("maxAge", "30").param("city", " 서울 ").param("reported", "true")
                         .param("lastLoginFrom", "2026-12-02").param("lastLoginTo", "2026-12-03").param("sort", "REPORT_COUNT")
                         .param("page", "1").param("size", "100"))
                 .andExpect(status().isOk());
-        verify(memberService).getMembers(admin, new AdminMemberDto.SearchRequest("별빛", UserStatusCode.SUSPENDED, GenderCode.MALE, ServiceModeCode.FRIEND, SignupApprovalCode.APPROVED,
+        verify(memberService).getMembers(admin, new AdminMemberDto.SearchRequest("별빛", UserStatusCode.SUSPENDED, GenderCode.MALE, ServiceModeCode.DATE, SignupApprovalCode.APPROVED,
                 LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31), 24, 30, "서울", true, LocalDate.of(2026, 12, 2), LocalDate.of(2026, 12, 3),
                 MemberSortCode.REPORT_COUNT, 1, 100));
     }

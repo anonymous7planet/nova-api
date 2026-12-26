@@ -24,7 +24,7 @@ import lombok.RequiredArgsConstructor;
 public enum ServiceModeCode implements BaseEnum<String> {
 
     NONE("NONE", "미승인"),
-    FRIEND("FRIEND", "소개팅"),
+    DATE("DATE", "소개팅"),
     MATCH_PENDING("MATCH_PENDING", "맞선 승인 대기"),
     MATCH("MATCH", "맞선")
     ;

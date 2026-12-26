@@ -51,7 +51,7 @@ class MemberStatisticsServiceTest {
     void members() {
         totals(new Totals(10L, 1L, 4L, 1L, 4L, 7L, 8L, 8L, 10L));
         when(repository.countByGender(USER, WITHDRAWN)).thenReturn(List.of(new GenderCount(GenderCode.FEMALE, 10L)));
-        when(repository.countByServiceMode(USER, WITHDRAWN)).thenReturn(List.of(new ServiceModeCount(ServiceModeCode.FRIEND, 10L)));
+        when(repository.countByServiceMode(USER, WITHDRAWN)).thenReturn(List.of(new ServiceModeCount(ServiceModeCode.DATE, 10L)));
 
         MembersResponse result = service("UTC").getMembers();
 
@@ -61,7 +61,7 @@ class MemberStatisticsServiceTest {
         assertThat(result.genders()).containsExactly(count("M", 0), count("F", 10), count("O", 0));
         assertThat(result.ageGroups()).containsExactly(count("UNDER_20", 1), count("20S", 3), count("30S", 3),
                 count("40S", 1), count("50S", 0), count("OVER_60", 2));
-        assertThat(result.serviceModes()).containsExactly(count("NONE", 0), count("FRIEND", 10), count("MATCH_PENDING", 0), count("MATCH", 0));
+        assertThat(result.serviceModes()).containsExactly(count("NONE", 0), count("DATE", 10), count("MATCH_PENDING", 0), count("MATCH", 0));
         // 나이는 한국 날짜, 최근 로그인은 저장된 값과 같은 서버 시간대로 비교한다
         verify(repository).countTotals(USER, WITHDRAWN, SUSPENDED, LocalDateTime.of(2026, 12, 16, 23, 30),
                 TODAY.minusYears(20), TODAY.minusYears(30), TODAY.minusYears(40), TODAY.minusYears(50), TODAY.minusYears(60));
