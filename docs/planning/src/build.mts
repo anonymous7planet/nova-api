@@ -29,6 +29,8 @@ for (const [section, id, name, path, o, marks] of spec) {
     const NOW: any = { inquiries: '문의 관리', 'guest-inquiries': '비회원 문의', faqs: 'FAQ', notices: '공지사항', displays: '팝업·배너', codes: '공통 코드', 'admin-accounts': '관리자 계정', 'admin-account-limit': '관리자 인원 제한', 'activity-logs': '활동 기록', settings: '설정', 'survey-statistics': '설문 통계', 'manual-matchings': '수동 매칭', members: '수동 매칭', 'matching-weights': '소개 점수 비율', 'survey-questions': '맞선 설문', sanctions: '제재 관리' };
     const html = createRequire(import.meta.url)('./mock-admin.cjs').nav(NOW[path.split('/')[1]], o.role === 'ROLE_MANAGER');
     await p.locator('#admin-menu').evaluate((el, html) => { el.innerHTML = html; }, html);
+    // 테스트 데이터에 섞인 <b> 글자를 지운다
+    await p.evaluate(() => { const w = document.createTreeWalker(document.body, 4); while (w.nextNode()) w.currentNode.nodeValue = w.currentNode.nodeValue!.replace(/<\/?b>/g, ''); });
   }
   if (o.click) { await p.locator(o.click).first().click(); await p.waitForTimeout(500); }
   const found: any[] = [];
