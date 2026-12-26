@@ -9,6 +9,7 @@
 | `app.mts`, `admin.mts`, `web.mts` | 화면 목록과 번호별 설명 (**내용은 여기서 고칩니다**) |
 | `render.cjs`, `css.cjs` | PDF 모양, 변경 예정 표시, 권한 표 |
 | `mock-app.cjs`, `mock-admin.cjs` | 신규·변경 화면 시안 (앱, 관리자). 여기 있으면 캡처 대신 쓴다 |
+| `order.cjs` | 화면 순서와 구역 이름 (메뉴 순서). 화면을 추가하면 여기에도 넣는다 |
 | `icons.cjs` | 시안에 쓰는 아이콘 |
 | `build.mts`, `lib.mts` | 화면 캡처와 번호 위치 찾기 |
 | `admin-sample.json` | 관리자 화면에 넣는 가짜 데이터 |
