@@ -89,14 +89,18 @@ public class ChatRoomEntity extends BaseEntity {
         lastActiveAt = now;
     }
 
-    /** 여기까지 읽음. 뒤로 돌아가지 않고, 마지막 대화보다 큰 번호는 마지막 대화까지로 본다 */
-    public void read(Long userId, long messageId) {
+    /** 여기까지 읽음. 뒤로 돌아가지 않고, 마지막 대화보다 큰 번호는 마지막 대화까지로 본다. 더 읽은 것이 있으면 true */
+    public boolean read(Long userId, long messageId) {
         long read = Math.min(messageId, lastMessageId);
-        if (user1Id.equals(userId)) {
-            user1ReadMessageId = Math.max(user1ReadMessageId, read);
-        } else {
-            user2ReadMessageId = Math.max(user2ReadMessageId, read);
+        if (read <= readByPartnerOf(partnerOf(userId))) {
+            return false;
         }
+        if (user1Id.equals(userId)) {
+            user1ReadMessageId = read;
+        } else {
+            user2ReadMessageId = read;
+        }
+        return true;
     }
 
     public void close(LocalDateTime now) {

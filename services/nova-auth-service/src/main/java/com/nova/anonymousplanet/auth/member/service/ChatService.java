@@ -3,6 +3,7 @@ package com.nova.anonymousplanet.auth.member.service;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.exception.user.InvalidProfileImageException;
 import com.nova.anonymousplanet.auth.member.configuration.SignupAgeProperties;
+import com.nova.anonymousplanet.auth.member.constant.ChatSignalTypeCode;
 import com.nova.anonymousplanet.auth.member.constant.FriendRequestStatusCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.ChatDto;
 import com.nova.anonymousplanet.auth.member.dto.v1.RecommendationDto;
@@ -14,12 +15,14 @@ import com.nova.anonymousplanet.auth.member.repository.ChatMessageRepository;
 import com.nova.anonymousplanet.auth.member.repository.ChatRoomRepository;
 import com.nova.anonymousplanet.auth.member.repository.FriendRequestRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
+import com.nova.anonymousplanet.auth.member.socket.ChatSignal;
 import com.nova.anonymousplanet.auth.storage.FileStorage;
 import com.nova.anonymousplanet.core.exception.NovaApplicationException;
 import com.nova.anonymousplanet.core.exception.category.ConflictException;
 import com.nova.anonymousplanet.core.exception.category.NotFoundException;
 import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -72,6 +75,7 @@ public class ChatService {
     private final ProfileImageProcessor imageProcessor;
     private final FileStorage fileStorage;
     private final Clock clock;
+    private final ApplicationEventPublisher eventPublisher;
 
     /** 최근에 대화한 순. 지금 볼 수 없는 회원(정지·탈퇴·차단·신고)의 채팅방은 뺀다 */
     @Transactional(readOnly = true)
@@ -164,6 +168,7 @@ public class ChatService {
     private ChatDto.MessageResponse save(ChatRoomEntity room, ChatMessageEntity message) {
         ChatMessageEntity saved = chatMessageRepository.save(message);
         room.sent(saved.getId(), saved.getSentAt());
+        signal(ChatSignalTypeCode.NEW_MESSAGE, room);
         return toResponse(saved.getSenderUserId(), saved);
     }
 
@@ -185,7 +190,15 @@ public class ChatService {
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void read(Long userId, Long roomId, long messageId) {
-        requireVisible(userId, roomId, chatRoomRepository.findForUpdate(roomId).orElse(null)).read(userId, messageId);
+        ChatRoomEntity room = requireVisible(userId, roomId, chatRoomRepository.findForUpdate(roomId).orElse(null));
+        if (room.read(userId, messageId)) {
+            signal(ChatSignalTypeCode.READ, room);
+        }
+    }
+
+    /** 두 회원의 연결된 기기에 알린다. 내 다른 기기의 화면도 맞춰야 하므로 나에게도 보낸다 */
+    private void signal(ChatSignalTypeCode type, ChatRoomEntity room) {
+        eventPublisher.publishEvent(new ChatSignal(type, room.getId(), List.of(room.getUser1Id(), room.getUser2Id())));
     }
 
     /** 남의 채팅방, 닫힌 채팅방, 볼 수 없는 상대의 채팅방은 없는 채팅방과 똑같이 404 다 */

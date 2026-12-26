@@ -193,6 +193,7 @@
 | POST | `/api/auth/v1/chat-rooms/{roomId}/images` | 사진 보내기. **`multipart/form-data`**로 `file` 한 장. 응답은 보내기와 같음 |
 | GET | `/api/auth/v1/chat-rooms/{roomId}/messages/{messageId}/image` | 대화의 사진 보기. 응답 본문이 JPEG 파일 |
 | POST | `/api/auth/v1/chat-rooms/{roomId}/read` | 읽음 처리. `{messageId}` |
+| 웹소켓 | `/api/auth/v1/chat-socket` | 채팅 신호 받기. 새 대화와 읽음이 생기면 `{type, roomId}`를 보냄 |
 | GET | `/api/auth/v1/notifications?before=&size=` | 알림함 `{notifications: [{notificationId, type, member, referenceId, read, notifiedAt}], unreadCount, nextBefore}` |
 | POST | `/api/auth/v1/notifications/read` | 알림 읽음 처리. `{notificationId}`까지 모두 읽음 |
 | POST | `/api/auth/v1/inquiries` | 고객센터에 문의하기. **`multipart/form-data`**로 `category`, `title`(100자), `content`(2000자), `files`(선택, 3개까지) |
@@ -253,12 +254,21 @@
   - 답변이 달리면 알림함에 `INQUIRY_ANSWERED`가 옵니다. 내 문의가 아니거나 없으면 404 `AUTH-404-09`입니다.
 - 채팅방은 친구가 되면 자동으로 생깁니다. 만드는 API는 없습니다.
   - 대화 보기: 처음에는 조건 없이 최근 50개, 위로 올리면 `before`에 가장 오래된 `messageId`, 새 대화는 `after`에 가장 최근 `messageId`(대화가 없으면 0)를 보냅니다. `messages`는 항상 오래된 것부터입니다.
-  - 새 대화는 **채팅 화면이 보이는 동안만 3초마다** `after`로 확인하세요. 다른 화면으로 가거나 앱이 뒤로 가면 멈춥니다. `hasMore`가 `true`면 바로 이어서 조회합니다.
+  - 새 대화는 아래 "채팅 신호"가 오면 `after`로 받습니다. **신호 연결이 끊겨 있을 때만** 채팅 화면이 보이는 동안 3초마다 `after`로 확인하세요. `hasMore`가 `true`면 바로 이어서 조회합니다.
   - 화면에 보인 마지막 `messageId`로 읽음 처리합니다. 내가 보낸 대화의 번호가 `partnerReadMessageId`보다 크면 상대가 아직 읽지 않은 것입니다.
   - 내용은 1,000자까지이고, `&`, `<` 등을 바꾸지 않은 원래 글자입니다. **HTML로 넣지 말고 글자로만** 보여 주세요.
   - 사진은 한 장이 대화 하나입니다. JPEG·PNG, 10MB까지이고 아니면 400 `AUTH-400-09`입니다. 사진 대화는 `content`가 `null`이고 `imageUrl`이 있으므로, 목록의 `lastMessage`에는 "사진"이라고 보여 주세요. `imageUrl`은 토큰을 함께 보내 받고, 없으면 404 `AUTH-404-08`입니다.
   - 친구를 끊으면 `sendable`이 `false`입니다. 지난 대화는 볼 수 있지만 보내면 409 `AUTH-409-17`입니다.
   - 차단하거나 신고하면 양쪽 모두에게서 사라지고, 차단을 풀어도 돌아오지 않습니다. 내 채팅방이 아니거나 사라졌으면 404 `AUTH-404-07`입니다.
+- 채팅 신호: 앱이 화면에 있는 동안 웹소켓 연결을 하나 유지합니다. 주소는 `wss://{게이트웨이}/api/auth/v1/chat-socket`(로컬은 `ws://`)입니다.
+  - 연결할 때 다른 API처럼 `Authorization: Bearer {accessToken}`과 `X-Nova-Secret` 헤더를 보냅니다. 토큰을 주소에 넣지 마세요. 브라우저는 웹소켓에 헤더를 붙일 수 없으므로 앱의 웹 버전은 3초마다 확인하는 방식을 그대로 씁니다.
+  - 받는 내용은 `{"type":"NEW_MESSAGE","roomId":12}`(새 대화)와 `{"type":"READ","roomId":12}`(읽음)입니다. **대화 내용은 오지 않습니다.** 그 방을 보고 있으면 대화 보기를 `after`로, 아니면 채팅방 목록을 다시 조회합니다. `READ`면 응답의 `partnerReadMessageId`로 읽음 표시를 바꿉니다.
+  - 내가 보내거나 읽은 것도 나의 모든 기기에 옵니다. 같은 `messageId`를 두 번 그리지 않게 합니다. 모르는 `type`은 무시합니다.
+  - 앱에서 보내는 것은 없습니다. 보내기와 읽음 처리는 지금의 API를 씁니다. 1KB보다 큰 글을 보내면 끊깁니다.
+  - 연결 중에 access token이 만료돼도 끊기지 않습니다. 다시 연결할 때는 새 토큰을 보냅니다.
+  - 끊긴 값(close code)이 `4001`이면 로그아웃·정지된 것이므로 다시 연결하지 않고 로그인 상태를 확인합니다(최대 30초쯤 늦게 옵니다). `4002`는 같은 기기가 새로 연결해 예전 연결을 끊은 것이므로 무시합니다. 그 밖에는 1초, 2초, 4초처럼 간격을 늘려(최대 30초) 다시 연결합니다.
+  - 연결되면(다시 연결 포함) 그사이 놓친 신호가 있을 수 있으므로 채팅방 목록과 보고 있는 방의 `after`를 한 번 조회합니다. 앱이 뒤로 가면 연결을 끊고, 돌아오면 다시 연결합니다.
+  - 연결이 거절되면: 토큰 문제 401, `X-Nova-Secret` 오류·승인 대기 회원·관리자 계정 403, 너무 잦은 연결 429입니다.
 - 차단하거나 신고하면 친구와 대기 중인 요청이 끝납니다. 차단을 풀어도 되살아나지 않습니다.
 - 차단하면 서로 소개되지 않고 서로의 프로필도 볼 수 없습니다. 상대에게 알리지 않습니다. 본인은 400 `AUTH-400-14`입니다.
 - 신고한 사이도 양쪽 모두 똑같이 막힙니다. 기각된 신고도 포함하고, 차단과 달리 풀 수 없습니다. 상대의 카드는 오늘 소개 목록에서도 빠지므로 신고한 뒤에는 목록을 다시 조회해 주세요.

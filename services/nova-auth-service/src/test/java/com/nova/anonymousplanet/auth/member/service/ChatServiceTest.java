@@ -1,5 +1,8 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.auth.member.constant.ChatSignalTypeCode;
+import com.nova.anonymousplanet.auth.member.socket.ChatSignal;
+import org.springframework.context.ApplicationEventPublisher;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.ChatDto;
 import com.nova.anonymousplanet.auth.member.dto.v1.RecommendationDto;
@@ -47,6 +50,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -75,9 +79,10 @@ class ChatServiceTest {
     private final RecommendationService recommendationService = mock(RecommendationService.class);
     private final EncryptionProvider encryption = mock(EncryptionProvider.class);
     private final FileStorage storage = mock(FileStorage.class);
+    private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final ChatService service = new ChatService(rooms, messages, requests, profiles, recommendationService, encryption,
             new ProfileImageProcessor(1280, 0.8f), storage,
-            Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
+            Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC), events);
 
     private ChatRoomEntity room;
     private FriendRequestEntity friend;
@@ -266,5 +271,20 @@ class ChatServiceTest {
         when(requests.findFriends(eq(1L), any())).thenReturn(List.of(friend));
         assertThat(service.getRooms(1L)).containsExactly(new ChatDto.RoomResponse(ROOM, card,
                 new ChatDto.MessageResponse(6L, false, "글6", null, NOW), NOW, 2, true));
+    }
+
+    @Test
+    @DisplayName("신호: 보내면 두 회원에게 알리고, 읽음은 더 읽었을 때만 알린다")
+    void signals() {
+        service.send(1L, ROOM, "글");
+        verify(events).publishEvent(new ChatSignal(ChatSignalTypeCode.NEW_MESSAGE, ROOM, List.of(1L, 2L)));
+
+        ChatSignal read = new ChatSignal(ChatSignalTypeCode.READ, ROOM, List.of(1L, 2L));
+        service.read(2L, ROOM, 100L);
+        verify(events).publishEvent(read);
+        service.read(2L, ROOM, 100L);
+        service.read(2L, ROOM, 50L);
+        service.read(2L, ROOM, 999L);
+        verify(events, times(1)).publishEvent(read);
     }
 }
