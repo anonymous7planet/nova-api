@@ -132,7 +132,7 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
 1. **게이트웨이**가 JWT를 검증합니다(Spring Security `oauth2ResourceServer`, 설정은 `SecurityConfiguration`·`JwtDecoderConfiguration`).
    - access token은 auth가 개인키(RS256)로 서명하고 게이트웨이는 공개키로 확인만 합니다. 개인키는 auth 설정에만 둡니다.
    - 요청마다 Redis 세션 존재도 확인합니다(`JwtSessionAuthenticationConverter`). 세션을 지우면 access token도 즉시 막힙니다.
-2. `UserHeaderFilter`가 사용자 정보(id/uuid/role/status), trace id, IP, locale을 헤더로 넘기고 게이트웨이 시크릿을 붙입니다. 헤더 키는 `LogContextCode`에 있습니다.
+2. `UserHeaderFilter`가 사용자 정보(id/uuid/role/status)와 토큰의 기기 ID, trace id, IP, locale을 헤더로 넘기고 게이트웨이 시크릿을 붙입니다. 헤더 키는 `LogContextCode`에 있습니다.
 3. **하위 서비스**에서는 `nova-security`의 `NovaSecurityFilter`가 동작합니다.
    - 올바른 `X-Gateway-Secret`이 없는 요청을 거부합니다(헬스체크·Swagger·정적 파일만 제외, `SecurityConstants.SERVICE_IGNORED_PATH_PATTERNS`).
    - 게이트웨이·Eureka 서비스·`nova.security.allowed-ips`(local·dev 전용)에서 온 요청만 허용합니다(`TrustedSourceVerifier`).
@@ -172,6 +172,12 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
   - auth 안에서는 `JwtRefreshTokenStore.deleteAll`을 호출합니다.
   - 다른 서비스는 Kafka 이벤트로 auth에 알립니다.
 - 관리자 세션 조회·강제 로그아웃은 `AdminSessionController`가 담당합니다.
+
+**채팅 신호 (웹소켓, auth.member.socket)**
+- 앱에는 `{type, roomId}` 신호만 보내고 대화 내용은 넣지 않습니다. 볼 수 있는지 확인하는 코드가 채팅 API 한 곳에만 있게 하기 위해서입니다.
+- 새 신호는 서비스에서 `ChatSignal` 이벤트로 올립니다. 저장이 끝난 뒤 `ChatSignalBroker`가 Redis로 모든 서버에 전달합니다.
+- 게이트웨이 라우트 `auth-chat-socket`에는 서킷 브레이커를 붙이지 않습니다(시간 제한에 끊김). 주소는 `GatewayRouteConfiguration.CHAT_SOCKET_PATH`와 `ChatSocketConfiguration.PATH`가 짝입니다.
+- 로그인은 쿠키가 아닌 헤더로만 확인합니다. 그래서 이 주소만 Origin 검사를 하지 않습니다. 쿠키 로그인을 넣으면 Origin 검사를 다시 켜야 합니다.
 
 **분산 추적**
 - trace id·span id는 Micrometer Tracing(OpenTelemetry)이 만들고 표준 헤더 `traceparent`로 HTTP·Feign·Kafka에 전달합니다. 직접 만들지 않습니다. `X-Trace-Id`는 응답 확인용이며 클라이언트가 보낸 값은 쓰지 않습니다.

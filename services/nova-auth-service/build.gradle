@@ -12,6 +12,8 @@ dependencies {
     implementation libs.metadata.extractor   // 프로필 사진 회전 정보(EXIF)
     runtimeOnly 'org.flywaydb:flyway-mysql'
 
+    implementation 'org.springframework.boot:spring-boot-starter-websocket'  // 채팅 신호: 앱과 연결을 유지해 새 글을 바로 알린다
+
     // 통합 테스트: 테스트 동안만 진짜 MySQL·Redis 를 Docker 로 띄운다 (Testcontainers)
     testImplementation 'org.springframework.boot:spring-boot-testcontainers'
     testImplementation 'org.testcontainers:testcontainers-junit-jupiter'

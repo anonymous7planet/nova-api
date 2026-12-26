@@ -1698,6 +1698,96 @@ class AuthFlowIntegrationTest {
         assertThat(asUser("GET", messages, null, meId, me, asMember).code()).isEqualTo("AUTH-404-07");
     }
 
+    /** 채팅 신호를 연결한다. 받은 신호와 끊긴 값(close 4001)이 events 에 쌓인다 */
+    private java.net.http.WebSocket connectChat(Long userId, String deviceId, Map<String, String> headers, BlockingQueue<String> events) {
+        try {
+            java.net.http.WebSocket.Builder builder = HttpClient.newHttpClient().newWebSocketBuilder()
+                    .header("X-Gateway-Secret", GATEWAY_SECRET).header("X-User-Id", userId.toString()).header("X-User-Uuid", uuidOf(userId));
+            if (deviceId != null) {
+                builder.header("X-Device-Id", deviceId);
+            }
+            headers.forEach(builder::header);
+            return builder.buildAsync(URI.create("ws://127.0.0.1:" + port + "/v1/chat-socket"), new java.net.http.WebSocket.Listener() {
+                @Override
+                public java.util.concurrent.CompletionStage<?> onText(java.net.http.WebSocket socket, CharSequence data, boolean last) {
+                    events.add(data.toString());
+                    socket.request(1);
+                    return null;
+                }
+
+                @Override
+                public java.util.concurrent.CompletionStage<?> onClose(java.net.http.WebSocket socket, int statusCode, String reason) {
+                    events.add("close " + statusCode);
+                    return null;
+                }
+            }).join();
+        } catch (java.util.concurrent.CompletionException e) {
+            events.add("status " + ((java.net.http.WebSocketHandshakeException) e.getCause()).getResponse().statusCode());
+            return null;
+        }
+    }
+
+    @Test
+    @DisplayName("채팅 신호: 저장된 뒤 두 회원에게만 오고, 거절된 글은 알리지 않으며, 승인 대기 회원은 연결할 수 없고, 로그아웃하면 끊긴다")
+    void chatSocket() throws Exception {
+        Long meId = signupForMatch("socket-me", "01011110981", "F");
+        Long otherId = signupForMatch("socket-other", "01011110982", "M");
+        Long strangerId = signupForMatch("socket-stranger", "01011110983", "M");
+        String me = uuidOf(meId);
+        String other = uuidOf(otherId);
+        Map<String, String> asMember = Map.of("X-User-Role", "ROLE_USER");
+        introduce(meId, otherId);
+        long requestId = asUser("POST", "/v1/friend-requests", Map.of("userUuid", other), meId, me, asMember).body().path("data").path("requestId").asLong();
+        assertThat(asUser("POST", "/v1/friend-requests/" + requestId + "/accept", null, otherId, other, asMember).status()).isEqualTo(200);
+        long roomId = asUser("GET", "/v1/chat-rooms", null, meId, me, asMember).body().path("data").get(0).path("roomId").asLong();
+        String room = "/v1/chat-rooms/" + roomId;
+        var tokenService = beanFactory.getBean(com.nova.anonymousplanet.auth.service.TokenService.class);
+        for (Long id : List.of(meId, otherId, strangerId)) {
+            tokenService.Issue(new com.nova.anonymousplanet.auth.dto.v1.TokenDto.IssueRequest(id, uuidOf(id), "socket-phone",
+                    com.nova.anonymousplanet.core.constant.UserRoleCode.USER, com.nova.anonymousplanet.core.constant.UserStatusCode.NORMAL));
+        }
+
+        BlockingQueue<String> rejected = new LinkedBlockingQueue<>();
+        connectChat(meId, null, asMember, rejected);
+        connectChat(meId, "socket-phone", Map.of("X-User-Role", "ROLE_USER", "X-User-Status", "PENDING"), rejected);
+        connectChat(meId, "socket-phone", Map.of("X-User-Role", "ROLE_MANAGER"), rejected);
+        assertThat(rejected).containsExactly("status 401", "status 403", "status 403");
+
+        BlockingQueue<String> mine = new LinkedBlockingQueue<>();
+        BlockingQueue<String> others = new LinkedBlockingQueue<>();
+        BlockingQueue<String> strangers = new LinkedBlockingQueue<>();
+        connectChat(meId, "socket-phone", asMember, mine);
+        connectChat(otherId, "socket-phone", asMember, others);
+        connectChat(strangerId, "socket-phone", asMember, strangers);
+
+        String signal = "{\"type\":\"%s\",\"roomId\":" + roomId + "}";
+        assertThat(asUser("POST", room + "/messages", Map.of("content", " "), meId, me, asMember).status()).isEqualTo(400);
+        Result sent = asUser("POST", room + "/messages", Map.of("content", "커피"), meId, me, asMember);
+        assertThat(others.poll(5, TimeUnit.SECONDS)).isEqualTo(signal.formatted("NEW_MESSAGE"));
+        assertThat(mine.poll(5, TimeUnit.SECONDS)).isEqualTo(signal.formatted("NEW_MESSAGE"));
+        Map<String, Object> read = Map.of("messageId", sent.body().path("data").path("messageId").asLong());
+        assertThat(asUser("POST", room + "/read", read, otherId, other, asMember).status()).isEqualTo(200);
+        assertThat(mine.poll(5, TimeUnit.SECONDS)).isEqualTo(signal.formatted("READ"));
+        assertThat(others.poll(5, TimeUnit.SECONDS)).isEqualTo(signal.formatted("READ"));
+        assertThat(asUser("POST", room + "/read", read, otherId, other, asMember).status()).isEqualTo(200);
+
+        // 같은 기기가 다시 연결하면 예전 연결만 끊긴다
+        BlockingQueue<String> renewed = new LinkedBlockingQueue<>();
+        connectChat(meId, "socket-phone", asMember, renewed);
+        assertThat(mine.poll(5, TimeUnit.SECONDS)).as("다시 읽어도 신호는 없다").isEqualTo("close 4002");
+
+        // 로그아웃하면 확인할 때 끊기고, 다른 회원은 그대로다
+        var handler = beanFactory.getBean(com.nova.anonymousplanet.auth.member.socket.ChatSocketHandler.class);
+        tokenService.logoutAll(me);
+        handler.checkConnections();
+        assertThat(renewed.poll(5, TimeUnit.SECONDS)).isEqualTo("close 4001");
+        Thread.sleep(300); // 답(pong)이 돌아올 시간
+        handler.checkConnections();
+        assertThat(asUser("POST", room + "/messages", Map.of("content", "아직 연결됨"), otherId, other, asMember).status()).isEqualTo(200);
+        assertThat(others.poll(5, TimeUnit.SECONDS)).isEqualTo(signal.formatted("NEW_MESSAGE"));
+        assertThat(strangers).as("남의 채팅방 신호는 오지 않는다").isEmpty();
+    }
+
     @Test
     @DisplayName("알림함: 요청·수락·승인·반려·제재가 쌓이고, 읽음과 이어 보기가 맞으며, 취소·차단하면 사라지고, 오래된 것은 지워진다")
     void notifications() throws Exception {

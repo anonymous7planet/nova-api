@@ -172,7 +172,7 @@ Gradle Wrapper를 사용합니다. 프로젝트는 **폴더를 포함한 전체 
 ## 5. 인증 흐름
 
 1. **게이트웨이**가 먼저 클라이언트가 보낸 게이트웨이 전용 헤더(`X-User-*`, `X-Gateway-Secret` 등)를 지웁니다(사용자 위조 방지). 그다음 JWT를 검증하고, Redis에 세션이 살아 있는지 확인합니다. 세션을 지우면 access token도 바로 막힙니다.
-2. 사용자 정보(id·uuid·role·status), trace id, IP를 헤더로 붙이고, 언어(`Accept-Language`)는 지원 언어(ko·en·ja·zh) 하나로 맞춘 뒤 **게이트웨이 시크릿**(`X-Gateway-Secret`)을 추가해 서비스로 넘깁니다.
+2. 사용자 정보(id·uuid·role·status)와 토큰의 기기 ID, trace id, IP를 헤더로 붙이고, 언어(`Accept-Language`)는 지원 언어(ko·en·ja·zh) 하나로 맞춘 뒤 **게이트웨이 시크릿**(`X-Gateway-Secret`)을 추가해 서비스로 넘깁니다.
 3. **서비스**에서는 `nova-security`가 시크릿을 검증하고 `UserContext`에 사용자 정보를 담습니다. 서비스는 JWT를 직접 파싱하지 않습니다.
 4. 서비스 간 Feign 호출에도 같은 헤더가 자동으로 전파됩니다.
 5. `/v1/admin/**`는 매니저 이상(`ROLE_SYSTEM`·`ROLE_ADMIN`·`ROLE_MANAGER`)만 호출할 수 있습니다(없으면 401, 권한 부족은 403).
@@ -230,6 +230,17 @@ Gradle Wrapper를 사용합니다. 프로젝트는 **폴더를 포함한 전체 
 - **서비스 하나만 대기 시간 늘리기:** `resilience4j.timelimiter.instances.auth-service.timeout-duration: 30s` (파일 올리기처럼 오래 걸리는 API가 있을 때)
 - **확인:** 상태가 바뀌면 게이트웨이 로그에 `[CircuitBreaker]`로 남습니다.
 - **여러 대일 때:** 끊김 상태는 게이트웨이마다 따로 판단합니다.
+
+### 채팅 신호 (웹소켓)
+
+앱이 켜져 있는 동안 연결을 하나 유지하고, 새 대화나 읽음이 생기면 바로 알려 주는 "호출 벨"입니다. 벨만 울리고 대화 내용은 보내지 않습니다. 앱이 기존 채팅 API로 내용을 받습니다.
+
+1. 앱이 게이트웨이 `/api/auth/v1/chat-socket`에 토큰 헤더로 연결합니다. 이 라우트(`auth-chat-socket`)에는 서킷 브레이커가 없습니다. 붙이면 시간 제한(10초) 뒤에 끊깁니다.
+2. 대화 저장이 끝나면 auth가 Redis 채널 `nova:chat:signal`에 신호를 올리고, 모든 auth 서버가 받아 자기에게 연결된 회원에게 보냅니다.
+3. auth가 30초마다 연결을 확인해, 로그인 세션이 사라졌거나 응답이 없는 연결을 끊습니다.
+
+- **⚠️ 로드밸런서 뒤에 둘 때:** 웹소켓 연결을 허용하고, 아무것도 오가지 않을 때 끊는 시간을 30초보다 길게(60초 이상) 둡니다.
+- 신호를 놓쳐도 대화는 저장돼 있으므로 앱이 다시 연결할 때 API로 받습니다.
 
 ### DB 변경 (Flyway)
 

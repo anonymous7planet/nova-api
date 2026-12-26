@@ -73,7 +73,7 @@ class SwaggerRouteTest {
     void noSwaggerRoutesInProd() {
         try (ConfigurableApplicationContext context = start("prod")) {
             assertThat(routes(context)).extracting(Route::getId)
-                    .containsExactlyInAnyOrder("system-service", "notification-service", "auth-service");
+                    .containsExactlyInAnyOrder("system-service", "notification-service", "auth-chat-socket", "auth-service");
             ConfigurableEnvironment environment = context.getEnvironment();
             assertThat(environment.getProperty("springdoc.api-docs.enabled")).isEqualTo("false");
             assertThat(environment.getProperty("springdoc.swagger-ui.enabled")).isEqualTo("false");

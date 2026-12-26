@@ -61,6 +61,9 @@ public class CorsCustomConfiguration {
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);
-        return source;
+        // 채팅 신호 연결은 검사하지 않는다. 앱도 Origin 을 붙이는데, HTTPS 를 로드밸런서가 풀면 게이트웨이 주소와 달라 보여 막힌다.
+        // 브라우저는 웹소켓에 토큰 헤더를 붙일 수 없으므로 다른 사이트가 이 주소로 연결해도 로그인 확인에서 막힌다
+        return exchange -> GatewayRouteConfiguration.CHAT_SOCKET_PATH.equals(exchange.getRequest().getPath().value())
+                ? null : source.getCorsConfiguration(exchange);
     }
 }

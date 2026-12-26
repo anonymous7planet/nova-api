@@ -46,6 +46,9 @@ public class SlowLogFilter implements GlobalFilter, Ordered {
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
+        if ("websocket".equalsIgnoreCase(exchange.getRequest().getHeaders().getUpgrade())) {
+            return chain.filter(exchange); // 웹소켓은 연결을 끊을 때까지가 한 요청이라 항상 느린 것으로 나온다
+        }
         Instant start = Instant.now();
         return chain.filter(exchange)
                 .doOnEach(signal -> {

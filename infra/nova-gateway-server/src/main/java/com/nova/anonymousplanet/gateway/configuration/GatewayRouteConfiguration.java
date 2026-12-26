@@ -19,6 +19,7 @@ import org.springframework.cloud.gateway.route.builder.PredicateSpec;
 import org.springframework.cloud.gateway.route.builder.RouteLocatorBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
 
 /**
  * projectName : nova-api
@@ -55,6 +56,9 @@ public class GatewayRouteConfiguration {
     @Value("${nova.security.x-gateway-secret:}")
     private String gatewaySecret;
 
+    /** 채팅 신호(웹소켓) 연결 주소. auth 의 ChatSocketConfiguration.PATH 와 짝이다 */
+    public static final String CHAT_SOCKET_PATH = "/api/auth/v1/chat-socket";
+
     /** Swagger 문서 라우트 id 끝말 (CustomHeaderFilter 가 이 라우트는 X-Nova-Secret 검사를 건너뛴다) */
     public static final String SWAGGER_ROUTE_SUFFIX = "-api-docs";
 
@@ -81,6 +85,7 @@ public class GatewayRouteConfiguration {
         RouteLocatorBuilder.Builder routes = builder.routes()
                 .route("system-service", this::createSystemServiceRoute)
                 .route("notification-service", this::createNotificationServiceRoute)
+                .route("auth-chat-socket", this::createChatSocketRoute) // auth-service 보다 먼저 확인해야 한다
                 .route("auth-service", this::createAuthServiceRoute);
         if (swaggerEnabled) {
             // Swagger 를 켰으면 서비스로 넘길 Swagger 키가 반드시 있어야 한다
@@ -132,6 +137,16 @@ public class GatewayRouteConfiguration {
 
 
     /**
+     * 채팅 신호(웹소켓) 라우팅. 연결을 계속 켜 두므로 서킷 브레이커의 시간 제한(10초)을 붙이지 않는다.
+     * 앱은 Origin 을 자동으로 붙이는데 게이트웨이의 웹소켓 기능과 서비스가 이 값이 다른 주소면 막으므로 뗀다 (이유는 CorsCustomConfiguration)
+     */
+    private Buildable<Route> createChatSocketRoute(PredicateSpec r) {
+        return r.path(CHAT_SOCKET_PATH)
+                .filters(f -> applyHeaderFilters(f).removeRequestHeader(HttpHeaders.ORIGIN))
+                .uri("lb://NOVA-AUTH-SERVICE");
+    }
+
+    /**
      * 전사 공통 필터 적용 (Project Nova 보안 전략)
      * 1. Prefix 제거 (/api/service-name/** -> /**)
      * 2. JWT 인증 및 UUID -> Long ID 변환 필터 적용
@@ -139,11 +154,15 @@ public class GatewayRouteConfiguration {
      * 4. 서킷 브레이커 (서비스마다 따로. 한 서비스가 멈춰도 다른 서비스는 계속 쓸 수 있다)
      */
     private GatewayFilterSpec applyCommonFilters(GatewayFilterSpec f, String circuitBreakerName) {
+        return applyHeaderFilters(f)
+                .filter(circuitBreaker(circuitBreakerName), FilterOrder.CIRCUIT_BREAKER);
+    }
+
+    private GatewayFilterSpec applyHeaderFilters(GatewayFilterSpec f) {
         return f.stripPrefix(2)
                 .filter(SERVICE_MANAGEMENT_BLOCK) // 경로를 줄인 뒤 확인: 서비스 관리 경로는 외부에 열지 않는다
                 .addRequestHeader(LogContextCode.GATEWAY_SECRET.getHeaderKey(), gatewaySecret)
-                .addRequestHeader(LogContextCode.SERVICE_NAME.getHeaderKey(), serviceName)
-                .filter(circuitBreaker(circuitBreakerName), FilterOrder.CIRCUIT_BREAKER);
+                .addRequestHeader(LogContextCode.SERVICE_NAME.getHeaderKey(), serviceName);
     }
 
     /**

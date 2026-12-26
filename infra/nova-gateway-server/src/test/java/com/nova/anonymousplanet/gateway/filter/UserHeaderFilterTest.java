@@ -42,13 +42,14 @@ class UserHeaderFilterTest {
         UserPrincipal principal = new UserPrincipal(42L, "uuid-42", "ROLE_USER", "NORMAL", "device-1");
         var auth = new UsernamePasswordAuthenticationToken(principal, null, List.of(new SimpleGrantedAuthority("ROLE_USER")));
 
-        HttpHeaders forwarded = run(MockServerHttpRequest.get("/api/user/v1/me").header("X-User-Id", "1"),
+        HttpHeaders forwarded = run(MockServerHttpRequest.get("/api/user/v1/me").header("X-User-Id", "1").header("X-Device-Id", "other-device"),
                 ReactiveSecurityContextHolder.withAuthentication(auth));
 
         assertThat(forwarded.get("X-User-Id")).containsExactly("42");
         assertThat(forwarded.get("X-User-Uuid")).containsExactly("uuid-42");
         assertThat(forwarded.get("X-User-Role")).containsExactly("ROLE_USER");
         assertThat(forwarded.get("X-User-Status")).containsExactly("NORMAL");
+        assertThat(forwarded.get("X-Device-Id")).as("토큰의 기기 ID").containsExactly("device-1");
         assertThat(calls.get()).as("다음 단계 실행 횟수").isEqualTo(1);
     }
 

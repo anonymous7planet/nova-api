@@ -97,6 +97,7 @@ public class UserHeaderFilter implements GlobalFilter, Ordered {
                     setIfPresent(h, LogContextCode.USER_UUID, principal.uuid());
                     setIfPresent(h, LogContextCode.USER_ROLE, principal.role());
                     setIfPresent(h, LogContextCode.USER_STATUS, principal.userStatus());
+                    setIfPresent(h, LogContextCode.DEVICE_ID, principal.deviceId()); // 클라이언트가 보낸 값 대신 토큰의 기기 ID
                     setIfPresent(h, LogContextCode.REQUEST_PATH, requestPath);
                     setIfPresent(h, LogContextCode.CLIENT_IP, clientIp);
                 }))
