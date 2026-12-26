@@ -123,11 +123,17 @@ public class RecommendationService {
         }
         recommendation.ifPresent(r -> r.markViewed(now));
 
+        UserProfileEntity target = userProfileRepository.findById(targetId).orElseThrow(UserNotFoundException::new);
+        // 소득과 결혼·가족은 맞선 회원끼리만 본다. 소개된 뒤 한쪽이 소개팅으로 바꿨으면 보이지 않는다
+        boolean bothMatch = target.getServiceMode() == ServiceModeCode.MATCH
+                && userProfileRepository.findById(userId).filter(me -> me.getServiceMode() == ServiceModeCode.MATCH).isPresent();
+
         return new RecommendationDto.ProfileResponse(card,
                 userProfileImageRepository.findByUserIdOrderBySortOrderAsc(targetId).stream().map(ProfileImageDto.ImageResponse::from).toList(),
                 userHobbyRepository.findByUserIdOrderByIdAsc(targetId).stream().map(UserHobbyEntity::getHobby).toList(),
                 userIntroductionRepository.findByUserIdOrderByIdAsc(targetId).stream()
-                        .map(i -> new MemberSignupDto.IntroductionRequest(i.getTitle(), i.getContent())).toList());
+                        .map(i -> new MemberSignupDto.IntroductionRequest(i.getTitle(), i.getContent())).toList(),
+                target.getEducationLevel(), target.getReligion(), bothMatch ? RecommendationDto.MatchInfoResponse.from(target) : null);
     }
 
     /**
