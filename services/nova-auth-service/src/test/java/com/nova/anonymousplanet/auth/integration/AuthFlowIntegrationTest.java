@@ -369,7 +369,7 @@ class AuthFlowIntegrationTest {
 
         assertThat(existingJdbc.queryForList("select concat_ws(' ', user_id, service_mode_code, ifnull(selected_mode, '-'), friend_enabled_yn, dating_enabled_yn)"
                 + " from tb_user_profile order by user_id", String.class))
-                .as("소개팅은 DATE 가 되고, 기존 회원은 소개팅/맞선만 켜진다").containsExactly("101 DATE DATE N Y", "102 MATCH - N Y", "103 DATE - N N");
+                .as("소개팅은 DATE 가 되고, 기존 회원은 소개팅/맞선만 켜진다. 둘 다 꺼진 회원은 친구찾기가 켜진다").containsExactly("101 DATE DATE N Y", "102 MATCH - N Y", "103 DATE - Y N");
         assertThat(existingJdbc.queryForList("select concat(user1_id, '-', user2_id, ' ', date(last_active_at)) from tb_chat_room", String.class))
                 .as("이미 친구인 회원만 채팅방이 생긴다").containsExactly("3-7 2026-12-21");
 
@@ -1615,6 +1615,9 @@ class AuthFlowIntegrationTest {
 
         String search = "/v1/admin/members?size=100&serviceMode=MATCH&minAge=48&maxAge=48";
         assertThat(asManager("GET", search, null).body().path("data").toString()).contains(uuidOf(targetId), friendOnly);
+        assertThat(asUser("PUT", api + "/FRIEND", Map.of("enabled", false), targetId, uuidOf(targetId), asMember).status()).isEqualTo(200);
+        assertThat(asUser("PUT", api + "/DATING", Map.of("enabled", false), targetId, uuidOf(targetId), asMember).code()).as("마지막 모드").isEqualTo("AUTH-400-26");
+        assertThat(asUser("PUT", api + "/FRIEND", Map.of("enabled", true), targetId, uuidOf(targetId), asMember).status()).isEqualTo(200);
         assertThat(asUser("PUT", api + "/DATING", Map.of("enabled", false), targetId, uuidOf(targetId), asMember).status()).isEqualTo(200);
         assertThat(asManager("GET", search, null).body().path("data").toString()).contains(friendOnly).doesNotContain(uuidOf(targetId));
         JsonNode counts = asManager("GET", "/v1/admin/statistics/members", null).body().path("data").path("serviceModes");

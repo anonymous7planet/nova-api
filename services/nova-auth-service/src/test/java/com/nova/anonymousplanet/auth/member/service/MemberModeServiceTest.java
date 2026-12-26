@@ -85,9 +85,10 @@ class MemberModeServiceTest {
 
         assertThat(turn(DATING, true)).isEqualTo(new MemberModeDto.ModesResponse(true, true, true, DATE, List.of(DATE, MATCH), NOTHING_MISSING));
         assertThat(turn(FRIEND, false).datingEnabled()).isTrue();
-        MemberModeDto.ModesResponse off = turn(DATING, false);
-        assertThat(off.friendEnabled()).isFalse();
-        assertThat(off.datingEnabled()).isFalse();
+        assertRejected(new MemberModeDto.ChangeRequest(false, null), AuthErrorCode.MEMBER_MODE_REQUIRED);
+        assertThat(profile.isDatingEnabled()).as("마지막 모드는 꺼지지 않는다").isTrue();
+        assertThat(turn(FRIEND, true).friendEnabled()).isTrue();
+        assertThat(turn(DATING, false).datingEnabled()).isFalse();
         assertThat(profile.getServiceMode()).as("꺼도 고른 서비스는 남는다").isEqualTo(DATE);
     }
 
@@ -105,14 +106,16 @@ class MemberModeServiceTest {
     @ParameterizedTest
     @NullSource
     @EnumSource(value = GenderCode.class, names = "OTHER")
-    @DisplayName("성별이 기타이거나 없으면 소개팅/맞선을 켤 수 없고, 끄기와 친구찾기는 된다")
+    @DisplayName("성별이 기타이거나 없으면 소개팅/맞선을 켤 수 없고, 하나뿐인 친구찾기는 끌 수 없다")
     void genderRequired(GenderCode gender) {
         UserProfileEntity profile = member(2000, gender);
         assertThat(service.get(1L).datingAvailable()).isFalse();
         assertRejected(new MemberModeDto.ChangeRequest(true, null), AuthErrorCode.DATING_GENDER_REQUIRED);
         assertThat(profile.isDatingEnabled()).isFalse();
         assertThat(turn(DATING, false).datingEnabled()).isFalse();
-        assertThat(turn(FRIEND, false).friendEnabled()).isFalse();
+        assertThatThrownBy(() -> turn(FRIEND, false)).isInstanceOfSatisfying(NovaApplicationException.class,
+                e -> assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.MEMBER_MODE_REQUIRED));
+        assertThat(profile.isFriendEnabled()).isTrue();
     }
 
     @Test
