@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { open, settle } from './lib.mts';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -21,23 +22,12 @@ for (const [section, id, name, path, o, marks] of spec) {
   else await p.goto(env.base + path + (o.q ?? ''), { waitUntil: 'networkidle', timeout: 180000 });
   await settle(p, which);
   if (o.full === false) await p.setViewportSize(env.size);
-  // 왼쪽 메뉴를 새 기획의 묶음으로 바꿔 찍는다 (아직 구현 전)
-  if (which === 'admin') await p.evaluate('globalThis.__name = (f) => f'); // tsx가 넣는 함수 이름 표시용 코드가 브라우저에 없어서
-  if (which === 'admin') await p.evaluate((manager: boolean) => {
-    const a = document.querySelector('a[href="/members"]'); if (!a) return;
-    const li: any = a.closest('li') || a, list: any = li.parentElement, group: any = list.parentElement, items: any[] = [...list.children];
-    const texts = (el: any) => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), out: any[] = []; let x; while ((x = w.nextNode())) if (x.textContent!.trim()) out.push(x); return out; };
-    const rest = items.filter((x) => x !== li && !x.querySelector('a[href="/manual-matchings"]') && !x.matches('a[href="/manual-matchings"]'));
-    const menu: any[] = [['승인 관리', ['회원가입·소개팅', ...(manager ? [] : ['맞선', '반려 요청·이의'])]], ['회원 관리', ['일반회원', '소개팅 회원', ...(manager ? [] : ['맞선 회원'])]], ...(manager ? [] : [['맞선 운영', ['보증금', '수동 매칭']]]), ['모임 운영', ['모임 관리', '노쇼 이의', '모임 이용 제한']], ['신고·운영', rest]];
-    const plain = rest.find((x) => !x.matches('[aria-current]') && !x.querySelector('[aria-current]')) ?? rest[0]; // 선택된 메뉴는 복사하지 않는다
-    for (const [title, names] of menu) {
-      const g = group.cloneNode(true), l = g.querySelector(list.tagName.toLowerCase());
-      const head = texts(g).find((n: any) => !l.contains(n)); if (head) head.textContent = title;
-      l.replaceChildren(...names.map((t: any) => { if (typeof t !== 'string') return t.cloneNode(true); const c = (t === '일반회원' ? li : plain).cloneNode(true); texts(c).pop().textContent = t; return c; }));
-      group.before(g);
-    }
-    group.remove();
-  }, o.role === 'ROLE_MANAGER');
+  // 왼쪽 메뉴를 시안과 같은 아코디언으로 바꿔 찍는다 (아직 구현 전)
+  if (which === 'admin' && !o.out) {
+    const NOW: any = { inquiries: '문의 관리', 'guest-inquiries': '비회원 문의', faqs: 'FAQ', notices: '공지사항', displays: '팝업·배너', codes: '공통 코드', 'admin-accounts': '관리자 계정', 'admin-account-limit': '관리자 인원 제한', 'activity-logs': '활동 기록', settings: '설정', sanctions: '제재 관리' };
+    const html = createRequire(import.meta.url)('./mock-admin.cjs').nav(NOW[path.split('/')[1]], o.role === 'ROLE_MANAGER');
+    await p.locator('a[href="/matching-statistics"]').first().evaluate((el, html) => { (el.closest('nav') ?? el.closest('aside'))!.innerHTML = html; }, html);
+  }
   const found: any[] = [];
   for (const [t, title, desc, pick] of marks) {
     const root = which === 'admin' && typeof t === 'string' && (await p.locator('main').count()) ? p.locator('main') : p;
