@@ -241,6 +241,7 @@
   - 여러 개 고르기: `cities`(최대 3곳, 가입할 때 보내는 `city`와 같은 값), `mbtis`, `bloodTypes`, `educationLevels`, `jobCategories`, `religions`, `bodyTypes`, `incomeRanges`, `maritalStatuses`, `marriagePlans`, `siblingOrders`, `hobbies`. 가입할 때 쓰는 코드를 그대로 보냅니다.
   - 하나 고르기(`Y`/`N`): `smoker`, `drinker`, `hasChildren`
 - **나이만 꼭 지키고**, 나머지는 맞는 조건이 많은 회원부터 소개합니다. 조건에 맞지 않는 회원도 나올 수 있으므로 화면에 "먼저 소개해 드려요"처럼 안내해 주세요.
+- 소개팅에서는 연 소득·결혼·가족 조건(`incomeRanges`, `maritalStatuses`, `marriagePlans`, `siblingOrders`, `hasChildren`)을 소개 순서에 쓰지 않습니다. 저장된 값은 그대로 남아 맞선으로 돌아가면 다시 씁니다.
 - 이상형을 바꿔도 이미 나온 오늘의 소개는 바뀌지 않습니다. 다음 날 소개부터 반영됩니다.
 - 하루 3명이 기본이고, 따로 추가된 소개가 있으면 4명 이상일 수 있으니 받은 만큼 모두 보여 주세요. 소개할 회원이 모자라면 3명보다 적거나 빈 배열입니다. 성별이 기타(`O`)인 회원에게는 아직 소개하지 않으므로 빈 배열입니다.
 - `score`(0~100)는 관심사, 나이, 사는 곳, 생활 습관을 더한 "잘 맞는 정도"입니다. 성사 확률이 아니므로 "매칭 확률"로 표시하지 마세요.

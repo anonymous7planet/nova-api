@@ -208,7 +208,7 @@ public class RecommendationService {
                 .map(p -> {
                     MatchScore.Region region = regionOf(p);
                     Set<HobbyCode> theirs = hobbies.getOrDefault(p.getId(), Set.of());
-                    return new Candidate(p, region.city(), crowded.contains(p.getId()), PreferenceMatch.count(wanted, p, theirs, region.city()),
+                    return new Candidate(p, region.city(), crowded.contains(p.getId()), PreferenceMatch.count(me.getServiceMode(), wanted, p, theirs, region.city()),
                             MatchScore.of(me, myHobbies, myRegion, p, theirs, region, surveys.getOrDefault(p.getId(), SurveyMatch.NONE), weight), weight.getId());
                 })
                 .collect(Collectors.toCollection(ArrayList::new));
