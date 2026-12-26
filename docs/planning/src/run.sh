@@ -3,7 +3,7 @@
 set -euo pipefail
 SRC="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$SRC/../../../.." && pwd)"   # 네 저장소가 나란히 있는 폴더
-export OUT="$(mktemp -d)"
+export OUT="${OUT:-$(mktemp -d)}"   # 앞서 찍은 화면을 다시 쓰려면 같은 폴더를 준다
 export ONLY="${*:-app admin web}"   # 바뀐 문서만 만들 수 있다: run.sh app
 npm i --prefix "$OUT/tools" --no-audit --no-fund tsx >/dev/null
 for p in nova-app-client nova-web-admin nova-web; do [ -d "$ROOT/$p/node_modules" ] || (cd "$ROOT/$p" && npm ci --no-audit --no-fund); done
@@ -30,3 +30,4 @@ for w in app:nova-app-client admin:nova-web-admin web:nova-web; do
 done
 NODE_PATH="${NODE_PATH:-$(npm root -g)}" node "$SRC/render.cjs"
 for w in $ONLY; do cp "$OUT/nova-screen-spec-$w.pdf" "$SRC/.."; done
+echo "만들기 끝"
