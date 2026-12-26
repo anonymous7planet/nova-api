@@ -85,8 +85,9 @@ class RecommendationServiceTest {
     private final SurveyAnswerRepository surveyAnswers = mock(SurveyAnswerRepository.class);
     private final MatchingWeightRepository weights = mock(MatchingWeightRepository.class);
     private final EncryptionProvider encryption = mock(EncryptionProvider.class);
+    private final DatingItemService items = mock(DatingItemService.class);
     private final RecommendationService service = new RecommendationService(recommendations, profiles, mock(FriendRequestRepository.class), users, ideals, mock(UserHobbyRepository.class),
-            mock(UserIntroductionRepository.class), mock(UserProfileImageRepository.class), surveyAnswers, weights, encryption, CLOCK);
+            mock(UserIntroductionRepository.class), mock(UserProfileImageRepository.class), surveyAnswers, weights, items, encryption, CLOCK);
     private final List<UserRecommendationEntity> saved = new ArrayList<>();
 
     @BeforeEach

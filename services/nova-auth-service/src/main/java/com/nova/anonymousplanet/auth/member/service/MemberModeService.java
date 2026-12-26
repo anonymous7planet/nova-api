@@ -32,6 +32,7 @@ public class MemberModeService {
 
     private final UserProfileRepository userProfileRepository;
     private final ServiceModeService serviceModeService;
+    private final DatingItemService datingItemService;
 
     @Transactional(readOnly = true)
     public MemberModeDto.ModesResponse get(Long userId) {
@@ -45,6 +46,9 @@ public class MemberModeService {
             requireDatable(profile.getGender());
             if (request.serviceMode() != null) {
                 serviceModeService.change(userId, request.serviceMode());
+            }
+            if (!profile.isDatingEnabled()) {
+                datingItemService.requireComplete(profile, serviceModeService.resolve(profile.getBirthDate(), profile.getSelectedMode()));
             }
         }
         profile.changeMode(mode, request.enabled());
@@ -65,6 +69,7 @@ public class MemberModeService {
     private MemberModeDto.ModesResponse toResponse(Long userId, UserProfileEntity profile) {
         ServiceModeDto.ServiceModeResponse service = serviceModeService.get(userId);
         return new MemberModeDto.ModesResponse(profile.isFriendEnabled(), profile.isDatingEnabled(), isDatable(profile.getGender()),
-                service.serviceMode(), service.selectable());
+                service.serviceMode(), service.selectable(), service.selectable().stream()
+                        .map(mode -> new MemberModeDto.RequirementResponse(mode, datingItemService.findMissing(profile, mode))).toList());
     }
 }

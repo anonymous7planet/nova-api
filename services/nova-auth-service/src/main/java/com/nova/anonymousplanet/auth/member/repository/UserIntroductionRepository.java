@@ -25,6 +25,8 @@ public interface UserIntroductionRepository extends JpaRepository<UserIntroducti
     /** 내 자기소개 (저장한 순서) */
     List<UserIntroductionEntity> findByUserIdOrderByIdAsc(Long userId);
 
+    boolean existsByUserId(Long userId);
+
     /** 내 자기소개 모두 삭제 (전체 교체용) */
     @Modifying(flushAutomatically = true)
     @Query("delete from UserIntroductionEntity i where i.user.id = :userId")

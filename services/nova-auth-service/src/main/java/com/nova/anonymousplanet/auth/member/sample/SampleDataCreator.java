@@ -2,12 +2,13 @@ package com.nova.anonymousplanet.auth.member.sample;
 
 import com.nova.anonymousplanet.auth.dto.v1.command.UserAuthCommand;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
-import com.nova.anonymousplanet.auth.member.constant.MemberModeCode;
 import com.nova.anonymousplanet.auth.member.constant.GuestInquiryCategoryCode;
 import com.nova.anonymousplanet.auth.member.constant.InquiryCategoryCode;
+import com.nova.anonymousplanet.auth.member.constant.MemberModeCode;
 import com.nova.anonymousplanet.auth.member.constant.NotificationTypeCode;
 import com.nova.anonymousplanet.auth.member.constant.ReportReasonCode;
 import com.nova.anonymousplanet.auth.member.constant.SanctionTypeCode;
+import com.nova.anonymousplanet.auth.member.dto.v1.PreferenceDto;
 import com.nova.anonymousplanet.auth.member.dto.v1.command.MemberCommand;
 import com.nova.anonymousplanet.auth.member.entity.ChatMessageEntity;
 import com.nova.anonymousplanet.auth.member.entity.ChatRoomEntity;
@@ -19,6 +20,7 @@ import com.nova.anonymousplanet.auth.member.entity.SurveyAnswerEntity;
 import com.nova.anonymousplanet.auth.member.entity.SurveyQuestionEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserBlockEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserHobbyEntity;
+import com.nova.anonymousplanet.auth.member.entity.UserIdealEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserIntroductionEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserNotificationEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
@@ -37,6 +39,7 @@ import com.nova.anonymousplanet.auth.member.repository.SurveyAnswerRepository;
 import com.nova.anonymousplanet.auth.member.repository.SurveyQuestionRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserBlockRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserHobbyRepository;
+import com.nova.anonymousplanet.auth.member.repository.UserIdealRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserIntroductionRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserNotificationRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileImageRepository;
@@ -146,6 +149,7 @@ public class SampleDataCreator {
     private final UserIntroductionRepository introductionRepository;
     private final UserHobbyRepository hobbyRepository;
     private final UserProfileImageRepository imageRepository;
+    private final UserIdealRepository idealRepository;
     private final UserRecommendationRepository recommendationRepository;
     private final MatchingWeightRepository matchingWeightRepository;
     private final FriendRequestRepository friendRequestRepository;
@@ -258,7 +262,8 @@ public class SampleDataCreator {
         for (int n = 0; n < 3; n++) {
             hobbyRepository.save(UserHobbyEntity.create(user, hobbies[(i / 4 + n * 4) % hobbies.length]));
         }
-        for (int n = 1; n <= ProfileImageService.MIN_COUNT; n++) {
+        idealRepository.save(UserIdealEntity.create(user.getId(), PreferenceDto.Preference.NONE));
+        for (int n = 1; n <= ProfileImageService.DATING_MIN_COUNT; n++) {
             String key = user.getUuid() + "/" + UUID.randomUUID() + ".jpg";
             saveFile(key, SampleImages.jpeg(i * 3 + n));
             imageRepository.save(UserProfileImageEntity.create(user, key, n));

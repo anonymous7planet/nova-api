@@ -3,6 +3,7 @@ package com.nova.anonymousplanet.auth.member.service;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.member.configuration.ServiceModeProperties;
+import com.nova.anonymousplanet.auth.member.constant.DatingItemCode;
 import com.nova.anonymousplanet.auth.member.constant.MemberModeCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.MemberModeDto;
 import com.nova.anonymousplanet.auth.member.dto.v1.command.MemberCommand;
@@ -10,6 +11,7 @@ import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.core.constant.GenderCode;
 import com.nova.anonymousplanet.core.exception.NovaApplicationException;
+import com.nova.anonymousplanet.core.exception.category.BadRequestException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -30,6 +32,7 @@ import static com.nova.anonymousplanet.sample.constant.ServiceModeCode.MATCH;
 import static com.nova.anonymousplanet.sample.constant.ServiceModeCode.NONE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -49,8 +52,11 @@ import static org.mockito.Mockito.when;
 class MemberModeServiceTest {
 
     private final UserProfileRepository profiles = mock(UserProfileRepository.class);
-    private final MemberModeService service = new MemberModeService(profiles, new ServiceModeService(new ServiceModeProperties(24, 31), profiles,
-            Clock.fixed(Instant.parse("2026-12-26T00:00:00Z"), ZoneOffset.UTC)));
+    private final DatingItemService items = mock(DatingItemService.class);
+    private final MemberModeService service = new MemberModeService(profiles, new ServiceModeService(new ServiceModeProperties(24, 31), profiles, items,
+            Clock.fixed(Instant.parse("2026-12-26T00:00:00Z"), ZoneOffset.UTC)), items);
+    private static final List<MemberModeDto.RequirementResponse> NOTHING_MISSING = List.of(
+            new MemberModeDto.RequirementResponse(DATE, List.of()), new MemberModeDto.RequirementResponse(MATCH, List.of()));
 
     private UserProfileEntity member(int birthYear, GenderCode gender) {
         MemberCommand.UserProfileCommand command = mock(MemberCommand.UserProfileCommand.class);
@@ -75,9 +81,9 @@ class MemberModeServiceTest {
     @DisplayName("새 회원은 친구찾기만 켜져 있고, 두 모드는 서로 영향 없이 켜고 끈다")
     void turnOnAndOff() {
         UserProfileEntity profile = member(2000, GenderCode.FEMALE);
-        assertThat(service.get(1L)).isEqualTo(new MemberModeDto.ModesResponse(true, false, true, DATE, List.of(DATE, MATCH)));
+        assertThat(service.get(1L)).isEqualTo(new MemberModeDto.ModesResponse(true, false, true, DATE, List.of(DATE, MATCH), NOTHING_MISSING));
 
-        assertThat(turn(DATING, true)).isEqualTo(new MemberModeDto.ModesResponse(true, true, true, DATE, List.of(DATE, MATCH)));
+        assertThat(turn(DATING, true)).isEqualTo(new MemberModeDto.ModesResponse(true, true, true, DATE, List.of(DATE, MATCH), NOTHING_MISSING));
         assertThat(turn(FRIEND, false).datingEnabled()).isTrue();
         MemberModeDto.ModesResponse off = turn(DATING, false);
         assertThat(off.friendEnabled()).isFalse();
@@ -119,5 +125,21 @@ class MemberModeServiceTest {
         turn(DATING, false);
         profile.waitForApproval();
         assertThat(profile.getUsedServiceMode()).isEqualTo(NONE);
+    }
+
+    @Test
+    @DisplayName("필수 항목이 모자라면 켜지지 않고, 무엇이 모자란지 서비스마다 알려 준다. 이미 켠 회원은 그대로 켜져 있다")
+    void itemsRequired() {
+        UserProfileEntity profile = member(2000, GenderCode.MALE);
+        when(items.findMissing(profile, MATCH)).thenReturn(List.of(DatingItemCode.INCOME));
+        doThrow(new BadRequestException(AuthErrorCode.DATING_ITEM_REQUIRED)).when(items).requireComplete(profile, MATCH);
+
+        assertRejected(new MemberModeDto.ChangeRequest(true, MATCH), AuthErrorCode.DATING_ITEM_REQUIRED);
+        assertThat(profile.isDatingEnabled()).isFalse();
+        assertThat(service.get(1L).requirements()).containsExactly(
+                new MemberModeDto.RequirementResponse(DATE, List.of()), new MemberModeDto.RequirementResponse(MATCH, List.of(DatingItemCode.INCOME)));
+
+        profile.changeMode(DATING, true); // 이 검사가 생기기 전에 켠 맞선 회원
+        assertThat(turn(DATING, true).datingEnabled()).isTrue();
     }
 }

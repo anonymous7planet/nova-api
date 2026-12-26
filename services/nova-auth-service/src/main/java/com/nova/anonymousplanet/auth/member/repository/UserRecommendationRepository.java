@@ -1,11 +1,12 @@
 package com.nova.anonymousplanet.auth.member.repository;
 
-import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserRecommendationEntity;
+import com.nova.anonymousplanet.auth.member.service.ProfileImageService;
 import com.nova.anonymousplanet.core.constant.GenderCode;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
+import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -43,6 +44,20 @@ public interface UserRecommendationRepository extends JpaRepository<UserRecommen
 
     Optional<UserRecommendationEntity> findByUserIdAndTargetUserId(Long userId, Long targetUserId);
 
+    /** 필수 항목을 다 채운 회원. DatingItemService.findMissing 과 같은 기준이다 */
+    String COMPLETE = """
+              and (select count(im) from UserProfileImageEntity im where im.user.id = u.id) >=\s""" + ProfileImageService.DATING_MIN_COUNT + """
+
+              and exists (select 1 from UserHobbyEntity h where h.user.id = u.id)
+              and exists (select 1 from UserIntroductionEntity i where i.user.id = u.id)
+              and exists (select 1 from UserIdealEntity w where w.userId = u.id)
+              and p.height is not null and p.jobCategory is not null and p.isSmoker is not null and p.isDrinker is not null
+              and (p.serviceMode <> com.nova.anonymousplanet.sample.constant.ServiceModeCode.MATCH
+                   or (p.educationLevel is not null and p.incomeRange is not null and p.bodyType is not null and p.religion is not null
+                       and p.maritalStatus is not null and p.hasChildren is not null and p.marriagePlan is not null and p.siblingOrder is not null
+                       and p.mbti is not null and p.bloodType is not null))
+            """;
+
     /**
      * 소개팅/맞선을 켜고 같은 서비스를 쓰는, 소개할 수 있는 회원. 친구 요청이 오갔거나 어느 쪽이든 차단·신고한 사이는 뺀다.
      * 태어난 날이 bornAfter 뒤이고 bornUntil 까지인 회원만. bornAfter 가 null 이면 나이가 많은 쪽은 제한하지 않는다
@@ -56,7 +71,7 @@ public interface UserRecommendationRepository extends JpaRepository<UserRecommen
               and p.birthDate <= :bornUntil
               and not exists (select 1 from FriendRequestEntity f
                               where (f.requesterUserId = :userId and f.receiverUserId = u.id) or (f.requesterUserId = u.id and f.receiverUserId = :userId))
-            """ + NOT_SEPARATED;
+            """ + COMPLETE + NOT_SEPARATED;
 
     /** 나에게 아직 소개하지 않은 회원. 최근에 로그인한 회원부터 */
     @Query(RECOMMENDABLE + """
