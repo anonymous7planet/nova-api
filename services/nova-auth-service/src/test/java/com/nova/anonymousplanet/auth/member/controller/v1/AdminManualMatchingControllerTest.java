@@ -49,9 +49,9 @@ class AdminManualMatchingControllerTest {
     @DisplayName("목록은 보내지 않으면 첫 페이지 20개")
     void lists() throws Exception {
         mockMvc.perform(get(PATH)).andExpect(status().isOk());
-        verify(service).getMatchings(0, 20);
+        verify(service).getMatchings(any(), eq(0), eq(20));
         mockMvc.perform(get("/v1/admin/members/user-1/matching-candidates").param("page", "2").param("size", "100")).andExpect(status().isOk());
-        verify(service).getCandidates("user-1", 2, 100);
+        verify(service).getCandidates(any(), eq("user-1"), eq(2), eq(100));
     }
 
     @Test

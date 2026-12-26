@@ -314,9 +314,9 @@
 | GET | `/api/auth/v1/admin/members/{userUuid}/memos?page=&size=` | 회원 메모 목록 (매니저 이상, 최근 순). 한 줄은 `{memoId, content, writtenBy, writtenAt, deletable}` |
 | POST | `/api/auth/v1/admin/members/{userUuid}/memos` | 회원 메모 쓰기 (매니저 이상). `{content}`(500자). 응답은 목록의 한 줄과 같음 |
 | DELETE | `/api/auth/v1/admin/members/{userUuid}/memos/{memoId}` | 회원 메모 삭제 (쓴 사람과 최고관리자만) |
-| GET | `/api/auth/v1/admin/members/{userUuid}/matching-candidates?page=&size=` | 수동 매칭 후보 (매니저 이상, 점수가 높은 순서). 한 줄은 `{userUuid, nickname, age, city, score: {total, hobby, age, region, lifestyle, survey, surveyCount}, introduced}` |
-| POST | `/api/auth/v1/admin/manual-matchings` | 두 회원 소개 (매니저 이상). `{userUuid, targetUserUuid, reason}`(이유 500자). 응답은 기록의 한 줄과 같음 |
-| GET | `/api/auth/v1/admin/manual-matchings?page=&size=` | 수동 매칭 기록 (매니저 이상, 최근 순). 한 줄은 `{manualMatchingId, members: [{userUuid, nickname, introduced, viewed, requested}], score, reason, friends, matchedBy, matchedAt}` |
+| GET | `/api/auth/v1/admin/members/{userUuid}/matching-candidates?page=&size=` | 수동 매칭 후보 (관리자 이상, 점수가 높은 순서). 한 줄은 `{userUuid, nickname, age, city, score: {total, hobby, age, region, lifestyle, survey, surveyCount}, introduced}` |
+| POST | `/api/auth/v1/admin/manual-matchings` | 두 회원 소개 (관리자 이상). `{userUuid, targetUserUuid, reason}`(이유 500자). 응답은 기록의 한 줄과 같음 |
+| GET | `/api/auth/v1/admin/manual-matchings?page=&size=` | 수동 매칭 기록 (관리자 이상, 최근 순). 한 줄은 `{manualMatchingId, members: [{userUuid, nickname, introduced, viewed, requested}], score, reason, friends, matchedBy, matchedAt}` |
 | POST | `/api/auth/v1/admin/members/{userUuid}/suspend` | 회원 정지 (관리자 이상). 본문 `{reason}` |
 | POST | `/api/auth/v1/admin/members/{userUuid}/resume` | 회원 정지 해제 (관리자 이상). 본문 없음 |
 | POST | `/api/auth/v1/admin/members/{userUuid}/approve` | 가입 승인 (매니저 이상). 본문 없음 |
