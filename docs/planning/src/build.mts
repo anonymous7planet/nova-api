@@ -21,6 +21,18 @@ for (const [section, id, name, path, o, marks] of spec) {
   else await p.goto(env.base + path + (o.q ?? ''), { waitUntil: 'networkidle', timeout: 180000 });
   await settle(p, which);
   if (o.full === false) await p.setViewportSize(env.size);
+  if (which === 'admin') await p.evaluate(`(() => {
+  const a = document.querySelector('a[href="/members"]'); if (!a) return;
+  const li = a.closest('li') || a, list = li.parentElement, group = list.parentElement;
+  const rest = Array.from(list.children).filter(function (x) { return x !== li; });
+  function texts(el) { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); const out = []; let x; while ((x = w.nextNode())) if (x.textContent.trim()) out.push(x); return out; }
+  const items = ['일반회원 관리', '소개팅 회원관리', '맞선 회원관리'].map(function (t, i) { const c = i ? li.cloneNode(true) : li; texts(c).pop().textContent = t; return c; });
+  items.forEach(function (c) { list.appendChild(c); });
+  const ops = group.cloneNode(true);
+  const opsList = ops.querySelector(list.tagName.toLowerCase()); opsList.replaceChildren.apply(opsList, rest); group.after(ops);
+  texts(ops).forEach(function (n) { if (n.textContent.trim() === '회원') n.textContent = '회원 운영'; });
+  texts(group).forEach(function (n) { if (n.textContent.trim() === '회원') n.textContent = '회원관리'; });
+})()`);
   const found: any[] = [];
   for (const [t, title, desc, pick] of marks) {
     const root = which === 'admin' && typeof t === 'string' && (await p.locator('main').count()) ? p.locator('main') : p;

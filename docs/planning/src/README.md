@@ -19,7 +19,8 @@ Node, Playwright(Chromium 포함, 전역 설치), `pdfunite`(poppler)가 필요�
 Playwright 위치가 다르면 `PLAYWRIGHT_FROM`(그 폴더 안의 파일 경로)으로 알려 줍니다.
 
 ```bash
-docs/planning/src/run.sh
+docs/planning/src/run.sh        # 3개 모두
+docs/planning/src/run.sh app    # 앱만
 ```
 
 실행 중 앱 코드 두 파일을 잠깐 고쳤다가 자동으로 되돌립니다.
