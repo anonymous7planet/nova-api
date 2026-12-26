@@ -1360,7 +1360,7 @@ class AuthFlowIntegrationTest {
     }
 
     @Test
-    @DisplayName("수동 매칭: 매니저가 고른 두 회원에게 서로 소개되고, 자동 소개는 줄지 않으며, 동시에 눌러도 한 번만 되고, 결과와 통계에 나온다")
+    @DisplayName("수동 매칭: 관리자가 고른 두 회원에게 서로 소개되고, 자동 소개는 줄지 않으며, 동시에 눌러도 한 번만 되고, 결과와 통계에 나온다")
     void manualMatching() throws Exception {
         Long meId = signupForMatch("manual-me", "01011110975", "F");
         Long targetId = signupForMatch("manual-target", "01011110976", "M");
@@ -1377,8 +1377,11 @@ class AuthFlowIntegrationTest {
 
         // 후보
         assertThat(asAnalyst(candidates).status()).isEqualTo(403);
+        assertThat(asManager("GET", candidates, null).status()).as("매니저는 쓸 수 없다").isEqualTo(403);
+        assertThat(asManager("POST", matchings, request).status()).isEqualTo(403);
+        assertThat(asManager("GET", matchings, null).status()).isEqualTo(403);
         assertThat(asUser("GET", candidates, null, meId, me, asMember).status()).isEqualTo(403);
-        Result found = asManager("GET", candidates, null);
+        Result found = asAdmin("GET", candidates, null);
         assertThat(found.status()).as("후보 응답: %s", found.body()).isEqualTo(200);
         assertThat(found.body().toString()).contains(target, uuidOf(halfId)).doesNotContain(uuidOf(blockedId), "\"" + me + "\"");
         JsonNode first = found.body().path("data").path("content").get(0);
@@ -1393,22 +1396,22 @@ class AuthFlowIntegrationTest {
             }
         }
 
-        // 두 매니저가 서로 반대쪽에서 동시에 눌러도 한 번만 이어진다
+        // 두 관리자가 서로 반대쪽에서 동시에 눌러도 한 번만 이어진다
         assertThat(together(List.of(
-                () -> asManager("POST", matchings, request),
-                () -> asManager("POST", matchings, Map.of("userUuid", target, "targetUserUuid", me, "reason", "반대쪽")))))
+                () -> asAdmin("POST", matchings, request),
+                () -> asAdmin("POST", matchings, Map.of("userUuid", target, "targetUserUuid", me, "reason", "반대쪽")))))
                 .containsExactlyInAnyOrder(200, 409);
-        assertThat(asManager("POST", matchings, request).code()).as("이미 서로 소개됨").isEqualTo("AUTH-409-25");
-        assertThat(asManager("POST", matchings, Map.of("userUuid", me, "targetUserUuid", me, "reason", "나")).code()).isEqualTo("AUTH-409-25");
-        assertThat(asManager("POST", matchings, Map.of("userUuid", me, "targetUserUuid", uuidOf(blockedId), "reason", "차단")).code()).isEqualTo("AUTH-409-25");
-        assertThat(asManager("POST", matchings, Map.of("userUuid", me, "targetUserUuid", "none", "reason", "없음")).status()).isEqualTo(404);
+        assertThat(asAdmin("POST", matchings, request).code()).as("이미 서로 소개됨").isEqualTo("AUTH-409-25");
+        assertThat(asAdmin("POST", matchings, Map.of("userUuid", me, "targetUserUuid", me, "reason", "나")).code()).isEqualTo("AUTH-409-25");
+        assertThat(asAdmin("POST", matchings, Map.of("userUuid", me, "targetUserUuid", uuidOf(blockedId), "reason", "차단")).code()).isEqualTo("AUTH-409-25");
+        assertThat(asAdmin("POST", matchings, Map.of("userUuid", me, "targetUserUuid", "none", "reason", "없음")).status()).isEqualTo(404);
         jdbc.update("update tb_user set status_code = 'SUSPENDED' where user_id = ?", blockedId);
-        assertThat(asManager("GET", "/v1/admin/members/" + uuidOf(blockedId) + "/matching-candidates", null).code()).as("정지 회원").isEqualTo("AUTH-409-24");
+        assertThat(asAdmin("GET", "/v1/admin/members/" + uuidOf(blockedId) + "/matching-candidates", null).code()).as("정지 회원").isEqualTo("AUTH-409-24");
         assertThat(jdbc.queryForObject("select max(reason) from tb_manual_matching where ? in (user1_id, user2_id)", String.class, meId))
                 .as("암호화").doesNotContain("취미", "반대쪽");
 
         // 한쪽에게 이미 소개된 회원은 다른 쪽에만 소개된다
-        Result half = asManager("POST", matchings, Map.of("userUuid", me, "targetUserUuid", uuidOf(halfId), "reason", "<b>한쪽</b> & 이유"));
+        Result half = asAdmin("POST", matchings, Map.of("userUuid", me, "targetUserUuid", uuidOf(halfId), "reason", "<b>한쪽</b> & 이유"));
         assertThat(half.status()).as("소개 응답: %s", half.body()).isEqualTo(200);
         assertThat(half.body().path("data").path("reason").asString()).as("원래 글자 그대로").isEqualTo("<b>한쪽</b> & 이유");
         assertThat(half.body().path("data").path("members").get(0).path("introduced").asBoolean()).isFalse();
@@ -1428,7 +1431,7 @@ class AuthFlowIntegrationTest {
 
         // 기록과 통계
         assertThat(asAnalyst(matchings).status()).isEqualTo(403);
-        JsonNode rows = asManager("GET", matchings, null).body().path("data").path("content");
+        JsonNode rows = asAdmin("GET", matchings, null).body().path("data").path("content");
         assertThat(rows.get(0).path("manualMatchingId").asLong()).isEqualTo(half.body().path("data").path("manualMatchingId").asLong());
         for (JsonNode member : rows.get(1).path("members")) {
             boolean isTarget = member.path("userUuid").asString().equals(target);
@@ -1451,7 +1454,7 @@ class AuthFlowIntegrationTest {
         // 탈퇴하고 6개월이 지나면 이유만 지운다
         jdbc.update("update tb_user set status_code = 'WITHDRAWN', withdrawn_at = ? where user_id = ?", java.time.LocalDateTime.now().minusMonths(7), halfId);
         withdrawnMemberCleaner.purgeExpired();
-        rows = asManager("GET", matchings, null).body().path("data").path("content");
+        rows = asAdmin("GET", matchings, null).body().path("data").path("content");
         assertThat(rows.get(0).path("reason").isNull()).isTrue();
         assertThat(rows.get(0).path("members").get(1).path("nickname").isNull()).isTrue();
         assertThat(rows.get(1).path("reason").asString()).isNotBlank();

@@ -20,6 +20,7 @@ import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
 import com.nova.anonymousplanet.persistence.util.paging.NovaPagingUtils;
 import com.nova.anonymousplanet.security.activity.AdminActivityContext;
 import com.nova.anonymousplanet.security.context.UserInfo;
+import com.nova.anonymousplanet.security.permission.AdminPermissions;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -64,7 +65,8 @@ public class ManualMatchingService {
 
     /** 점수가 높은 회원부터. 최근에 로그인한 회원 500명 안에서 고른다 */
     @Transactional(readOnly = true)
-    public NovaPagingResponse<ManualMatchingDto.CandidateResponse> getCandidates(String userUuid, int page, int size) {
+    public NovaPagingResponse<ManualMatchingDto.CandidateResponse> getCandidates(UserInfo operator, String userUuid, int page, int size) {
+        AdminPermissions.requireAdmin(operator);
         UserProfileEntity member = userProfileRepository.findByUserUuidAndUserRole(userUuid, UserRoleCode.USER).orElseThrow(UserNotFoundException::new);
         List<RecommendationService.Candidate> candidates = recommendable(member, null);
 
@@ -77,6 +79,7 @@ public class ManualMatchingService {
     /** 자동 소개와 같은 조건을 지키는 두 회원만 이어 준다. 한쪽에게 이미 소개됐으면 다른 쪽에만 소개한다 */
     @Transactional(isolation = Isolation.READ_COMMITTED) // 두 회원을 잠근 뒤에 방금 끝난 다른 소개·차단까지 보이게 한다
     public ManualMatchingDto.MatchingResponse create(UserInfo operator, ManualMatchingDto.CreateRequest request) {
+        AdminPermissions.requireAdmin(operator); // 바로 알림이 가고 취소할 수 없다
         Long userId = findMember(request.userUuid()).getId();
         Long targetId = findMember(request.targetUserUuid()).getId();
         UserProfileEntity member = userProfileRepository.findAllForUpdate(List.of(userId, targetId)).stream()
@@ -100,7 +103,8 @@ public class ManualMatchingService {
 
     /** 최근 순 */
     @Transactional(readOnly = true)
-    public NovaPagingResponse<ManualMatchingDto.MatchingResponse> getMatchings(int page, int size) {
+    public NovaPagingResponse<ManualMatchingDto.MatchingResponse> getMatchings(UserInfo operator, int page, int size) {
+        AdminPermissions.requireAdmin(operator);
         var rows = manualMatchingRepository.findRows(PageRequest.of(page, size));
         Map<Long, ManualMatchingDto.MatchingResponse> responses = toResponses(rows.getContent());
         return NovaPagingUtils.from(rows, row -> responses.get(row.matching().getId()));

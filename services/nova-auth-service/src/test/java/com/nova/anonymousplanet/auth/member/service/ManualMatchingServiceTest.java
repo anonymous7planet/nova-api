@@ -16,6 +16,7 @@ import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.core.constant.error.ErrorCode;
 import com.nova.anonymousplanet.core.exception.NovaApplicationException;
+import com.nova.anonymousplanet.core.exception.category.ForbiddenException;
 import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
 import com.nova.anonymousplanet.security.context.UserInfo;
 import org.junit.jupiter.api.BeforeEach;
@@ -61,7 +62,7 @@ class ManualMatchingServiceTest {
 
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-26T01:00:00Z"), ZoneOffset.UTC);
     private static final LocalDate TODAY = LocalDate.of(2026, 12, 26);
-    private static final UserInfo MANAGER = new UserInfo(9L, "manager", UserRoleCode.MANAGER, UserStatusCode.NORMAL, "10.0.0.1");
+    private static final UserInfo ADMIN = new UserInfo(9L, "admin", UserRoleCode.ADMIN, UserStatusCode.NORMAL, "10.0.0.1");
     private static final MatchScore SCORE = new MatchScore(30, 20, 20, 10, SurveyMatch.NONE);
     private static final ManualMatchingDto.CreateRequest REQUEST = new ManualMatchingDto.CreateRequest("user-1", "user-2", "잘 맞음");
 
@@ -107,7 +108,7 @@ class ManualMatchingServiceTest {
     }
 
     private void assertRejected(ErrorCode code) {
-        assertThatThrownBy(() -> service.create(MANAGER, REQUEST))
+        assertThatThrownBy(() -> service.create(ADMIN, REQUEST))
                 .isInstanceOfSatisfying(NovaApplicationException.class, e -> assertThat(e.getErrorCode()).isEqualTo(code));
         verify(matchings, never()).save(any());
         verify(notifications, never()).notify(anyLong(), any(), any(), any());
@@ -116,7 +117,7 @@ class ManualMatchingServiceTest {
     @Test
     @DisplayName("두 회원에게 서로를 소개하고 알리며, 이유는 암호화해 남긴다")
     void create() {
-        ManualMatchingDto.MatchingResponse response = service.create(MANAGER, REQUEST);
+        ManualMatchingDto.MatchingResponse response = service.create(ADMIN, REQUEST);
 
         verify(recommendationService).introduce(eq(1L), eq(2L), any(), eq(5L));
         verify(recommendationService).introduce(eq(2L), eq(1L), any(), eq(5L));
@@ -136,7 +137,7 @@ class ManualMatchingServiceTest {
     void oneSide() {
         when(recommendations.findBetween(1L, List.of(2L))).thenReturn(List.of(UserRecommendationEntity.create(1L, 2L, TODAY.minusDays(3), 1, SCORE, 1L, false)));
 
-        service.create(MANAGER, REQUEST);
+        service.create(ADMIN, REQUEST);
 
         verify(recommendationService, never()).introduce(eq(1L), any(), any(), any());
         verify(recommendationService).introduce(eq(2L), eq(1L), any(), eq(5L));
@@ -163,9 +164,9 @@ class ManualMatchingServiceTest {
     void notFound() {
         when(users.findByUuid("admin")).thenReturn(Optional.of(UserEntity.builder().id(3L).uuid("admin").role(UserRoleCode.MANAGER).build()));
         for (String uuid : List.of("admin", "none")) {
-            assertThatThrownBy(() -> service.create(MANAGER, new ManualMatchingDto.CreateRequest("user-1", uuid, "이유"))).isInstanceOf(UserNotFoundException.class);
+            assertThatThrownBy(() -> service.create(ADMIN, new ManualMatchingDto.CreateRequest("user-1", uuid, "이유"))).isInstanceOf(UserNotFoundException.class);
         }
-        assertThatThrownBy(() -> service.getCandidates("none", 0, 20)).isInstanceOf(UserNotFoundException.class);
+        assertThatThrownBy(() -> service.getCandidates(ADMIN, "none", 0, 20)).isInstanceOf(UserNotFoundException.class);
     }
 
     @Test
@@ -175,12 +176,21 @@ class ManualMatchingServiceTest {
         when(recommendationService.findManualCandidates(me, null)).thenReturn(three);
         when(recommendations.findBetween(1L, List.of(4L))).thenReturn(List.of(UserRecommendationEntity.create(4L, 1L, TODAY, 1, SCORE, 1L, false)));
 
-        assertThat(service.getCandidates("user-1", 0, 2).content()).extracting(ManualMatchingDto.CandidateResponse::userUuid).containsExactly("user-2", "user-3");
-        assertThat(service.getCandidates("user-1", 1, 2).content()).singleElement().satisfies(last -> {
+        assertThat(service.getCandidates(ADMIN, "user-1", 0, 2).content()).extracting(ManualMatchingDto.CandidateResponse::userUuid).containsExactly("user-2", "user-3");
+        assertThat(service.getCandidates(ADMIN, "user-1", 1, 2).content()).singleElement().satisfies(last -> {
             assertThat(last.userUuid()).isEqualTo("user-4");
             assertThat(last.introduced()).isTrue();
             assertThat(last.score().total()).isEqualTo(80);
         });
-        assertThat(service.getCandidates("user-1", 2, 2).content()).isEmpty();
+        assertThat(service.getCandidates(ADMIN, "user-1", 2, 2).content()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("매니저는 후보 조회, 소개, 기록 조회를 모두 할 수 없다 (403)")
+    void adminOnly() {
+        UserInfo manager = new UserInfo(8L, "manager", UserRoleCode.MANAGER, UserStatusCode.NORMAL, "10.0.0.1");
+        assertThatThrownBy(() -> service.getCandidates(manager, "user-1", 0, 20)).isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> service.create(manager, REQUEST)).isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> service.getMatchings(manager, 0, 20)).isInstanceOf(ForbiddenException.class);
     }
 }
