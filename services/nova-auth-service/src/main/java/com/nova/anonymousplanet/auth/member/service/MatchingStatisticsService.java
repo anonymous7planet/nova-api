@@ -48,21 +48,25 @@ public class MatchingStatisticsService {
     /** 오늘까지 days 일의 매칭 현황 */
     public MatchingStatisticsDto.SummaryResponse getSummary(int days) {
         LocalDate from = from(days);
-        List<MatchingStatisticsRepository.ScoreCount> scores = matchingStatisticsRepository.countByScore(from);
-        long total = sum(scores, MatchingStatisticsRepository.ScoreCount::recommendations);
-        long viewed = sum(scores, MatchingStatisticsRepository.ScoreCount::viewed);
-        long requested = sum(scores, MatchingStatisticsRepository.ScoreCount::requests);
+        List<MatchingStatisticsRepository.ScoreCount> scores = matchingStatisticsRepository.countByScore(from, false);
 
         MatchingStatisticsRepository.RequestCount requests = matchingStatisticsRepository.countRequests(
                 startOf(from), LocalDateTime.now(clock).minusDays(FriendRequestEntity.VALID_DAYS),
                 FriendRequestStatusCode.PENDING, FriendRequestStatusCode.REJECTED, FriendRequestStatusCode.CANCELLED, FriendRequestStatusCode.ENDED);
 
         return new MatchingStatisticsDto.SummaryResponse(
-                new MatchingStatisticsDto.RecommendationResponse(total, viewed, requested, rate(viewed, total), rate(requested, total)),
+                toRecommendation(scores), toRecommendation(matchingStatisticsRepository.countByScore(from, true)),
                 new MatchingStatisticsDto.FriendRequestResponse(requests.total(), requests.accepted(), requests.rejected(), requests.pending(),
                         requests.expired(), requests.cancelled(), requests.separated(),
                         rate(requests.accepted(), requests.total() - requests.pending())),
                 scoreGroups(scores));
+    }
+
+    private static MatchingStatisticsDto.RecommendationResponse toRecommendation(List<MatchingStatisticsRepository.ScoreCount> scores) {
+        long total = sum(scores, MatchingStatisticsRepository.ScoreCount::recommendations);
+        long viewed = sum(scores, MatchingStatisticsRepository.ScoreCount::viewed);
+        long requested = sum(scores, MatchingStatisticsRepository.ScoreCount::requests);
+        return new MatchingStatisticsDto.RecommendationResponse(total, viewed, requested, rate(viewed, total), rate(requested, total));
     }
 
     /** 오늘까지 days 일의 날짜별 수. 오래된 날부터이고, 기록이 없는 날은 0이다 */

@@ -48,8 +48,8 @@ public record NotificationDto() {
     @Schema(name = "NotificationResponse", description = "알림 하나. 문장은 종류를 보고 앱이 만든다")
     public record NotificationResponse(
             @Schema(description = "알림 번호. 클수록 나중 알림이다", example = "150") Long notificationId,
-            @Schema(description = "종류 코드 (FRIEND_REQUEST_RECEIVED, FRIEND_ACCEPTED, SIGNUP_APPROVED, SIGNUP_REJECTED, SANCTIONED)", example = "FRIEND_ACCEPTED") NotificationTypeCode type,
-            @Schema(description = "상대 회원. 친구 알림에만 있고 나머지는 null") RecommendationDto.CardResponse member,
+            @Schema(description = "종류 코드 (FRIEND_REQUEST_RECEIVED, FRIEND_ACCEPTED, SIGNUP_APPROVED, SIGNUP_REJECTED, SANCTIONED, INQUIRY_ANSWERED, NEW_RECOMMENDATION)", example = "FRIEND_ACCEPTED") NotificationTypeCode type,
+            @Schema(description = "상대 회원. 친구·소개 알림에만 있고 나머지는 null") RecommendationDto.CardResponse member,
             @Schema(description = "관련 번호. 받은 요청은 친구 요청 번호, 수락은 채팅방 번호, 제재는 제재 번호, 나머지는 null", example = "1") Long referenceId,
             @Schema(description = "읽었는지", example = "false") boolean read,
             @Schema(description = "알림이 생긴 일시", example = "2026-12-25 10:00:00") LocalDateTime notifiedAt

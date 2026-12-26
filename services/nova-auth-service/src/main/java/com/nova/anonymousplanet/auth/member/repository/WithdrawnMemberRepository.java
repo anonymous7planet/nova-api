@@ -84,6 +84,11 @@ public interface WithdrawnMemberRepository extends Repository<UserEntity, Long> 
     @Query("delete from MemberMemoEntity m where m.userId = :userId")
     void deleteMemos(@Param("userId") Long userId);
 
+    /** 관리자가 이 회원을 이어 주며 적은 이유. 기록은 남긴다 */
+    @Modifying
+    @Query("update ManualMatchingEntity m set m.reason = null where m.user1Id = :userId or m.user2Id = :userId")
+    void clearMatchingReasons(@Param("userId") Long userId);
+
     /** 이 회원이 받았거나 이 회원 때문에 생긴 알림 */
     @Modifying
     @Query("delete from UserNotificationEntity n where n.userId = :userId or n.actorUserId = :userId")

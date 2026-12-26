@@ -109,6 +109,7 @@ public class WithdrawnMemberPurgeService {
         withdrawnMemberRepository.deleteSurveyAnswers(userId);
         withdrawnMemberRepository.deleteNotifications(userId);
         withdrawnMemberRepository.deleteMemos(userId);
+        withdrawnMemberRepository.clearMatchingReasons(userId);
 
         files.addAll(withdrawnMemberRepository.findInquiryFileKeys(userId));
         withdrawnMemberRepository.deleteInquiryFiles(userId); // 문의를 먼저 지우면 어느 파일인지 찾을 수 없다

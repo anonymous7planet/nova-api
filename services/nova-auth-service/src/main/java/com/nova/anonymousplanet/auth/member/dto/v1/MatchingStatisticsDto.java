@@ -34,9 +34,10 @@ public record MatchingStatisticsDto() {
 
     @Schema(description = "매칭 현황")
     public record SummaryResponse(
-            @Schema(description = "기간 안에 소개한 기록") RecommendationResponse recommendations,
+            @Schema(description = "기간 안에 자동으로 소개한 기록") RecommendationResponse recommendations,
+            @Schema(description = "기간 안에 관리자가 이어 준 소개 기록. 두 회원에게 소개하면 2로 센다") RecommendationResponse manualRecommendations,
             @Schema(description = "기간 안에 보낸 친구 요청") FriendRequestResponse friendRequests,
-            @Schema(description = "소개 점수 구간별 수 (낮은 구간부터 10개)") List<ScoreResponse> scores
+            @Schema(description = "자동 소개의 점수 구간별 수 (낮은 구간부터 10개)") List<ScoreResponse> scores
     ) {}
 
     @Schema(description = "소개 현황")

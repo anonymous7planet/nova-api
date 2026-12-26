@@ -1339,6 +1339,104 @@ class AuthFlowIntegrationTest {
     }
 
     @Test
+    @DisplayName("수동 매칭: 매니저가 고른 두 회원에게 서로 소개되고, 자동 소개는 줄지 않으며, 동시에 눌러도 한 번만 되고, 결과와 통계에 나온다")
+    void manualMatching() throws Exception {
+        Long meId = signupForMatch("manual-me", "01011110975", "F");
+        Long targetId = signupForMatch("manual-target", "01011110976", "M");
+        Long halfId = signupForMatch("manual-half", "01011110977", "M");
+        Long blockedId = signupForMatch("manual-blocked", "01011110978", "M");
+        String me = uuidOf(meId);
+        String target = uuidOf(targetId);
+        Map<String, String> asMember = Map.of("X-User-Role", "ROLE_USER");
+        String candidates = "/v1/admin/members/" + me + "/matching-candidates?size=100";
+        String matchings = "/v1/admin/manual-matchings";
+        Map<String, Object> request = Map.of("userUuid", me, "targetUserUuid", target, "reason", "취미 & 지역이 같음");
+        assertThat(asUser("POST", "/v1/blocks", Map.of("userUuid", me), blockedId, uuidOf(blockedId), asMember).status()).isEqualTo(200);
+        introduce(meId, halfId);
+
+        // 후보
+        assertThat(asAnalyst(candidates).status()).isEqualTo(403);
+        assertThat(asUser("GET", candidates, null, meId, me, asMember).status()).isEqualTo(403);
+        Result found = asManager("GET", candidates, null);
+        assertThat(found.status()).as("후보 응답: %s", found.body()).isEqualTo(200);
+        assertThat(found.body().toString()).contains(target, uuidOf(halfId)).doesNotContain(uuidOf(blockedId), "\"" + me + "\"");
+        JsonNode first = found.body().path("data").path("content").get(0);
+        assertThat(first.path("score").path("total").asInt()).as("점수가 높은 회원부터").isEqualTo(100);
+        assertThat(first.path("city").asString()).isEqualTo("제주");
+        for (JsonNode row : found.body().path("data").path("content")) {
+            if (row.path("userUuid").asString().equals(target)) {
+                assertThat(row.path("introduced").asBoolean()).isFalse();
+            }
+            if (row.path("userUuid").asString().equals(uuidOf(halfId))) {
+                assertThat(row.path("introduced").asBoolean()).as("한쪽에게만 소개된 회원").isTrue();
+            }
+        }
+
+        // 두 매니저가 서로 반대쪽에서 동시에 눌러도 한 번만 이어진다
+        assertThat(together(List.of(
+                () -> asManager("POST", matchings, request),
+                () -> asManager("POST", matchings, Map.of("userUuid", target, "targetUserUuid", me, "reason", "반대쪽")))))
+                .containsExactlyInAnyOrder(200, 409);
+        assertThat(asManager("POST", matchings, request).code()).as("이미 서로 소개됨").isEqualTo("AUTH-409-25");
+        assertThat(asManager("POST", matchings, Map.of("userUuid", me, "targetUserUuid", me, "reason", "나")).code()).isEqualTo("AUTH-409-25");
+        assertThat(asManager("POST", matchings, Map.of("userUuid", me, "targetUserUuid", uuidOf(blockedId), "reason", "차단")).code()).isEqualTo("AUTH-409-25");
+        assertThat(asManager("POST", matchings, Map.of("userUuid", me, "targetUserUuid", "none", "reason", "없음")).status()).isEqualTo(404);
+        jdbc.update("update tb_user set status_code = 'SUSPENDED' where user_id = ?", blockedId);
+        assertThat(asManager("GET", "/v1/admin/members/" + uuidOf(blockedId) + "/matching-candidates", null).code()).as("정지 회원").isEqualTo("AUTH-409-24");
+        assertThat(jdbc.queryForObject("select max(reason) from tb_manual_matching where ? in (user1_id, user2_id)", String.class, meId))
+                .as("암호화").doesNotContain("취미", "반대쪽");
+
+        // 한쪽에게 이미 소개된 회원은 다른 쪽에만 소개된다
+        Result half = asManager("POST", matchings, Map.of("userUuid", me, "targetUserUuid", uuidOf(halfId), "reason", "<b>한쪽</b> & 이유"));
+        assertThat(half.status()).as("소개 응답: %s", half.body()).isEqualTo(200);
+        assertThat(half.body().path("data").path("reason").asString()).as("원래 글자 그대로").isEqualTo("<b>한쪽</b> & 이유");
+        assertThat(half.body().path("data").path("members").get(0).path("introduced").asBoolean()).isFalse();
+        assertThat(half.body().path("data").path("members").get(1).path("introduced").asBoolean()).isTrue();
+
+        // 회원: 자동 소개 3명 뒤에 붙고, 알림이 오고, 프로필을 볼 수 있다
+        JsonNode cards = asUser("GET", "/v1/recommendations", null, meId, me, asMember).body().path("data");
+        assertThat(cards.size()).as("자동 3명 + 수동 1명: %s", cards).isEqualTo(4);
+        assertThat(cards.get(3).path("userUuid").asString()).isEqualTo(target);
+        Result notifications = asUser("GET", "/v1/notifications", null, targetId, target, asMember);
+        JsonNode notice = notifications.body().path("data").path("notifications").get(0);
+        assertThat(notice.path("type").asString()).isEqualTo("NEW_RECOMMENDATION");
+        assertThat(notice.path("member").path("userUuid").asString()).isEqualTo(me);
+        assertThat(notifications.body().toString()).as("관리자가 골랐다는 사실과 이유는 알리지 않는다").doesNotContain("지역이 같음", "반대쪽", "anual");
+        assertThat(asUser("GET", "/v1/recommendations/" + me, null, targetId, target, asMember).status()).isEqualTo(200);
+        assertThat(asUser("POST", "/v1/friend-requests", Map.of("userUuid", me), targetId, target, asMember).status()).isEqualTo(200);
+
+        // 기록과 통계
+        assertThat(asAnalyst(matchings).status()).isEqualTo(403);
+        JsonNode rows = asManager("GET", matchings, null).body().path("data").path("content");
+        assertThat(rows.get(0).path("manualMatchingId").asLong()).isEqualTo(half.body().path("data").path("manualMatchingId").asLong());
+        for (JsonNode member : rows.get(1).path("members")) {
+            boolean isTarget = member.path("userUuid").asString().equals(target);
+            assertThat(member.path("introduced").asBoolean()).isTrue();
+            assertThat(member.path("viewed").asBoolean()).isEqualTo(isTarget);
+            assertThat(member.path("requested").asBoolean()).isEqualTo(isTarget);
+        }
+        assertThat(rows.get(1).path("friends").asBoolean()).isFalse();
+        JsonNode statistics = asAnalyst("/v1/admin/statistics/matching?days=7").body().path("data");
+        long manual = count("select count(*) from tb_user_recommendation where manual_matching_id is not null");
+        assertThat(manual).isEqualTo(3);
+        assertThat(statistics.path("manualRecommendations").path("total").asLong()).isEqualTo(manual);
+        assertThat(statistics.path("manualRecommendations").path("requested").asLong()).isEqualTo(1);
+        long counted = 0;
+        for (JsonNode row : asAnalyst("/v1/admin/statistics/matching/weights?days=7").body().path("data")) {
+            counted += row.path("recommendations").asLong();
+        }
+        assertThat(counted).as("비율별 결과는 자동 소개만").isEqualTo(statistics.path("recommendations").path("total").asLong());
+
+        // 탈퇴하고 6개월이 지나면 이유만 지운다
+        jdbc.update("update tb_user set status_code = 'WITHDRAWN', withdrawn_at = ? where user_id = ?", java.time.LocalDateTime.now().minusMonths(7), halfId);
+        withdrawnMemberCleaner.purgeExpired();
+        rows = asManager("GET", matchings, null).body().path("data").path("content");
+        assertThat(rows.get(0).path("reason").isNull()).isTrue();
+        assertThat(rows.get(0).path("members").get(1).path("nickname").isNull()).isTrue();
+        assertThat(rows.get(1).path("reason").asString()).isNotBlank();
+    }
+
+    @Test
     @DisplayName("회원 소개: 동시에 불러도 같은 이성 3명이 나오고, 소개된 회원의 프로필만 보이며, 차단하거나 신고하면 서로 사라진다")
     void recommendations() throws Exception {
         Long meId = signupForMatch("match-me", "01011110301", "F");

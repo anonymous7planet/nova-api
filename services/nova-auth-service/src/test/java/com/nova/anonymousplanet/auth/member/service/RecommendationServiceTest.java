@@ -7,6 +7,7 @@ import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.auth.member.constant.SurveyCategoryCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.SurveyQuestionDto;
 import com.nova.anonymousplanet.auth.member.dto.v1.MatchingWeightDto;
+import com.nova.anonymousplanet.auth.member.dto.v1.RecommendationDto;
 import com.nova.anonymousplanet.auth.member.entity.MatchingWeightEntity;
 import com.nova.anonymousplanet.auth.member.entity.SurveyAnswerEntity;
 import com.nova.anonymousplanet.auth.member.entity.SurveyQuestionEntity;
@@ -291,6 +292,41 @@ class RecommendationServiceTest {
             assertThat(card.age()).isEqualTo(35);
         });
         verify(recommendations, never()).saveAll(any());
+    }
+
+    @Test
+    @DisplayName("관리자가 이어 준 소개만 있는 날에도 자동 소개 3명이 나오고, 이어 준 회원은 뒤에 붙는다")
+    void manualDoesNotReplaceAutomatic() {
+        candidates(GenderCode.MALE, GenderCode.FEMALE, 4);
+        List<UserProfileEntity> targets = recommendations.findVisible(0L, List.of(), null);
+        when(recommendations.findCandidates(eq(0L), any(), any(), any(), any(), any(), any(), any()))
+                .thenReturn(targets.subList(0, 3));
+        MatchScore score = new MatchScore(10, 5, 10, 5, SurveyMatch.NONE);
+        when(recommendations.findByUserIdAndRecommendedOnOrderBySortOrderAsc(0L, TODAY))
+                .thenReturn(List.of(UserRecommendationEntity.createManual(0L, 4L, TODAY, 4, score, 1L, 9L)));
+
+        assertThat(service.getToday(0L)).extracting(RecommendationDto.CardResponse::userUuid).hasSize(4).endsWith("user-4");
+        assertThat(saved).hasSize(3).noneMatch(UserRecommendationEntity::isManual);
+    }
+
+    @Test
+    @DisplayName("수동 매칭 후보: 점수가 높은 순서이고, 상대가 원하는 나이가 아니면 뺀다")
+    void manualCandidates() {
+        UserProfileEntity me = profile(0L, GenderCode.MALE); // 1990-01-01, 만 36세
+        List<UserProfileEntity> targets = LongStream.of(3, 1, 2, 4).mapToObj(id -> profile(id, GenderCode.FEMALE)).toList();
+        when(recommendations.findManualCandidates(eq(0L), eq(ServiceModeCode.FRIEND), eq(GenderCode.FEMALE), any(), any(), any(), any(), isNull(), any(Limit.class)))
+                .thenReturn(targets);
+        List<UserIdealEntity> wanted = List.of(wantedAge(1L, 30, 35), wantedAge(2L, 36, 36), wantedAge(4L, 37, null));
+        when(ideals.findAllById(any())).thenReturn(wanted);
+
+        assertThat(service.findManualCandidates(me, null)).extracting(RecommendationService.Candidate::userId).containsExactly(2L, 3L);
+    }
+
+    private static UserIdealEntity wantedAge(Long userId, Integer min, Integer max) {
+        PreferenceDto.Preference preference = mock(PreferenceDto.Preference.class);
+        when(preference.minAge()).thenReturn(min);
+        when(preference.maxAge()).thenReturn(max);
+        return UserIdealEntity.create(userId, preference);
     }
 
     @Test

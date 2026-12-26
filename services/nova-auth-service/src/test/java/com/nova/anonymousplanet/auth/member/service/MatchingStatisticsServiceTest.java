@@ -56,12 +56,14 @@ class MatchingStatisticsServiceTest {
     @Test
     @DisplayName("비율은 소수 첫째 자리까지이고, 수락률은 답을 기다리는 요청을 빼고 계산한다")
     void rates() {
-        when(repository.countByScore(FROM)).thenReturn(List.of(new ScoreCount(80, 2L, 1L, 1L, 1L), new ScoreCount(81, 1L, 1L, 0L, 0L)));
+        when(repository.countByScore(FROM, false)).thenReturn(List.of(new ScoreCount(80, 2L, 1L, 1L, 1L), new ScoreCount(81, 1L, 1L, 0L, 0L)));
+        when(repository.countByScore(FROM, true)).thenReturn(List.of(new ScoreCount(82, 4L, 3L, 1L, 1L)));
         requests(new RequestCount(10L, 2L, 1L, 4L, 1L, 1L, 1L));
 
         MatchingStatisticsDto.SummaryResponse result = service.getSummary(7);
 
         assertThat(result.recommendations()).isEqualTo(new MatchingStatisticsDto.RecommendationResponse(3, 2, 1, 66.7, 33.3));
+        assertThat(result.manualRecommendations()).isEqualTo(new MatchingStatisticsDto.RecommendationResponse(4, 3, 1, 75.0, 25.0));
         assertThat(result.friendRequests()).isEqualTo(new MatchingStatisticsDto.FriendRequestResponse(10, 2, 1, 4, 1, 1, 1, 33.3));
         assertThat(result.scores().get(8)).isEqualTo(new MatchingStatisticsDto.ScoreResponse(80, 89, 3, 1, 1));
     }
@@ -69,7 +71,7 @@ class MatchingStatisticsServiceTest {
     @Test
     @DisplayName("기록이 없거나 모두 답을 기다리는 중이면 비율은 null 이다")
     void noRecords() {
-        when(repository.countByScore(FROM)).thenReturn(List.of());
+        when(repository.countByScore(FROM, false)).thenReturn(List.of());
         requests(new RequestCount(3L, 0L, 0L, 3L, 0L, 0L, 0L));
 
         MatchingStatisticsDto.SummaryResponse result = service.getSummary(7);
@@ -84,7 +86,7 @@ class MatchingStatisticsServiceTest {
     @DisplayName("점수 구간의 경계: 0·9 / 10 / 89 / 90·99·100")
     void scoreBoundaries() {
         requests(new RequestCount(0L, 0L, 0L, 0L, 0L, 0L, 0L));
-        when(repository.countByScore(FROM)).thenReturn(List.of(0, 9, 10, 89, 90, 99, 100).stream()
+        when(repository.countByScore(FROM, false)).thenReturn(List.of(0, 9, 10, 89, 90, 99, 100).stream()
                 .map(score -> new ScoreCount(score, 1L, 0L, 0L, 0L)).toList());
 
         List<MatchingStatisticsDto.ScoreResponse> scores = service.getSummary(7).scores();
