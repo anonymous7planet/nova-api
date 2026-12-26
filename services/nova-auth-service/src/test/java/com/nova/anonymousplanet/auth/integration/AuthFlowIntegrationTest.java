@@ -1658,12 +1658,25 @@ class AuthFlowIntegrationTest {
         assertThat(asUser("GET", "/v1/recommendations", null, meId, uuidOf(meId), asMember).body().path("data").toString()).contains(uuidOf(targetId), friendOnly);
 
         String search = "/v1/admin/members?size=100&serviceMode=MATCH&minAge=48&maxAge=48";
-        assertThat(asManager("GET", search, null).body().path("data").toString()).contains(uuidOf(targetId), friendOnly);
+        assertThat(asAdmin("GET", search, null).body().path("data").toString()).contains(uuidOf(targetId), friendOnly);
         assertThat(asUser("PUT", api + "/FRIEND", Map.of("enabled", false), targetId, uuidOf(targetId), asMember).status()).isEqualTo(200);
         assertThat(asUser("PUT", api + "/DATING", Map.of("enabled", false), targetId, uuidOf(targetId), asMember).code()).as("마지막 모드").isEqualTo("AUTH-400-26");
         assertThat(asUser("PUT", api + "/FRIEND", Map.of("enabled", true), targetId, uuidOf(targetId), asMember).status()).isEqualTo(200);
         assertThat(asUser("PUT", api + "/DATING", Map.of("enabled", false), targetId, uuidOf(targetId), asMember).status()).isEqualTo(200);
-        assertThat(asManager("GET", search, null).body().path("data").toString()).contains(friendOnly).doesNotContain(uuidOf(targetId));
+        assertThat(asAdmin("GET", search, null).body().path("data").toString()).contains(friendOnly).doesNotContain(uuidOf(targetId));
+        // 관리자 회원 구분: 일반회원·소개팅·맞선은 겹치지 않고, 맞선 회원은 관리자 이상에게만 나온다
+        String members = "/v1/admin/members?size=100&minAge=48&maxAge=48";
+        assertThat(asManager("GET", members + "&memberType=GENERAL", null).body().path("data").toString()).contains(uuidOf(targetId)).doesNotContain(friendOnly);
+        assertThat(asAdmin("GET", members + "&memberType=MATCH", null).body().path("data").toString()).contains(friendOnly).doesNotContain(uuidOf(targetId));
+        assertThat(asAdmin("GET", members + "&memberType=DATE", null).body().path("data").toString()).doesNotContain(friendOnly, uuidOf(targetId));
+        assertThat(asManager("GET", members + "&memberType=MATCH", null).status()).isEqualTo(403);
+        assertThat(asManager("GET", search, null).status()).isEqualTo(403);
+        assertThat(asManager("GET", members, null).body().path("data").toString()).contains(uuidOf(targetId)).doesNotContain(friendOnly);
+        assertThat(asAdmin("GET", members, null).body().path("data").toString()).contains(uuidOf(targetId), friendOnly);
+        jdbc.update("update tb_user_profile set service_mode_code = 'NONE' where user_id = ?", targetId);
+        assertThat(asAdmin("GET", members + "&memberType=GENERAL", null).body().path("data").toString()).as("가입 승인 대기").doesNotContain(uuidOf(targetId));
+        jdbc.update("update tb_user_profile set service_mode_code = 'MATCH' where user_id = ?", targetId);
+
         JsonNode counts = asManager("GET", "/v1/admin/statistics/members", null).body().path("data").path("serviceModes");
         for (JsonNode row : counts) {
             if (row.path("code").asString().equals("MATCH")) {
@@ -2402,6 +2415,7 @@ class AuthFlowIntegrationTest {
         withdrawnMemberCleaner.purgeExpired();
         assertThat(count("select count(*) from tb_user_privacy where user_id = ?", meId)).as("6개월 전에는 그대로").isEqualTo(1);
         String withdrawnList = "/v1/admin/members?status=WITHDRAWN&size=100";
+        jdbc.update("update tb_user_profile set dating_enabled_yn = 'N' where user_id = ?", meId); // 맞선 회원은 매니저 목록에 나오지 않아 일반회원으로 본다
         JsonNode beforePurge = asManager("GET", withdrawnList, null).body().path("data");
         assertThat(beforePurge.path("content").toString()).as("지우기 전에는 매니저에게도 보인다").contains(me);
         int managerBefore = beforePurge.path("totalElements").asInt();
@@ -2750,7 +2764,7 @@ class AuthFlowIntegrationTest {
     }
 
     private List<String> memberUuids(String query) throws Exception {
-        Result result = asManager("GET", "/v1/admin/members" + query, null);
+        Result result = asAdmin("GET", "/v1/admin/members" + query, null); // 매니저에게는 맞선 회원이 나오지 않는다
         assertThat(result.status()).as("목록 응답: %s", result.body()).isEqualTo(200);
         List<String> uuids = new java.util.ArrayList<>();
         result.body().path("data").path("content").forEach(member -> uuids.add(member.path("userUuid").asString()));
@@ -2923,6 +2937,9 @@ class AuthFlowIntegrationTest {
         jdbc.update("update tb_user_profile set rejected_at = ? where user_id = ?", now, rejectedId);
         try {
             assertThat(increases(before, todos(), "receivedReports", "reviewedReports", "waitingApprovals", "permanentReviews")).containsExactly(2L, 1L, 1L, 1L);
+            JsonNode manager = asManager("GET", "/v1/admin/todos", null).body().path("data");
+            assertThat(manager.has("receivedReports")).isTrue();
+            assertThat(manager.has("reviewedReports") || manager.has("permanentReviews")).as("매니저: %s", manager).isFalse();
             assertThat(asAnalyst("/v1/admin/todos").status()).isEqualTo(403);
             assertThat(asUser("GET", "/v1/admin/todos", null, waitingId, uuidOf(waitingId), Map.of("X-User-Role", "ROLE_USER")).status()).isEqualTo(403);
         } finally {
@@ -2934,7 +2951,7 @@ class AuthFlowIntegrationTest {
     }
 
     private JsonNode todos() throws Exception {
-        Result result = asManager("GET", "/v1/admin/todos", null);
+        Result result = asSuper("GET", "/v1/admin/todos", null);
         assertThat(result.status()).as("할 일 응답: %s", result.body()).isEqualTo(200);
         return result.body().path("data");
     }

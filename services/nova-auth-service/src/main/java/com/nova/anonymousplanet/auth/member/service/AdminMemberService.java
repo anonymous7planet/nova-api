@@ -22,6 +22,7 @@ import com.nova.anonymousplanet.core.util.MaskingUtils;
 import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
 import com.nova.anonymousplanet.persistence.util.paging.NovaPagingUtils;
 import com.nova.anonymousplanet.security.context.UserInfo;
+import com.nova.anonymousplanet.security.permission.AdminPermissions;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -62,12 +63,15 @@ public class AdminMemberService {
     private final EncryptionProvider encryptionProvider;
     private final Clock clock;
 
-    /** 회원 목록. 정렬을 정하지 않으면 최근 가입 순. 탈퇴 뒤 개인정보를 지운 회원은 관리자 이상에게만 보인다 */
+    /** 회원 목록. 정렬을 정하지 않으면 최근 가입 순. 맞선 회원과, 탈퇴 뒤 개인정보를 지운 회원은 관리자 이상에게만 보인다 */
     public NovaPagingResponse<AdminMemberDto.MemberSummary> getMembers(UserInfo operator, AdminMemberDto.SearchRequest request) {
+        if (request.isMatchOnly()) {
+            AdminPermissions.requireAdmin(operator);
+        }
         AdminMemberDto.SearchQuery query = request.toQuery(LocalDate.now(clock.withZone(DAY_ZONE)), encryptionProvider.hashForSearch(request.city()));
         Specification<UserProfileEntity> condition = MemberSpecifications.matches(query);
         if (operator == null || !operator.isAdminOrAbove()) {
-            condition = condition.and(MemberSpecifications.notPurged());
+            condition = condition.and(MemberSpecifications.notPurged()).and(MemberSpecifications.notMatchMember());
         }
         return NovaPagingUtils.from(
                 userProfileRepository.findAll(condition, PageRequest.of(request.page(), request.size(), request.sort().getSort())),

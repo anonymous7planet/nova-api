@@ -6,6 +6,7 @@ import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.core.constant.YesNoCode;
 import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
+import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
 import lombok.AccessLevel;
@@ -55,6 +56,13 @@ public final class MemberSpecifications {
                     conditions.add(cb.equal(profile.get("datingEnabled"), YesNoCode.YES));
                 }
             }
+            if (query.memberType() != null) {
+                conditions.add(switch (query.memberType()) { // 가입 승인 대기(NONE)는 어디에도 넣지 않는다
+                    case GENERAL -> cb.and(cb.equal(profile.get("datingEnabled"), YesNoCode.NO), cb.notEqual(profile.get("serviceMode"), ServiceModeCode.NONE));
+                    case DATE -> usesDating(profile, cb, ServiceModeCode.DATE);
+                    case MATCH -> usesDating(profile, cb, ServiceModeCode.MATCH);
+                });
+            }
             if (query.approval() != null) {
                 Predicate pending = cb.equal(user.get("status"), UserStatusCode.PENDING);
                 conditions.add(switch (query.approval()) { // UserProfileEntity.getApproval 과 같은 기준
@@ -93,6 +101,15 @@ public final class MemberSpecifications {
             }
             return cb.and(conditions.toArray(Predicate[]::new));
         };
+    }
+
+    private static Predicate usesDating(Path<UserProfileEntity> profile, CriteriaBuilder cb, ServiceModeCode mode) {
+        return cb.and(cb.equal(profile.get("datingEnabled"), YesNoCode.YES), cb.equal(profile.get("serviceMode"), mode));
+    }
+
+    /** 맞선 회원을 뺀다. 맞선 회원 목록은 관리자 이상만 본다 */
+    public static Specification<UserProfileEntity> notMatchMember() {
+        return (profile, criteria, cb) -> cb.not(usesDating(profile, cb, ServiceModeCode.MATCH));
     }
 
     /** 탈퇴 뒤 개인정보를 지운 회원을 뺀다 */

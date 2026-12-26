@@ -1,6 +1,7 @@
 package com.nova.anonymousplanet.auth.member.dto.v1;
 
 import com.nova.anonymousplanet.auth.member.constant.MemberSortCode;
+import com.nova.anonymousplanet.auth.member.constant.MemberTypeCode;
 import com.nova.anonymousplanet.auth.member.constant.SignupApprovalCode;
 import com.nova.anonymousplanet.core.constant.GenderCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
@@ -46,6 +47,8 @@ public record AdminMemberDto() {
             GenderCode gender,
             @Schema(description = "이용 서비스 코드. DATE(소개팅)와 MATCH(맞선)는 켠 회원만", example = "DATE")
             ServiceModeCode serviceMode,
+            @Schema(description = "회원 구분 코드. GENERAL(일반회원: 소개팅/맞선을 켜지 않은 회원), DATE(소개팅 회원), MATCH(맞선 회원, 관리자 이상). 가입 승인을 기다리는 회원은 어느 구분에도 나오지 않는다", example = "GENERAL")
+            MemberTypeCode memberType,
             @Schema(description = "가입 승인 상태 코드 (WAITING, REJECTED, APPROVED)", example = "WAITING")
             SignupApprovalCode approval,
             @Schema(description = "가입일 시작 (포함)", example = "2026-12-01")
@@ -90,12 +93,18 @@ public record AdminMemberDto() {
             size = size == null ? 20 : size;
         }
 
+        /** 맞선 회원만 찾는 조건인지. 관리자 이상만 쓸 수 있다 */
+        @Schema(hidden = true)
+        public boolean isMatchOnly() {
+            return memberType == MemberTypeCode.MATCH || serviceMode == ServiceModeCode.MATCH;
+        }
+
         /**
          * @param today    나이를 계산할 오늘 날짜
          * @param cityHash 시/도의 검색용 해시
          */
         public SearchQuery toQuery(LocalDate today, String cityHash) {
-            return SearchQuery.builder().nickname(nickname).status(status).gender(gender).serviceMode(serviceMode).approval(approval)
+            return SearchQuery.builder().nickname(nickname).status(status).gender(gender).serviceMode(serviceMode).memberType(memberType).approval(approval)
                     .joinedFrom(joinedFrom).joinedTo(joinedTo)
                     .bornAfter(maxAge == null ? null : today.minusYears(maxAge + 1L))
                     .bornUntil(minAge == null ? null : today.minusYears(minAge))
@@ -111,7 +120,7 @@ public record AdminMemberDto() {
      * @param bornUntil 이 날짜까지 태어난 회원 (그날 포함)
      */
     @Builder
-    public record SearchQuery(String nickname, UserStatusCode status, GenderCode gender, ServiceModeCode serviceMode,
+    public record SearchQuery(String nickname, UserStatusCode status, GenderCode gender, ServiceModeCode serviceMode, MemberTypeCode memberType,
                               SignupApprovalCode approval, LocalDate joinedFrom, LocalDate joinedTo,
                               LocalDate bornAfter, LocalDate bornUntil, String cityHash, Boolean reported,
                               LocalDate lastLoginFrom, LocalDate lastLoginTo) {
