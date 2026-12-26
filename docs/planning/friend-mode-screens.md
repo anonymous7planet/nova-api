@@ -3,19 +3,19 @@
 - 작성일: 2026-12-25
 - 상태: 규칙은 결정 반영, **화면 구성은 제안**입니다
 - 규칙: [friend-mode.md](friend-mode.md)
-- 번호를 단 화면 그림: [nova-screen-spec-app.pdf](nova-screen-spec-app.pdf) 의 APP-S1~S5, APP-M1~M4, APP-N1~N6, 관리자 [nova-screen-spec-admin.pdf](nova-screen-spec-admin.pdf) 의 ADM-N1
+- 번호를 단 화면 그림: [nova-screen-spec-app.pdf](nova-screen-spec-app.pdf) 의 APP-S1~S3, APP-M1~M4, APP-N1~N6, 관리자 [nova-screen-spec-admin.pdf](nova-screen-spec-admin.pdf) 의 ADM-N1
 
 ## 화면 순서
 
-1. 가입(5단계) → 2. 친구찾기 홈 → 3. 모임 → 4. 소개팅/맞선 켜기(추가 정보)
+1. 가입(3단계) → 2. 친구찾기 홈 → 3. 모임 → 4. 소개팅/맞선 켜기(추가 정보)
 
-## 가입 (S1~S5)
+## 가입 (S1~S3)
 
-1. 계정: 이메일 인증, 비밀번호
-2. 본인 확인: 이름, 휴대폰, 본인인증
-3. 기본 프로필: 닉네임, 생년월일, 성별, 지역
-4. 사진(1장 필수)과 관심사(선택)
-5. 약관 동의
+상단(진행 막대, "1 / 3 단계", 단계 제목)과 입력칸은 지금 앱 디자인을 그대로 씁니다.
+
+1. 계정·본인 확인: 이메일 인증, 비밀번호, 이름, 휴대폰, 본인인증
+2. 프로필: 사진(1장 필수), 닉네임, 생년월일, 성별, 지역, 관심사(선택)
+3. 약관 동의
 
 ## 소개팅/맞선 켜기 (M1~M4)
 
