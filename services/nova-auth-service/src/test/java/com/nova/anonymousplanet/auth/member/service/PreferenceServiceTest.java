@@ -134,4 +134,50 @@ class PreferenceServiceTest {
         when(target.getIsDrinker()).thenReturn(YesNoCode.YES);
         assertThat(PreferenceMatch.count(parse(json), target, Set.of(HobbyCode.TRAVEL), "경기도")).isEqualTo(expected);
     }
+
+    private static PreferenceDto.PatchRequest patch(String json) {
+        return JSON.readValue(json, PreferenceDto.PatchRequest.class);
+    }
+
+    @Test
+    @DisplayName("묶음별 변경: 보낸 묶음만 바뀌고, 묶음 안에서 뺀 항목은 상관없음이 된다")
+    void patchGroups() {
+        PreferenceDto.Preference all = parse("""
+                {"minAge":25,"maxAge":35,"minHeight":160,"maxHeight":180,"cities":["경기도"],"mbtis":["INFP"],"bloodTypes":["A+"],"educationLevels":["%s"],
+                 "jobCategories":["%s"],"religions":["NONE"],"bodyTypes":["NORMAL"],"incomeRanges":["PRIVATE"],"maritalStatuses":["SINGLE"],
+                 "marriagePlans":["UNDECIDED"],"siblingOrders":["FIRST"],"hobbies":["TRAVEL"],"smoker":"N","drinker":"N","hasChildren":"N"}"""
+                .formatted(EducationLevelCode.values()[0].getCode(), JobCategoryCode.values()[0].getCode()));
+        when(profiles.findForUpdate(1L)).thenReturn(Optional.of(mock(UserProfileEntity.class)));
+        when(ideals.findById(1L)).thenReturn(Optional.of(UserIdealEntity.create(1L, all)));
+        when(ideals.save(any())).thenAnswer(call -> call.getArgument(0));
+
+        PreferenceDto.Preference saved = service.patch(1L, patch("{\"appearance\":{\"mbtis\":[\"ENFP\",\"ENFP\"]}}"));
+        assertThat(saved.mbtis()).containsExactly(MbtiCode.ENFP);
+        assertThat(saved.bloodTypes()).isEmpty();
+        assertThat(saved.bodyTypes()).isEmpty();
+        assertThat(saved).usingRecursiveComparison().ignoringFields("mbtis", "bloodTypes", "bodyTypes").isEqualTo(all);
+
+        assertThat(service.patch(1L, patch("{\"basic\":{},\"hobby\":{},\"appearance\":{},\"career\":{},\"lifestyle\":{},\"family\":{}}")))
+                .as("모든 묶음을 비우면 모두 상관없음").isEqualTo(PreferenceDto.Preference.NONE);
+    }
+
+    @Test
+    @DisplayName("묶음별 변경: 처음 저장하는 회원은 행이 생기고, 프로필이 없는 계정은 404")
+    void patchFirst() {
+        when(profiles.findForUpdate(1L)).thenReturn(Optional.of(mock(UserProfileEntity.class)));
+        when(ideals.save(any())).thenAnswer(call -> call.getArgument(0));
+        assertThat(service.patch(1L, patch("{\"lifestyle\":{\"smoker\":\"N\"}}"))).isEqualTo(parse("{\"smoker\":\"N\"}"));
+        assertThatThrownBy(() -> service.patch(2L, patch("{\"hobby\":{}}"))).isInstanceOf(UserNotFoundException.class);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = ';', value = {
+            "{}; false", "{\"minAge\":20}; false", "{\"hobby\":{}}; true", "{\"basic\":{\"minAge\":30,\"maxAge\":30}}; true",
+            "{\"basic\":{\"minAge\":31,\"maxAge\":30}}; false", "{\"basic\":{\"minAge\":18}}; false", "{\"basic\":{\"minHeight\":171,\"maxHeight\":170}}; false",
+            "{\"basic\":{\"cities\":[\"a\",\"b\",\"c\",\"d\"]}}; false", "{\"appearance\":{\"mbtis\":[null]}}; false"})
+    @DisplayName("묶음별 변경: 묶음이 하나는 있어야 하고, 묶음 안의 규칙은 전체 저장과 같다")
+    void patchValidation(String json, boolean valid) {
+        JsonMapper lenient = JsonMapper.builder().disable(tools.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
+        assertThat(VALIDATOR.validate(lenient.readValue(json, PreferenceDto.PatchRequest.class)).isEmpty()).isEqualTo(valid);
+    }
 }

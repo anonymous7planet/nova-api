@@ -12,6 +12,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -53,5 +54,16 @@ public class MemberProfileController {
             @Parameter(hidden = true) @CurrentUserId Long userId,
             @RequestBody @Valid NovaRequest<MemberProfileDto.ProfileUpdateRequest> request) {
         return ResponseEntity.ok(NovaResponse.success(memberProfileService.updateProfile(userId, request.body()), "프로필 수정 성공"));
+    }
+
+    @Operation(summary = "프로필 묶음별 수정",
+            description = "보낸 묶음만 바꾼다. 묶음 안에서 뺀 항목은 비워진다. 묶음을 하나도 보내지 않으면 400. "
+                    + "소개팅/맞선을 켠 회원이 채워 둔 필수 항목을 비우면 400(AUTH-400-27)이고 아무것도 바뀌지 않는다. "
+                    + "다른 회원과 같은 닉네임이면 409. 바뀐 내 정보를 돌려준다.")
+    @PatchMapping("/me/profile")
+    public ResponseEntity<NovaResponse<MemberProfileDto.MyInfoResponse>> patchProfile(
+            @Parameter(hidden = true) @CurrentUserId Long userId,
+            @RequestBody @Valid NovaRequest<MemberProfileDto.ProfilePatchRequest> request) {
+        return ResponseEntity.ok(NovaResponse.success(memberProfileService.patchProfile(userId, request.body()), "프로필 수정 성공"));
     }
 }

@@ -2,9 +2,11 @@ package com.nova.anonymousplanet.auth.member.service;
 
 import com.nova.anonymousplanet.auth.dto.v1.AccountDto;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
+import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.exception.token.NotFoundTokenException;
 import com.nova.anonymousplanet.auth.exception.user.DuplicateNicknameException;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
+import com.nova.anonymousplanet.auth.member.constant.DatingItemCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.MemberProfileDto;
 import com.nova.anonymousplanet.auth.member.dto.v1.MemberSignupDto;
 import com.nova.anonymousplanet.auth.member.dto.v1.command.MemberCommand;
@@ -17,6 +19,7 @@ import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.auth.service.UserAuthService;
 import com.nova.anonymousplanet.core.constant.GenderCode;
 import com.nova.anonymousplanet.core.constant.YesNoCode;
+import com.nova.anonymousplanet.core.exception.NovaApplicationException;
 import com.nova.anonymousplanet.sample.constant.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -57,7 +60,8 @@ class MemberProfileServiceTest {
     private final UserProfileRepository profileRepository = mock(UserProfileRepository.class);
     private final UserHobbyRepository hobbyRepository = mock(UserHobbyRepository.class);
     private final UserIntroductionRepository introductionRepository = mock(UserIntroductionRepository.class);
-    private final MemberProfileService service = new MemberProfileService(userAuthService, profileRepository, hobbyRepository, introductionRepository);
+    private final DatingItemService datingItems = mock(DatingItemService.class);
+    private final MemberProfileService service = new MemberProfileService(userAuthService, profileRepository, hobbyRepository, introductionRepository, datingItems);
 
     private UserProfileEntity profile;
 
@@ -149,5 +153,84 @@ class MemberProfileServiceTest {
     void notFound() {
         assertThatThrownBy(() -> service.getMyInfo(null)).isInstanceOf(NotFoundTokenException.class);
         assertThatThrownBy(() -> service.getMyInfo(99L)).isInstanceOf(UserNotFoundException.class);
+    }
+
+    private MemberProfileDto.ProfilePatchRequest patch(MemberProfileDto.JobGroup job, MemberProfileDto.HobbyGroup hobby) {
+        return new MemberProfileDto.ProfilePatchRequest(null, hobby, null, null, job, null, null, null);
+    }
+
+    @Test
+    @DisplayName("묶음별 수정: 보낸 묶음만 바뀌고, 묶음 안에서 뺀 항목은 비워지며, 나머지는 그대로다")
+    void patchOnlySentGroup() {
+        when(profileRepository.findForUpdate(7L)).thenReturn(Optional.of(profile));
+
+        service.patchProfile(7L, patch(new MemberProfileDto.JobGroup(JobCategoryCode.values()[1], null, IncomeRangeCode.OVER_100M), null));
+
+        assertThat(profile.getJobCategory()).isEqualTo(JobCategoryCode.values()[1]);
+        assertThat(profile.getJobDetail()).isNull();
+        assertThat(profile.getIncomeRange()).isEqualTo(IncomeRangeCode.OVER_100M);
+        assertThat(profile.getNickname()).isEqualTo("예전닉");
+        assertThat(profile.getBodyType()).isEqualTo(BodyTypeCode.NORMAL);
+        assertThat(profile.getReligion()).isEqualTo(ReligionCode.values()[0]);
+        verify(hobbyRepository, never()).deleteAllByUserId(7L);
+        verify(introductionRepository, never()).deleteAllByUserId(7L);
+        verify(userAuthService, never()).changeAddress(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    @DisplayName("묶음별 수정: 여러 묶음을 함께 바꿀 수 있고, 흡연량·주량을 비우면 0이다")
+    void patchGroups() {
+        when(profileRepository.findForUpdate(7L)).thenReturn(Optional.of(profile));
+
+        service.patchProfile(7L, new MemberProfileDto.ProfilePatchRequest(new MemberProfileDto.BasicGroup("새닉", "부산", "해운대구"), null, null,
+                new MemberProfileDto.AppearanceGroup(new BigDecimal("180.0"), null, MbtiCode.values()[1], null), null,
+                new MemberProfileDto.LifestyleGroup(YesNoCode.YES, null, "전자담배", YesNoCode.YES, null, "와인", null),
+                new MemberProfileDto.EducationGroup(EducationLevelCode.values()[1], null, null, null, "부산대", "경영"),
+                new MemberProfileDto.FamilyGroup(MaritalStatusCode.DIVORCED, YesNoCode.YES, MarriagePlanCode.WITHIN_1Y, SiblingOrderCode.FIRST)));
+
+        assertThat(profile.getNickname()).isEqualTo("새닉");
+        verify(userAuthService).changeAddress(7L, "부산", "해운대구");
+        assertThat(profile.getHeight()).isEqualByComparingTo("180");
+        assertThat(profile.getMbti()).isEqualTo(MbtiCode.values()[1]);
+        assertThat(profile.getBloodType()).isNull();
+        assertThat(profile.getBodyType()).isNull();
+        assertThat(profile.getSmokingAmount()).isZero();
+        assertThat(profile.getDrinkingAmount()).isZero();
+        assertThat(profile.getDrinkingType()).isEqualTo("와인");
+        assertThat(profile.getReligion()).isNull();
+        assertThat(profile.getUniversity()).isEqualTo("부산대");
+        assertThat(profile.getMaritalStatus()).isEqualTo(MaritalStatusCode.DIVORCED);
+        assertThat(profile.getSiblingOrder()).isEqualTo(SiblingOrderCode.FIRST);
+        assertThat(profile.getJobDetail()).as("보내지 않은 묶음").isEqualTo("개발자");
+    }
+
+    @Test
+    @DisplayName("묶음별 수정: 소개팅/맞선을 켠 회원이 채워 둔 필수 항목을 비우면 400, 전부터 비어 있던 항목은 괜찮다")
+    void patchCannotClearRequired() {
+        when(profileRepository.findForUpdate(7L)).thenReturn(Optional.of(profile));
+        MemberProfileDto.ProfilePatchRequest noHobby = patch(null, new MemberProfileDto.HobbyGroup(null));
+        service.patchProfile(7L, noHobby); // 모드가 꺼져 있으면 비울 수 있다
+        org.mockito.Mockito.verifyNoInteractions(datingItems);
+
+        profile.changeMode(com.nova.anonymousplanet.auth.member.constant.MemberModeCode.DATING, true);
+        when(datingItems.findMissing(profile, profile.getServiceMode())).thenReturn(List.of(DatingItemCode.PHOTO), List.of(DatingItemCode.PHOTO, DatingItemCode.HOBBY));
+        assertThatThrownBy(() -> service.patchProfile(7L, noHobby))
+                .isInstanceOfSatisfying(NovaApplicationException.class, e -> assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.DATING_ITEM_CLEARED));
+
+        when(datingItems.findMissing(profile, profile.getServiceMode())).thenReturn(List.of(DatingItemCode.PHOTO, DatingItemCode.HOBBY));
+        assertThat(service.patchProfile(7L, noHobby)).isNotNull();
+    }
+
+    @Test
+    @DisplayName("묶음별 수정: 남의 닉네임은 409, 로그인 정보가 없으면 401, 프로필이 없으면 404")
+    void patchRejected() {
+        when(profileRepository.findForUpdate(7L)).thenReturn(Optional.of(profile));
+        when(profileRepository.existsByNicknameAndIdNot("남의닉", 7L)).thenReturn(true);
+        MemberProfileDto.ProfilePatchRequest request = new MemberProfileDto.ProfilePatchRequest(
+                new MemberProfileDto.BasicGroup("남의닉", "부산", "해운대구"), null, null, null, null, null, null, null);
+        assertThatThrownBy(() -> service.patchProfile(7L, request)).isInstanceOf(DuplicateNicknameException.class);
+        assertThat(profile.getNickname()).isEqualTo("예전닉");
+        assertThatThrownBy(() -> service.patchProfile(null, request)).isInstanceOf(NotFoundTokenException.class);
+        assertThatThrownBy(() -> service.patchProfile(99L, request)).isInstanceOf(UserNotFoundException.class);
     }
 }

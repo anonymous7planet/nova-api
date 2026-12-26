@@ -155,12 +155,14 @@
 |---|---|---|
 | GET | `/api/auth/v1/members/me` | 내 정보: `account`(이메일·이름·휴대폰·사는 곳·약관 동의) + 프로필 + 관심사 + 자기소개. 수정 화면을 채울 때 씁니다 |
 | PUT | `/api/auth/v1/members/me/profile` | 프로필 **전체 교체**. 가입과 같은 규칙이고, 보내지 않은 선택 항목은 비워집니다. 바뀐 내 정보를 돌려줍니다 |
+| PATCH | `/api/auth/v1/members/me/profile` | 프로필 **묶음별 수정**. 보낸 묶음만 바뀜. 모양은 아래 "프로필 묶음". 응답은 바뀐 내 정보 |
 | PUT | `/api/auth/v1/members/me/password` | `{currentPassword, newPassword, newPasswordConfirm}` + `X-Device-Id` 헤더 |
 | PUT | `/api/auth/v1/members/me/agreements` | `{isLocationAgreed, isMarketingAgreed}` (선택 약관만) |
 | POST | `/api/auth/v1/members/me/withdraw` | 탈퇴. `{password, reason(선택, 200자)}` |
 | POST | `/api/auth/v1/reports` | 다른 회원 신고. **`multipart/form-data`**로 `reportedUserUuid`, `reasonCode`, `description`(선택, 1000자), `files`(증거 파일 1~5개) |
 | GET | `/api/auth/v1/members/me/preference` | 내 이상형. 모양은 아래 "이상형 조건" |
 | PUT | `/api/auth/v1/members/me/preference` | 내 이상형 변경. 보낸 값으로 모두 바꾸고, 비운 항목은 상관없다는 뜻입니다 |
+| PATCH | `/api/auth/v1/members/me/preference` | 내 이상형 **묶음별 변경**. 보낸 묶음만 바뀜. 모양은 아래 "이상형 묶음". 응답은 이상형 전체 |
 | GET | `/api/auth/v1/members/me/service-mode` | 내 이용 서비스 `{serviceMode, selectable}` |
 | PUT | `/api/auth/v1/members/me/service-mode` | 내 이용 서비스 변경 `{serviceMode}` (`DATE` 소개팅, `MATCH` 맞선). 응답은 조회와 같음. 모드를 켜거나 끄지는 않음. 소개팅/맞선을 켠 회원이 바꿀 때 필수 항목이 모자라면 400 `AUTH-400-25` |
 | GET | `/api/auth/v1/members/me/modes` | 내 모드 `{friendEnabled, datingEnabled, datingAvailable, serviceMode, selectable, requirements}`. `datingAvailable`이 `false`면 성별 때문에 소개팅/맞선을 켤 수 없음. `requirements`는 고를 수 있는 서비스마다 더 채워야 하는 항목 `[{serviceMode, missingItems}]`(아래 "소개팅/맞선 필수 항목") |
@@ -170,6 +172,19 @@
 | GET | `/api/auth/v1/surveys/answers?page=&size=` | 내 설문 답변 (최근 순). 한 줄은 `{question, choiceNo, surveyDate}` |
 | GET | `/api/auth/v1/members/me/sanctions` | 내가 받은 경고·정지 `{currentPoints, sanctions}` |
 
+- 프로필 묶음: `{"job": {"jobCategory": "…", "jobDetail": "…", "incomeRange": "…"}}`처럼 바꿀 묶음만 보냅니다. **묶음 안의 항목은 모두 보내야 합니다.** 뺀 항목은 비워집니다. 묶음이 하나도 없으면 400입니다.
+  - `basic`: `nickname`, `city`, `district`(모두 필수)
+  - `hobby`: `hobbies`(5개까지) / `introduction`: `introductions`(3개까지, `{title, content}`)
+  - `appearance`: `height`(필수), `bodyType`, `mbti`, `bloodType`
+  - `job`: `jobCategory`, `jobDetail`, `incomeRange`
+  - `lifestyle`: `isSmoker`, `smokingAmount`, `smokeType`, `isDrinker`, `drinkingAmount`, `drinkingType`, `religion`
+  - `education`: `educationLevel`, `elementarySchool`, `middleSchool`, `highSchool`, `university`, `major`
+  - `family`: `maritalStatus`, `hasChildren`, `marriagePlan`, `siblingOrder`
+  - 소개팅/맞선을 켠 회원이 채워 둔 필수 항목을 비우면 400 `AUTH-400-27`이고 아무것도 바뀌지 않습니다.
+- 이상형 묶음: 프로필과 같은 방식입니다. 한 묶음만 저장해도 필수 항목 `PREFERENCE`는 채운 것으로 봅니다.
+  - `basic`: `minAge`, `maxAge`, `minHeight`, `maxHeight`, `cities` / `hobby`: `hobbies`
+  - `appearance`: `bodyTypes`, `mbtis`, `bloodTypes` / `career`: `jobCategories`, `incomeRanges`, `educationLevels`
+  - `lifestyle`: `smoker`, `drinker`, `religions` / `family`: `maritalStatuses`, `hasChildren`, `marriagePlans`, `siblingOrders`
 - 소개팅/맞선 필수 항목: 다 채운 회원만 켤 수 있고 소개됩니다. 이미 켠 회원이 모자라면 모드는 켜진 채 소개만 멈추고, 채우면 다시 소개됩니다.
   - 소개팅과 맞선 공통: `PHOTO`(사진 3장), `HOBBY`(관심사), `INTRODUCTION`(자기소개), `HEIGHT`(키), `JOB`(직업), `SMOKING`(흡연), `DRINKING`(음주), `PREFERENCE`(이상형. 모두 비워도 한 번 저장하면 됨)
   - 맞선만: `EDUCATION`(학력), `INCOME`(소득), `BODY_TYPE`(체형), `RELIGION`(종교), `MARITAL_STATUS`(결혼 여부), `CHILDREN`(자녀), `MARRIAGE_PLAN`(결혼 계획), `SIBLING`(형제 관계), `MBTI`, `BLOOD_TYPE`(혈액형)

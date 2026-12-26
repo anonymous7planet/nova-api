@@ -1,10 +1,13 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.exception.token.NotFoundTokenException;
 import com.nova.anonymousplanet.auth.exception.user.DuplicateNicknameException;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
+import com.nova.anonymousplanet.auth.member.constant.DatingItemCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.MemberProfileDto;
 import com.nova.anonymousplanet.auth.member.dto.v1.MemberSignupDto;
+import com.nova.anonymousplanet.auth.member.dto.v1.command.MemberCommand;
 import com.nova.anonymousplanet.auth.member.entity.UserHobbyEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserIntroductionEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
@@ -12,6 +15,10 @@ import com.nova.anonymousplanet.auth.member.repository.UserHobbyRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserIntroductionRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.auth.service.UserAuthService;
+import com.nova.anonymousplanet.core.exception.category.BadRequestException;
+import com.nova.anonymousplanet.sample.constant.HobbyCode;
+import java.util.LinkedHashSet;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,6 +44,7 @@ public class MemberProfileService {
     private final UserProfileRepository userProfileRepository;
     private final UserHobbyRepository userHobbyRepository;
     private final UserIntroductionRepository userIntroductionRepository;
+    private final DatingItemService datingItemService;
 
     /**
      * 내 정보: 계정 정보 + 프로필 + 관심사 + 자기소개
@@ -66,16 +74,72 @@ public class MemberProfileService {
         profile.update(request.toProfileCommand(profile.getGender(), profile.getBirthDate()));
         userAuthService.changeAddress(userId, request.city(), request.district());
 
-        userHobbyRepository.deleteAllByUserId(userId);
-        userHobbyRepository.saveAll(request.toHobbies().stream()
-                .map(hobby -> UserHobbyEntity.create(profile.getUser(), hobby))
-                .toList());
-        userIntroductionRepository.deleteAllByUserId(userId);
-        userIntroductionRepository.saveAll(request.toIntroductionsCommand().stream()
-                .map(c -> UserIntroductionEntity.create(profile.getUser(), c.title(), c.content()))
-                .toList());
+        replaceHobbies(profile, userId, request.toHobbies());
+        replaceIntroductions(profile, userId, request.toIntroductionsCommand());
 
         return getMyInfo(userId);
+    }
+
+    /**
+     * 프로필을 묶음별로 수정한다. 보내지 않은 묶음은 그대로 둔다.
+     * 소개팅/맞선을 켠 회원이 채워 둔 필수 항목을 비우면 400 이고 아무것도 바뀌지 않는다. 모르는 사이에 소개가 멈추지 않게 한다
+     */
+    @Transactional
+    public MemberProfileDto.MyInfoResponse patchProfile(Long userId, MemberProfileDto.ProfilePatchRequest request) {
+        if (userId == null) {
+            throw new NotFoundTokenException();
+        }
+        // 필수 항목을 비우는 사이에 모드를 켜지 못하도록 모드 변경과 같은 행을 잠근다
+        UserProfileEntity profile = userProfileRepository.findForUpdate(userId).orElseThrow(UserNotFoundException::new);
+        List<DatingItemCode> missing = profile.isDatingEnabled() ? datingItemService.findMissing(profile, profile.getServiceMode()) : List.of();
+
+        if (request.basic() != null) {
+            if (userProfileRepository.existsByNicknameAndIdNot(request.basic().nickname(), userId)) {
+                throw new DuplicateNicknameException();
+            }
+            profile.changeNickname(request.basic().nickname());
+            userAuthService.changeAddress(userId, request.basic().city(), request.basic().district());
+        }
+        if (request.appearance() != null) {
+            profile.changeAppearance(request.appearance());
+        }
+        if (request.job() != null) {
+            profile.changeJob(request.job());
+        }
+        if (request.lifestyle() != null) {
+            profile.changeLifestyle(request.lifestyle());
+        }
+        if (request.education() != null) {
+            profile.changeEducation(request.education());
+        }
+        if (request.family() != null) {
+            profile.changeFamily(request.family());
+        }
+        if (request.hobby() != null) {
+            List<HobbyCode> hobbies = request.hobby().hobbies();
+            replaceHobbies(profile, userId, hobbies == null ? List.of() : List.copyOf(new LinkedHashSet<>(hobbies)));
+        }
+        if (request.introduction() != null) {
+            List<MemberSignupDto.IntroductionRequest> introductions = request.introduction().introductions();
+            replaceIntroductions(profile, userId, introductions == null ? List.of() : introductions.stream()
+                    .map(i -> new MemberCommand.UserIntroductionCommand(i.title().trim(), i.content().trim())).toList());
+        }
+
+        if (profile.isDatingEnabled() && !missing.containsAll(datingItemService.findMissing(profile, profile.getServiceMode()))) {
+            throw new BadRequestException(AuthErrorCode.DATING_ITEM_CLEARED);
+        }
+        return getMyInfo(userId);
+    }
+
+    private void replaceHobbies(UserProfileEntity profile, Long userId, List<HobbyCode> hobbies) {
+        userHobbyRepository.deleteAllByUserId(userId);
+        userHobbyRepository.saveAll(hobbies.stream().map(hobby -> UserHobbyEntity.create(profile.getUser(), hobby)).toList());
+    }
+
+    private void replaceIntroductions(UserProfileEntity profile, Long userId, List<MemberCommand.UserIntroductionCommand> introductions) {
+        userIntroductionRepository.deleteAllByUserId(userId);
+        userIntroductionRepository.saveAll(introductions.stream()
+                .map(c -> UserIntroductionEntity.create(profile.getUser(), c.title(), c.content())).toList());
     }
 
     /** 로그인한 회원의 프로필. 프로필이 없는 계정(관리자 등)은 404 */

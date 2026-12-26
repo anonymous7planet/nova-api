@@ -13,6 +13,7 @@ import com.nova.anonymousplanet.sample.constant.MarriagePlanCode;
 import com.nova.anonymousplanet.sample.constant.MbtiCode;
 import com.nova.anonymousplanet.sample.constant.ReligionCode;
 import com.nova.anonymousplanet.sample.constant.SiblingOrderCode;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
@@ -40,6 +41,166 @@ import java.time.LocalDate;
  * ==============================================
  */
 public record MemberProfileDto() {
+
+    @Schema(name = "ProfilePatchRequest", description = "프로필을 묶음별로 수정. 보낸 묶음만 바뀌고, 보낸 묶음 안에서 뺀 항목은 비워진다")
+    public record ProfilePatchRequest(
+            @Valid @Schema(description = "기본 정보. 보내지 않으면 그대로 둔다") BasicGroup basic,
+            @Valid @Schema(description = "관심사. 보내지 않으면 그대로 둔다") HobbyGroup hobby,
+            @Valid @Schema(description = "자기소개. 보내지 않으면 그대로 둔다") IntroductionGroup introduction,
+            @Valid @Schema(description = "외모·성향. 보내지 않으면 그대로 둔다") AppearanceGroup appearance,
+            @Valid @Schema(description = "직업·소득. 보내지 않으면 그대로 둔다") JobGroup job,
+            @Valid @Schema(description = "생활 습관. 보내지 않으면 그대로 둔다") LifestyleGroup lifestyle,
+            @Valid @Schema(description = "학력. 보내지 않으면 그대로 둔다") EducationGroup education,
+            @Valid @Schema(description = "결혼·가족. 보내지 않으면 그대로 둔다") FamilyGroup family
+    ) {
+        @JsonIgnore
+        @AssertTrue(message = "{violation.group.required}")
+        @Schema(hidden = true)
+        public boolean isGroupPresent() {
+            return basic != null || hobby != null || introduction != null || appearance != null || job != null || lifestyle != null || education != null || family != null;
+        }
+    }
+
+    @Schema(name = "ProfileBasicGroup", description = "기본 정보. 모두 필수")
+    public record BasicGroup(
+            @NotBlank(message = "{violation.nickname.required}")
+            @Size(min = 2, max = 10, message = "{violation.nickname.size}")
+            @Pattern(regexp = "^[가-힣a-zA-Z0-9]+$", message = "{violation.nickname.format}")
+            @Schema(description = "닉네임. 2~10자, 한글·영문·숫자만. 다른 회원과 같을 수 없다 (지금 내 닉네임은 그대로 둘 수 있다)", example = "별빛여행자", requiredMode = Schema.RequiredMode.REQUIRED)
+            String nickname,
+
+            @NotBlank(message = "{violation.city.required}")
+            @Schema(description = "거주 시/도", example = "서울", requiredMode = Schema.RequiredMode.REQUIRED)
+            @Size(max = 50, message = "{violation.city.size}")
+            String city,
+
+            @NotBlank(message = "{violation.district.required}")
+            @Schema(description = "거주 구/군", example = "강남구", requiredMode = Schema.RequiredMode.REQUIRED)
+            @Size(max = 50, message = "{violation.district.size}")
+            String district
+    ) {
+    }
+
+    @Schema(name = "ProfileHobbyGroup", description = "관심사")
+    public record HobbyGroup(
+            @Size(max = 5, message = "{violation.hobbies.size}")
+            @Schema(description = "관심사 코드 최대 5개. 같은 값은 한 번만 저장한다", example = "[\"TRAVEL\", \"MOVIE\"]")
+            List<@NotNull(message = "{violation.hobbies.required}") HobbyCode> hobbies
+    ) {
+    }
+
+    @Schema(name = "ProfileIntroductionGroup", description = "자기소개")
+    public record IntroductionGroup(
+            @Size(max = 3, message = "{violation.introductions.size}")
+            @Schema(description = "자기소개 최대 3개")
+            List<@NotNull(message = "{violation.introductions.required}") @Valid IntroductionRequest> introductions
+    ) {
+    }
+
+    @Schema(name = "ProfileAppearanceGroup", description = "외모·성향. 키만 필수")
+    public record AppearanceGroup(
+            @NotNull(message = "{violation.height.required}")
+            @DecimalMin(value = "50.0", message = "{violation.height.min}")
+            @DecimalMax(value = "250.0", message = "{violation.height.max}")
+            @Schema(description = "키 (cm, 50.0~250.0)", example = "175.5", requiredMode = Schema.RequiredMode.REQUIRED)
+            BigDecimal height,
+
+            @Schema(description = "체형 코드", example = "NORMAL")
+            BodyTypeCode bodyType,
+
+            @Schema(description = "MBTI 코드", example = "INTJ")
+            MbtiCode mbti,
+
+            @Schema(description = "혈액형 코드", example = "A+")
+            BloodTypeCode bloodType
+    ) {
+    }
+
+    @Schema(name = "ProfileJobGroup", description = "직업·소득")
+    public record JobGroup(
+            @Schema(description = "직업군 코드")
+            JobCategoryCode jobCategory,
+
+            @Schema(description = "상세 직업 또는 직장", example = "백엔드 개발자")
+            @Size(max = 100, message = "{violation.jobDetail.size}")
+            String jobDetail,
+
+            @Schema(description = "연소득 구간 코드 (밝히지 않으려면 PRIVATE)", example = "FROM_50M_TO_70M")
+            IncomeRangeCode incomeRange
+    ) {
+    }
+
+    @Schema(name = "ProfileLifestyleGroup", description = "생활 습관")
+    public record LifestyleGroup(
+            @Schema(description = "흡연 여부 (Y/N)", example = "N")
+            YesNoCode isSmoker,
+
+            @Min(value = 0, message = "{violation.smokingAmount.min}")
+            @Schema(description = "하루 흡연량 (개비, 선택)", example = "0")
+            Integer smokingAmount,
+
+            @Schema(description = "흡연 종류 (선택)")
+            @Size(max = 50, message = "{violation.smokeType.size}")
+            String smokeType,
+
+            @Schema(description = "음주 여부 (Y/N)", example = "Y")
+            YesNoCode isDrinker,
+
+            @Min(value = 0, message = "{violation.drinkingAmount.min}")
+            @Schema(description = "주량 (병, 선택)", example = "1.5")
+            Double drinkingAmount,
+
+            @Schema(description = "주종 (선택)", example = "소주")
+            @Size(max = 50, message = "{violation.drinkingType.size}")
+            String drinkingType,
+
+            @Schema(description = "종교 코드")
+            ReligionCode religion
+    ) {
+    }
+
+    @Schema(name = "ProfileEducationGroup", description = "학력")
+    public record EducationGroup(
+            @Schema(description = "최종 학력 코드")
+            EducationLevelCode educationLevel,
+
+            @Schema(description = "출신 초등학교 (선택)", example = "서울초등학교")
+            @Size(max = 100, message = "{violation.elementarySchool.size}")
+            String elementarySchool,
+
+            @Schema(description = "출신 중학교 (선택)", example = "서울중학교")
+            @Size(max = 100, message = "{violation.middleSchool.size}")
+            String middleSchool,
+
+            @Schema(description = "출신 고등학교 (선택)", example = "서울고등학교")
+            @Size(max = 100, message = "{violation.highSchool.size}")
+            String highSchool,
+
+            @Schema(description = "출신 대학교 (선택)", example = "서울대학교")
+            @Size(max = 100, message = "{violation.university.size}")
+            String university,
+
+            @Schema(description = "전공 (선택)", example = "컴퓨터공학")
+            @Size(max = 100, message = "{violation.major.size}")
+            String major
+    ) {
+    }
+
+    @Schema(name = "ProfileFamilyGroup", description = "결혼·가족")
+    public record FamilyGroup(
+            @Schema(description = "결혼 경험 코드 (SINGLE: 미혼, DIVORCED: 돌싱)", example = "SINGLE")
+            MaritalStatusCode maritalStatus,
+
+            @Schema(description = "자녀 유무 (Y/N)", example = "N")
+            YesNoCode hasChildren,
+
+            @Schema(description = "희망 결혼 시기 코드", example = "WITHIN_2Y")
+            MarriagePlanCode marriagePlan,
+
+            @Schema(description = "형제 관계 코드", example = "FIRST")
+            SiblingOrderCode siblingOrder
+    ) {
+    }
 
     /**
      * 프로필 수정 요청. 가입할 때와 같은 검증 규칙을 쓴다 (전체 교체: 보내지 않은 선택 항목은 비워진다)
