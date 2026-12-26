@@ -51,6 +51,9 @@ public class MemberModeService {
                 datingItemService.requireComplete(profile, serviceModeService.resolve(profile.getBirthDate(), profile.getSelectedMode()));
             }
         }
+        if (!request.enabled() && !(mode == MemberModeCode.FRIEND ? profile.isDatingEnabled() : profile.isFriendEnabled())) {
+            throw new BadRequestException(AuthErrorCode.MEMBER_MODE_REQUIRED); // 두 모드를 모두 끌 수 없다
+        }
         profile.changeMode(mode, request.enabled());
         return toResponse(userId, profile);
     }

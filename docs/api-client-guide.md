@@ -164,7 +164,7 @@
 | GET | `/api/auth/v1/members/me/service-mode` | 내 이용 서비스 `{serviceMode, selectable}` |
 | PUT | `/api/auth/v1/members/me/service-mode` | 내 이용 서비스 변경 `{serviceMode}` (`DATE` 소개팅, `MATCH` 맞선). 응답은 조회와 같음. 모드를 켜거나 끄지는 않음. 소개팅/맞선을 켠 회원이 바꿀 때 필수 항목이 모자라면 400 `AUTH-400-25` |
 | GET | `/api/auth/v1/members/me/modes` | 내 모드 `{friendEnabled, datingEnabled, datingAvailable, serviceMode, selectable, requirements}`. `datingAvailable`이 `false`면 성별 때문에 소개팅/맞선을 켤 수 없음. `requirements`는 고를 수 있는 서비스마다 더 채워야 하는 항목 `[{serviceMode, missingItems}]`(아래 "소개팅/맞선 필수 항목") |
-| PUT | `/api/auth/v1/members/me/modes/{mode}` | 모드 켜기·끄기. `mode`는 `FRIEND`(친구찾기), `DATING`(소개팅/맞선). 요청 `{enabled, serviceMode}`이고 `serviceMode`는 소개팅/맞선을 켤 때만 쓰는 선택 값. 응답은 조회와 같음. 필수 항목이 모자라면 400 `AUTH-400-25`이고 켜지지 않음. 끄면 새 소개만 멈추고 친구·채팅은 남음 |
+| PUT | `/api/auth/v1/members/me/modes/{mode}` | 모드 켜기·끄기. `mode`는 `FRIEND`(친구찾기), `DATING`(소개팅/맞선). 요청 `{enabled, serviceMode}`이고 `serviceMode`는 소개팅/맞선을 켤 때만 쓰는 선택 값. 응답은 조회와 같음. 필수 항목이 모자라면 400 `AUTH-400-25`이고 켜지지 않음. 끄면 새 소개만 멈추고 친구·채팅은 남음. 둘 중 하나는 켜 두어야 하므로 마지막 모드를 끄면 400 `AUTH-400-26` |
 | GET | `/api/auth/v1/surveys/today` | 오늘의 맞선 설문 `{submitted, nextOpensAt, questions}` |
 | POST | `/api/auth/v1/surveys/today` | 오늘의 설문 제출 `{answers: [{questionId, choiceNo}]}`. 응답은 조회와 같음 |
 | GET | `/api/auth/v1/surveys/answers?page=&size=` | 내 설문 답변 (최근 순). 한 줄은 `{question, choiceNo, surveyDate}` |

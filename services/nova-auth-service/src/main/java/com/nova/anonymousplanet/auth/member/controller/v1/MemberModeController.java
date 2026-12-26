@@ -46,7 +46,7 @@ public class MemberModeController {
         return ResponseEntity.ok(NovaResponse.success(memberModeService.get(userId)));
     }
 
-    @Operation(summary = "모드 켜기·끄기", description = "끄면 새 소개만 멈추고 친구와 채팅은 남는다. 성별이 남성·여성이 아닌 회원이 소개팅/맞선을 켜거나, 나이에 맞지 않는 서비스를 고르거나, 필수 항목이 모자라면 400.")
+    @Operation(summary = "모드 켜기·끄기", description = "끄면 새 소개만 멈추고 친구와 채팅은 남는다. 성별이 남성·여성이 아닌 회원이 소개팅/맞선을 켜거나, 나이에 맞지 않는 서비스를 고르거나, 필수 항목이 모자라거나, 켜져 있는 마지막 모드를 끄면 400.")
     @PutMapping("/{mode}")
     public ResponseEntity<NovaResponse<MemberModeDto.ModesResponse>> changeMode(
             @Parameter(hidden = true) @CurrentUserId Long userId,
