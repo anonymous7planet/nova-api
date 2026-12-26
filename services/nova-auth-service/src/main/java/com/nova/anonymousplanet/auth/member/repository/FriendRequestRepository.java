@@ -1,6 +1,7 @@
 package com.nova.anonymousplanet.auth.member.repository;
 
 import com.nova.anonymousplanet.auth.member.constant.FriendRequestStatusCode;
+import com.nova.anonymousplanet.auth.member.constant.MemberModeCode;
 import com.nova.anonymousplanet.auth.member.entity.FriendRequestEntity;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -33,28 +34,28 @@ public interface FriendRequestRepository extends JpaRepository<FriendRequestEnti
                or (f.requesterUserId = :otherUserId and f.receiverUserId = :userId))
             """;
 
-    /** 두 회원 사이의 요청. 서로 한 번씩 보낼 수 있어 최대 2개다 */
-    @Query("select f from FriendRequestEntity f where " + BETWEEN)
-    List<FriendRequestEntity> findBetween(@Param("userId") Long userId, @Param("otherUserId") Long otherUserId);
+    /** 이 모드에서 두 회원 사이의 요청. 서로 한 번씩 보낼 수 있어 최대 2개다 */
+    @Query("select f from FriendRequestEntity f where f.mode = :mode and " + BETWEEN)
+    List<FriendRequestEntity> findBetween(@Param("mode") MemberModeCode mode, @Param("userId") Long userId, @Param("otherUserId") Long otherUserId);
 
     /** 잠그기 전에 누구 사이의 요청인지만 읽는다 */
     @Query("select new com.nova.anonymousplanet.auth.member.repository.FriendRequestRepository$Users(f.requesterUserId, f.receiverUserId) from FriendRequestEntity f where f.id = :requestId")
     Optional<Users> findUsers(@Param("requestId") Long requestId);
 
     /** 아직 답할 수 있는 받은 요청 */
-    List<FriendRequestEntity> findByReceiverUserIdAndStatusAndRequestedAtAfterOrderByIdDesc(Long receiverUserId, FriendRequestStatusCode status, LocalDateTime since);
+    List<FriendRequestEntity> findByModeAndReceiverUserIdAndStatusAndRequestedAtAfterOrderByIdDesc(MemberModeCode mode, Long receiverUserId, FriendRequestStatusCode status, LocalDateTime since);
 
     /** 취소하지 않은 보낸 요청 */
-    List<FriendRequestEntity> findByRequesterUserIdAndCancelledAtIsNullOrderByIdDesc(Long requesterUserId, Limit limit);
+    List<FriendRequestEntity> findByModeAndRequesterUserIdAndCancelledAtIsNullOrderByIdDesc(MemberModeCode mode, Long requesterUserId, Limit limit);
 
     /** 친구. 최근에 친구가 된 순 */
-    @Query("select f from FriendRequestEntity f where (f.requesterUserId = :userId or f.receiverUserId = :userId) and f.status = :status order by f.acceptedAt desc, f.id desc")
-    List<FriendRequestEntity> findFriends(@Param("userId") Long userId, @Param("status") FriendRequestStatusCode status);
+    @Query("select f from FriendRequestEntity f where f.mode = :mode and (f.requesterUserId = :userId or f.receiverUserId = :userId) and f.status = :status order by f.acceptedAt desc, f.id desc")
+    List<FriendRequestEntity> findFriends(@Param("mode") MemberModeCode mode, @Param("userId") Long userId, @Param("status") FriendRequestStatusCode status);
 
-    /** 두 회원 사이의 요청·친구 관계를 끝낸다. 끝낸 것만 바꾸므로 거절·취소 기록은 그대로다 */
+    /** 두 회원 사이의 요청·친구 관계를 받은 모드에서만 끝낸다. 끝낸 것만 바꾸므로 거절·취소 기록은 그대로다 */
     @Modifying
-    @Query("update FriendRequestEntity f set f.status = com.nova.anonymousplanet.auth.member.constant.FriendRequestStatusCode.ENDED, f.endedAt = :now where f.status in :statuses and " + BETWEEN)
-    void end(@Param("userId") Long userId, @Param("otherUserId") Long otherUserId,
+    @Query("update FriendRequestEntity f set f.status = com.nova.anonymousplanet.auth.member.constant.FriendRequestStatusCode.ENDED, f.endedAt = :now where f.mode in :modes and f.status in :statuses and " + BETWEEN)
+    void end(@Param("modes") Collection<MemberModeCode> modes, @Param("userId") Long userId, @Param("otherUserId") Long otherUserId,
              @Param("statuses") Collection<FriendRequestStatusCode> statuses, @Param("now") LocalDateTime now);
 
     record Users(Long requesterUserId, Long receiverUserId) {

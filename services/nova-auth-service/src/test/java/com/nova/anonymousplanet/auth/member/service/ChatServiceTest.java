@@ -1,6 +1,7 @@
 package com.nova.anonymousplanet.auth.member.service;
 
 import com.nova.anonymousplanet.auth.member.constant.ChatSignalTypeCode;
+import com.nova.anonymousplanet.auth.member.constant.MemberModeCode;
 import com.nova.anonymousplanet.auth.member.socket.ChatSignal;
 import org.springframework.context.ApplicationEventPublisher;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
@@ -89,14 +90,14 @@ class ChatServiceTest {
 
     @BeforeEach
     void setUp() {
-        room = ChatRoomEntity.open(2L, 1L, NOW.minusDays(1));
+        room = ChatRoomEntity.open(MemberModeCode.DATING, 2L, 1L, NOW.minusDays(1));
         ReflectionTestUtils.setField(room, "id", ROOM);
         when(rooms.findById(ROOM)).thenReturn(Optional.of(room));
         when(rooms.findForUpdate(ROOM)).thenReturn(Optional.of(room));
-        when(rooms.findOpen(1L)).thenReturn(List.of(room));
-        friend = FriendRequestEntity.create(2L, 1L, NOW.minusDays(1));
+        when(rooms.findOpen(MemberModeCode.DATING, 1L)).thenReturn(List.of(room));
+        friend = FriendRequestEntity.create(MemberModeCode.DATING, 2L, 1L, NOW.minusDays(1));
         friend.accept(NOW.minusDays(1));
-        when(requests.findBetween(anyLong(), anyLong())).thenReturn(List.of(friend));
+        when(requests.findBetween(eq(MemberModeCode.DATING), anyLong(), anyLong())).thenReturn(List.of(friend));
         when(recommendationService.isVisible(anyLong(), anyLong())).thenReturn(true);
         birthDates(LocalDate.of(1995, 1, 1), LocalDate.of(1995, 1, 1));
         when(encryption.encrypt(anyString())).thenAnswer(call -> "enc:" + call.<String>getArgument(0));
@@ -218,7 +219,7 @@ class ChatServiceTest {
         birthDates(mine, partners);
         when(recommendationService.getCards(eq(1L), anyCollection())).thenReturn(Map.of(2L, mock(RecommendationDto.CardResponse.class)));
         assertHidden(1L);
-        assertThat(service.getRooms(1L)).isEmpty();
+        assertThat(service.getRooms(1L, MemberModeCode.DATING)).isEmpty();
     }
 
     @Test
@@ -260,17 +261,25 @@ class ChatServiceTest {
     @DisplayName("목록: 대화가 없어도 나오고, 볼 수 없는 상대는 빠지며, 안 읽은 수와 보낼 수 있는지를 준다")
     void rooms() {
         RecommendationDto.CardResponse card = new RecommendationDto.CardResponse("partner", "별빛", 31, "서울", null, List.of(), 80, List.of());
-        assertThat(service.getRooms(1L)).as("카드가 없는 상대").isEmpty();
+        assertThat(service.getRooms(1L, MemberModeCode.DATING)).as("카드가 없는 상대").isEmpty();
 
         when(recommendationService.getCards(1L, List.of(2L))).thenReturn(Map.of(2L, card));
-        assertThat(service.getRooms(1L)).containsExactly(new ChatDto.RoomResponse(ROOM, card, null, NOW.minusDays(1), 0, false));
+        assertThat(service.getRooms(1L, MemberModeCode.DATING)).containsExactly(new ChatDto.RoomResponse(ROOM, MemberModeCode.DATING, card, null, NOW.minusDays(1), 0, false));
 
         room.sent(6L, NOW);
         when(messages.findAllById(List.of(6L))).thenReturn(messages(6));
         when(messages.countUnread(1L, List.of(ROOM))).thenReturn(List.of(new ChatMessageRepository.Unread(ROOM, 2L)));
-        when(requests.findFriends(eq(1L), any())).thenReturn(List.of(friend));
-        assertThat(service.getRooms(1L)).containsExactly(new ChatDto.RoomResponse(ROOM, card,
+        when(requests.findFriends(eq(MemberModeCode.DATING), eq(1L), any())).thenReturn(List.of(friend));
+        assertThat(service.getRooms(1L, MemberModeCode.DATING)).containsExactly(new ChatDto.RoomResponse(ROOM, MemberModeCode.DATING, card,
                 new ChatDto.MessageResponse(6L, false, "글6", null, NOW), NOW, 2, true));
+    }
+
+    @Test
+    @DisplayName("소개팅/맞선 친구여도 친구찾기 채팅방에서는 보낼 수 없다")
+    void otherModeFriend() {
+        ReflectionTestUtils.setField(room, "mode", MemberModeCode.FRIEND);
+        assertThatThrownBy(() -> service.send(1L, ROOM, "글"))
+                .isInstanceOfSatisfying(NovaApplicationException.class, e -> assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.CHAT_NOT_FRIEND));
     }
 
     @Test

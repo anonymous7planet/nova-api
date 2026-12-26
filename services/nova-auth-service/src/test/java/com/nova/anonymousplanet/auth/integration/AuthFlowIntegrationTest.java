@@ -365,8 +365,15 @@ class AuthFlowIntegrationTest {
         Flyway.configure().dataSource(existing).target("37").load().migrate();
         existingJdbc.update("insert into tb_user_profile (user_id, height, gender, service_mode_code, selected_mode)"
                 + " values (101, 170, 'M', 'FRIEND', 'FRIEND'), (102, 160, 'F', 'MATCH', null), (103, 165, 'O', 'FRIEND', null)");
+        existingJdbc.update("insert into tb_user_notification (user_id, type_code, actor_user_id, notified_at)"
+                + " values (7, 'FRIEND_ACCEPTED', 3, now()), (7, 'NEW_RECOMMENDATION', 3, now()), (7, 'SANCTIONED', null, now())");
         Flyway.configure().dataSource(existing).load().migrate();
 
+        assertThat(existingJdbc.queryForList("select concat(requester_user_id, '-', receiver_user_id, ' ', status_code, ' ', mode_code) from tb_friend_request order by friend_request_id", String.class))
+                .as("이미 맺은 친구와 끝난 요청은 모두 소개팅/맞선으로 남는다").containsExactly("7-3 ACCEPTED DATING", "3-8 ENDED DATING");
+        assertThat(existingJdbc.queryForList("select mode_code from tb_chat_room", String.class)).containsExactly("DATING");
+        assertThat(existingJdbc.queryForList("select concat(type_code, ' ', ifnull(mode_code, '-')) from tb_user_notification order by notification_id", String.class))
+                .as("계정 알림은 모드가 없다").containsExactly("FRIEND_ACCEPTED DATING", "NEW_RECOMMENDATION DATING", "SANCTIONED -");
         assertThat(existingJdbc.queryForList("select concat_ws(' ', user_id, service_mode_code, ifnull(selected_mode, '-'), friend_enabled_yn, dating_enabled_yn)"
                 + " from tb_user_profile order by user_id", String.class))
                 .as("소개팅은 DATE 가 되고, 기존 회원은 소개팅/맞선만 켜진다. 둘 다 꺼진 회원은 친구찾기가 켜진다").containsExactly("101 DATE DATE N Y", "102 MATCH - N Y", "103 DATE - Y N");
@@ -1789,6 +1796,75 @@ class AuthFlowIntegrationTest {
     }
 
     @Test
+    @DisplayName("모드 구분: 같은 회원과 두 모드에서 따로 친구가 되고, 끊기는 그 모드만, 차단은 모두 끝내며, 친구찾기 친구는 소개와 프로필에 영향을 주지 않는다")
+    void friendAndChatByMode() throws Exception {
+        Long meId = signupForMatch("mode-split-me", "01011110991", "F");
+        Long otherId = signupForMatch("mode-split-other", "01011110992", "M");
+        String me = uuidOf(meId);
+        String other = uuidOf(otherId);
+        Map<String, String> asMember = Map.of("X-User-Role", "ROLE_USER");
+        String requests = "/v1/friend-requests";
+        var profiles = beanFactory.getBean(com.nova.anonymousplanet.auth.member.repository.UserProfileRepository.class);
+
+        java.util.function.Supplier<List<?>> candidates = () -> new org.springframework.transaction.support.TransactionTemplate(transactionManager)
+                .execute(tx -> recommendationService.findManualCandidates(profiles.findById(otherId).orElseThrow(), meId));
+
+        // 모임이 없어 친구찾기 요청은 아직 보낼 수 없다. 친구찾기 친구는 DB 에 직접 만든다
+        introduce(meId, otherId);
+        assertThat(asUser("POST", requests, Map.of("userUuid", other, "mode", "FRIEND"), meId, me, asMember).code()).isEqualTo("AUTH-404-01");
+        assertThat(asUser("GET", "/v1/friends?mode=NONE", null, meId, me, asMember).status()).as("없는 모드").isEqualTo(400);
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
+        jdbc.update("insert into tb_friend_request (mode_code, requester_user_id, receiver_user_id, status_code, requested_at, accepted_at) values ('FRIEND', ?, ?, 'ACCEPTED', ?, ?)", meId, otherId, now, now);
+        jdbc.update("""
+                insert into tb_chat_room (mode_code, user1_id, user2_id, user1_read_message_id, user2_read_message_id, last_message_id, last_active_at)
+                values ('FRIEND', ?, ?, 0, 0, 0, ?)
+                """, Math.min(meId, otherId), Math.max(meId, otherId), now);
+        assertThat(friendUuids(meId, me)).as("모드를 비우면 소개팅/맞선").isEmpty();
+        JsonNode friends = asUser("GET", "/v1/friends?mode=FRIEND", null, meId, me, asMember).body().path("data");
+        assertThat(friends.size()).isEqualTo(1);
+        assertThat(friends.get(0).path("mode").asString()).isEqualTo("FRIEND");
+
+        // 친구찾기 친구만으로는 프로필을 볼 수 없고, 소개에서 빠지지도 않는다
+        assertThat(asUser("GET", "/v1/recommendations/" + me, null, otherId, other, asMember).code()).isEqualTo("AUTH-404-01");
+        assertThat(count("select count(*) from tb_user_recommendation where user_id = ? and target_user_id = ?", otherId, meId)).isZero();
+        assertThat(candidates.get()).as("친구찾기 친구는 소개 후보에 남는다").hasSize(1);
+
+        // 소개팅/맞선에서도 요청해 친구가 되면 채팅방이 하나 더 생긴다
+        Result sent = asUser("POST", requests, Map.of("userUuid", other), meId, me, asMember);
+        assertThat(sent.status()).as("다른 모드의 친구여도 보낼 수 있다: %s", sent.body()).isEqualTo(200);
+        assertThat(candidates.get()).as("소개팅/맞선 요청이 있으면 빠진다").isEmpty();
+        assertThat(asUser("GET", requests + "?direction=RECEIVED&mode=FRIEND", null, otherId, other, asMember).body().path("data").size()).isZero();
+        JsonNode received = asUser("GET", requests + "?direction=RECEIVED", null, otherId, other, asMember).body().path("data");
+        assertThat(received.get(0).path("mode").asString()).isEqualTo("DATING");
+        assertThat(asUser("POST", requests + "/" + received.get(0).path("requestId").asLong() + "/accept", null, otherId, other, asMember).status()).isEqualTo(200);
+        JsonNode dating = asUser("GET", "/v1/chat-rooms", null, meId, me, asMember).body().path("data");
+        JsonNode friend = asUser("GET", "/v1/chat-rooms?mode=FRIEND", null, meId, me, asMember).body().path("data");
+        assertThat(List.of(dating.size(), friend.size())).containsExactly(1, 1);
+        assertThat(dating.get(0).path("roomId").asLong()).isNotEqualTo(friend.get(0).path("roomId").asLong());
+
+        // 알림: 모드를 넣으면 그 모드와 계정 알림만. 읽음도 같다
+        jdbc.update("insert into tb_user_notification (user_id, type_code, notified_at) values (?, 'SANCTIONED', ?)", otherId, now);
+        assertThat(asUser("GET", "/v1/notifications", null, otherId, other, asMember).body().path("data").path("unreadCount").asLong()).isEqualTo(2);
+        JsonNode friendNotices = asUser("GET", "/v1/notifications?mode=FRIEND", null, otherId, other, asMember).body().path("data");
+        assertThat(friendNotices.path("unreadCount").asLong()).isEqualTo(1);
+        assertThat(friendNotices.path("notifications").get(0).path("mode").isNull()).isTrue();
+        assertThat(asUser("POST", "/v1/notifications/read", Map.of("notificationId", Long.MAX_VALUE, "mode", "FRIEND"), otherId, other, asMember).status()).isEqualTo(200);
+        assertThat(asUser("GET", "/v1/notifications?mode=DATING", null, otherId, other, asMember).body().path("data").path("unreadCount").asLong())
+                .as("소개팅/맞선 알림은 안 읽은 채로 남는다").isEqualTo(1);
+
+        // 소개팅/맞선 친구만 끊으면 친구찾기 채팅방에서는 계속 보낼 수 있다
+        assertThat(asUser("DELETE", "/v1/friends/" + other, null, meId, me, asMember).status()).isEqualTo(200);
+        assertThat(friendUuids(meId, me)).isEmpty();
+        assertThat(asUser("POST", "/v1/chat-rooms/" + dating.get(0).path("roomId").asLong() + "/messages", Map.of("content", "글"), meId, me, asMember).code()).isEqualTo("AUTH-409-17");
+        assertThat(asUser("POST", "/v1/chat-rooms/" + friend.get(0).path("roomId").asLong() + "/messages", Map.of("content", "글"), meId, me, asMember).status()).isEqualTo(200);
+
+        // 차단하면 두 모드 모두 끝난다
+        assertThat(asUser("POST", "/v1/blocks", Map.of("userUuid", me), otherId, other, asMember).status()).isEqualTo(200);
+        assertThat(count("select count(*) from tb_friend_request where requester_user_id = ? and status_code = 'ENDED'", meId)).isEqualTo(2);
+        assertThat(count("select count(*) from tb_chat_room where user1_id = ? and closed_at is not null", Math.min(meId, otherId))).isEqualTo(2);
+    }
+
+    @Test
     @DisplayName("채팅: 친구가 되면 방이 생기고, 암호화해서 저장하며, 새 대화·안 읽은 수·읽음이 맞고, 친구를 끊으면 보기만, 차단하면 양쪽에서 사라진다")
     void chat() throws Exception {
         Long meId = signupForMatch("chat-me", "01011110801", "F");
@@ -2835,13 +2911,15 @@ class AuthFlowIntegrationTest {
                     values (990000, ?, ?, 1, ?, 0, 0, 0, 0, 'N', ?)
                     """, 990001 + i, today, rows[i][0], i < 2 ? now : null);
             if (rows[i][1] != null) {
-                jdbc.update("insert into tb_friend_request (requester_user_id, receiver_user_id, status_code, requested_at, accepted_at) values (990000, ?, ?, ?, ?)",
+                jdbc.update("insert into tb_friend_request (mode_code, requester_user_id, receiver_user_id, status_code, requested_at, accepted_at) values ('DATING', 990000, ?, ?, ?, ?)",
                         990001 + i, rows[i][1], now, rows[i][2]);
             }
         }
+        // 친구찾기의 요청은 매칭 통계에 들어가지 않는다
+        jdbc.update("insert into tb_friend_request (mode_code, requester_user_id, receiver_user_id, status_code, requested_at, accepted_at) values ('FRIEND', 990000, 990001, 'ACCEPTED', ?, ?)", now, now);
         // 소개 없이 오래전에 보낸 요청은 90일 통계에만 "기간 만료"로 들어간다
         JsonNode longBefore = statistics("/matching?days=90");
-        jdbc.update("insert into tb_friend_request (requester_user_id, receiver_user_id, status_code, requested_at) values (990000, 990099, 'PENDING', ?)", now.minusDays(20));
+        jdbc.update("insert into tb_friend_request (mode_code, requester_user_id, receiver_user_id, status_code, requested_at) values ('DATING', 990000, 990099, 'PENDING', ?)", now.minusDays(20));
 
         JsonNode after = statistics("/matching?days=7");
         assertThat(increases(before.path("recommendations"), after.path("recommendations"), "total", "viewed", "requested")).containsExactly(7L, 2L, 6L);
@@ -3106,7 +3184,7 @@ class AuthFlowIntegrationTest {
             for (int i = 1; i <= 4; i++) { // 직접 로그인해 볼 회원
                 var member = userRepository.findByEmailHash(encryptionProvider.hashForSearch("member0" + i + "@example.com")).orElseThrow();
                 assertThat(encryptionProvider.decrypt(member.getPrivacy().getEmail())).isEqualTo("member0" + i + "@example.com");
-                var rooms = chatService.getRooms(member.getId());
+                var rooms = chatService.getRooms(member.getId(), com.nova.anonymousplanet.auth.member.constant.MemberModeCode.DATING);
                 assertThat(rooms).hasSize(1);
                 assertThat(rooms.getFirst().unreadCount()).isEqualTo(1);
                 assertThat(rooms.getFirst().lastMessage().content()).isEqualTo("다음에 같이 가실래요?");

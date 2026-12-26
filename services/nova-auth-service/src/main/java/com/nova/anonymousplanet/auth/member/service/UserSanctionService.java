@@ -72,7 +72,7 @@ public class UserSanctionService {
                 .violationCode(report.getViolationCode()).points(report.getViolationPoints()).totalPoints(total)
                 .type(policy.type()).startedAt(now).endsAt(endsAt)
                 .build());
-        notificationService.notify(user.getId(), NotificationTypeCode.SANCTIONED, null, sanction.getId());
+        notificationService.notify(user.getId(), NotificationTypeCode.SANCTIONED, null, null, sanction.getId());
         AdminActivityContext.change("위반 점수", String.valueOf(total - report.getViolationPoints()), String.valueOf(total));
         if (endsAt != null && canExtend(user, endsAt)) {
             user.suspendUntil(report.getViolationCode().getDesc(), now, endsAt);

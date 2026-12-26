@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.member.entity;
 
+import com.nova.anonymousplanet.auth.member.constant.MemberModeCode;
 import com.nova.anonymousplanet.persistence.common.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -30,7 +31,7 @@ import java.time.LocalDateTime;
  */
 @Entity
 @Table(name = "tb_chat_room",
-        uniqueConstraints = @UniqueConstraint(name = "uk_chat_room_users", columnNames = {"user1_id", "user2_id"}),
+        uniqueConstraints = @UniqueConstraint(name = "uk_chat_room_users", columnNames = {"user1_id", "user2_id", "mode_code"}),
         indexes = @Index(name = "idx_chat_room_user2", columnList = "user2_id"))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -40,6 +41,9 @@ public class ChatRoomEntity extends BaseEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "chat_room_id")
     private Long id;
+
+    @Column(name = "mode_code", nullable = false, updatable = false, length = 20, comment = "모드 (FRIEND 친구찾기, DATING 소개팅/맞선)")
+    private MemberModeCode mode;
 
     @Column(name = "user1_id", nullable = false, updatable = false, comment = "회원 ID (둘 중 작은 번호)")
     private Long user1Id;
@@ -62,8 +66,9 @@ public class ChatRoomEntity extends BaseEntity {
     @Column(name = "closed_at", comment = "차단·신고로 닫힌 일시. 닫히면 양쪽 모두 볼 수 없다")
     private LocalDateTime closedAt;
 
-    public static ChatRoomEntity open(Long userId, Long otherUserId, LocalDateTime now) {
+    public static ChatRoomEntity open(MemberModeCode mode, Long userId, Long otherUserId, LocalDateTime now) {
         ChatRoomEntity room = new ChatRoomEntity();
+        room.mode = mode;
         room.user1Id = Math.min(userId, otherUserId);
         room.user2Id = Math.max(userId, otherUserId);
         room.lastActiveAt = now;

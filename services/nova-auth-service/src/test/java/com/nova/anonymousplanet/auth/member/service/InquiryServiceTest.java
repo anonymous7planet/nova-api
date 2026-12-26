@@ -182,7 +182,7 @@ class InquiryServiceTest {
         assertThat(detail.inquiry().summary().answeredAt()).isEqualTo(NOW);
         assertThat(detail.answeredBy()).isEqualTo("manager01");
         assertThat(detail.overdue()).as("답변하면 늦음 표시가 사라진다").isFalse();
-        verify(notifications).notify(1L, NotificationTypeCode.INQUIRY_ANSWERED, null, 7L);
+        verify(notifications).notify(1L, NotificationTypeCode.INQUIRY_ANSWERED, null, null, 7L);
         assertCode(() -> service.answer(MANAGER, 7L, "다시"), AuthErrorCode.INQUIRY_ALREADY_ANSWERED);
         assertCode(() -> service.answer(MANAGER, 8L, "없음"), AuthErrorCode.INQUIRY_NOT_FOUND);
     }

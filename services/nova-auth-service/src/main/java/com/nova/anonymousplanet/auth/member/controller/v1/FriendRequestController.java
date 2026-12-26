@@ -46,12 +46,13 @@ public class FriendRequestController {
 
     @Operation(summary = "친구 요청 보내기",
             description = "나에게 소개된 회원에게 한 번만 보낼 수 있다. 상대도 나에게 요청했으면 바로 친구가 된다(status=ACCEPTED). "
-                    + "소개되지 않았거나 정지·탈퇴했거나 차단·신고한 사이면 404(AUTH-404-01), 이미 보냈거나 친구였으면 409(AUTH-409-13).")
+                    + "소개되지 않았거나 정지·탈퇴했거나 차단·신고한 사이면 404(AUTH-404-01), 이미 보냈거나 친구였으면 409(AUTH-409-13). "
+                    + "친구찾기(mode=FRIEND)는 모임이 생길 때까지 보낼 수 없어 404(AUTH-404-01)다.")
     @PostMapping
     public ResponseEntity<NovaResponse<FriendDto.CreateResponse>> request(
             @Parameter(hidden = true) @CurrentUserId Long userId,
             @RequestBody @Valid NovaRequest<FriendDto.CreateRequest> request) {
-        return ResponseEntity.ok(NovaResponse.success(friendService.request(userId, request.body().userUuid())));
+        return ResponseEntity.ok(NovaResponse.success(friendService.request(userId, request.body().mode(), request.body().userUuid())));
     }
 
     @Operation(summary = "친구 요청 목록",
@@ -60,7 +61,7 @@ public class FriendRequestController {
     public ResponseEntity<NovaResponse<List<FriendDto.RequestResponse>>> getRequests(
             @Parameter(hidden = true) @CurrentUserId Long userId,
             @ParameterObject @ModelAttribute @Valid FriendDto.ListRequest request) {
-        return ResponseEntity.ok(NovaResponse.success(friendService.getRequests(userId, request.direction())));
+        return ResponseEntity.ok(NovaResponse.success(friendService.getRequests(userId, request.mode(), request.direction())));
     }
 
     @Operation(summary = "친구 요청 수락", description = "받은 사람만 할 수 있다. 이미 답했거나 7일이 지났으면 409(AUTH-409-14), 내가 받은 요청이 아니면 404(AUTH-404-06), 볼 수 없게 된 회원이면 404(AUTH-404-01).")

@@ -31,7 +31,8 @@ public interface MatchingStatisticsRepository extends Repository<FriendRequestEn
             select new com.nova.anonymousplanet.auth.member.repository.MatchingStatisticsRepository$ScoreCount(
                 r.totalScore, count(r), count(r.viewedAt), count(f.id), count(f.acceptedAt))
             from UserRecommendationEntity r
-            left join FriendRequestEntity f on f.requesterUserId = r.userId and f.receiverUserId = r.targetUserId
+            left join FriendRequestEntity f on f.mode = com.nova.anonymousplanet.auth.member.constant.MemberModeCode.DATING
+                and f.requesterUserId = r.userId and f.receiverUserId = r.targetUserId
             where r.recommendedOn >= :from
               and ((:manual = true and r.manualMatchingId is not null) or (:manual = false and r.manualMatchingId is null))
             group by r.totalScore
@@ -44,7 +45,8 @@ public interface MatchingStatisticsRepository extends Repository<FriendRequestEn
                 w, count(r), count(r.viewedAt), count(f.id), count(f.acceptedAt))
             from UserRecommendationEntity r
             join MatchingWeightEntity w on w.id = r.weightId
-            left join FriendRequestEntity f on f.requesterUserId = r.userId and f.receiverUserId = r.targetUserId
+            left join FriendRequestEntity f on f.mode = com.nova.anonymousplanet.auth.member.constant.MemberModeCode.DATING
+                and f.requesterUserId = r.userId and f.receiverUserId = r.targetUserId
             where r.recommendedOn >= :from and r.manualMatchingId is null
             group by w
             order by w.id desc
@@ -62,7 +64,7 @@ public interface MatchingStatisticsRepository extends Repository<FriendRequestEn
                 count(case when f.status = :cancelled then 1 end),
                 count(case when f.status = :ended and f.acceptedAt is null then 1 end))
             from FriendRequestEntity f
-            where f.requestedAt >= :since
+            where f.mode = com.nova.anonymousplanet.auth.member.constant.MemberModeCode.DATING and f.requestedAt >= :since
             """)
     RequestCount countRequests(@Param("since") LocalDateTime since, @Param("expiredUntil") LocalDateTime expiredUntil,
                                @Param("pending") FriendRequestStatusCode pending, @Param("rejected") FriendRequestStatusCode rejected,
@@ -78,7 +80,7 @@ public interface MatchingStatisticsRepository extends Repository<FriendRequestEn
     @Query("""
             select new com.nova.anonymousplanet.auth.member.repository.MatchingStatisticsRepository$HourlyCount(
                 cast(f.requestedAt as LocalDate), hour(f.requestedAt), count(f))
-            from FriendRequestEntity f where f.requestedAt >= :since
+            from FriendRequestEntity f where f.mode = com.nova.anonymousplanet.auth.member.constant.MemberModeCode.DATING and f.requestedAt >= :since
             group by cast(f.requestedAt as LocalDate), hour(f.requestedAt)
             """)
     List<HourlyCount> countRequestsByHour(@Param("since") LocalDateTime since);
@@ -86,7 +88,7 @@ public interface MatchingStatisticsRepository extends Repository<FriendRequestEn
     @Query("""
             select new com.nova.anonymousplanet.auth.member.repository.MatchingStatisticsRepository$HourlyCount(
                 cast(f.acceptedAt as LocalDate), hour(f.acceptedAt), count(f))
-            from FriendRequestEntity f where f.acceptedAt >= :since
+            from FriendRequestEntity f where f.mode = com.nova.anonymousplanet.auth.member.constant.MemberModeCode.DATING and f.acceptedAt >= :since
             group by cast(f.acceptedAt as LocalDate), hour(f.acceptedAt)
             """)
     List<HourlyCount> countFriendsByHour(@Param("since") LocalDateTime since);

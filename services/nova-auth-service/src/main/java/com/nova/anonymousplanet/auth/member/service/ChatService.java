@@ -5,6 +5,7 @@ import com.nova.anonymousplanet.auth.exception.user.InvalidProfileImageException
 import com.nova.anonymousplanet.auth.member.configuration.SignupAgeProperties;
 import com.nova.anonymousplanet.auth.member.constant.ChatSignalTypeCode;
 import com.nova.anonymousplanet.auth.member.constant.FriendRequestStatusCode;
+import com.nova.anonymousplanet.auth.member.constant.MemberModeCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.ChatDto;
 import com.nova.anonymousplanet.auth.member.dto.v1.RecommendationDto;
 import com.nova.anonymousplanet.auth.member.entity.ChatMessageEntity;
@@ -77,10 +78,10 @@ public class ChatService {
     private final Clock clock;
     private final ApplicationEventPublisher eventPublisher;
 
-    /** 최근에 대화한 순. 지금 볼 수 없는 회원(정지·탈퇴·차단·신고)의 채팅방은 뺀다 */
+    /** 이 모드의 채팅방. 최근에 대화한 순. 지금 볼 수 없는 회원(정지·탈퇴·차단·신고)의 채팅방은 뺀다 */
     @Transactional(readOnly = true)
-    public List<ChatDto.RoomResponse> getRooms(Long userId) {
-        List<ChatRoomEntity> rooms = chatRoomRepository.findOpen(userId);
+    public List<ChatDto.RoomResponse> getRooms(Long userId, MemberModeCode mode) {
+        List<ChatRoomEntity> rooms = chatRoomRepository.findOpen(mode, userId);
         if (rooms.isEmpty()) {
             return List.of();
         }
@@ -96,12 +97,12 @@ public class ChatService {
                 .stream().collect(Collectors.toMap(ChatMessageEntity::getId, Function.identity()));
         Map<Long, Long> unread = chatMessageRepository.countUnread(userId, visible.stream().map(ChatRoomEntity::getId).toList())
                 .stream().collect(Collectors.toMap(ChatMessageRepository.Unread::roomId, ChatMessageRepository.Unread::count));
-        Set<Long> friends = friendRequestRepository.findFriends(userId, FriendRequestStatusCode.ACCEPTED).stream()
+        Set<Long> friends = friendRequestRepository.findFriends(mode, userId, FriendRequestStatusCode.ACCEPTED).stream()
                 .map(f -> f.getRequesterUserId().equals(userId) ? f.getReceiverUserId() : f.getRequesterUserId()).collect(Collectors.toSet());
 
         return visible.stream().map(room -> {
             ChatMessageEntity last = lastMessages.get(room.getLastMessageId());
-            return new ChatDto.RoomResponse(room.getId(), cards.get(room.partnerOf(userId)), last == null ? null : toResponse(userId, last),
+            return new ChatDto.RoomResponse(room.getId(), room.getMode(), cards.get(room.partnerOf(userId)), last == null ? null : toResponse(userId, last),
                     room.getLastActiveAt(), unread.getOrDefault(room.getId(), 0L), friends.contains(room.partnerOf(userId)));
         }).toList();
     }
@@ -119,7 +120,7 @@ public class ChatService {
         boolean hasMore = found.size() > request.size();
         List<ChatMessageEntity> page = hasMore ? found.subList(0, request.size()) : found;
         return new ChatDto.MessagesResponse((newer ? page : page.reversed()).stream().map(message -> toResponse(userId, message)).toList(),
-                hasMore, room.readByPartnerOf(userId), isFriend(userId, room.partnerOf(userId)));
+                hasMore, room.readByPartnerOf(userId), isFriend(userId, room));
     }
 
     /** 채팅방을 잠가 대화 번호 순서와 저장되는 순서를 맞춘다. 어긋나면 새 대화 확인(after)이 대화를 빠뜨린다 */
@@ -159,7 +160,7 @@ public class ChatService {
 
     private ChatRoomEntity lockForSending(Long userId, Long roomId) {
         ChatRoomEntity room = requireVisible(userId, roomId, chatRoomRepository.findForUpdate(roomId).orElse(null));
-        if (!isFriend(userId, room.partnerOf(userId))) {
+        if (!isFriend(userId, room)) {
             throw new ConflictException(AuthErrorCode.CHAT_NOT_FRIEND);
         }
         return room;
@@ -210,8 +211,9 @@ public class ChatService {
         return room;
     }
 
-    private boolean isFriend(Long userId, Long partnerId) {
-        return friendRequestRepository.findBetween(userId, partnerId).stream().anyMatch(f -> f.getStatus() == FriendRequestStatusCode.ACCEPTED);
+    /** 채팅방의 모드에서 친구인지. 다른 모드의 친구는 이 방에서 보낼 수 없다 */
+    private boolean isFriend(Long userId, ChatRoomEntity room) {
+        return friendRequestRepository.findBetween(room.getMode(), userId, room.partnerOf(userId)).stream().anyMatch(f -> f.getStatus() == FriendRequestStatusCode.ACCEPTED);
     }
 
     /** 나이 제한이 생기기 전에 가입한 만 19세 미만 회원은 친구여도 채팅할 수 없다 */

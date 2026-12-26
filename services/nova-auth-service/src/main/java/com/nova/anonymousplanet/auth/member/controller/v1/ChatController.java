@@ -46,10 +46,12 @@ public class ChatController {
 
     private final ChatService chatService;
 
-    @Operation(summary = "채팅방 목록", description = "최근에 대화한 순서다. 친구가 되면 자동으로 생기고, 차단하거나 신고하면 양쪽 모두에게서 사라진다. 정지된 회원의 채팅방은 풀릴 때까지 나오지 않는다.")
+    @Operation(summary = "채팅방 목록", description = "모드마다 따로다. 최근에 대화한 순서다. 친구가 되면 자동으로 생기고, 차단하거나 신고하면 양쪽 모두에게서 사라진다. 정지된 회원의 채팅방은 풀릴 때까지 나오지 않는다.")
     @GetMapping
-    public ResponseEntity<NovaResponse<List<ChatDto.RoomResponse>>> getRooms(@Parameter(hidden = true) @CurrentUserId Long userId) {
-        return ResponseEntity.ok(NovaResponse.success(chatService.getRooms(userId)));
+    public ResponseEntity<NovaResponse<List<ChatDto.RoomResponse>>> getRooms(
+            @Parameter(hidden = true) @CurrentUserId Long userId,
+            @ParameterObject @ModelAttribute @Valid ChatDto.RoomsRequest request) {
+        return ResponseEntity.ok(NovaResponse.success(chatService.getRooms(userId, request.mode())));
     }
 
     @Operation(summary = "대화 보기", description = "조건이 없으면 최근 대화, before 는 지난 대화, after 는 새 대화다. 내 채팅방이 아니거나 사라졌으면 404(AUTH-404-07).")

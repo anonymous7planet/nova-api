@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.member.dto.v1;
 
+import com.nova.anonymousplanet.auth.member.constant.MemberModeCode;
 import com.nova.anonymousplanet.auth.member.constant.NotificationTypeCode;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
@@ -30,7 +31,8 @@ public record NotificationDto() {
             @Schema(description = "개수 (1~100)", example = "20", defaultValue = "20")
             @Min(value = 1, message = "{violation.pageSize.range}")
             @Max(value = 100, message = "{violation.pageSize.range}")
-            Integer size
+            Integer size,
+            @Schema(description = "모드 (FRIEND: 친구찾기, DATING: 소개팅/맞선). 넣으면 그 모드의 알림과 계정 알림만, 비우면 전부", example = "DATING") MemberModeCode mode
     ) {
         public SearchRequest {
             size = size == null ? 20 : size;
@@ -41,7 +43,8 @@ public record NotificationDto() {
     public record ReadRequest(
             @Schema(description = "읽은 가장 최근 알림 번호. 이 번호까지 모두 읽은 것으로 한다", example = "150", requiredMode = Schema.RequiredMode.REQUIRED)
             @NotNull(message = "{violation.notification.required}")
-            Long notificationId
+            Long notificationId,
+            @Schema(description = "모드 (FRIEND: 친구찾기, DATING: 소개팅/맞선). 넣으면 그 모드의 알림과 계정 알림만, 비우면 전부", example = "DATING") MemberModeCode mode
     ) {
     }
 
@@ -49,6 +52,7 @@ public record NotificationDto() {
     public record NotificationResponse(
             @Schema(description = "알림 번호. 클수록 나중 알림이다", example = "150") Long notificationId,
             @Schema(description = "종류 코드 (FRIEND_REQUEST_RECEIVED, FRIEND_ACCEPTED, SIGNUP_APPROVED, SIGNUP_REJECTED, SANCTIONED, INQUIRY_ANSWERED, NEW_RECOMMENDATION)", example = "FRIEND_ACCEPTED") NotificationTypeCode type,
+            @Schema(description = "모드 (FRIEND: 친구찾기, DATING: 소개팅/맞선). 제재·문의·가입 승인 같은 계정 알림은 null", example = "DATING") MemberModeCode mode,
             @Schema(description = "상대 회원. 친구·소개 알림에만 있고 나머지는 null") RecommendationDto.CardResponse member,
             @Schema(description = "관련 번호. 받은 요청은 친구 요청 번호, 수락은 채팅방 번호, 제재는 제재 번호, 나머지는 null", example = "1") Long referenceId,
             @Schema(description = "읽었는지", example = "false") boolean read,

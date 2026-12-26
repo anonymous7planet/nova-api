@@ -4,6 +4,7 @@ import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.member.constant.FriendRequestDirectionCode;
 import com.nova.anonymousplanet.auth.member.constant.FriendRequestStatusCode;
+import com.nova.anonymousplanet.auth.member.constant.MemberModeCode;
 import com.nova.anonymousplanet.auth.member.constant.NotificationTypeCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.RecommendationDto;
 import com.nova.anonymousplanet.auth.member.entity.ChatRoomEntity;
@@ -34,6 +35,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -76,10 +78,10 @@ class FriendServiceTest {
     }
 
     private FriendRequestEntity existing(long from, long to, LocalDateTime requestedAt) {
-        FriendRequestEntity request = FriendRequestEntity.create(from, to, requestedAt);
+        FriendRequestEntity request = FriendRequestEntity.create(MemberModeCode.DATING, from, to, requestedAt);
         when(requests.findUsers(10L)).thenReturn(Optional.of(new FriendRequestRepository.Users(from, to)));
         when(requests.findById(10L)).thenReturn(Optional.of(request));
-        when(requests.findBetween(1L, 2L)).thenReturn(List.of(request));
+        when(requests.findBetween(MemberModeCode.DATING, 1L, 2L)).thenReturn(List.of(request));
         return request;
     }
 
@@ -94,7 +96,7 @@ class FriendServiceTest {
         assertThat(List.of(room.getUser1Id(), room.getUser2Id())).containsExactly(1L, 2L);
         assertThat(room.getLastActiveAt()).isEqualTo(NOW);
 
-        when(rooms.findByUser1IdAndUser2Id(1L, 2L)).thenReturn(Optional.of(room));
+        when(rooms.findByUser1IdAndUser2Id(1L, 2L)).thenReturn(List.of(room));
         existing(2, 1, NOW);
         service.accept(1L, 10L);
         verify(rooms).save(any()); // 새로 만들지 않는다
@@ -111,8 +113,8 @@ class FriendServiceTest {
             org.springframework.test.util.ReflectionTestUtils.setField(call.<Object>getArgument(0), "id", 10L);
             return call.getArgument(0);
         });
-        service.request(1L, "target");
-        verify(notifications).notify(2L, NotificationTypeCode.FRIEND_REQUEST_RECEIVED, 1L, 10L);
+        service.request(1L, MemberModeCode.DATING, "target");
+        verify(notifications).notify(2L, NotificationTypeCode.FRIEND_REQUEST_RECEIVED, MemberModeCode.DATING, 1L, 10L);
 
         existing(1, 2, NOW);
         service.reject(2L, 10L);
@@ -122,15 +124,49 @@ class FriendServiceTest {
 
         ChatRoomEntity room = mock(ChatRoomEntity.class);
         when(room.getId()).thenReturn(30L);
-        when(rooms.findByUser1IdAndUser2Id(1L, 2L)).thenReturn(Optional.of(room));
+        when(room.getMode()).thenReturn(MemberModeCode.DATING);
+        when(rooms.findByUser1IdAndUser2Id(1L, 2L)).thenReturn(List.of(room));
         when(recommendationService.isVisible(2L, 1L)).thenReturn(true);
         existing(1, 2, NOW);
         service.accept(2L, 10L);
-        verify(notifications).notify(1L, NotificationTypeCode.FRIEND_ACCEPTED, 2L, 30L);
+        verify(notifications).notify(1L, NotificationTypeCode.FRIEND_ACCEPTED, MemberModeCode.DATING, 2L, 30L);
 
         service.separate(2L, 1L);
         verify(notifications).separate(2L, 1L);
         verifyNoMoreInteractions(notifications);
+    }
+
+    @Test
+    @DisplayName("친구찾기 요청은 모임이 생길 때까지 소개된 회원에게도 보낼 수 없다")
+    void friendModeRequest() {
+        assertError(() -> service.request(1L, MemberModeCode.FRIEND, "target"), AuthErrorCode.USER_NOT_FOUND);
+        verify(requests, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("다른 모드의 채팅방이 있어도 그 모드의 채팅방을 새로 만들고, 차단·신고하면 두 모드의 채팅방이 모두 닫힌다")
+    void roomPerMode() {
+        ChatRoomEntity friendRoom = ChatRoomEntity.open(MemberModeCode.FRIEND, 1L, 2L, NOW);
+        when(rooms.findByUser1IdAndUser2Id(1L, 2L)).thenReturn(List.of(friendRoom));
+        existing(2, 1, NOW);
+        service.accept(1L, 10L);
+        ArgumentCaptor<ChatRoomEntity> saved = ArgumentCaptor.forClass(ChatRoomEntity.class);
+        verify(rooms).save(saved.capture());
+        assertThat(saved.getValue().getMode()).isEqualTo(MemberModeCode.DATING);
+
+        when(rooms.findByUser1IdAndUser2Id(1L, 2L)).thenReturn(List.of(friendRoom, saved.getValue()));
+        service.separate(1L, 2L);
+        assertThat(friendRoom.getClosedAt()).isEqualTo(NOW);
+        assertThat(saved.getValue().getClosedAt()).isEqualTo(NOW);
+        verify(requests).end(eq(List.of(MemberModeCode.values())), eq(1L), eq(2L), any(), eq(NOW));
+    }
+
+    @Test
+    @DisplayName("친구 끊기는 받은 모드만 끝내고 채팅방은 닫지 않는다")
+    void unfriendOneMode() {
+        service.unfriend(1L, MemberModeCode.FRIEND, "target");
+        verify(requests).end(List.of(MemberModeCode.FRIEND), 1L, 2L, List.of(FriendRequestStatusCode.ACCEPTED), NOW);
+        verifyNoMoreInteractions(rooms);
     }
 
     private static void assertError(ThrowingCallable call, AuthErrorCode expected) {
@@ -140,19 +176,19 @@ class FriendServiceTest {
     @Test
     @DisplayName("소개된 회원에게 보내면 대기 중으로 저장한다")
     void request() {
-        assertThat(service.request(1L, "target").status()).isEqualTo(FriendRequestStatusCode.PENDING);
+        assertThat(service.request(1L, MemberModeCode.DATING, "target").status()).isEqualTo(FriendRequestStatusCode.PENDING);
         verify(requests).save(any());
     }
 
     @Test
     @DisplayName("없는 회원, 소개되지 않은 회원, 볼 수 없는 회원에게는 404")
     void requestNotFound() {
-        assertError(() -> service.request(1L, "none"), AuthErrorCode.USER_NOT_FOUND);
+        assertError(() -> service.request(1L, MemberModeCode.DATING, "none"), AuthErrorCode.USER_NOT_FOUND);
         when(recommendations.findByUserIdAndTargetUserId(1L, 2L)).thenReturn(Optional.empty());
-        assertError(() -> service.request(1L, "target"), AuthErrorCode.USER_NOT_FOUND);
+        assertError(() -> service.request(1L, MemberModeCode.DATING, "target"), AuthErrorCode.USER_NOT_FOUND);
         existing(2, 1, NOW);
         when(recommendationService.isVisible(1L, 2L)).thenReturn(false);
-        assertError(() -> service.request(1L, "target"), AuthErrorCode.USER_NOT_FOUND);
+        assertError(() -> service.request(1L, MemberModeCode.DATING, "target"), AuthErrorCode.USER_NOT_FOUND);
         verify(requests, never()).save(any());
     }
 
@@ -160,7 +196,7 @@ class FriendServiceTest {
     @DisplayName("한 사람에게 한 번만 보낼 수 있다. 취소했거나 기간이 지났어도 같다")
     void requestOnce() {
         existing(1, 2, NOW.minusDays(30)).cancel(NOW.minusDays(29));
-        assertError(() -> service.request(1L, "target"), AuthErrorCode.FRIEND_REQUEST_ALREADY_SENT);
+        assertError(() -> service.request(1L, MemberModeCode.DATING, "target"), AuthErrorCode.FRIEND_REQUEST_ALREADY_SENT);
     }
 
     @Test
@@ -168,11 +204,11 @@ class FriendServiceTest {
     void requestEachOther() {
         when(recommendations.findByUserIdAndTargetUserId(1L, 2L)).thenReturn(Optional.empty());
         existing(2, 1, NOW.minusDays(1));
-        assertThat(service.request(1L, "target").status()).isEqualTo(FriendRequestStatusCode.ACCEPTED);
+        assertThat(service.request(1L, MemberModeCode.DATING, "target").status()).isEqualTo(FriendRequestStatusCode.ACCEPTED);
 
         FriendRequestEntity rejected = existing(2, 1, NOW.minusDays(1));
         rejected.reject(NOW.minusHours(1));
-        assertThat(service.request(1L, "target").status()).isEqualTo(FriendRequestStatusCode.ACCEPTED);
+        assertThat(service.request(1L, MemberModeCode.DATING, "target").status()).isEqualTo(FriendRequestStatusCode.ACCEPTED);
         assertThat(rejected.getAcceptedAt()).isEqualTo(NOW);
         verify(requests, never()).save(any());
     }
@@ -181,9 +217,9 @@ class FriendServiceTest {
     @DisplayName("상대가 취소했거나 기간이 지난 요청으로는 친구가 되지 않고 새 요청이 된다")
     void requestAfterTheirsEnded() {
         existing(2, 1, NOW.minusDays(1)).cancel(NOW);
-        assertThat(service.request(1L, "target").status()).isEqualTo(FriendRequestStatusCode.PENDING);
+        assertThat(service.request(1L, MemberModeCode.DATING, "target").status()).isEqualTo(FriendRequestStatusCode.PENDING);
         existing(2, 1, NOW.minusDays(7));
-        assertThat(service.request(1L, "target").status()).isEqualTo(FriendRequestStatusCode.PENDING);
+        assertThat(service.request(1L, MemberModeCode.DATING, "target").status()).isEqualTo(FriendRequestStatusCode.PENDING);
     }
 
     @ParameterizedTest
@@ -241,16 +277,16 @@ class FriendServiceTest {
     @Test
     @DisplayName("보낸 목록: 거절은 기간이 끝날 때까지 대기 중으로 보이고, 볼 수 없는 회원은 빠진다")
     void sentList() {
-        FriendRequestEntity rejected = FriendRequestEntity.create(1L, 2L, NOW.minusDays(1));
+        FriendRequestEntity rejected = FriendRequestEntity.create(MemberModeCode.DATING, 1L, 2L, NOW.minusDays(1));
         rejected.reject(NOW);
-        FriendRequestEntity expired = FriendRequestEntity.create(1L, 3L, NOW.minusDays(7));
-        FriendRequestEntity accepted = FriendRequestEntity.create(1L, 4L, NOW.minusDays(30));
+        FriendRequestEntity expired = FriendRequestEntity.create(MemberModeCode.DATING, 1L, 3L, NOW.minusDays(7));
+        FriendRequestEntity accepted = FriendRequestEntity.create(MemberModeCode.DATING, 1L, 4L, NOW.minusDays(30));
         accepted.accept(NOW.minusDays(29));
-        FriendRequestEntity hidden = FriendRequestEntity.create(1L, 5L, NOW);
-        when(requests.findByRequesterUserIdAndCancelledAtIsNullOrderByIdDesc(anyLong(), any())).thenReturn(List.of(rejected, expired, accepted, hidden));
+        FriendRequestEntity hidden = FriendRequestEntity.create(MemberModeCode.DATING, 1L, 5L, NOW);
+        when(requests.findByModeAndRequesterUserIdAndCancelledAtIsNullOrderByIdDesc(eq(MemberModeCode.DATING), anyLong(), any())).thenReturn(List.of(rejected, expired, accepted, hidden));
         when(recommendationService.getCards(1L, List.of(2L, 3L, 4L, 5L))).thenReturn(Map.of(2L, card("a"), 3L, card("b"), 4L, card("c")));
 
-        assertThat(service.getRequests(1L, FriendRequestDirectionCode.SENT)).extracting(r -> r.member().userUuid() + ":" + r.status())
+        assertThat(service.getRequests(1L, MemberModeCode.DATING, FriendRequestDirectionCode.SENT)).extracting(r -> r.member().userUuid() + ":" + r.status())
                 .containsExactly("a:PENDING", "b:ENDED", "c:ACCEPTED");
     }
 

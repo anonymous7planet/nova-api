@@ -47,7 +47,7 @@ public interface ManualMatchingRepository extends JpaRepository<ManualMatchingEn
     @Query("select r from UserRecommendationEntity r where r.manualMatchingId in :matchingIds")
     List<UserRecommendationEntity> findRecommendations(@Param("matchingIds") Collection<Long> matchingIds);
 
-    @Query("select f from FriendRequestEntity f where f.requesterUserId in :userIds and f.receiverUserId in :userIds")
+    @Query("select f from FriendRequestEntity f where f.mode = com.nova.anonymousplanet.auth.member.constant.MemberModeCode.DATING and f.requesterUserId in :userIds and f.receiverUserId in :userIds")
     List<FriendRequestEntity> findRequests(@Param("userIds") Collection<Long> userIds);
 
     record Row(ManualMatchingEntity matching, String operatorLoginId) {
