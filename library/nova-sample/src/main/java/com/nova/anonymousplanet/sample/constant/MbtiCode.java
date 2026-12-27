@@ -17,6 +17,7 @@ import lombok.RequiredArgsConstructor;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2025-04-30      Jinhong Min      최초 생성
+ * 2026-12-27      Jinhong Min      NONE 의 이름을 "모름"으로 변경
  * ==============================================
  */
 @Getter
@@ -39,7 +40,7 @@ public enum MbtiCode implements BaseEnum<String> {
     ESFJ("ESFJ", "ESFJ"),
     ENFJ("ENFJ", "ENFJ"),
     ENTJ("ENTJ", "ENTJ"),
-    NONE("NONE", "NONE")        // MBTI를 모를 경우
+    NONE("NONE", "모름") // 프로필에 보여 주지 않는다
     ;
 
     private final String code;

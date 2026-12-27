@@ -22,6 +22,7 @@ import lombok.NoArgsConstructor;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-12-24      Jinhong Min      최초 생성
+ * 2026-12-27      Jinhong Min      성별 "기타" 정원 제거
  * ==============================================
  */
 @Entity
@@ -41,25 +42,21 @@ public class SignupLimitEntity extends BaseEntity {
     @Column(name = "max_female", comment = "여성 정원 (NULL: 제한 없음)")
     private Integer maxFemale;
 
-    @Column(name = "max_other", comment = "성별 기타 정원 (NULL: 제한 없음)")
-    private Integer maxOther;
-
     @Column(name = "max_daily", comment = "하루 가입자 수 (NULL: 제한 없음)")
     private Integer maxDaily;
 
     @Column(name = "approval_required_yn", nullable = false, length = 1, comment = "가입 승인제 사용 여부 (Y: 관리자가 승인해야 이용)")
     private YesNoCode approvalRequired = YesNoCode.NO;
 
-    public static SignupLimitEntity of(Integer maxMale, Integer maxFemale, Integer maxOther, Integer maxDaily) {
+    public static SignupLimitEntity of(Integer maxMale, Integer maxFemale, Integer maxDaily) {
         SignupLimitEntity limit = new SignupLimitEntity();
-        limit.change(maxMale, maxFemale, maxOther, maxDaily);
+        limit.change(maxMale, maxFemale, maxDaily);
         return limit;
     }
 
-    public void change(Integer maxMale, Integer maxFemale, Integer maxOther, Integer maxDaily) {
+    public void change(Integer maxMale, Integer maxFemale, Integer maxDaily) {
         this.maxMale = maxMale;
         this.maxFemale = maxFemale;
-        this.maxOther = maxOther;
         this.maxDaily = maxDaily;
     }
 
@@ -76,7 +73,7 @@ public class SignupLimitEntity extends BaseEntity {
         return switch (gender) {
             case MALE -> maxMale;
             case FEMALE -> maxFemale;
-            case OTHER -> maxOther;
+            case OTHER -> null; // 가입할 수 없는 성별이라 정원이 없다
         };
     }
 }

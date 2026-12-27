@@ -20,7 +20,6 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.util.Arrays;
 
 /**
  * projectName : nova-api
@@ -38,6 +37,7 @@ import java.util.Arrays;
  * ----------------------------------------------
  * 2026-12-24      Jinhong Min      최초 생성
  * 2026-12-27      Jinhong Min      프로필이 아니라 계정을 기준으로 셈
+ * 2026-12-27      Jinhong Min      성별 "기타" 정원 제거
  * ==============================================
  */
 @Slf4j
@@ -76,7 +76,7 @@ public class SignupLimitService {
         if (isDailyFull(limit)) {
             throw new SignupDailyLimitException();
         }
-        if (Arrays.stream(GenderCode.values()).allMatch(gender -> isGenderFull(limit, gender))) {
+        if (isGenderFull(limit, GenderCode.MALE) && isGenderFull(limit, GenderCode.FEMALE)) {
             throw new SignupQuotaFullException();
         }
     }
@@ -89,7 +89,6 @@ public class SignupLimitService {
         return new SignupLimitDto.AvailabilityResponse(
                 daily && !isGenderFull(limit, GenderCode.MALE),
                 daily && !isGenderFull(limit, GenderCode.FEMALE),
-                daily && !isGenderFull(limit, GenderCode.OTHER),
                 daily);
     }
 
@@ -105,18 +104,17 @@ public class SignupLimitService {
         SignupLimitEntity limit = signupLimitRepository.findForUpdate().orElseThrow(SignupLimitService::missingRow);
         AdminActivityContext.limitChange("남성 정원", limit.getMaxMale(), request.maxMale());
         AdminActivityContext.limitChange("여성 정원", limit.getMaxFemale(), request.maxFemale());
-        AdminActivityContext.limitChange("기타 정원", limit.getMaxOther(), request.maxOther());
         AdminActivityContext.limitChange("하루 가입자 수", limit.getMaxDaily(), request.maxDaily());
-        limit.change(request.maxMale(), request.maxFemale(), request.maxOther(), request.maxDaily());
-        log.info("가입 인원 제한 변경 adminUuid={}, male={}, female={}, other={}, daily={}",
-                operator.userUuid(), request.maxMale(), request.maxFemale(), request.maxOther(), request.maxDaily());
+        limit.change(request.maxMale(), request.maxFemale(), request.maxDaily());
+        log.info("가입 인원 제한 변경 adminUuid={}, male={}, female={}, daily={}",
+                operator.userUuid(), request.maxMale(), request.maxFemale(), request.maxDaily());
         return toResponse(limit);
     }
 
     private SignupLimitDto.LimitResponse toResponse(SignupLimitEntity limit) {
         return new SignupLimitDto.LimitResponse(
-                limit.getMaxMale(), limit.getMaxFemale(), limit.getMaxOther(), limit.getMaxDaily(),
-                countMembers(GenderCode.MALE), countMembers(GenderCode.FEMALE), countMembers(GenderCode.OTHER), countToday());
+                limit.getMaxMale(), limit.getMaxFemale(), limit.getMaxDaily(),
+                countMembers(GenderCode.MALE), countMembers(GenderCode.FEMALE), countToday());
     }
 
     private boolean isGenderFull(SignupLimitEntity limit, GenderCode gender) {

@@ -106,7 +106,7 @@ public class UserProfileEntity extends BaseEntity implements Persistable<Long>, 
     @Column(length = 3, comment = "혈액형 (Rh+ / Rh- 포함)")
     private BloodTypeCode bloodType;
 
-    @Column(nullable = false, precision = 5, scale = 2, comment = "키(cm)")
+    @Column(precision = 5, scale = 2, comment = "키(cm)")
     // precision 5, scale 2는 총 5자리 중 소수점 2자리까지 허용 (예: 182.34)
     private BigDecimal height;
 
@@ -442,7 +442,7 @@ public class UserProfileEntity extends BaseEntity implements Persistable<Long>, 
         this.city = null;
         this.cityHash = null;
         this.district = null;
-        this.height = BigDecimal.ZERO; // NULL 을 넣을 수 없는 칸
+        this.height = null;
     }
 
     public SignupApprovalCode getApproval() {

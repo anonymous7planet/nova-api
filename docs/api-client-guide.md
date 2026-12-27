@@ -81,14 +81,15 @@
 | 단계 | 주소 | 보내는 것 |
 |---|---|---|
 | 1. 계정 | `POST /api/auth/v1/signup` (로그인 없이) | 이메일, 비밀번호, 이름, 휴대폰, CI, 사는 곳, 생년월일, 성별, 약관 |
-| 2. 프로필 | `POST /api/auth/v1/members/me/profile` (로그인 필요) | 닉네임, MBTI, 키, 직업, 자기소개 등 |
+| 2. 프로필 | `POST /api/auth/v1/members/me/profile` (로그인 필요) | 닉네임, 사진 1장, 관심사(선택). **multipart/form-data** |
 
 1. 계정을 만듭니다. 헤더 `X-Device-Id`가 필요합니다. 응답 `data`는 **로그인 응답과 같습니다**(이메일, 이름, 성별, `tokenInfo`). 저장해 두고 로그인한 것처럼 씁니다.
 2. 그 토큰으로 프로필을 저장합니다. 응답 `data`는 `GET /members/me`와 같습니다.
-3. 프로필 사진을 올립니다(1~5장, 아래 "프로필 사진").
+3. 가입이 끝납니다. **친구찾기만 켜져 있고** 키·직업·MBTI·자기소개 같은 나머지 항목은 비어 있습니다(`null`). `PATCH /members/me/profile`로 채운 뒤 `PUT /members/me/modes/DATING`으로 소개팅/맞선을 켭니다.
 
 - **프로필을 저장하기 전에는** 내 정보·소개·친구·채팅·신고 같은 회원 기능이 403 `AUTH-403-11`입니다. 비밀번호 변경·탈퇴·약관·알림함은 쓸 수 있습니다.
 - **중간에 나간 회원:** 로그인한 뒤 `GET /api/auth/v1/members/me`를 불러 403 `AUTH-403-11`이면 2단계 화면을 여세요.
+- 성별은 `M`(남성)·`F`(여성)만 받습니다. 기타(`O`)는 400입니다. 전에 기타로 가입한 회원은 친구찾기만 쓸 수 있습니다.
 - 생년월일·성별은 1단계에서 정하고 바꿀 수 없습니다. 2단계에 보내도 무시합니다. 가입할 수 없는 나이면 1단계에서 403 `AUTH-403-09`입니다.
 - 이미 프로필이 있으면 2단계는 409 `AUTH-409-26`입니다. 고칠 때는 `PUT`·`PATCH /members/me/profile`을 씁니다.
 
@@ -97,11 +98,8 @@
 | 항목 | 규칙 |
 |---|---|
 | `nickname` | 2~10자, 한글·영문·숫자. 다른 회원과 같으면 409 `AUTH-409-03` |
-| `bodyType`, `incomeRange`, `maritalStatus`, `hasChildren`, `marriagePlan`, `siblingOrder` | 필수. 코드 값은 `GET /api/system/v1/codes/enums/{이름}`으로 받습니다 (`hobby`, `bodyType` 등) |
-| `hobbies` | 관심사 코드 1~5개. 같은 값은 한 번만 저장합니다 |
-| `introductions` | 자기소개 1~3개 `[{"title": "...(100자)", "content": "...(1000자)"}]` |
-| `serviceMode` | 선택. `DATE`(소개팅) 또는 `MATCH`(맞선). **보내면 소개팅/맞선 모드가 켜지고, 없으면 꺼진 채 시작합니다**(나중에 켤 수 있음). 나이에 맞지 않으면 400 `AUTH-400-20`, 성별이 `M`·`F`가 아닌데 보내면 400 `AUTH-400-24` |
-| `elementarySchool`, `middleSchool`, `highSchool` | 선택 |
+| `photo` | 필수. 프로필 사진 1장(JPEG·PNG, 10MB). 사진이 아니거나 깨졌으면 400 `AUTH-400-09`이고 프로필도 저장되지 않습니다 |
+| `hobbies` | 선택. 관심사 코드 최대 5개. 같은 이름으로 여러 번 보냅니다(`hobbies=TRAVEL`, `hobbies=MOVIE`). 같은 값은 한 번만 저장합니다 |
 
 1단계에서 토큰 발급만 실패하면 가입은 된 상태이므로, 로그인 API로 다시 로그인하면 됩니다.
 
@@ -125,7 +123,7 @@
 
 | 메서드 | 주소 | 응답 `data` |
 |---|---|---|
-| GET | `/api/auth/v1/signup/availability` (로그인 없이) | `{maleAvailable, femaleAvailable, otherAvailable, dailyAvailable}` |
+| GET | `/api/auth/v1/signup/availability` (로그인 없이) | `{maleAvailable, femaleAvailable, dailyAvailable}` |
 
 - 가입 화면을 열 때 먼저 조회해, `false`인 성별은 "마감"으로 안내하세요. `dailyAvailable`이 `false`면 오늘은 아무도 가입할 수 없습니다.
 - 조회한 뒤에 자리가 찰 수 있어 가입할 때 서버가 다시 검사합니다. 정원이 찼으면 409 `AUTH-409-05`, 오늘 가입자 수가 찼으면 409 `AUTH-409-06`입니다.
@@ -166,7 +164,7 @@
 | 메서드 | 주소 | 내용 |
 |---|---|---|
 | GET | `/api/auth/v1/members/me` | 내 정보: `account`(이메일·이름·휴대폰·사는 곳·약관 동의) + 프로필 + 관심사 + 자기소개. 수정 화면을 채울 때 씁니다 |
-| PUT | `/api/auth/v1/members/me/profile` | 프로필 **전체 교체**. 가입과 같은 규칙이고, 보내지 않은 선택 항목은 비워집니다. 바뀐 내 정보를 돌려줍니다 |
+| PUT | `/api/auth/v1/members/me/profile` | 프로필 **전체 교체**. `nickname`, `city`, `district`만 필수이고, 보내지 않은 항목은 비워집니다. 소개팅/맞선을 켠 회원이 채워 둔 필수 항목을 비우면 400 `AUTH-400-27`입니다. 바뀐 내 정보를 돌려줍니다 |
 | PATCH | `/api/auth/v1/members/me/profile` | 프로필 **묶음별 수정**. 보낸 묶음만 바뀜. 모양은 아래 "프로필 묶음". 응답은 바뀐 내 정보 |
 | PUT | `/api/auth/v1/members/me/password` | `{currentPassword, newPassword, newPasswordConfirm}` + `X-Device-Id` 헤더 |
 | PUT | `/api/auth/v1/members/me/agreements` | `{isLocationAgreed, isMarketingAgreed}` (선택 약관만) |
@@ -187,7 +185,7 @@
 - 프로필 묶음: `{"job": {"jobCategory": "…", "jobDetail": "…", "incomeRange": "…"}}`처럼 바꿀 묶음만 보냅니다. **묶음 안의 항목은 모두 보내야 합니다.** 뺀 항목은 비워집니다. 묶음이 하나도 없으면 400입니다.
   - `basic`: `nickname`, `city`, `district`(모두 필수)
   - `hobby`: `hobbies`(5개까지) / `introduction`: `introductions`(3개까지, `{title, content}`)
-  - `appearance`: `height`(필수), `bodyType`, `mbti`, `bloodType`
+  - `appearance`: `height`, `bodyType`, `mbti`, `bloodType`. MBTI `NONE`과 혈액형 `UNK`는 "모름"입니다. 필수 항목을 채운 것으로 보지만 **다른 회원에게는 보여 주지 마세요.** 이상형 조건에서는 맞는 것으로 세지 않습니다
   - `job`: `jobCategory`, `jobDetail`, `incomeRange`
   - `lifestyle`: `isSmoker`, `smokingAmount`, `smokeType`, `isDrinker`, `drinkingAmount`, `drinkingType`, `religion`
   - `education`: `educationLevel`, `elementarySchool`, `middleSchool`, `highSchool`, `university`, `major`
@@ -416,8 +414,8 @@
 | GET | `/api/auth/v1/admin/statistics/matching/daily?days=30` | 일별 매칭 추이 (분석가 포함 모든 관리자). `[{date, recommendations, requests, friends}]`, 오래된 날부터 |
 | GET | `/api/auth/v1/admin/statistics/matching/weights?days=30` | 점수 비율별 매칭 결과 (분석가 포함 모든 관리자). `[{weight, recommendations, viewed, requests, friends, viewRate, requestRate, friendRate}]`, 최근 비율부터 |
 | GET | `/api/auth/v1/admin/statistics/surveys?category=&visible=&page=&size=` | 설문 문항별 통계 (분석가 포함 모든 관리자). 조건은 모두 선택, 회원에게 묻는 순서 |
-| GET | `/api/auth/v1/admin/signup-limit` | 가입 인원 제한과 지금 인원 `{maxMale, maxFemale, maxOther, maxDaily, currentMale, currentFemale, currentOther, todayCount}` |
-| PUT | `/api/auth/v1/admin/signup-limit` | 가입 인원 제한 변경 (관리자 이상) `{maxMale, maxFemale, maxOther, maxDaily}`. 응답은 조회와 같음 |
+| GET | `/api/auth/v1/admin/signup-limit` | 가입 인원 제한과 지금 인원 `{maxMale, maxFemale, maxDaily, currentMale, currentFemale, todayCount}` |
+| PUT | `/api/auth/v1/admin/signup-limit` | 가입 인원 제한 변경 (관리자 이상) `{maxMale, maxFemale, maxDaily}`. 응답은 조회와 같음 |
 | GET | `/api/auth/v1/admin/matching-weights` | 소개 점수 비율 (매니저 이상) `{weightId, hobby, age, region, lifestyle, startedAt}` |
 | PUT | `/api/auth/v1/admin/matching-weights` | 소개 점수 비율 변경 (관리자 이상) `{hobby, age, region, lifestyle}`. 응답은 조회와 같음 |
 
@@ -474,7 +472,7 @@
 - 가입 승인: 회원 목록 한 줄의 `approval`은 `WAITING`(승인 대기), `REJECTED`(반려), `APPROVED`(승인됨, 승인 없이 가입한 회원 포함)입니다. 대기 목록은 `approval=WAITING`으로 조회합니다.
   - 켜면 **그 뒤에 가입한 회원만** 승인을 기다립니다. 꺼도 이미 기다리는 회원은 승인·반려해야 합니다. 대기·반려 중인 회원도 가입 정원에 들어갑니다.
   - 대기 중이 아닌 회원을 승인·반려하면 409 `AUTH-409-15`, 대기 중인 회원을 정지하면 409 `AUTH-409-16`입니다. 반려한 회원도 승인할 수 있습니다.
-- 가입 인원 제한은 **통째로 바뀝니다.** 보내지 않거나 `null`인 항목은 제한이 없어지고, `0`이면 가입을 받지 않습니다. 성별 "기타"(`maxOther`)도 함께 정하세요. 비우면 기타를 골라 정원을 피할 수 있습니다.
+- 가입 인원 제한은 **통째로 바뀝니다.** 보내지 않거나 `null`인 항목은 제한이 없어지고, `0`이면 가입을 받지 않습니다.
 - 정원은 탈퇴한 회원만 빼고 세고(정지 포함), 하루 가입자 수는 그날 가입하고 탈퇴한 사람도 셉니다. 계정만 만들고 프로필을 저장하지 않은 회원도 들어갑니다. 회원 목록과 회원 통계에는 프로필을 저장한 회원만 나오므로 두 수가 다를 수 있습니다. 지금 인원보다 작게 줄여도 기존 회원은 그대로입니다.
 - 일반 로그인(`/v1/login`)은 일반 회원만, 관리자 로그인은 관리자 권한(SYSTEM·ADMIN·MANAGER·ANALYST) 계정만 받습니다. 다른 쪽 계정이면 비밀번호가 맞아도 `AUTH-400-03`입니다(계정 종류를 알려 주지 않음).
 - 관리자 아이디(`loginId`)는 이메일이 아닙니다. 영문으로 시작하는 영문·숫자 4~20자이고 대소문자를 구분하지 않습니다. 형식이 틀리면 400입니다. 5번 틀리면 그 아이디가 잠깁니다(423).

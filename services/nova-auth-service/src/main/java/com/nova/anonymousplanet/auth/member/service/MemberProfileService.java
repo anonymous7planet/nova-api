@@ -1,7 +1,6 @@
 package com.nova.anonymousplanet.auth.member.service;
 
 import com.nova.anonymousplanet.auth.dto.v1.MemberAccountDto;
-import com.nova.anonymousplanet.auth.member.constant.MemberModeCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.core.exception.category.ConflictException;
 import org.springframework.transaction.annotation.Isolation;
@@ -40,6 +39,7 @@ import org.springframework.transaction.annotation.Transactional;
  * ----------------------------------------------
  * 2026-12-22      Jinhong Min      최초 생성
  * 2026-12-27      Jinhong Min      프로필 만들기(가입 2단계) 추가
+ * 2026-12-27      Jinhong Min      프로필은 닉네임·사진·관심사만으로 만들고, 전체 수정도 필수 항목을 비우지 못하게 함
  * ==============================================
  */
 @Service
@@ -52,6 +52,7 @@ public class MemberProfileService {
     private final UserIntroductionRepository userIntroductionRepository;
     private final DatingItemService datingItemService;
     private final ServiceModeService serviceModeService;
+    private final ProfileImageService profileImageService;
 
     /**
      * 내 정보: 계정 정보 + 프로필 + 관심사 + 자기소개
@@ -70,7 +71,8 @@ public class MemberProfileService {
 
     /**
      * 가입한 회원의 프로필을 처음 저장한다 (가입 2단계). 생년월일·성별·사는 곳은 계정에서 가져온다.
-     * 계정이 승인 대기면 프로필도 대기로 시작한다. 프로필 사진은 저장한 뒤 별도 API 로 올린다.
+     * 계정이 승인 대기면 프로필도 대기로 시작한다.
+     * 친구찾기만 켜진 상태로 시작한다. 나머지 항목은 프로필 수정으로 채우고, 그 뒤에 소개팅/맞선을 켠다.
      * READ_COMMITTED: 같은 요청이 동시에 오면 뒤에 온 쪽이 계정 잠금을 기다렸다가, 먼저 저장된 프로필을 보고 409 가 되게 한다.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -82,33 +84,31 @@ public class MemberProfileService {
         if (userProfileRepository.existsById(userId)) {
             throw new ConflictException(AuthErrorCode.PROFILE_ALREADY_EXISTS);
         }
-        serviceModeService.check(account.birthDate(), request.serviceMode());
-        boolean dating = request.serviceMode() != null; // 서비스를 골랐으면 소개팅/맞선도 켠다
-        if (dating) {
-            MemberModeService.requireDatable(account.gender());
-        }
         if (userProfileRepository.existsByNickname(request.nickname())) {
             throw new DuplicateNicknameException();
         }
 
-        UserProfileEntity profile = UserProfileEntity.create(account, request.toProfileCommand(account.gender(), account.birthDate()));
-        profile.selectMode(request.serviceMode(), serviceModeService.resolve(account.birthDate(), request.serviceMode()));
-        profile.changeMode(MemberModeCode.DATING, dating);
+        UserProfileEntity profile = UserProfileEntity.create(account,
+                MemberCommand.UserProfileCommand.basic(request.nickname(), account.gender(), account.birthDate()));
+        profile.selectMode(null, serviceModeService.resolve(account.birthDate(), null));
         if (account.status() == UserStatusCode.PENDING) { // 승인제: 관리자가 승인할 때까지 대기
             profile.waitForApproval();
         }
         userProfileRepository.save(profile);
         saveHobbies(userId, request.toHobbies());
-        saveIntroductions(userId, request.toIntroductionsCommand());
+        // 같은 트랜잭션이라 사진이 잘못됐으면 프로필도 저장되지 않고, 저장이 취소되면 사진 파일도 지워진다
+        profileImageService.replace(userId, List.of(request.photo()), null);
         return getMyInfo(userId);
     }
 
     /**
-     * 프로필 수정 (전체 교체). 생년월일·성별은 바꾸지 않는다. 관심사·자기소개는 지우고 다시 넣는다
+     * 프로필 수정 (전체 교체). 생년월일·성별은 바꾸지 않는다. 관심사·자기소개는 지우고 다시 넣는다.
+     * 소개팅/맞선을 켠 회원은 채워 둔 필수 항목을 비울 수 없다 (patchProfile 과 같음)
      */
     @Transactional
     public MemberProfileDto.MyInfoResponse updateProfile(Long userId, MemberProfileDto.ProfileUpdateRequest request) {
-        UserProfileEntity profile = findProfile(userId);
+        UserProfileEntity profile = lockProfile(userId);
+        List<DatingItemCode> missing = findMissing(profile);
         if (userProfileRepository.existsByNicknameAndIdNot(request.nickname(), userId)) {
             throw new DuplicateNicknameException();
         }
@@ -118,6 +118,7 @@ public class MemberProfileService {
 
         replaceHobbies(userId, request.toHobbies());
         replaceIntroductions(userId, request.toIntroductionsCommand());
+        requireNotCleared(profile, missing);
 
         return getMyInfo(userId);
     }
@@ -128,12 +129,8 @@ public class MemberProfileService {
      */
     @Transactional
     public MemberProfileDto.MyInfoResponse patchProfile(Long userId, MemberProfileDto.ProfilePatchRequest request) {
-        if (userId == null) {
-            throw new NotFoundTokenException();
-        }
-        // 필수 항목을 비우는 사이에 모드를 켜지 못하도록 모드 변경과 같은 행을 잠근다
-        UserProfileEntity profile = userProfileRepository.findForUpdate(userId).orElseThrow(UserNotFoundException::new);
-        List<DatingItemCode> missing = profile.isDatingEnabled() ? datingItemService.findMissing(profile, profile.getServiceMode()) : List.of();
+        UserProfileEntity profile = lockProfile(userId);
+        List<DatingItemCode> missing = findMissing(profile);
 
         if (request.basic() != null) {
             if (userProfileRepository.existsByNicknameAndIdNot(request.basic().nickname(), userId)) {
@@ -167,10 +164,27 @@ public class MemberProfileService {
                     .map(i -> new MemberCommand.UserIntroductionCommand(i.title().trim(), i.content().trim())).toList());
         }
 
-        if (profile.isDatingEnabled() && !missing.containsAll(datingItemService.findMissing(profile, profile.getServiceMode()))) {
+        requireNotCleared(profile, missing);
+        return getMyInfo(userId);
+    }
+
+    /** 필수 항목을 비우는 사이에 모드를 켜지 못하도록 모드 변경과 같은 행을 잠근다 */
+    private UserProfileEntity lockProfile(Long userId) {
+        if (userId == null) {
+            throw new NotFoundTokenException();
+        }
+        return userProfileRepository.findForUpdate(userId).orElseThrow(UserNotFoundException::new);
+    }
+
+    private List<DatingItemCode> findMissing(UserProfileEntity profile) {
+        return profile.isDatingEnabled() ? datingItemService.findMissing(profile, profile.getServiceMode()) : List.of();
+    }
+
+    /** 고치기 전에는 채워져 있던 필수 항목이 비었으면 400 */
+    private void requireNotCleared(UserProfileEntity profile, List<DatingItemCode> missingBefore) {
+        if (!missingBefore.containsAll(findMissing(profile))) {
             throw new BadRequestException(AuthErrorCode.DATING_ITEM_CLEARED);
         }
-        return getMyInfo(userId);
     }
 
     private void replaceHobbies(Long userId, List<HobbyCode> hobbies) {

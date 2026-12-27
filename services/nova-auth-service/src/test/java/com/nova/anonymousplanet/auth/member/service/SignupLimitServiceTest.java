@@ -19,7 +19,6 @@ import java.util.Optional;
 
 import static com.nova.anonymousplanet.core.constant.GenderCode.FEMALE;
 import static com.nova.anonymousplanet.core.constant.GenderCode.MALE;
-import static com.nova.anonymousplanet.core.constant.GenderCode.OTHER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -43,24 +42,23 @@ class SignupLimitServiceTest {
         return service("2026-12-24T03:00:00Z", "Asia/Seoul");
     }
 
-    private SignupLimitEntity limit(Integer male, Integer female, Integer other, Integer daily) {
-        SignupLimitEntity limit = SignupLimitEntity.of(male, female, other, daily);
+    private SignupLimitEntity limit(Integer male, Integer female, Integer daily) {
+        SignupLimitEntity limit = SignupLimitEntity.of(male, female, daily);
         when(limits.findForUpdate()).thenReturn(Optional.of(limit));
         when(limits.findById(1L)).thenReturn(Optional.of(limit));
         return limit;
     }
 
-    private void members(long male, long female, long other, long today) {
+    private void members(long male, long female, long today) {
         when(accounts.countMembers(MALE)).thenReturn(male);
         when(accounts.countMembers(FEMALE)).thenReturn(female);
-        when(accounts.countMembers(OTHER)).thenReturn(other);
         when(accounts.countSignupsSince(any())).thenReturn(today);
     }
 
     @Test
     @DisplayName("제한을 정하지 않았으면(처음 상태) 세지 않고 통과한다")
     void noLimit() {
-        limit(null, null, null, null);
+        limit(null, null, null);
 
         assertThatCode(() -> service().checkAfterRegister(MALE)).doesNotThrowAnyException();
         assertThatCode(() -> service().checkOpen()).doesNotThrowAnyException();
@@ -71,35 +69,37 @@ class SignupLimitServiceTest {
     @Test
     @DisplayName("정원 50명: 나까지 50명이면 가입되고, 51명째면 AUTH-409-05. 다른 성별에는 영향이 없다")
     void genderQuota() {
-        limit(50, 50, 0, null);
+        limit(50, 50, null);
 
-        members(50, 51, 1, 0); // 방금 저장한 나를 포함한 수
+        members(50, 51, 0); // 방금 저장한 나를 포함한 수
         assertThatCode(() -> service().checkAfterRegister(MALE)).doesNotThrowAnyException();
         assertThatThrownBy(() -> service().checkAfterRegister(FEMALE)).isInstanceOf(SignupQuotaFullException.class);
-        assertThatThrownBy(() -> service().checkAfterRegister(OTHER)).as("0명이면 받지 않음").isInstanceOf(SignupQuotaFullException.class);
     }
 
     @Test
     @DisplayName("인증 메일을 보내기 전: 한 성별이라도 자리가 있으면 통과하고, 모두 찼으면 AUTH-409-05")
     void openQuota() {
-        limit(50, 50, 0, null);
+        limit(50, 50, null);
 
-        members(49, 50, 0, 0);
+        members(49, 50, 0);
         assertThatCode(() -> service().checkOpen()).as("남성 자리가 있다").doesNotThrowAnyException();
-        members(50, 50, 0, 0);
+        members(50, 50, 0);
         assertThatThrownBy(() -> service().checkOpen()).isInstanceOf(SignupQuotaFullException.class);
+        limit(0, 50, null);
+        members(0, 49, 0);
+        assertThatCode(() -> service().checkOpen()).as("0명이면 그 성별만 받지 않는다").doesNotThrowAnyException();
     }
 
     @Test
     @DisplayName("하루 가입자 수가 차면 성별 자리가 있어도 AUTH-409-06")
     void dailyLimit() {
-        limit(50, null, null, 20);
+        limit(50, null, 20);
 
-        members(0, 0, 0, 20);
+        members(0, 0, 20);
         assertThatCode(() -> service().checkAfterRegister(MALE)).as("나까지 20명").doesNotThrowAnyException();
         assertThatThrownBy(() -> service().checkOpen()).as("20명이 이미 찼다").isInstanceOf(SignupDailyLimitException.class);
 
-        members(0, 0, 0, 21);
+        members(0, 0, 21);
         assertThatThrownBy(() -> service().checkAfterRegister(MALE)).isInstanceOf(SignupDailyLimitException.class);
     }
 
@@ -112,7 +112,7 @@ class SignupLimitServiceTest {
     })
     @DisplayName("하루는 서버 시간대와 관계없이 한국 시간 0시에 시작한다")
     void dayStartsAtKoreanMidnight(String now, String zone, LocalDateTime since) {
-        limit(null, null, null, 20);
+        limit(null, null, 20);
 
         service(now, zone).checkAfterRegister(MALE);
 
@@ -122,24 +122,24 @@ class SignupLimitServiceTest {
     @Test
     @DisplayName("가입 가능 여부: 성별마다 알려 주고, 하루가 차면 모두 false")
     void availability() {
-        limit(50, 50, null, 20);
+        limit(50, 50, 20);
 
-        members(50, 10, 3, 5);
-        assertThat(service().getAvailability()).isEqualTo(new SignupLimitDto.AvailabilityResponse(false, true, true, true));
+        members(50, 10, 5);
+        assertThat(service().getAvailability()).isEqualTo(new SignupLimitDto.AvailabilityResponse(false, true, true));
 
-        members(10, 10, 3, 20);
-        assertThat(service().getAvailability()).isEqualTo(new SignupLimitDto.AvailabilityResponse(false, false, false, false));
+        members(10, 10, 20);
+        assertThat(service().getAvailability()).isEqualTo(new SignupLimitDto.AvailabilityResponse(false, false, false));
     }
 
     @Test
     @DisplayName("관리자가 제한을 통째로 바꾸고, 지금 인원과 함께 돌려받는다")
     void update() {
-        SignupLimitEntity limit = limit(50, 50, 0, 20);
-        members(32, 41, 1, 7);
+        SignupLimitEntity limit = limit(50, 50, 20);
+        members(32, 41, 7);
 
-        SignupLimitDto.LimitResponse response = service().updateLimit(operator(com.nova.anonymousplanet.core.constant.UserRoleCode.ADMIN), new SignupLimitDto.UpdateRequest(100, 40, null, null));
+        SignupLimitDto.LimitResponse response = service().updateLimit(operator(com.nova.anonymousplanet.core.constant.UserRoleCode.ADMIN), new SignupLimitDto.UpdateRequest(100, 40, null));
 
-        assertThat(response).isEqualTo(new SignupLimitDto.LimitResponse(100, 40, null, null, 32, 41, 1, 7));
+        assertThat(response).isEqualTo(new SignupLimitDto.LimitResponse(100, 40, null, 32, 41, 7));
         assertThat(limit.getMaxMale()).isEqualTo(100);
         assertThat(limit.getMaxDaily()).as("보내지 않은 항목은 제한 없음").isNull();
     }
@@ -152,7 +152,7 @@ class SignupLimitServiceTest {
     @DisplayName("매니저는 제한을 바꿀 수 없다 (403)")
     void managerCannotUpdate() {
         assertThatThrownBy(() -> service().updateLimit(operator(com.nova.anonymousplanet.core.constant.UserRoleCode.MANAGER),
-                new SignupLimitDto.UpdateRequest(1, 1, 1, 1)))
+                new SignupLimitDto.UpdateRequest(1, 1, 1)))
                 .isInstanceOf(com.nova.anonymousplanet.core.exception.category.ForbiddenException.class);
         org.mockito.Mockito.verifyNoInteractions(limits);
     }

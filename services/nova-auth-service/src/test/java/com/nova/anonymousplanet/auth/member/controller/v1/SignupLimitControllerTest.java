@@ -39,13 +39,13 @@ class SignupLimitControllerTest {
     @Test
     @DisplayName("가입 가능 여부는 true/false 만 주고 인원수는 주지 않는다")
     void availability() throws Exception {
-        when(service.getAvailability()).thenReturn(new SignupLimitDto.AvailabilityResponse(true, false, true, true));
+        when(service.getAvailability()).thenReturn(new SignupLimitDto.AvailabilityResponse(true, false, true));
 
         mockMvc.perform(get("/v1/signup/availability"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.maleAvailable").value(true))
                 .andExpect(jsonPath("$.data.femaleAvailable").value(false))
-                .andExpect(jsonPath("$.data.length()").value(4));
+                .andExpect(jsonPath("$.data.length()").value(3));
     }
 
     @Test
@@ -57,7 +57,7 @@ class SignupLimitControllerTest {
                         .content("{\"body\": {\"maxMale\": 50, \"maxFemale\": 0}}"))
                 .andExpect(status().isOk());
 
-        verify(service).updateLimit(new UserInfo(1L, "admin-uuid", UserRoleCode.ADMIN, UserStatusCode.NORMAL, "127.0.0.1"), new SignupLimitDto.UpdateRequest(50, 0, null, null));
+        verify(service).updateLimit(new UserInfo(1L, "admin-uuid", UserRoleCode.ADMIN, UserStatusCode.NORMAL, "127.0.0.1"), new SignupLimitDto.UpdateRequest(50, 0, null));
     }
 
     @Test
