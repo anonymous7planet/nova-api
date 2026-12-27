@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.member.constant.ReportReasonCode;
@@ -62,7 +63,8 @@ class UserSanctionServiceTest {
     private final UserRepository users = mock(UserRepository.class);
     private final TokenService tokens = mock(TokenService.class);
     private final NotificationService notifications = mock(NotificationService.class);
-    private final UserSanctionService service = new UserSanctionService(sanctions, users, tokens, notifications, mock(org.springframework.context.ApplicationEventPublisher.class), Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
+    private final UserSanctionService service = new UserSanctionService(sanctions,
+            new MemberAccountService(users, null, tokens, null, mock(org.springframework.context.ApplicationEventPublisher.class), null), notifications, Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
     private final List<UserSanctionEntity> saved = new ArrayList<>();
     private UserEntity member;
 

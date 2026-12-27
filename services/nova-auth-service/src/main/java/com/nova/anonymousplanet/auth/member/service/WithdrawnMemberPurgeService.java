@@ -1,8 +1,8 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.auth.dto.v1.MemberAccountDto;
+import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.auth.configuration.properties.WithdrawalProperties;
-import com.nova.anonymousplanet.auth.entity.UserEntity;
-import com.nova.anonymousplanet.auth.entity.UserPrivacyEntity;
 import com.nova.anonymousplanet.auth.member.constant.SanctionTypeCode;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileImageEntity;
@@ -11,14 +11,12 @@ import com.nova.anonymousplanet.auth.member.repository.UserIntroductionRepositor
 import com.nova.anonymousplanet.auth.member.repository.UserProfileImageRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.auth.member.repository.WithdrawnMemberRepository;
-import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.auth.storage.FileStorage;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -46,7 +44,7 @@ import java.util.List;
 public class WithdrawnMemberPurgeService {
 
     private final WithdrawnMemberRepository withdrawnMemberRepository;
-    private final UserRepository userRepository;
+    private final MemberAccountService memberAccountService;
     private final UserProfileRepository userProfileRepository;
     private final UserProfileImageRepository userProfileImageRepository;
     private final UserHobbyRepository userHobbyRepository;
@@ -63,8 +61,8 @@ public class WithdrawnMemberPurgeService {
             return List.of();
         }
         LocalDateTime now = LocalDateTime.now(clock);
-        return withdrawnMemberRepository.findTargets(afterId, UserRoleCode.USER, UserStatusCode.WITHDRAWN,
-                now.minus(properties.purgeAfter()), SanctionTypeCode.PERMANENT, pointsSince(now), Limit.of(size));
+        List<Long> held = withdrawnMemberRepository.findSanctionedUserIds(UserStatusCode.WITHDRAWN, SanctionTypeCode.PERMANENT, pointsSince(now));
+        return memberAccountService.findPurgeTargets(afterId, now.minus(properties.purgeAfter()), held, size);
     }
 
     /**
@@ -75,34 +73,29 @@ public class WithdrawnMemberPurgeService {
     @Transactional
     public void purge(Long userId) {
         LocalDateTime now = LocalDateTime.now(clock);
-        UserEntity user = userRepository.findForUpdate(userId).orElseThrow();
-        if (properties.purgeAfter() == null || user.getRole() != UserRoleCode.USER || user.getStatus() != UserStatusCode.WITHDRAWN
-                || user.getWithdrawnAt() == null || !user.getWithdrawnAt().isBefore(now.minus(properties.purgeAfter()))) {
+        MemberAccountDto.State account = memberAccountService.lock(userId);
+        if (properties.purgeAfter() == null || account.role() != UserRoleCode.USER || account.status() != UserStatusCode.WITHDRAWN
+                || account.withdrawnAt() == null || !account.withdrawnAt().isBefore(now.minus(properties.purgeAfter()))) {
             throw new IllegalStateException("개인정보를 지울 수 있는 탈퇴 회원이 아닙니다: " + userId);
         }
-        List<String> files = user.getPurgedAt() == null ? erase(user, now) : List.of();
-        if (!withdrawnMemberRepository.hasActiveSanction(userId, SanctionTypeCode.PERMANENT, pointsSince(now))) {
-            user.releaseIdentity();
+        List<String> files = account.purgedAt() == null ? erase(userId, now) : List.of();
+        boolean held = withdrawnMemberRepository.hasActiveSanction(userId, SanctionTypeCode.PERMANENT, pointsSince(now));
+        if (!held) {
+            memberAccountService.releaseIdentity(userId);
         }
         entityManager.flush();
         // 파일은 되돌릴 수 없으므로 DB 가 모두 성공한 뒤 마지막에 지운다. 이미 없는 파일은 그냥 넘어간다
         files.forEach(fileStorage::delete);
-        log.info("탈퇴 회원 개인정보 삭제 userUuid={}, files={}, identityReleased={}", user.getUuid(), files.size(), user.isIdentityReleased());
+        log.info("탈퇴 회원 개인정보 삭제 userUuid={}, files={}, identityReleased={}", account.userUuid(), files.size(), !held);
     }
 
     /** @return 지울 파일 */
-    private List<String> erase(UserEntity user, LocalDateTime now) {
-        Long userId = user.getId();
+    private List<String> erase(Long userId, LocalDateTime now) {
         List<UserProfileImageEntity> images = userProfileImageRepository.findByUserIdOrderBySortOrderAsc(userId);
         List<String> files = new ArrayList<>(images.stream().map(UserProfileImageEntity::getImageUrl).toList());
         userProfileImageRepository.deleteAll(images);
-        userProfileRepository.findById(userId).ifPresent(UserProfileEntity::purge);
-
-        UserPrivacyEntity privacy = user.getPrivacy();
-        user.purge(now); // 연결을 먼저 끊어야 개인정보 줄이 지워진다
-        if (privacy != null) {
-            entityManager.remove(privacy);
-        }
+        userProfileRepository.findForUpdate(userId).ifPresent(UserProfileEntity::purge); // 잠가야 그 사이에 관리자가 새 메모를 쓰지 못한다
+        memberAccountService.purge(userId, now);
         userHobbyRepository.deleteAllByUserId(userId);
         userIntroductionRepository.deleteAllByUserId(userId);
         withdrawnMemberRepository.deleteIdeal(userId);

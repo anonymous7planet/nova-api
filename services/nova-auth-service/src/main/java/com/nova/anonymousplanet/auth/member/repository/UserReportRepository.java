@@ -11,7 +11,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
-import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -36,15 +35,13 @@ public interface UserReportRepository extends JpaRepository<UserReportEntity, Lo
 
     String SELECT_ROW = """
             select new com.nova.anonymousplanet.auth.member.repository.UserReportRepository$Row(
-                r.id, r.status, r.reasonCode, r.description, r.createdAt, r.handledAt, r.handledMemo, handler.loginId,
+                r.id, r.status, r.reasonCode, r.description, r.createdAt, r.handledAt, r.handledMemo, r.handledBy,
                 reported.userUuid, reported.nickname, reported.accountStatus, reported.reportCount,
                 reporter.userUuid, reporter.nickname, reporter.accountStatus, reporter.reportCount,
-                r.reportedUserId, r.violationCode, r.violationPoints, r.sameIncidentReportId, r.confirmedMemo, confirmer.loginId, r.confirmedAt, r.evidencePurgedAt)
+                r.reportedUserId, r.violationCode, r.violationPoints, r.sameIncidentReportId, r.confirmedMemo, r.confirmedBy, r.confirmedAt, r.evidencePurgedAt)
             from UserReportEntity r
             join UserProfileEntity reported on reported.id = r.reportedUserId
             join UserProfileEntity reporter on reporter.id = r.reporterUserId
-            left join UserEntity handler on handler.id = r.handledBy
-            left join UserEntity confirmer on confirmer.id = r.confirmedBy
             """;
 
     String CONDITION = """
@@ -71,27 +68,13 @@ public interface UserReportRepository extends JpaRepository<UserReportEntity, Lo
     @Query("select r from UserReportEntity r where r.id = :reportId")
     Optional<UserReportEntity> findForHandling(@Param("reportId") Long reportId);
 
-    /** 신고 횟수를 1 올린다 (계정과 프로필의 사본). 동시에 신고해도 빠지지 않도록 DB 에서 바로 더한다 */
-    default void increaseReportCount(Long userId) {
-        increaseAccountReportCount(userId);
-        increaseProfileReportCount(userId);
-    }
-
-    @Modifying
-    @Query("update UserEntity u set u.reportCount = u.reportCount + 1 where u.id = :userId")
-    void increaseAccountReportCount(@Param("userId") Long userId);
-
-    @Modifying
-    @Query("update UserProfileEntity p set p.reportCount = p.reportCount + 1 where p.id = :userId")
-    void increaseProfileReportCount(@Param("userId") Long userId);
-
     /** 신고와 두 회원의 정보를 한 번에 읽은 것 */
     record Row(Long reportId, ReportStatusCode status, ReportReasonCode reasonCode, String description,
-               LocalDateTime reportedAt, LocalDateTime handledAt, String handledMemo, String handledByLoginId,
+               LocalDateTime reportedAt, LocalDateTime handledAt, String handledMemo, Long handledBy,
                String reportedUuid, String reportedNickname, UserStatusCode reportedStatus, Integer reportedCount,
                String reporterUuid, String reporterNickname, UserStatusCode reporterStatus, Integer reporterCount,
                Long reportedUserId, ReportReasonCode violationCode, Integer violationPoints, Long sameIncidentReportId,
-               String confirmedMemo, String confirmedByLoginId, LocalDateTime confirmedAt, LocalDateTime evidencePurgedAt) {
+               String confirmedMemo, Long confirmedBy, LocalDateTime confirmedAt, LocalDateTime evidencePurgedAt) {
 
         public ReportDto.ReportSummary toSummary() {
             return new ReportDto.ReportSummary(reportId, status, reasonCode,
@@ -100,7 +83,8 @@ public interface UserReportRepository extends JpaRepository<UserReportEntity, Lo
                     reportedAt, handledAt);
         }
 
-        public ReportDto.ReportDetail toDetail(List<ReportDto.FileResponse> files, long chatMessageCount, long currentPoints, SanctionDto.SanctionResponse sanction) {
+        public ReportDto.ReportDetail toDetail(String handledByLoginId, String confirmedByLoginId, List<ReportDto.FileResponse> files, long chatMessageCount,
+                                               long currentPoints, SanctionDto.SanctionResponse sanction) {
             return new ReportDto.ReportDetail(toSummary(), description, handledMemo, handledByLoginId, files, chatMessageCount,
                     violationCode, violationPoints, sameIncidentReportId, confirmedMemo, confirmedByLoginId, confirmedAt, currentPoints, sanction, evidencePurgedAt);
         }

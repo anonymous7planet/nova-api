@@ -24,7 +24,6 @@ import com.nova.anonymousplanet.auth.member.repository.UserIntroductionRepositor
 import com.nova.anonymousplanet.auth.member.repository.UserProfileImageRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserRecommendationRepository;
-import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.core.constant.GenderCode;
 import com.nova.anonymousplanet.core.constant.YesNoCode;
 import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
@@ -80,13 +79,12 @@ class RecommendationServiceTest {
 
     private final UserRecommendationRepository recommendations = mock(UserRecommendationRepository.class);
     private final UserProfileRepository profiles = mock(UserProfileRepository.class);
-    private final UserRepository users = mock(UserRepository.class);
     private final UserIdealRepository ideals = mock(UserIdealRepository.class);
     private final SurveyAnswerRepository surveyAnswers = mock(SurveyAnswerRepository.class);
     private final MatchingWeightRepository weights = mock(MatchingWeightRepository.class);
     private final EncryptionProvider encryption = mock(EncryptionProvider.class);
     private final DatingItemService items = mock(DatingItemService.class);
-    private final RecommendationService service = new RecommendationService(recommendations, profiles, mock(FriendRequestRepository.class), users, ideals, mock(UserHobbyRepository.class),
+    private final RecommendationService service = new RecommendationService(recommendations, profiles, mock(FriendRequestRepository.class), ideals, mock(UserHobbyRepository.class),
             mock(UserIntroductionRepository.class), mock(UserProfileImageRepository.class), surveyAnswers, weights, items, encryption, CLOCK);
     private final List<UserRecommendationEntity> saved = new ArrayList<>();
 
@@ -349,7 +347,7 @@ class RecommendationServiceTest {
     void notFound() {
         UserEntity stranger = mock(UserEntity.class);
         when(stranger.getId()).thenReturn(7L);
-        when(users.findByUuid("stranger")).thenReturn(Optional.of(stranger));
+        when(profiles.findIdByUserUuid("stranger")).thenReturn(Optional.of(9L));
         assertThatThrownBy(() -> service.getProfile(0L, "stranger")).isInstanceOf(UserNotFoundException.class);
         assertThatThrownBy(() -> service.getProfile(0L, "none")).isInstanceOf(UserNotFoundException.class);
         assertThatThrownBy(() -> service.getToday(99L)).isInstanceOf(UserNotFoundException.class);

@@ -29,6 +29,6 @@ public interface UserIntroductionRepository extends JpaRepository<UserIntroducti
 
     /** 내 자기소개 모두 삭제 (전체 교체용) */
     @Modifying(flushAutomatically = true)
-    @Query("delete from UserIntroductionEntity i where i.user.id = :userId")
+    @Query("delete from UserIntroductionEntity i where i.userId = :userId")
     int deleteAllByUserId(@Param("userId") Long userId);
 }

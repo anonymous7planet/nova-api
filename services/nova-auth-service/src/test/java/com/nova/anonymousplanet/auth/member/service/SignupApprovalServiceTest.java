@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.auth.member.configuration.ServiceModeProperties;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
@@ -62,8 +63,8 @@ class SignupApprovalServiceTest {
     private final UserProfileRepository profiles = mock(UserProfileRepository.class);
     private final TokenService tokenService = mock(TokenService.class);
     private final NotificationService notifications = mock(NotificationService.class);
-    private final SignupApprovalService service = new SignupApprovalService(settings, users, profiles,
-            new ServiceModeService(new ServiceModeProperties(24, 31), profiles, mock(DatingItemService.class), CLOCK), tokenService, notifications, CLOCK);
+    private final SignupApprovalService service = new SignupApprovalService(settings, new MemberAccountService(users, null, tokenService, null, null, null), profiles,
+            new ServiceModeService(new ServiceModeProperties(24, 31), profiles, mock(DatingItemService.class), CLOCK), notifications, CLOCK);
     private final SignupLimitEntity setting = SignupLimitEntity.of(null, null, null, null);
     private UserEntity user;
     private UserProfileEntity profile;
@@ -73,7 +74,7 @@ class SignupApprovalServiceTest {
         user = UserEntity.createUser("member", "e", "p", null, "encoded", LoginProviderCode.LOCAL, UserRoleCode.USER,
                 YesNoCode.YES, YesNoCode.YES, YesNoCode.NO, YesNoCode.NO);
         user.waitForApproval();
-        profile = UserProfileEntity.create(user, mock(MemberCommand.UserProfileCommand.class));
+        profile = UserProfileEntity.create(new com.nova.anonymousplanet.auth.dto.v1.MemberAccountDto.Created(1L, "member", UserStatusCode.PENDING, null, null, "enc-city", "hash", "enc-district"), mock(MemberCommand.UserProfileCommand.class));
         profile.waitForApproval();
         when(settings.findById(SignupLimitEntity.ID)).thenReturn(Optional.of(setting));
         when(settings.findForUpdate()).thenReturn(Optional.of(setting));

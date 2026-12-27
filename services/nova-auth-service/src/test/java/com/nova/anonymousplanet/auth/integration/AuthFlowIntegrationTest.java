@@ -3317,7 +3317,7 @@ class AuthFlowIntegrationTest {
     }
 
     @Autowired
-    com.nova.anonymousplanet.auth.member.repository.UserReportRepository userReportRepository;
+    com.nova.anonymousplanet.auth.service.MemberAccountService memberAccountService;
 
     @Autowired
     org.springframework.context.ApplicationEventPublisher events;
@@ -3361,13 +3361,13 @@ class AuthFlowIntegrationTest {
 
         // 신고 횟수는 두 곳 모두 1만 오른다
         Object before = copyOf(meId, "report_count");
-        new org.springframework.transaction.support.TransactionTemplate(transactionManager).executeWithoutResult(tx -> userReportRepository.increaseReportCount(meId));
+        new org.springframework.transaction.support.TransactionTemplate(transactionManager).executeWithoutResult(tx -> memberAccountService.increaseReportCount(meId));
         assertThat(((Number) copyOf(meId, "report_count")).intValue()).isEqualTo(((Number) before).intValue() + 1);
         accountCopiesAreSame();
 
         // 계정이 저장되지 않으면 사본도 취소된다. 트랜잭션 밖에서는 바꿀 수 없다
         new org.springframework.transaction.support.TransactionTemplate(transactionManager).executeWithoutResult(tx -> {
-            userReportRepository.increaseReportCount(otherId);
+            memberAccountService.increaseReportCount(otherId);
             events.publishEvent(new com.nova.anonymousplanet.auth.service.AccountEvent.StatusChanged(otherId, com.nova.anonymousplanet.core.constant.UserStatusCode.SUSPENDED, null));
             tx.setRollbackOnly();
         });

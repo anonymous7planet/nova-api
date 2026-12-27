@@ -1,12 +1,9 @@
 package com.nova.anonymousplanet.auth.member.service;
 
-import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.auth.member.repository.UserBlockRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
-import com.nova.anonymousplanet.auth.repository.UserRepository;
-import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.exception.category.BadRequestException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -39,22 +36,16 @@ class UserBlockServiceTest {
 
     private final UserBlockRepository blocks = mock(UserBlockRepository.class);
     private final UserProfileRepository profiles = mock(UserProfileRepository.class);
-    private final UserRepository users = mock(UserRepository.class);
     private final FriendService friends = mock(FriendService.class);
-    private final UserBlockService service = new UserBlockService(blocks, profiles, users, friends);
+    private final UserBlockService service = new UserBlockService(blocks, profiles, friends);
 
     @BeforeEach
     void setUp() {
         UserProfileEntity me = mock(UserProfileEntity.class);
         when(me.getId()).thenReturn(1L);
         when(profiles.findAllForUpdate(List.of(1L, 2L))).thenReturn(List.of(me));
-        user(1L, "me", UserRoleCode.USER);
-        user(2L, "target", UserRoleCode.USER);
-        user(3L, "admin", UserRoleCode.ADMIN);
-    }
-
-    private void user(Long id, String uuid, UserRoleCode role) {
-        when(users.findByUuid(uuid)).thenReturn(Optional.of(UserEntity.builder().id(id).uuid(uuid).role(role).build()));
+        when(profiles.findIdByUserUuid("me")).thenReturn(Optional.of(1L));
+        when(profiles.findIdByUserUuid("target")).thenReturn(Optional.of(2L)); // 관리자 계정은 프로필이 없다
     }
 
     @Test

@@ -1,6 +1,6 @@
 package com.nova.anonymousplanet.auth.member.service;
 
-import com.nova.anonymousplanet.auth.entity.UserEntity;
+import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.auth.member.constant.MemberModeCode;
@@ -13,8 +13,6 @@ import com.nova.anonymousplanet.auth.member.entity.UserRecommendationEntity;
 import com.nova.anonymousplanet.auth.member.repository.ManualMatchingRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserRecommendationRepository;
-import com.nova.anonymousplanet.auth.repository.UserRepository;
-import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.exception.category.ConflictException;
 import com.nova.anonymousplanet.core.model.response.NovaPagingResponse;
 import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
@@ -58,7 +56,7 @@ public class ManualMatchingService {
     private final ManualMatchingRepository manualMatchingRepository;
     private final UserRecommendationRepository userRecommendationRepository;
     private final UserProfileRepository userProfileRepository;
-    private final UserRepository userRepository;
+    private final MemberAccountService memberAccountService;
     private final RecommendationService recommendationService;
     private final NotificationService notificationService;
     private final EncryptionProvider encryptionProvider;
@@ -81,8 +79,8 @@ public class ManualMatchingService {
     @Transactional(isolation = Isolation.READ_COMMITTED) // 두 회원을 잠근 뒤에 방금 끝난 다른 소개·차단까지 보이게 한다
     public ManualMatchingDto.MatchingResponse create(UserInfo operator, ManualMatchingDto.CreateRequest request) {
         AdminPermissions.requireAdmin(operator); // 바로 알림이 가고 취소할 수 없다
-        Long userId = findMember(request.userUuid()).getId();
-        Long targetId = findMember(request.targetUserUuid()).getId();
+        Long userId = findMember(request.userUuid());
+        Long targetId = findMember(request.targetUserUuid());
         UserProfileEntity member = userProfileRepository.findAllForUpdate(List.of(userId, targetId)).stream()
                 .filter(profile -> profile.getId().equals(userId)).findFirst().orElseThrow(UserNotFoundException::new);
         RecommendationService.Candidate target = recommendable(member, targetId).stream().findFirst()
@@ -98,21 +96,20 @@ public class ManualMatchingService {
 
         AdminActivityContext.target(request.userUuid());
         AdminActivityContext.change("이어 준 회원", null, request.targetUserUuid());
-        String loginId = userRepository.findById(operator.userId()).map(UserEntity::getLoginId).orElse(null);
-        return toResponses(List.of(new ManualMatchingRepository.Row(matching, loginId))).get(matching.getId());
+        return toResponses(List.of(matching)).get(matching.getId());
     }
 
     /** 최근 순 */
     @Transactional(readOnly = true)
     public NovaPagingResponse<ManualMatchingDto.MatchingResponse> getMatchings(UserInfo operator, int page, int size) {
         AdminPermissions.requireAdmin(operator);
-        var rows = manualMatchingRepository.findRows(PageRequest.of(page, size));
-        Map<Long, ManualMatchingDto.MatchingResponse> responses = toResponses(rows.getContent());
-        return NovaPagingUtils.from(rows, row -> responses.get(row.matching().getId()));
+        var matchings = manualMatchingRepository.findAllByOrderByIdDesc(PageRequest.of(page, size));
+        Map<Long, ManualMatchingDto.MatchingResponse> responses = toResponses(matchings.getContent());
+        return NovaPagingUtils.from(matchings, matching -> responses.get(matching.getId()));
     }
 
-    private UserEntity findMember(String uuid) {
-        return userRepository.findByUuid(uuid).filter(user -> user.getRole() == UserRoleCode.USER).orElseThrow(UserNotFoundException::new);
+    private Long findMember(String uuid) {
+        return userProfileRepository.findIdByUserUuid(uuid).orElseThrow(UserNotFoundException::new);
     }
 
     private List<RecommendationService.Candidate> recommendable(UserProfileEntity member, Long targetId) {
@@ -144,11 +141,10 @@ public class ManualMatchingService {
                 introduced.contains(candidate.userId()));
     }
 
-    private Map<Long, ManualMatchingDto.MatchingResponse> toResponses(List<ManualMatchingRepository.Row> rows) {
-        if (rows.isEmpty()) {
+    private Map<Long, ManualMatchingDto.MatchingResponse> toResponses(List<ManualMatchingEntity> matchings) {
+        if (matchings.isEmpty()) {
             return Map.of();
         }
-        List<ManualMatchingEntity> matchings = rows.stream().map(ManualMatchingRepository.Row::matching).toList();
         Set<Long> userIds = matchings.stream().flatMap(m -> Stream.of(m.getUser1Id(), m.getUser2Id())).collect(Collectors.toSet());
         Map<Long, ManualMatchingRepository.Member> members = manualMatchingRepository.findMembers(userIds).stream()
                 .collect(Collectors.toMap(ManualMatchingRepository.Member::userId, Function.identity()));
@@ -156,15 +152,15 @@ public class ManualMatchingService {
                 .findRecommendations(matchings.stream().map(ManualMatchingEntity::getId).toList()).stream()
                 .collect(Collectors.groupingBy(UserRecommendationEntity::getManualMatchingId));
         List<FriendRequestEntity> requests = manualMatchingRepository.findRequests(userIds);
-        return rows.stream().collect(Collectors.toMap(row -> row.matching().getId(), row -> {
-            ManualMatchingEntity m = row.matching();
+        Map<Long, String> loginIds = memberAccountService.getLoginIds(matchings.stream().map(ManualMatchingEntity::getMatchedBy).toList());
+        return matchings.stream().collect(Collectors.toMap(ManualMatchingEntity::getId, m -> {
             List<UserRecommendationEntity> introduced = recommendations.getOrDefault(m.getId(), List.of());
             List<FriendRequestEntity> between = requests.stream()
                     .filter(f -> Set.of(f.getRequesterUserId(), f.getReceiverUserId()).equals(Set.of(m.getUser1Id(), m.getUser2Id()))).toList();
             return new ManualMatchingDto.MatchingResponse(m.getId(),
                     Stream.of(m.getUser1Id(), m.getUser2Id()).map(id -> toMember(members.get(id), introduced, between)).toList(),
                     m.getTotalScore(), m.getReason() == null ? null : encryptionProvider.decrypt(m.getReason()),
-                    between.stream().anyMatch(f -> f.getAcceptedAt() != null), row.operatorLoginId(), m.getMatchedAt());
+                    between.stream().anyMatch(f -> f.getAcceptedAt() != null), loginIds.get(m.getMatchedBy()), m.getMatchedAt());
         }));
     }
 

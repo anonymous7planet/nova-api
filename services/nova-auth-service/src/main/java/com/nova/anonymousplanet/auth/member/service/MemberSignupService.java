@@ -1,6 +1,7 @@
 package com.nova.anonymousplanet.auth.member.service;
 
-import com.nova.anonymousplanet.auth.entity.UserEntity;
+import com.nova.anonymousplanet.auth.dto.v1.MemberAccountDto;
+import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.auth.member.constant.MemberModeCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.MemberSignupDto;
 import com.nova.anonymousplanet.auth.exception.user.DuplicateNicknameException;
@@ -10,7 +11,6 @@ import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.auth.member.repository.UserHobbyRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserIntroductionRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
-import com.nova.anonymousplanet.auth.service.UserAuthService;
 import com.nova.anonymousplanet.messaging.schema.email.EmailSendEvent;
 import com.nova.anonymousplanet.messaging.schema.email.InlineImage;
 import com.nova.anonymousplanet.sample.email.MemberEmail;
@@ -46,7 +46,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class MemberSignupService {
 
-    private final UserAuthService userAuthService;
+    private final MemberAccountService memberAccountService;
     private final SignupAgePolicy signupAgePolicy;
     private final ServiceModeService serviceModeService;
     private final SignupEmailService signupEmailService;
@@ -81,32 +81,32 @@ public class MemberSignupService {
         }
 
         // 1. 계정 (중복 검사, 암호화 포함)
-        UserEntity user = userAuthService.register(request.toRegisterCommand());
+        MemberAccountDto.Created account = memberAccountService.register(request.toRegisterCommand());
 
         // 가입 자리 확인. 여기서부터 저장이 끝날 때까지 다른 가입은 기다리므로, 오래 걸리는 비밀번호 암호화(1번) 뒤에 둔다
         signupLimitService.checkForSignup(request.gender());
 
         // 2. 예시 프로필
-        UserProfileEntity profile = UserProfileEntity.create(user, request.toProfileCommand());
+        UserProfileEntity profile = UserProfileEntity.create(account, request.toProfileCommand());
         profile.selectMode(request.serviceMode(), serviceModeService.resolve(request.birthDate(), request.serviceMode()));
         profile.changeMode(MemberModeCode.DATING, dating);
         if (signupApprovalService.isRequired()) { // 승인제: 관리자가 승인할 때까지 대기
-            user.waitForApproval();
+            memberAccountService.waitForApproval(account.userId());
             profile.waitForApproval();
         }
         userProfileRepository.save(profile);
 
         // 3. 자기소개·관심사
         userIntroductionRepository.saveAll(request.toIntroductionsCommand().stream()
-                .map(c -> UserIntroductionEntity.create(user, c.title(), c.content()))
+                .map(c -> UserIntroductionEntity.create(account.userId(), c.title(), c.content()))
                 .toList());
         userHobbyRepository.saveAll(request.toHobbies().stream()
-                .map(hobby -> UserHobbyEntity.create(user, hobby))
+                .map(hobby -> UserHobbyEntity.create(account.userId(), hobby))
                 .toList());
 
         // 4. 가입 완료 알림. 축하 메일은 이 이벤트를 받은 알림 서비스가 보낸다.
         //    UserEventProducer가 회원과 같은 트랜잭션으로 Outbox에 저장하고, 저장이 확정된 뒤 Kafka로 보내진다.
-        eventPublisher.publishEvent(new UserEvent.Registered(user.getUuid(), request.email(), LocalDateTime.now()));
+        eventPublisher.publishEvent(new UserEvent.Registered(account.userUuid(), request.email(), LocalDateTime.now()));
 
         // 5. 확인증 버리기. 앞에서 실패하면 남겨 두어, 고쳐서 다시 가입할 때 인증을 또 받지 않게 한다
         signupEmailService.complete(request.email());

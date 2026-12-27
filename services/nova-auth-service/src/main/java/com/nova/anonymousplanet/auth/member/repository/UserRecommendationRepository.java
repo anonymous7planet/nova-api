@@ -45,11 +45,11 @@ public interface UserRecommendationRepository extends JpaRepository<UserRecommen
 
     /** 필수 항목을 다 채운 회원. DatingItemService.findMissing 과 같은 기준이다 */
     String COMPLETE = """
-              and (select count(im) from UserProfileImageEntity im where im.user.id = p.id) >=\s""" + ProfileImageService.DATING_MIN_COUNT + """
+              and (select count(im) from UserProfileImageEntity im where im.userId = p.id) >=\s""" + ProfileImageService.DATING_MIN_COUNT + """
 
-              and exists (select 1 from UserProfileImageEntity ip where ip.user.id = p.id and ip.idPhoto = com.nova.anonymousplanet.core.constant.YesNoCode.YES)
-              and exists (select 1 from UserHobbyEntity h where h.user.id = p.id)
-              and exists (select 1 from UserIntroductionEntity i where i.user.id = p.id)
+              and exists (select 1 from UserProfileImageEntity ip where ip.userId = p.id and ip.idPhoto = com.nova.anonymousplanet.core.constant.YesNoCode.YES)
+              and exists (select 1 from UserHobbyEntity h where h.userId = p.id)
+              and exists (select 1 from UserIntroductionEntity i where i.userId = p.id)
               and exists (select 1 from UserIdealEntity w where w.userId = p.id)
               and p.height is not null and p.jobCategory is not null and p.educationLevel is not null and p.religion is not null
               and p.isSmoker is not null and p.isDrinker is not null

@@ -1,6 +1,5 @@
 package com.nova.anonymousplanet.auth.member.service;
 
-import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.exception.token.NotFoundTokenException;
 import com.nova.anonymousplanet.auth.exception.user.InvalidProfileImageException;
@@ -13,7 +12,6 @@ import com.nova.anonymousplanet.auth.member.image.ProfileImageProcessor;
 import com.nova.anonymousplanet.auth.member.image.TestImages;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileImageRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
-import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.auth.storage.LocalFileStorage;
 import com.nova.anonymousplanet.core.constant.YesNoCode;
 import com.nova.anonymousplanet.core.exception.category.BadRequestException;
@@ -63,20 +61,16 @@ class ProfileImageServiceTest {
     @TempDir
     Path root;
 
-    private final UserRepository userRepository = mock(UserRepository.class);
     private final UserProfileRepository profileRepository = mock(UserProfileRepository.class);
     private final UserProfileImageRepository imageRepository = mock(UserProfileImageRepository.class);
-    private final UserEntity user = mock(UserEntity.class);
     private LocalFileStorage storage;
     private ProfileImageService service;
 
     @BeforeEach
     void setUp() {
         storage = new LocalFileStorage(root);
-        service = new ProfileImageService(userRepository, profileRepository, imageRepository, new ProfileImageProcessor(1280, 0.8f), storage);
-        when(user.getId()).thenReturn(7L);
-        when(user.getUuid()).thenReturn(UUID);
-        when(userRepository.findById(7L)).thenReturn(Optional.of(user));
+        service = new ProfileImageService(profileRepository, imageRepository, new ProfileImageProcessor(1280, 0.8f), storage);
+        profile(false);
         when(imageRepository.saveAll(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
     }
 
@@ -102,9 +96,7 @@ class ProfileImageServiceTest {
     @ValueSource(ints = {0, 2, 6})
     @DisplayName("소개팅/맞선을 켠 회원의 사진이 3장보다 적거나 5장보다 많으면 400이고 아무것도 저장하지 않는다")
     void rejectsWrongCount(int count) throws Exception {
-        UserProfileEntity profile = mock(UserProfileEntity.class);
-        when(profile.isDatingEnabled()).thenReturn(true);
-        when(profileRepository.findById(7L)).thenReturn(Optional.of(profile));
+        dating();
         assertThatThrownBy(() -> service.replace(7L, photos(count), null)).isInstanceOf(ProfileImageCountException.class);
 
         assertThat(storedFiles()).isEmpty();
@@ -112,8 +104,13 @@ class ProfileImageServiceTest {
     }
 
     private void dating() {
+        profile(true);
+    }
+
+    private void profile(boolean dating) {
         UserProfileEntity profile = mock(UserProfileEntity.class);
-        when(profile.isDatingEnabled()).thenReturn(true);
+        when(profile.getUserUuid()).thenReturn(UUID);
+        when(profile.isDatingEnabled()).thenReturn(dating);
         when(profileRepository.findById(7L)).thenReturn(Optional.of(profile));
     }
 
@@ -142,8 +139,8 @@ class ProfileImageServiceTest {
     @DisplayName("이미 올린 사진을 증명사진으로 정하면 전에 정한 사진은 풀리고, 내 사진이 아니면 404다")
     void chooseIdPhoto() {
         when(profileRepository.findForUpdate(7L)).thenReturn(Optional.of(mock(UserProfileEntity.class)));
-        UserProfileImageEntity first = UserProfileImageEntity.create(user, UUID + "/a.jpg", 1, true);
-        UserProfileImageEntity second = UserProfileImageEntity.create(user, UUID + "/b.jpg", 2, false);
+        UserProfileImageEntity first = UserProfileImageEntity.create(7L, UUID + "/a.jpg", 1, true);
+        UserProfileImageEntity second = UserProfileImageEntity.create(7L, UUID + "/b.jpg", 2, false);
         ReflectionTestUtils.setField(first, "id", 11L);
         ReflectionTestUtils.setField(second, "id", 12L);
         when(imageRepository.findByUserIdOrderBySortOrderAsc(7L)).thenReturn(List.of(first, second));
@@ -182,7 +179,7 @@ class ProfileImageServiceTest {
     @DisplayName("교체하면 예전 사진 기록을 지우고 예전 파일도 지운다")
     void replaceDeletesOldFiles() throws Exception {
         storage.save(UUID + "/old.jpg", new byte[]{1});
-        UserProfileImageEntity old = UserProfileImageEntity.create(user, UUID + "/old.jpg", 1, false);
+        UserProfileImageEntity old = UserProfileImageEntity.create(7L, UUID + "/old.jpg", 1, false);
         when(imageRepository.findByUserIdOrderBySortOrderAsc(7L)).thenReturn(List.of(old));
 
         service.replace(7L, photos(5), null);

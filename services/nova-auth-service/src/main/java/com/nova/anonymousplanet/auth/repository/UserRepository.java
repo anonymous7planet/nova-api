@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.auth.repository;
 
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.domain.Limit;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
@@ -66,6 +68,30 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
     @Query("select u from UserEntity u where u.status = :suspended and u.suspendedUntil <= :now order by u.id")
     List<UserEntity> findExpiredSuspensions(@Param("suspended") UserStatusCode suspended, @Param("now") LocalDateTime now);
 
+    @Modifying(flushAutomatically = true)
+    @Query("update UserEntity u set u.reportCount = u.reportCount + 1 where u.id = :userId")
+    void increaseReportCount(@Param("userId") Long userId);
+
+    /** 개인정보를 함께 가져와 한 명마다 다시 조회하지 않는다 */
+    @EntityGraph(attributePaths = "privacy")
+    List<UserEntity> findAllByIdIn(Collection<Long> userIds);
+
+    @Query("select new com.nova.anonymousplanet.auth.repository.UserRepository$LoginId(u.id, u.loginId) from UserEntity u where u.id in :userIds and u.loginId is not null")
+    List<LoginId> findLoginIds(@Param("userIds") Collection<Long> userIds);
+
+    @Query("select u.id from UserEntity u where u.role = :role and (u.emailHash = :hash or u.phoneNumberHash = :hash)")
+    List<Long> findIdsByContactHash(@Param("role") UserRoleCode role, @Param("hash") String hash);
+
+    /** 기간이 지났는데 아직 개인정보가 남았거나, 재가입을 막을 이유가 사라진 계정. held 는 계속 막을 계정이다 */
+    @Query("""
+            select u.id from UserEntity u
+            where u.id > :afterId and u.role = :role and u.status = :status and u.withdrawnAt < :before
+              and (u.purgedAt is null or (u.emailHash not like 'released:%' and u.id not in :held))
+            order by u.id
+            """)
+    List<Long> findPurgeTargets(@Param("afterId") Long afterId, @Param("role") UserRoleCode role, @Param("status") UserStatusCode status,
+                                @Param("before") LocalDateTime before, @Param("held") Collection<Long> held, Limit limit);
+
     boolean existsByRole(UserRoleCode role);
 
     /** 관리자 로그인 아이디(소문자)로 찾기 */
@@ -75,4 +101,7 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
 
     /** 해당 권한의 계정 중 그 상태가 아닌 것 (예: 탈퇴하지 않은 최고관리자) */
     List<UserEntity> findAllByRoleAndStatusNot(UserRoleCode role, UserStatusCode status);
+
+    record LoginId(Long userId, String loginId) {
+    }
 }

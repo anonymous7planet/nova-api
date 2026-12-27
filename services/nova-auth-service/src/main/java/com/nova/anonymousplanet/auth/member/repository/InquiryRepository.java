@@ -31,10 +31,9 @@ public interface InquiryRepository extends JpaRepository<InquiryEntity, Long> {
 
     String SELECT_ROW = """
             select new com.nova.anonymousplanet.auth.member.repository.InquiryRepository$Row(
-                i, member.userUuid, member.nickname, member.accountStatus, operator.loginId)
+                i, member.userUuid, member.nickname, member.accountStatus)
             from InquiryEntity i
             join UserProfileEntity member on member.id = i.userId
-            left join UserEntity operator on operator.id = i.answeredBy
             """;
 
     String CONDITION = """
@@ -70,6 +69,6 @@ public interface InquiryRepository extends JpaRepository<InquiryEntity, Long> {
     Optional<InquiryEntity> findForAnswer(@Param("inquiryId") Long inquiryId);
 
     /** 문의와 문의한 회원의 정보를 한 번에 읽은 것 */
-    record Row(InquiryEntity inquiry, String userUuid, String nickname, UserStatusCode userStatus, String answeredByLoginId) {
+    record Row(InquiryEntity inquiry, String userUuid, String nickname, UserStatusCode userStatus) {
     }
 }
