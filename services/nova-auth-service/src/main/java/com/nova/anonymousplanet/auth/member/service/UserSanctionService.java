@@ -1,18 +1,15 @@
 package com.nova.anonymousplanet.auth.member.service;
 
-import com.nova.anonymousplanet.auth.service.AccountEvent;
-import org.springframework.context.ApplicationEventPublisher;
+import java.util.Map;
+import com.nova.anonymousplanet.auth.service.MemberAccountService;
+import com.nova.anonymousplanet.auth.dto.v1.MemberAccountDto;
 import com.nova.anonymousplanet.auth.member.constant.NotificationTypeCode;
-import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
-import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.auth.member.constant.SanctionTypeCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.SanctionDto;
 import com.nova.anonymousplanet.auth.member.entity.UserReportEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserSanctionEntity;
 import com.nova.anonymousplanet.auth.member.repository.UserSanctionRepository;
-import com.nova.anonymousplanet.auth.repository.UserRepository;
-import com.nova.anonymousplanet.auth.service.TokenService;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.core.exception.category.ConflictException;
 import com.nova.anonymousplanet.core.exception.category.NotFoundException;
@@ -53,10 +50,8 @@ import java.util.Objects;
 public class UserSanctionService {
 
     private final UserSanctionRepository userSanctionRepository;
-    private final UserRepository userRepository;
-    private final TokenService tokenService;
+    private final MemberAccountService memberAccountService;
     private final NotificationService notificationService;
-    private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
     /**
@@ -65,32 +60,31 @@ public class UserSanctionService {
      */
     @Transactional
     public void apply(UserReportEntity report) {
-        UserEntity user = lock(report.getReportedUserId());
+        MemberAccountDto.State user = memberAccountService.lock(report.getReportedUserId());
         LocalDateTime now = LocalDateTime.now(clock);
-        int total = Math.toIntExact(currentPoints(user.getId()) + report.getViolationPoints());
+        int total = Math.toIntExact(currentPoints(user.userId()) + report.getViolationPoints());
         SanctionPolicy policy = SanctionPolicy.of(total);
         LocalDateTime endsAt = policy.endsAt(now);
         UserSanctionEntity sanction = userSanctionRepository.save(UserSanctionEntity.builder()
-                .userId(user.getId()).reportId(report.getId())
+                .userId(user.userId()).reportId(report.getId())
                 .violationCode(report.getViolationCode()).points(report.getViolationPoints()).totalPoints(total)
                 .type(policy.type()).startedAt(now).endsAt(endsAt)
                 .build());
-        notificationService.notify(user.getId(), NotificationTypeCode.SANCTIONED, null, null, sanction.getId());
+        notificationService.notify(user.userId(), NotificationTypeCode.SANCTIONED, null, null, sanction.getId());
         AdminActivityContext.change("위반 점수", String.valueOf(total - report.getViolationPoints()), String.valueOf(total));
         if (endsAt != null && canExtend(user, endsAt)) {
-            user.suspendUntil(report.getViolationCode().getDesc(), now, endsAt);
-            publishStatus(user);
-            tokenService.logoutAll(user.getUuid());
+            memberAccountService.suspend(user.userId(), report.getViolationCode().getDesc(), now, endsAt);
+            memberAccountService.logoutAll(user.userUuid());
         }
-        log.info("회원 제재 userUuid={}, reportId={}, type={}, totalPoints={}", user.getUuid(), report.getId(), policy.type(), total);
+        log.info("회원 제재 userUuid={}, reportId={}, type={}, totalPoints={}", user.userUuid(), report.getId(), policy.type(), total);
     }
 
     /** 탈퇴한 회원은 두고, 기간이 없거나 더 긴 정지를 짧게 바꾸지 않는다 */
-    private static boolean canExtend(UserEntity user, LocalDateTime endsAt) {
-        if (user.getStatus() == UserStatusCode.SUSPENDED) {
-            return user.getSuspendedUntil() != null && user.getSuspendedUntil().isBefore(endsAt);
+    private static boolean canExtend(MemberAccountDto.State user, LocalDateTime endsAt) {
+        if (user.status() == UserStatusCode.SUSPENDED) {
+            return user.suspendedUntil() != null && user.suspendedUntil().isBefore(endsAt);
         }
-        return user.getStatus() != UserStatusCode.WITHDRAWN;
+        return user.status() != UserStatusCode.WITHDRAWN;
     }
 
     /** 최근 2년 점수 합계 */
@@ -101,13 +95,15 @@ public class UserSanctionService {
 
     @Transactional(readOnly = true)
     public NovaPagingResponse<SanctionDto.SanctionResponse> getSanctions(String userUuid, SanctionTypeCode type, int page, int size) {
-        return NovaPagingUtils.from(userSanctionRepository.search(userUuid, type, PageRequest.of(page, size)), SanctionDto.SanctionResponse::from);
+        var rows = userSanctionRepository.search(userUuid, type, PageRequest.of(page, size));
+        Map<Long, String> loginIds = memberAccountService.getLoginIds(rows.stream().map(UserSanctionRepository.Row::cancelledBy).toList());
+        return NovaPagingUtils.from(rows, row -> SanctionDto.SanctionResponse.from(row, row.cancelledBy() == null ? null : loginIds.get(row.cancelledBy())));
     }
 
     /** 신고로 받은 제재. 없으면 null */
     @Transactional(readOnly = true)
     public SanctionDto.SanctionResponse findByReport(Long reportId) {
-        return userSanctionRepository.findRowByReportId(reportId).map(SanctionDto.SanctionResponse::from).orElse(null);
+        return userSanctionRepository.findRowByReportId(reportId).map(this::toResponse).orElse(null);
     }
 
     @Transactional(readOnly = true)
@@ -124,7 +120,7 @@ public class UserSanctionService {
     @Transactional(isolation = Isolation.READ_COMMITTED) // 회원을 잠근 뒤에 방금 끝난 다른 변경까지 보이게 한다
     public SanctionDto.SanctionResponse cancel(UserInfo operator, Long sanctionId, String reason) {
         AdminPermissions.requireAdmin(operator);
-        UserEntity user = lockOwner(sanctionId);
+        MemberAccountDto.State user = lockOwner(sanctionId);
         UserSanctionEntity sanction = find(sanctionId);
         if (sanction.isCancelled()) {
             throw new ConflictException(AuthErrorCode.SANCTION_NOT_CHANGEABLE);
@@ -136,17 +132,16 @@ public class UserSanctionService {
         LocalDateTime now = LocalDateTime.now(clock);
         sanction.cancel(operator.userId(), reason.trim(), now);
         AdminActivityContext.change("제재", sanction.getType().getDesc(), "취소");
-        notificationService.withdraw(user.getId(), NotificationTypeCode.SANCTIONED, sanctionId);
+        notificationService.withdraw(user.userId(), NotificationTypeCode.SANCTIONED, sanctionId);
 
-        List<UserSanctionEntity> remaining = userSanctionRepository.findByUserIdAndCancelledAtIsNullOrderByIdAsc(user.getId()).stream()
+        List<UserSanctionEntity> remaining = userSanctionRepository.findByUserIdAndCancelledAtIsNullOrderByIdAsc(user.userId()).stream()
                 .filter(other -> !other.isCancelled()).toList();
         remaining.stream().filter(other -> other.getId() > sanctionId).forEach(other -> recalculate(other, remaining));
 
         // 기간이 없는 정지는 이 영구 정지로 생긴 것만 되돌린다 (관리자가 따로 건 정지는 그대로)
-        boolean bySanction = user.getSuspendedUntil() != null || (permanent && Objects.equals(user.getSuspendedAt(), sanction.getPermanentAt()));
-        if (user.getStatus() == UserStatusCode.SUSPENDED && bySanction) {
-            restore(user, remaining, now);
-            publishStatus(user);
+        boolean bySanction = user.suspendedUntil() != null || (permanent && Objects.equals(user.suspendedAt(), sanction.getPermanentAt()));
+        if (user.status() == UserStatusCode.SUSPENDED && bySanction) {
+            restore(user.userId(), remaining, now);
         }
         return getSanction(sanctionId);
     }
@@ -164,20 +159,20 @@ public class UserSanctionService {
         target.recalculate(total, decided ? SanctionTypeCode.SUSPENSION : policy.type(), policy.endsAt(target.getStartedAt()));
     }
 
-    private static void restore(UserEntity user, List<UserSanctionEntity> remaining, LocalDateTime now) {
+    private void restore(Long userId, List<UserSanctionEntity> remaining, LocalDateTime now) {
         remaining.stream()
                 .filter(other -> other.getEndsAt() != null && other.getEndsAt().isAfter(now))
                 .max(Comparator.comparing(UserSanctionEntity::getEndsAt))
                 .ifPresentOrElse(
-                        other -> user.suspendUntil(other.getViolationCode().getDesc(), other.getStartedAt(), other.getEndsAt()),
-                        user::resume);
+                        other -> memberAccountService.suspend(userId, other.getViolationCode().getDesc(), other.getStartedAt(), other.getEndsAt()),
+                        () -> memberAccountService.resume(userId));
     }
 
     /** 영구 정지 검토 중인 제재를 최고관리자가 결정한다 */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public SanctionDto.SanctionResponse decidePermanent(UserInfo operator, Long sanctionId, boolean permanent) {
         AdminPermissions.requireSuperAdmin(operator);
-        UserEntity user = lockOwner(sanctionId);
+        MemberAccountDto.State user = lockOwner(sanctionId);
         UserSanctionEntity sanction = find(sanctionId);
         if (sanction.isCancelled() || sanction.getType() != SanctionTypeCode.PERMANENT_REVIEW) {
             throw new ConflictException(AuthErrorCode.SANCTION_NOT_CHANGEABLE);
@@ -186,10 +181,9 @@ public class UserSanctionService {
         if (permanent) {
             LocalDateTime now = LocalDateTime.now(clock);
             sanction.makePermanent(now);
-            if (user.getStatus() != UserStatusCode.WITHDRAWN) {
-                user.suspend("영구 정지: " + sanction.getViolationCode().getDesc(), now);
-                publishStatus(user);
-                tokenService.logoutAll(user.getUuid());
+            if (user.status() != UserStatusCode.WITHDRAWN) {
+                memberAccountService.suspend(user.userId(), "영구 정지: " + sanction.getViolationCode().getDesc(), now, null);
+                memberAccountService.logoutAll(user.userUuid());
             }
         } else {
             sanction.keepSuspension();
@@ -206,16 +200,8 @@ public class UserSanctionService {
         }
     }
 
-    private void publishStatus(UserEntity user) {
-        eventPublisher.publishEvent(new AccountEvent.StatusChanged(user.getId(), user.getStatus(), user.getWithdrawnAt()));
-    }
-
-    private UserEntity lockOwner(Long sanctionId) {
-        return lock(userSanctionRepository.findUserId(sanctionId).orElseThrow(() -> notFound(sanctionId)));
-    }
-
-    private UserEntity lock(Long userId) {
-        return userRepository.findForUpdate(userId).orElseThrow(UserNotFoundException::new);
+    private MemberAccountDto.State lockOwner(Long sanctionId) {
+        return memberAccountService.lock(userSanctionRepository.findUserId(sanctionId).orElseThrow(() -> notFound(sanctionId)));
     }
 
     private UserSanctionEntity find(Long sanctionId) {
@@ -224,7 +210,11 @@ public class UserSanctionService {
 
     private SanctionDto.SanctionResponse getSanction(Long sanctionId) {
         userSanctionRepository.flush(); // 조회에 바꾼 내용이 보이게 한다
-        return userSanctionRepository.findRow(sanctionId).map(SanctionDto.SanctionResponse::from).orElseThrow(() -> notFound(sanctionId));
+        return userSanctionRepository.findRow(sanctionId).map(this::toResponse).orElseThrow(() -> notFound(sanctionId));
+    }
+
+    private SanctionDto.SanctionResponse toResponse(UserSanctionRepository.Row row) {
+        return SanctionDto.SanctionResponse.from(row, memberAccountService.getLoginId(row.cancelledBy()));
     }
 
     private static RuntimeException notFound(Long sanctionId) {

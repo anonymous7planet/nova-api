@@ -1,12 +1,11 @@
 package com.nova.anonymousplanet.auth.member.service;
 
-import com.nova.anonymousplanet.auth.entity.UserEntity;
+import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.member.constant.InquiryStatusCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.GuestInquiryDto;
 import com.nova.anonymousplanet.auth.member.entity.GuestInquiryEntity;
 import com.nova.anonymousplanet.auth.member.repository.GuestInquiryRepository;
-import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.core.exception.category.ConflictException;
 import com.nova.anonymousplanet.core.exception.category.NotFoundException;
 import com.nova.anonymousplanet.core.model.response.NovaPagingResponse;
@@ -47,7 +46,7 @@ public class GuestInquiryService {
 
     private final GuestInquiryRepository guestInquiryRepository;
     private final GuestInquiryLimiter limiter;
-    private final UserRepository userRepository;
+    private final MemberAccountService memberAccountService;
     private final EncryptionProvider encryptionProvider;
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
@@ -117,13 +116,11 @@ public class GuestInquiryService {
     }
 
     private GuestInquiryDto.AdminDetail toDetail(GuestInquiryEntity inquiry) {
-        String answeredBy = inquiry.getAnsweredBy() == null ? null
-                : userRepository.findById(inquiry.getAnsweredBy()).map(UserEntity::getLoginId).orElse(null);
         return new GuestInquiryDto.AdminDetail(inquiry.getId(), inquiry.getInquiryNo(), inquiry.getCategory(),
                 encryptionProvider.decrypt(inquiry.getTitle()), encryptionProvider.decrypt(inquiry.getName()),
                 inquiry.getStatus(), inquiry.getInquiredAt(), inquiry.getAnsweredAt(), isOverdue(inquiry),
                 encryptionProvider.decrypt(inquiry.getEmail()), encryptionProvider.decrypt(inquiry.getContent()),
-                encryptionProvider.decrypt(inquiry.getAnswer()), answeredBy);
+                encryptionProvider.decrypt(inquiry.getAnswer()), memberAccountService.getLoginId(inquiry.getAnsweredBy()));
     }
 
     private boolean isOverdue(GuestInquiryEntity inquiry) {

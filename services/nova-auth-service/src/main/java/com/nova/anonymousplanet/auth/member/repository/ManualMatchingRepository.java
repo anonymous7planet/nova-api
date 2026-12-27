@@ -28,14 +28,7 @@ import java.util.List;
 public interface ManualMatchingRepository extends JpaRepository<ManualMatchingEntity, Long> {
 
     /** 최근 순 */
-    @Query(value = """
-            select new com.nova.anonymousplanet.auth.member.repository.ManualMatchingRepository$Row(m, operator.loginId)
-            from ManualMatchingEntity m
-            left join UserEntity operator on operator.id = m.matchedBy
-            order by m.id desc
-            """,
-            countQuery = "select count(m) from ManualMatchingEntity m")
-    Page<Row> findRows(Pageable pageable);
+    Page<ManualMatchingEntity> findAllByOrderByIdDesc(Pageable pageable);
 
     /** 개인정보를 지운 회원의 닉네임은 null */
     @Query("""
@@ -49,9 +42,6 @@ public interface ManualMatchingRepository extends JpaRepository<ManualMatchingEn
 
     @Query("select f from FriendRequestEntity f where f.mode = com.nova.anonymousplanet.auth.member.constant.MemberModeCode.DATING and f.requesterUserId in :userIds and f.receiverUserId in :userIds")
     List<FriendRequestEntity> findRequests(@Param("userIds") Collection<Long> userIds);
-
-    record Row(ManualMatchingEntity matching, String operatorLoginId) {
-    }
 
     record Member(Long userId, String uuid, String nickname) {
     }

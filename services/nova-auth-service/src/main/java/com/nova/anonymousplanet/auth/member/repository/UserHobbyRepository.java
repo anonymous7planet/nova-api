@@ -33,6 +33,6 @@ public interface UserHobbyRepository extends JpaRepository<UserHobbyEntity, Long
 
     /** 내 관심사 모두 삭제. 바로 DELETE 를 보내서, 같은 관심사를 다시 넣어도 유니크 키(user_id, hobby_code)에 걸리지 않는다 */
     @Modifying(flushAutomatically = true)
-    @Query("delete from UserHobbyEntity h where h.user.id = :userId")
+    @Query("delete from UserHobbyEntity h where h.userId = :userId")
     int deleteAllByUserId(@Param("userId") Long userId);
 }

@@ -1,7 +1,9 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.core.constant.UserStatusCode;
+import com.nova.anonymousplanet.auth.dto.v1.MemberAccountDto;
+import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.auth.dto.v1.AccountDto;
-import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.exception.token.NotFoundTokenException;
 import com.nova.anonymousplanet.auth.exception.user.DuplicateNicknameException;
@@ -16,7 +18,6 @@ import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.auth.member.repository.UserHobbyRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserIntroductionRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
-import com.nova.anonymousplanet.auth.service.UserAuthService;
 import com.nova.anonymousplanet.core.constant.GenderCode;
 import com.nova.anonymousplanet.core.constant.YesNoCode;
 import com.nova.anonymousplanet.core.exception.NovaApplicationException;
@@ -56,25 +57,24 @@ import static org.mockito.Mockito.when;
  */
 class MemberProfileServiceTest {
 
-    private final UserAuthService userAuthService = mock(UserAuthService.class);
+    private final MemberAccountService accounts = mock(MemberAccountService.class);
     private final UserProfileRepository profileRepository = mock(UserProfileRepository.class);
     private final UserHobbyRepository hobbyRepository = mock(UserHobbyRepository.class);
     private final UserIntroductionRepository introductionRepository = mock(UserIntroductionRepository.class);
     private final DatingItemService datingItems = mock(DatingItemService.class);
-    private final MemberProfileService service = new MemberProfileService(userAuthService, profileRepository, hobbyRepository, introductionRepository, datingItems);
+    private final MemberProfileService service = new MemberProfileService(accounts, profileRepository, hobbyRepository, introductionRepository, datingItems);
 
     private UserProfileEntity profile;
 
     @BeforeEach
     void setUp() {
-        UserEntity user = mock(UserEntity.class);
-        profile = UserProfileEntity.create(user, new MemberCommand.UserProfileCommand(
+        profile = UserProfileEntity.create(new MemberAccountDto.Created(7L, "uuid-7", UserStatusCode.NORMAL, null, null, "enc-city", "hash", "enc-district"), new MemberCommand.UserProfileCommand(
                 "예전닉", GenderCode.values()[0], LocalDate.of(1990, 1, 1), new BigDecimal("175.5"), MbtiCode.values()[0], BloodTypeCode.values()[0],
                 EducationLevelCode.values()[0], null, null, null, null, null, JobCategoryCode.values()[0], "개발자", ReligionCode.values()[0],
                 YesNoCode.NO, 0, null, YesNoCode.NO, 0.0, null,
                 BodyTypeCode.NORMAL, IncomeRangeCode.PRIVATE, MaritalStatusCode.SINGLE, YesNoCode.NO, MarriagePlanCode.UNDECIDED, SiblingOrderCode.ONLY));
         when(profileRepository.findById(7L)).thenReturn(Optional.of(profile));
-        when(userAuthService.getAccount(7L)).thenReturn(new AccountDto.AccountResponse("uuid-7", "a@b.c", "홍길동", "010", "서울", "강남구", null, null));
+        when(accounts.getAccount(7L)).thenReturn(new AccountDto.AccountResponse("uuid-7", "a@b.c", "홍길동", "010", "서울", "강남구", null, null));
     }
 
     private static MemberProfileDto.ProfileUpdateRequest request(String nickname) {
@@ -98,7 +98,7 @@ class MemberProfileServiceTest {
         assertThat(profile.getSmokingAmount()).as("비우면 0").isZero();
         assertThat(profile.getBirthDate()).isEqualTo(LocalDate.of(1990, 1, 1));
         assertThat(profile.getGender()).isEqualTo(GenderCode.values()[0]);
-        verify(userAuthService).changeAddress(7L, "부산", "해운대구");
+        verify(accounts).changeAddress(7L, "부산", "해운대구");
     }
 
     @Test
@@ -128,7 +128,7 @@ class MemberProfileServiceTest {
         assertThatThrownBy(() -> service.updateProfile(7L, request("남의닉"))).isInstanceOf(DuplicateNicknameException.class);
 
         assertThat(profile.getNickname()).isEqualTo("예전닉");
-        verify(userAuthService, never()).changeAddress(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+        verify(accounts, never()).changeAddress(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
         verify(hobbyRepository, never()).saveAll(anyList());
     }
 
@@ -174,7 +174,7 @@ class MemberProfileServiceTest {
         assertThat(profile.getReligion()).isEqualTo(ReligionCode.values()[0]);
         verify(hobbyRepository, never()).deleteAllByUserId(7L);
         verify(introductionRepository, never()).deleteAllByUserId(7L);
-        verify(userAuthService, never()).changeAddress(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+        verify(accounts, never()).changeAddress(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
     }
 
     @Test
@@ -189,7 +189,7 @@ class MemberProfileServiceTest {
                 new MemberProfileDto.FamilyGroup(MaritalStatusCode.DIVORCED, YesNoCode.YES, MarriagePlanCode.WITHIN_1Y, SiblingOrderCode.FIRST)));
 
         assertThat(profile.getNickname()).isEqualTo("새닉");
-        verify(userAuthService).changeAddress(7L, "부산", "해운대구");
+        verify(accounts).changeAddress(7L, "부산", "해운대구");
         assertThat(profile.getHeight()).isEqualByComparingTo("180");
         assertThat(profile.getMbti()).isEqualTo(MbtiCode.values()[1]);
         assertThat(profile.getBloodType()).isNull();

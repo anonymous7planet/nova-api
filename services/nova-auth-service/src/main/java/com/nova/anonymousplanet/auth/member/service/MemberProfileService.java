@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.exception.token.NotFoundTokenException;
 import com.nova.anonymousplanet.auth.exception.user.DuplicateNicknameException;
@@ -14,7 +15,6 @@ import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.auth.member.repository.UserHobbyRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserIntroductionRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
-import com.nova.anonymousplanet.auth.service.UserAuthService;
 import com.nova.anonymousplanet.core.exception.category.BadRequestException;
 import com.nova.anonymousplanet.sample.constant.HobbyCode;
 import java.util.LinkedHashSet;
@@ -40,7 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class MemberProfileService {
 
-    private final UserAuthService userAuthService;
+    private final MemberAccountService memberAccountService;
     private final UserProfileRepository userProfileRepository;
     private final UserHobbyRepository userHobbyRepository;
     private final UserIntroductionRepository userIntroductionRepository;
@@ -53,7 +53,7 @@ public class MemberProfileService {
     public MemberProfileDto.MyInfoResponse getMyInfo(Long userId) {
         UserProfileEntity profile = findProfile(userId);
         return MemberProfileDto.MyInfoResponse.of(
-                userAuthService.getAccount(userId),
+                memberAccountService.getAccount(userId),
                 profile,
                 userHobbyRepository.findByUserIdOrderByIdAsc(userId).stream().map(UserHobbyEntity::getHobby).toList(),
                 userIntroductionRepository.findByUserIdOrderByIdAsc(userId).stream()
@@ -72,10 +72,10 @@ public class MemberProfileService {
         }
 
         profile.update(request.toProfileCommand(profile.getGender(), profile.getBirthDate()));
-        userAuthService.changeAddress(userId, request.city(), request.district());
+        memberAccountService.changeAddress(userId, request.city(), request.district());
 
-        replaceHobbies(profile, userId, request.toHobbies());
-        replaceIntroductions(profile, userId, request.toIntroductionsCommand());
+        replaceHobbies(userId, request.toHobbies());
+        replaceIntroductions(userId, request.toIntroductionsCommand());
 
         return getMyInfo(userId);
     }
@@ -98,7 +98,7 @@ public class MemberProfileService {
                 throw new DuplicateNicknameException();
             }
             profile.changeNickname(request.basic().nickname());
-            userAuthService.changeAddress(userId, request.basic().city(), request.basic().district());
+            memberAccountService.changeAddress(userId, request.basic().city(), request.basic().district());
         }
         if (request.appearance() != null) {
             profile.changeAppearance(request.appearance());
@@ -117,11 +117,11 @@ public class MemberProfileService {
         }
         if (request.hobby() != null) {
             List<HobbyCode> hobbies = request.hobby().hobbies();
-            replaceHobbies(profile, userId, hobbies == null ? List.of() : List.copyOf(new LinkedHashSet<>(hobbies)));
+            replaceHobbies(userId, hobbies == null ? List.of() : List.copyOf(new LinkedHashSet<>(hobbies)));
         }
         if (request.introduction() != null) {
             List<MemberSignupDto.IntroductionRequest> introductions = request.introduction().introductions();
-            replaceIntroductions(profile, userId, introductions == null ? List.of() : introductions.stream()
+            replaceIntroductions(userId, introductions == null ? List.of() : introductions.stream()
                     .map(i -> new MemberCommand.UserIntroductionCommand(i.title().trim(), i.content().trim())).toList());
         }
 
@@ -131,15 +131,15 @@ public class MemberProfileService {
         return getMyInfo(userId);
     }
 
-    private void replaceHobbies(UserProfileEntity profile, Long userId, List<HobbyCode> hobbies) {
+    private void replaceHobbies(Long userId, List<HobbyCode> hobbies) {
         userHobbyRepository.deleteAllByUserId(userId);
-        userHobbyRepository.saveAll(hobbies.stream().map(hobby -> UserHobbyEntity.create(profile.getUser(), hobby)).toList());
+        userHobbyRepository.saveAll(hobbies.stream().map(hobby -> UserHobbyEntity.create(userId, hobby)).toList());
     }
 
-    private void replaceIntroductions(UserProfileEntity profile, Long userId, List<MemberCommand.UserIntroductionCommand> introductions) {
+    private void replaceIntroductions(Long userId, List<MemberCommand.UserIntroductionCommand> introductions) {
         userIntroductionRepository.deleteAllByUserId(userId);
         userIntroductionRepository.saveAll(introductions.stream()
-                .map(c -> UserIntroductionEntity.create(profile.getUser(), c.title(), c.content())).toList());
+                .map(c -> UserIntroductionEntity.create(userId, c.title(), c.content())).toList());
     }
 
     /** 로그인한 회원의 프로필. 프로필이 없는 계정(관리자 등)은 404 */

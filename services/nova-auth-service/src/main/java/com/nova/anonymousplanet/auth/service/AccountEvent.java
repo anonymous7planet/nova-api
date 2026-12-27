@@ -27,6 +27,10 @@ public sealed interface AccountEvent {
     record StatusChanged(Long userId, UserStatusCode status, LocalDateTime withdrawnAt) implements AccountEvent {
     }
 
+    /** 신고를 받아 신고 횟수가 1 늘었다 */
+    record Reported(Long userId) implements AccountEvent {
+    }
+
     record LoggedIn(Long userId, LocalDateTime lastLoginAt) implements AccountEvent {
     }
 

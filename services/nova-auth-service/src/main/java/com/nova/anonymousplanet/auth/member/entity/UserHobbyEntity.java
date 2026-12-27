@@ -1,6 +1,5 @@
 package com.nova.anonymousplanet.auth.member.entity;
 
-import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.persistence.common.BaseEntity;
 import com.nova.anonymousplanet.sample.constant.HobbyCode;
 import jakarta.persistence.*;
@@ -34,16 +33,15 @@ public class UserHobbyEntity extends BaseEntity implements Serializable {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user_id", nullable = false)
-    private UserEntity user;
+    @Column(name = "user_id", nullable = false, comment = "회원 ID")
+    private Long userId;
 
     @Column(name = "hobby_code", nullable = false, length = 20, comment = "관심사 코드 (HobbyCode)")
     private HobbyCode hobby;
 
-    public static UserHobbyEntity create(UserEntity user, HobbyCode hobby) {
+    public static UserHobbyEntity create(Long userId, HobbyCode hobby) {
         UserHobbyEntity entity = new UserHobbyEntity();
-        entity.user = user;
+        entity.userId = userId;
         entity.hobby = hobby;
         return entity;
     }

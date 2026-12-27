@@ -1,6 +1,6 @@
 package com.nova.anonymousplanet.auth.member.service;
 
-import com.nova.anonymousplanet.auth.entity.UserEntity;
+import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.exception.inquiry.GuestInquiryLookupLimitException;
 import com.nova.anonymousplanet.auth.exception.inquiry.InquiryLimitException;
@@ -9,7 +9,6 @@ import com.nova.anonymousplanet.auth.member.constant.InquiryStatusCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.GuestInquiryDto;
 import com.nova.anonymousplanet.auth.member.entity.GuestInquiryEntity;
 import com.nova.anonymousplanet.auth.member.repository.GuestInquiryRepository;
-import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.core.constant.YesNoCode;
@@ -68,17 +67,17 @@ class GuestInquiryServiceTest {
 
     private final GuestInquiryRepository inquiries = mock(GuestInquiryRepository.class);
     private final GuestInquiryLimiter limiter = mock(GuestInquiryLimiter.class);
-    private final UserRepository users = mock(UserRepository.class);
+    private final MemberAccountService accounts = mock(MemberAccountService.class);
     private final EncryptionProvider encryption = mock(EncryptionProvider.class);
     private final PasswordEncoder passwords = new BCryptPasswordEncoder(4);
-    private final GuestInquiryService service = new GuestInquiryService(inquiries, limiter, users, encryption, passwords, CLOCK);
+    private final GuestInquiryService service = new GuestInquiryService(inquiries, limiter, accounts, encryption, passwords, CLOCK);
 
     @BeforeEach
     void setUp() {
         when(encryption.encrypt(anyString())).thenAnswer(call -> "enc:" + call.getArgument(0));
         when(encryption.decrypt(anyString())).thenAnswer(call -> call.<String>getArgument(0).substring(4));
         when(inquiries.save(any())).thenAnswer(call -> call.getArgument(0));
-        when(users.findById(9L)).thenReturn(Optional.of(UserEntity.builder().id(9L).loginId("manager01").build()));
+        when(accounts.getLoginId(9L)).thenReturn("manager01");
     }
 
     private static GuestInquiryDto.CreateRequest request() {

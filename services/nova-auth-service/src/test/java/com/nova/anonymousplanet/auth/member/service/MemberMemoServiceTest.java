@@ -1,12 +1,13 @@
 package com.nova.anonymousplanet.auth.member.service;
 
-import com.nova.anonymousplanet.auth.entity.UserEntity;
+import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
+import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
+import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.auth.member.dto.v1.MemberMemoDto;
 import com.nova.anonymousplanet.auth.member.entity.MemberMemoEntity;
 import com.nova.anonymousplanet.auth.member.repository.MemberMemoRepository;
-import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.core.constant.error.CommonErrorCode;
@@ -58,9 +59,10 @@ class MemberMemoServiceTest {
     private static final UserInfo WRITER = operator(9L, UserRoleCode.MANAGER);
 
     private final MemberMemoRepository memos = mock(MemberMemoRepository.class);
-    private final UserRepository users = mock(UserRepository.class);
+    private final UserProfileRepository profiles = mock(UserProfileRepository.class);
+    private final MemberAccountService accounts = mock(MemberAccountService.class);
     private final EncryptionProvider encryption = mock(EncryptionProvider.class);
-    private final MemberMemoService service = new MemberMemoService(memos, users, encryption, CLOCK);
+    private final MemberMemoService service = new MemberMemoService(memos, profiles, accounts, encryption, CLOCK);
     private final MemberMemoEntity memo = MemberMemoEntity.create(1L, "enc:안내함", 9L, NOW);
 
     @BeforeEach
@@ -73,15 +75,17 @@ class MemberMemoServiceTest {
         });
         ReflectionTestUtils.setField(memo, "id", 7L);
         when(memos.findByIdAndUserId(7L, 1L)).thenReturn(Optional.of(memo));
-        when(users.findById(9L)).thenReturn(Optional.of(UserEntity.builder().id(9L).loginId("manager01").role(UserRoleCode.MANAGER).build()));
-        member(UserRoleCode.USER, UserStatusCode.NORMAL, null);
+        when(accounts.getLoginId(9L)).thenReturn("manager01");
+        when(accounts.getLoginIds(List.of(9L))).thenReturn(java.util.Map.of(9L, "manager01"));
+        member(false);
     }
 
-    private void member(UserRoleCode role, UserStatusCode status, LocalDateTime purgedAt) {
-        UserEntity member = UserEntity.builder().id(1L).uuid("member").role(role).status(status).build();
-        ReflectionTestUtils.setField(member, "purgedAt", purgedAt);
-        when(users.findByUuid("member")).thenReturn(Optional.of(member));
-        when(users.findByUuidForUpdate("member")).thenReturn(Optional.of(member));
+    private void member(boolean purged) {
+        UserProfileEntity member = mock(UserProfileEntity.class);
+        when(member.getId()).thenReturn(1L);
+        when(member.isPurged()).thenReturn(purged);
+        when(profiles.findIdByUserUuid("member")).thenReturn(Optional.of(1L));
+        when(profiles.findByUserUuidForUpdate("member")).thenReturn(Optional.of(member));
     }
 
     private static UserInfo operator(Long id, UserRoleCode role) {
@@ -113,22 +117,18 @@ class MemberMemoServiceTest {
     @Test
     @DisplayName("쓰기: 탈퇴한 회원에게는 쓸 수 있고, 개인정보를 지운 뒤에는 409")
     void withdrawnMember() {
-        member(UserRoleCode.USER, UserStatusCode.WITHDRAWN, null);
         assertThat(service.create(WRITER, "member", "메모").memoId()).isEqualTo(7L);
 
-        member(UserRoleCode.USER, UserStatusCode.WITHDRAWN, NOW);
+        member(true);
         assertCode(() -> service.create(WRITER, "member", "메모"), AuthErrorCode.MEMBER_MEMO_PURGED);
     }
 
     @Test
     @DisplayName("없는 회원과 관리자 계정은 조회·쓰기·삭제 모두 404")
     void notMember() {
+        assertThatThrownBy(() -> service.getMemos(WRITER, "nobody", 0, 20)).isInstanceOf(UserNotFoundException.class); // 관리자 계정도 프로필이 없다
         assertThatThrownBy(() -> service.create(WRITER, "nobody", "메모")).isInstanceOf(UserNotFoundException.class);
-
-        member(UserRoleCode.ADMIN, UserStatusCode.NORMAL, null);
-        assertThatThrownBy(() -> service.getMemos(WRITER, "member", 0, 20)).isInstanceOf(UserNotFoundException.class);
-        assertThatThrownBy(() -> service.create(WRITER, "member", "메모")).isInstanceOf(UserNotFoundException.class);
-        assertThatThrownBy(() -> service.delete(WRITER, "member", 7L)).isInstanceOf(UserNotFoundException.class);
+        assertThatThrownBy(() -> service.delete(WRITER, "nobody", 7L)).isInstanceOf(UserNotFoundException.class);
         verify(memos, never()).save(any());
         verify(memos, never()).delete(any());
     }
@@ -137,7 +137,8 @@ class MemberMemoServiceTest {
     @DisplayName("목록: 쓴 사람과 최고관리자에게만 deletable 이 true 다")
     void deletable() {
         PageRequest page = PageRequest.of(0, 20);
-        when(memos.findRows(1L, page)).thenReturn(new PageImpl<>(List.of(new MemberMemoRepository.Row(memo, "manager01")), page, 1));
+        when(memos.findByUserIdOrderByIdDesc(1L, page)).thenReturn(new PageImpl<>(List.of(memo), page, 1));
+        assertThat(service.getMemos(WRITER, "member", 0, 20).content().getFirst().writtenBy()).isEqualTo("manager01");
 
         assertThat(deletable(WRITER)).isTrue();
         assertThat(deletable(operator(1L, UserRoleCode.SYSTEM))).isTrue();

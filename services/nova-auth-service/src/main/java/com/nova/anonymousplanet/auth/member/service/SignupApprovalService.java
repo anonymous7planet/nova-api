@@ -1,7 +1,8 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.auth.dto.v1.MemberAccountDto;
+import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.auth.member.constant.NotificationTypeCode;
-import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.auth.member.constant.SignupApprovalCode;
@@ -10,8 +11,6 @@ import com.nova.anonymousplanet.auth.member.entity.SignupLimitEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.auth.member.repository.SignupLimitRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
-import com.nova.anonymousplanet.auth.repository.UserRepository;
-import com.nova.anonymousplanet.auth.service.TokenService;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.core.exception.category.ConflictException;
@@ -44,10 +43,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class SignupApprovalService {
 
     private final SignupLimitRepository signupLimitRepository;
-    private final UserRepository userRepository;
+    private final MemberAccountService memberAccountService;
     private final UserProfileRepository userProfileRepository;
     private final ServiceModeService serviceModeService;
-    private final TokenService tokenService;
     private final NotificationService notificationService;
     private final Clock clock;
 
@@ -71,12 +69,11 @@ public class SignupApprovalService {
     @Transactional
     public void approve(UserInfo operator, String userUuid) {
         UserProfileEntity profile = findWaiting(userUuid);
-        UserEntity user = profile.getUser();
         AdminActivityContext.change("가입 승인", profile.getApproval().getDesc(), "승인");
-        user.approveRegistration();
+        memberAccountService.approveRegistration(profile.getId());
         profile.approve(serviceModeService.resolve(profile.getBirthDate(), profile.getSelectedMode()));
-        tokenService.logoutAll(user.getUuid());
-        notificationService.notify(user.getId(), NotificationTypeCode.SIGNUP_APPROVED, null, null, null);
+        memberAccountService.logoutAll(userUuid);
+        notificationService.notify(profile.getId(), NotificationTypeCode.SIGNUP_APPROVED, null, null, null);
         log.info("가입 승인 userUuid={}, operatorUuid={}", userUuid, operator.userUuid());
     }
 
@@ -98,7 +95,7 @@ public class SignupApprovalService {
     /** 반려된 회원이 다시 신청한다. 반려 상태가 아니면 아무것도 바꾸지 않는다 */
     @Transactional
     public SignupApprovalDto.MyApproval reapply(Long userId) {
-        userRepository.findForUpdate(userId).orElseThrow(UserNotFoundException::new); // 동시에 누른 승인·반려가 끝나기를 기다린다
+        memberAccountService.lock(userId); // 동시에 누른 승인·반려가 끝나기를 기다린다
         UserProfileEntity profile = findProfile(userId);
         if (profile.getApproval() == SignupApprovalCode.REJECTED) {
             profile.clearRejection();
@@ -109,13 +106,13 @@ public class SignupApprovalService {
 
     /** 회원을 먼저 잠근 뒤 읽어, 두 관리자가 동시에 눌러도 하나씩 처리한다. 없거나 탈퇴한 회원, 관리자 계정은 404 */
     private UserProfileEntity findWaiting(String userUuid) {
-        UserEntity user = userRepository.findByUuidForUpdate(userUuid)
-                .filter(found -> found.getRole() == UserRoleCode.USER && found.getStatus() != UserStatusCode.WITHDRAWN)
+        MemberAccountDto.State account = memberAccountService.lockByUuid(userUuid)
+                .filter(found -> found.role() == UserRoleCode.USER && found.status() != UserStatusCode.WITHDRAWN)
                 .orElseThrow(UserNotFoundException::new);
-        if (user.getStatus() != UserStatusCode.PENDING) {
+        if (account.status() != UserStatusCode.PENDING) {
             throw new ConflictException(AuthErrorCode.SIGNUP_NOT_WAITING);
         }
-        return findProfile(user.getId());
+        return findProfile(account.userId());
     }
 
     private UserProfileEntity findProfile(Long userId) {

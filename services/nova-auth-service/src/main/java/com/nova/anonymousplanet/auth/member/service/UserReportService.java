@@ -1,6 +1,10 @@
 package com.nova.anonymousplanet.auth.member.service;
 
-import com.nova.anonymousplanet.auth.entity.UserEntity;
+import java.util.Arrays;
+import java.util.Map;
+import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
+import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
+import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.auth.member.constant.ReportReasonCode;
@@ -8,8 +12,6 @@ import com.nova.anonymousplanet.auth.member.constant.ReportStatusCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.ReportDto;
 import com.nova.anonymousplanet.auth.member.entity.UserReportEntity;
 import com.nova.anonymousplanet.auth.member.repository.UserReportRepository;
-import com.nova.anonymousplanet.auth.repository.UserRepository;
-import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.core.exception.category.BadRequestException;
 import com.nova.anonymousplanet.core.exception.category.ConflictException;
@@ -51,7 +53,8 @@ import java.util.List;
 public class UserReportService {
 
     private final UserReportRepository userReportRepository;
-    private final UserRepository userRepository;
+    private final UserProfileRepository userProfileRepository;
+    private final MemberAccountService memberAccountService;
     private final UserReportFileService userReportFileService;
     private final UserReportMessageService userReportMessageService;
     private final UserSanctionService userSanctionService;
@@ -61,12 +64,11 @@ public class UserReportService {
     /** 신고 접수. 증거 파일이 1개 이상 있어야 하고, 두 사람의 최근 대화도 함께 저장한다. 신고당한 회원에게는 알리지 않는다 */
     @Transactional
     public void report(Long reporterUserId, ReportDto.CreateRequest request, List<MultipartFile> files) {
-        userRepository.findById(reporterUserId)
-                .filter(user -> user.getRole() == UserRoleCode.USER)
-                .orElseThrow(() -> new ForbiddenException(CommonErrorCode.AUTH_FORBIDDEN)); // 관리자 계정은 신고할 수 없다
-        UserEntity reported = userRepository.findByUuid(request.reportedUserUuid())
-                .filter(user -> user.getRole() == UserRoleCode.USER && user.getStatus() != UserStatusCode.WITHDRAWN
-                        && user.getStatus() != UserStatusCode.PENDING) // 승인 전 회원은 아무에게도 보이지 않는다
+        if (!userProfileRepository.existsById(reporterUserId)) {
+            throw new ForbiddenException(CommonErrorCode.AUTH_FORBIDDEN); // 관리자 계정은 신고할 수 없다
+        }
+        UserProfileEntity reported = userProfileRepository.findByUserUuid(request.reportedUserUuid())
+                .filter(member -> member.getAccountStatus() != UserStatusCode.WITHDRAWN && member.getAccountStatus() != UserStatusCode.PENDING) // 승인 전 회원은 아무에게도 보이지 않는다
                 .orElseThrow(UserNotFoundException::new);
         if (reported.getId().equals(reporterUserId)) {
             throw new BadRequestException(AuthErrorCode.SELF_REPORT);
@@ -86,7 +88,7 @@ public class UserReportService {
             throw new ConflictException(AuthErrorCode.REPORT_ALREADY_RECEIVED);
         }
         userReportFileService.save(report.getId(), checkedFiles);
-        userReportRepository.increaseReportCount(reported.getId());
+        memberAccountService.increaseReportCount(reported.getId());
         friendService.separate(reporterUserId, reported.getId());
         // 채팅방을 잠그고 닫은 뒤에 복사해야 방금 보낸 대화까지 들어간다
         userReportMessageService.saveRecent(report.getId(), reporterUserId, reported.getId());
@@ -102,7 +104,9 @@ public class UserReportService {
     @Transactional(readOnly = true)
     public ReportDto.ReportDetail getReport(Long reportId) {
         UserReportRepository.Row row = userReportRepository.findRow(reportId).orElseThrow(() -> notFound(reportId));
-        return row.toDetail(userReportFileService.getFiles(reportId), userReportMessageService.count(reportId), userSanctionService.currentPoints(row.reportedUserId()),
+        Map<Long, String> loginIds = memberAccountService.getLoginIds(Arrays.asList(row.handledBy(), row.confirmedBy())); // 아직 없으면 null
+        return row.toDetail(row.handledBy() == null ? null : loginIds.get(row.handledBy()), row.confirmedBy() == null ? null : loginIds.get(row.confirmedBy()),
+                userReportFileService.getFiles(reportId), userReportMessageService.count(reportId), userSanctionService.currentPoints(row.reportedUserId()),
                 userSanctionService.findByReport(reportId));
     }
 

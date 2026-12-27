@@ -2,7 +2,6 @@ package com.nova.anonymousplanet.auth.member.service;
 
 import com.nova.anonymousplanet.auth.member.constant.MemberModeCode;
 import com.nova.anonymousplanet.auth.member.constant.NotificationTypeCode;
-import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.auth.member.constant.FriendRequestDirectionCode;
@@ -15,7 +14,6 @@ import com.nova.anonymousplanet.auth.member.repository.ChatRoomRepository;
 import com.nova.anonymousplanet.auth.member.repository.FriendRequestRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserRecommendationRepository;
-import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.core.exception.NovaApplicationException;
 import com.nova.anonymousplanet.core.exception.category.ConflictException;
 import com.nova.anonymousplanet.core.exception.category.NotFoundException;
@@ -58,7 +56,6 @@ public class FriendService {
     private final ChatRoomRepository chatRoomRepository;
     private final UserRecommendationRepository userRecommendationRepository;
     private final UserProfileRepository userProfileRepository;
-    private final UserRepository userRepository;
     private final RecommendationService recommendationService;
     private final NotificationService notificationService;
     private final Clock clock;
@@ -71,7 +68,7 @@ public class FriendService {
      */
     @Transactional(isolation = Isolation.READ_COMMITTED) // 두 회원을 잠근 뒤에 방금 끝난 다른 변경까지 보이게 한다
     public FriendDto.CreateResponse request(Long userId, MemberModeCode mode, String targetUuid) {
-        Long targetId = findUser(targetUuid).getId();
+        Long targetId = findMember(targetUuid);
         lock(userId, targetId);
         requireVisible(userId, targetId);
 
@@ -156,7 +153,7 @@ public class FriendService {
     /** 이 모드의 친구만 삭제한다. 채팅방은 닫지 않아 다시 친구가 되면 이어서 쓴다. 친구가 아니면 아무것도 바꾸지 않는다 */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void unfriend(Long userId, MemberModeCode mode, String targetUuid) {
-        end(List.of(mode), userId, findUser(targetUuid).getId(), List.of(FriendRequestStatusCode.ACCEPTED));
+        end(List.of(mode), userId, findMember(targetUuid), List.of(FriendRequestStatusCode.ACCEPTED));
     }
 
     /** 차단하거나 신고했을 때. 두 모드 모두에서 대기 중인 요청과 친구 관계를 모두 끝내고, 채팅방을 닫고, 서로의 알림을 지운다. 차단을 풀어도 다시 열리지 않는다 */
@@ -229,8 +226,8 @@ public class FriendService {
         return new FriendDto.RequestResponse(request.getId(), request.getMode(), member, status, request.getRequestedAt(), request.getExpiresAt());
     }
 
-    private UserEntity findUser(String userUuid) {
-        return userRepository.findByUuid(userUuid).orElseThrow(UserNotFoundException::new);
+    private Long findMember(String userUuid) {
+        return userProfileRepository.findIdByUserUuid(userUuid).orElseThrow(UserNotFoundException::new);
     }
 
     private static NovaApplicationException notFound(Long requestId) {

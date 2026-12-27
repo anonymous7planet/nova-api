@@ -92,9 +92,9 @@ public record SanctionDto() {
             @Schema(description = "취소 사유. 글자로만 보여 준다", example = "증거를 다시 확인한 결과 위반이 아님") String cancelReason,
             @Schema(description = "취소한 관리자 아이디", example = "planet01") String cancelledByLoginId
     ) {
-        public static SanctionResponse from(UserSanctionRepository.Row row) {
+        public static SanctionResponse from(UserSanctionRepository.Row row, String cancelledByLoginId) {
             return new SanctionResponse(row.sanctionId(), row.userUuid(), row.nickname(), row.reportId(), row.violationCode(), row.points(),
-                    row.totalPoints(), row.type(), row.startedAt(), row.endsAt(), row.cancelledAt(), row.cancelReason(), row.cancelledByLoginId());
+                    row.totalPoints(), row.type(), row.startedAt(), row.endsAt(), row.cancelledAt(), row.cancelReason(), cancelledByLoginId);
         }
     }
 

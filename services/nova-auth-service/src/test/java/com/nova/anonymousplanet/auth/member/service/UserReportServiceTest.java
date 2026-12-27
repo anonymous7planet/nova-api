@@ -1,13 +1,14 @@
 package com.nova.anonymousplanet.auth.member.service;
 
-import com.nova.anonymousplanet.auth.entity.UserEntity;
+import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
+import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
+import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.member.constant.ReportReasonCode;
 import com.nova.anonymousplanet.auth.member.constant.ReportStatusCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.ReportDto;
 import com.nova.anonymousplanet.auth.member.entity.UserReportEntity;
 import com.nova.anonymousplanet.auth.member.repository.UserReportRepository;
-import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.core.constant.error.ErrorCode;
@@ -57,24 +58,27 @@ class UserReportServiceTest {
     private static final UserInfo MANAGER = new UserInfo(9L, "manager", UserRoleCode.MANAGER, UserStatusCode.NORMAL, "10.0.0.1");
 
     private final UserReportRepository reports = mock(UserReportRepository.class);
-    private final UserRepository users = mock(UserRepository.class);
+    private final UserProfileRepository profiles = mock(UserProfileRepository.class);
+    private final MemberAccountService accounts = mock(MemberAccountService.class);
     private final UserReportFileService files = mock(UserReportFileService.class);
     private final UserReportMessageService chats = mock(UserReportMessageService.class);
     private final UserSanctionService sanctions = mock(UserSanctionService.class);
     private final FriendService friends = mock(FriendService.class);
-    private final UserReportService service = new UserReportService(reports, users, files, chats, sanctions, friends, CLOCK);
+    private final UserReportService service = new UserReportService(reports, profiles, accounts, files, chats, sanctions, friends, CLOCK);
 
     @BeforeEach
     void setUp() {
         when(reports.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
-        user(1L, "me", UserRoleCode.USER, UserStatusCode.NORMAL);
-        user(2L, "target", UserRoleCode.USER, UserStatusCode.NORMAL);
+        user(1L, "me", UserStatusCode.NORMAL);
+        user(2L, "target", UserStatusCode.NORMAL);
     }
 
-    private void user(Long id, String uuid, UserRoleCode role, UserStatusCode status) {
-        UserEntity user = UserEntity.builder().id(id).uuid(uuid).role(role).status(status).build();
-        when(users.findById(id)).thenReturn(Optional.of(user));
-        when(users.findByUuid(uuid)).thenReturn(Optional.of(user));
+    private void user(Long id, String uuid, UserStatusCode status) {
+        UserProfileEntity profile = mock(UserProfileEntity.class);
+        when(profile.getId()).thenReturn(id);
+        when(profile.getAccountStatus()).thenReturn(status);
+        when(profiles.existsById(id)).thenReturn(true);
+        when(profiles.findByUserUuid(uuid)).thenReturn(Optional.of(profile));
     }
 
     private static ReportDto.CreateRequest request(String target, ReportReasonCode reason, String description) {
@@ -107,7 +111,7 @@ class UserReportServiceTest {
         });
         verify(files).check(List.of());
         verify(files).save(any(), any());
-        verify(reports).increaseReportCount(2L);
+        verify(accounts).increaseReportCount(2L);
         verify(friends).separate(1L, 2L);
     }
 
@@ -120,10 +124,10 @@ class UserReportServiceTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"USER, WITHDRAWN", "USER, PENDING", "ADMIN, NORMAL", "ANALYST, NORMAL"})
-    @DisplayName("탈퇴한 회원, 승인 전 회원, 관리자 계정, 없는 회원은 404")
-    void targetNotFound(UserRoleCode role, UserStatusCode status) {
-        user(3L, "other", role, status);
+    @CsvSource({"WITHDRAWN", "PENDING"})
+    @DisplayName("탈퇴한 회원, 승인 전 회원, 프로필이 없는 관리자 계정, 없는 회원은 404")
+    void targetNotFound(UserStatusCode status) {
+        user(3L, "other", status);
         assertError(() -> service.report(1L, request("other", ReportReasonCode.SPAM, null), List.of()), AuthErrorCode.USER_NOT_FOUND);
         assertError(() -> service.report(1L, request("none", ReportReasonCode.SPAM, null), List.of()), AuthErrorCode.USER_NOT_FOUND);
     }
@@ -139,7 +143,6 @@ class UserReportServiceTest {
     @Test
     @DisplayName("관리자 계정은 신고할 수 없다")
     void adminCannotReport() {
-        user(4L, "admin", UserRoleCode.ADMIN, UserStatusCode.NORMAL);
         assertThatThrownBy(() -> service.report(4L, request("target", ReportReasonCode.SPAM, null), List.of()))
                 .isInstanceOf(com.nova.anonymousplanet.core.exception.category.ForbiddenException.class);
     }
@@ -151,14 +154,14 @@ class UserReportServiceTest {
         assertError(() -> service.report(1L, request("target", ReportReasonCode.SPAM, null), List.of()), AuthErrorCode.REPORT_ALREADY_RECEIVED);
         when(reports.existsByOpenKey("1:2")).thenReturn(true);
         assertError(() -> service.report(1L, request("target", ReportReasonCode.SPAM, null), List.of()), AuthErrorCode.REPORT_ALREADY_RECEIVED);
-        verify(reports, never()).increaseReportCount(any());
+        verify(accounts, never()).increaseReportCount(any());
     }
 
     private UserReportEntity received(ReportReasonCode reason) {
         UserReportEntity report = UserReportEntity.create(1L, 2L, reason, null);
         org.springframework.test.util.ReflectionTestUtils.setField(report, "id", 5L);
         when(reports.findForHandling(5L)).thenReturn(Optional.of(report));
-        when(reports.findRow(5L)).thenReturn(Optional.of(new UserReportRepository.Row(5L, ReportStatusCode.RECEIVED, reason, null, null, null, "확인함", "manager01",
+        when(reports.findRow(5L)).thenReturn(Optional.of(new UserReportRepository.Row(5L, ReportStatusCode.RECEIVED, reason, null, null, null, "확인함", 9L,
                 "target", "상대", UserStatusCode.NORMAL, 1, "me", "나", UserStatusCode.NORMAL, 0, 2L, null, null, null, null, null, null, null)));
         return report;
     }

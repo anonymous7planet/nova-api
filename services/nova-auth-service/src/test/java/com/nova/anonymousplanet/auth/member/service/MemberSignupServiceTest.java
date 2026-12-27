@@ -1,9 +1,11 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.core.constant.UserStatusCode;
+import com.nova.anonymousplanet.auth.dto.v1.MemberAccountDto;
+import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.core.exception.category.ForbiddenException;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.dto.v1.command.UserAuthCommand;
-import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.user.DuplicateEmailException;
 import com.nova.anonymousplanet.auth.exception.user.DuplicateNicknameException;
 import com.nova.anonymousplanet.auth.exception.user.SignupQuotaFullException;
@@ -15,7 +17,6 @@ import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.auth.member.repository.UserHobbyRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserIntroductionRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
-import com.nova.anonymousplanet.auth.service.UserAuthService;
 import com.nova.anonymousplanet.core.constant.GenderCode;
 import com.nova.anonymousplanet.core.constant.YesNoCode;
 import com.nova.anonymousplanet.messaging.schema.email.EmailSendEvent;
@@ -50,7 +51,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -59,7 +59,7 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class MemberSignupServiceTest {
 
-    @Mock private UserAuthService userAuthService;
+    @Mock private MemberAccountService memberAccountService;
     @Mock private ServiceModeService serviceModeService;
     @Mock private SignupAgePolicy signupAgePolicy;
     @Mock private SignupEmailService signupEmailService;
@@ -77,6 +77,8 @@ class MemberSignupServiceTest {
     void serviceMode() {
         org.mockito.Mockito.lenient().when(serviceModeService.resolve(LocalDate.of(1990, 1, 1), ServiceModeCode.MATCH)).thenReturn(ServiceModeCode.MATCH);
     }
+
+    private static final MemberAccountDto.Created ACCOUNT = new MemberAccountDto.Created(7L, "user-uuid", UserStatusCode.NORMAL, null, null, "enc-city", "hash", "enc-district");
 
     private static MemberSignupDto.SignupRequest request() {
         YesNoCode yes = YesNoCode.values()[0];
@@ -97,15 +99,13 @@ class MemberSignupServiceTest {
     @Test
     @DisplayName("계정을 만든 뒤 그 계정의 프로필을 저장하고, 계정 uuid와 이메일로 가입 이벤트를 한 번 알린다")
     void savesProfileAndPublishes() {
-        UserEntity user = mock(UserEntity.class);
-        when(user.getUuid()).thenReturn("user-uuid");
-        when(userAuthService.register(any())).thenReturn(user);
+        when(memberAccountService.register(any())).thenReturn(ACCOUNT);
 
         memberSignupService.signup(request());
 
         ArgumentCaptor<UserProfileEntity> profile = ArgumentCaptor.forClass(UserProfileEntity.class);
         verify(userProfileRepository).save(profile.capture());
-        assertThat(profile.getValue().getUser()).isSameAs(user);
+        assertThat(profile.getValue().getId()).isEqualTo(7L);
         assertThat(profile.getValue().getHeight()).isEqualByComparingTo("175.5");
         assertThat(profile.getValue().getMbti()).isEqualTo(MbtiCode.values()[0]);
         assertThat(profile.getValue().getServiceMode()).as("승인제가 꺼져 있으면 가입 직후 나이와 고른 값에 맞는 서비스").isEqualTo(ServiceModeCode.MATCH);
@@ -131,21 +131,20 @@ class MemberSignupServiceTest {
     void rejectsAgeFirst() {
         org.mockito.Mockito.doThrow(new ForbiddenException(AuthErrorCode.SIGNUP_AGE_NOT_ALLOWED)).when(signupAgePolicy).check(LocalDate.of(1990, 1, 1));
         assertThatThrownBy(() -> memberSignupService.signup(request())).isInstanceOf(ForbiddenException.class);
-        verifyNoInteractions(userAuthService, signupEmailService, eventPublisher);
+        verifyNoInteractions(memberAccountService, signupEmailService, eventPublisher);
     }
 
     @Test
     @DisplayName("승인제를 켰으면 계정과 프로필을 승인 대기로 저장하고, 꺼져 있으면 계정 상태를 바꾸지 않는다")
     void waitsForApproval() {
-        UserEntity user = mock(UserEntity.class);
-        when(userAuthService.register(any())).thenReturn(user);
+        when(memberAccountService.register(any())).thenReturn(ACCOUNT);
 
         memberSignupService.signup(request());
-        verify(user, never()).waitForApproval();
+        verify(memberAccountService, never()).waitForApproval(any());
 
         when(signupApprovalService.isRequired()).thenReturn(true);
         memberSignupService.signup(request());
-        verify(user).waitForApproval();
+        verify(memberAccountService).waitForApproval(7L);
         ArgumentCaptor<UserProfileEntity> profile = ArgumentCaptor.forClass(UserProfileEntity.class);
         verify(userProfileRepository, org.mockito.Mockito.times(2)).save(profile.capture());
         assertThat(profile.getAllValues()).extracting(UserProfileEntity::getServiceMode).containsExactly(ServiceModeCode.MATCH, ServiceModeCode.NONE);
@@ -155,8 +154,7 @@ class MemberSignupServiceTest {
     @SuppressWarnings("unchecked")
     @DisplayName("자기소개는 앞뒤 공백을 지워 저장하고, 관심사는 같은 값을 한 번만 저장한다")
     void savesIntroductionsAndHobbies() {
-        UserEntity user = mock(UserEntity.class);
-        when(userAuthService.register(any())).thenReturn(user);
+        when(memberAccountService.register(any())).thenReturn(ACCOUNT);
 
         memberSignupService.signup(request());
 
@@ -164,7 +162,7 @@ class MemberSignupServiceTest {
         verify(userIntroductionRepository).saveAll(intros.capture());
         assertThat(intros.getValue()).extracting(UserIntroductionEntity::getTitle).containsExactly("주말에는", "취미");
         assertThat(intros.getValue()).extracting(UserIntroductionEntity::getContent).containsExactly("산책해요", "영화 보기");
-        assertThat(intros.getValue()).allSatisfy(i -> assertThat(i.getUser()).isSameAs(user));
+        assertThat(intros.getValue()).allSatisfy(i -> assertThat(i.getUserId()).isEqualTo(7L));
 
         ArgumentCaptor<List<UserHobbyEntity>> hobbies = ArgumentCaptor.forClass(List.class);
         verify(userHobbyRepository).saveAll(hobbies.capture());
@@ -174,8 +172,7 @@ class MemberSignupServiceTest {
     @Test
     @DisplayName("이메일 인증을 확인하고, 가입이 끝나면 확인증을 버린다")
     void checksEmailVerification() {
-        UserEntity user = mock(UserEntity.class);
-        when(userAuthService.register(any())).thenReturn(user);
+        when(memberAccountService.register(any())).thenReturn(ACCOUNT);
 
         memberSignupService.signup(request());
 
@@ -186,7 +183,7 @@ class MemberSignupServiceTest {
     @Test
     @DisplayName("가입 자리가 없으면 프로필을 저장하지 않고, 가입 이벤트도 알리지 않으며, 이메일 확인증은 남긴다")
     void quotaFull() {
-        when(userAuthService.register(any())).thenReturn(mock(UserEntity.class));
+        when(memberAccountService.register(any())).thenReturn(ACCOUNT);
         doThrow(new SignupQuotaFullException()).when(signupLimitService).checkForSignup(GenderCode.values()[0]);
 
         assertThatThrownBy(() -> memberSignupService.signup(request())).isInstanceOf(SignupQuotaFullException.class);
@@ -203,7 +200,7 @@ class MemberSignupServiceTest {
 
         assertThatThrownBy(() -> memberSignupService.signup(request())).isInstanceOf(EmailNotVerifiedException.class);
 
-        verify(userAuthService, never()).register(any());
+        verify(memberAccountService, never()).register(any());
     }
 
     @Test
@@ -213,7 +210,7 @@ class MemberSignupServiceTest {
 
         assertThatThrownBy(() -> memberSignupService.signup(request())).isInstanceOf(DuplicateNicknameException.class);
 
-        verify(userAuthService, never()).register(any());
+        verify(memberAccountService, never()).register(any());
         verify(signupEmailService, never()).complete(any()); // 확인증은 남아 다시 가입할 때 쓴다
         verify(userProfileRepository, never()).save(any());
         verify(eventPublisher, never()).publishEvent(any(Object.class));
@@ -222,13 +219,12 @@ class MemberSignupServiceTest {
     @Test
     @DisplayName("계정 만들기에 필요한 값을 빠짐없이 자기 자리에 넘긴다")
     void passesAccountValues() {
-        UserEntity user = mock(UserEntity.class);
-        when(userAuthService.register(any())).thenReturn(user);
+        when(memberAccountService.register(any())).thenReturn(ACCOUNT);
 
         memberSignupService.signup(request());
 
         YesNoCode yes = YesNoCode.values()[0];
-        verify(userAuthService).register(new UserAuthCommand.RegisterCommand(
+        verify(memberAccountService).register(new UserAuthCommand.RegisterCommand(
                 "user@example.com", "Password1!", "홍길동", "01012345678", "test-ci", "서울", "강남구",
                 yes, yes, yes, yes));
     }
@@ -236,7 +232,7 @@ class MemberSignupServiceTest {
     @Test
     @DisplayName("이미 가입한 사람이면 프로필을 저장하지 않고 가입 이벤트도 알리지 않는다")
     void doesNothingWhenDuplicated() {
-        when(userAuthService.register(any())).thenThrow(new DuplicateEmailException());
+        when(memberAccountService.register(any())).thenThrow(new DuplicateEmailException());
 
         assertThatThrownBy(() -> memberSignupService.signup(request())).isInstanceOf(DuplicateEmailException.class);
 

@@ -107,6 +107,7 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
   - 공통 로그인에 프로필 값이 필요하면 엔티티를 직접 쓰지 않고 `LoginProfileProvider`로 받습니다.
   - 회원 조회(소개·목록·통계 등)는 계정 표를 join하지 않고 프로필(`tb_user_profile`)에 있는 **계정 사본**(uuid·상태·마지막 로그인·가입일·탈퇴일·신고 횟수·사는 곳)을 씁니다. 원본은 계정 표입니다.
     - 회원의 상태·마지막 로그인·사는 곳을 바꾸는 코드는 같은 트랜잭션에서 `AccountEvent`를 올립니다. `MemberAccountCopier`가 받아 사본을 맞춥니다.
+    - 회원 코드(`auth.member`)는 계정 표·엔티티·저장소를 직접 쓰지 않습니다. 정지·신고 횟수·관리자 아이디처럼 계정이 필요한 일은 공통의 `MemberAccountService`로만 합니다(`MemberSeparationTest`). 엔티티를 돌려주는 메서드는 만들지 않습니다. 샘플 데이터(`auth.member.sample`)만 예외입니다.
     - 이메일·휴대폰·실명은 복사하지 않습니다.
     - 통합 테스트에서 계정 표를 SQL로 바꿀 때는 `updateAccount`를 씁니다. 테스트마다 원본과 사본이 같은지 검사합니다.
   - 가입 승인제(`SignupApprovalService`)를 켜면 새 회원은 승인받을 때까지 `PENDING`입니다. 로그인은 되므로, 다른 회원을 보거나 연락하는 API를 새로 만들면 `SignupApprovalInterceptor`의 주소 목록에 넣습니다.

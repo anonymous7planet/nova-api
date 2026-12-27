@@ -1,6 +1,5 @@
 package com.nova.anonymousplanet.auth.member.entity;
 
-import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.persistence.common.BaseEntity;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
@@ -32,9 +31,8 @@ public class UserIntroductionEntity extends BaseEntity implements Serializable {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user_id", nullable = false)
-    private UserEntity user;
+    @Column(name = "user_id", nullable = false, comment = "회원 ID")
+    private Long userId;
 
     @Column(nullable = false, length = 100)
     private String title; // 질문 제목
@@ -42,9 +40,9 @@ public class UserIntroductionEntity extends BaseEntity implements Serializable {
     @Column(nullable = false, length = 1000)
     private String content; // 질문 작성 내용
 
-    public static UserIntroductionEntity create(UserEntity user, String title, String content) {
+    public static UserIntroductionEntity create(Long userId, String title, String content) {
         UserIntroductionEntity introduction = new UserIntroductionEntity();
-        introduction.user = user;
+        introduction.userId = userId;
         introduction.title = title;
         introduction.content = content;
         return introduction;

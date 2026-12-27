@@ -1,7 +1,6 @@
 package com.nova.anonymousplanet.auth.member.entity;
 
 import com.nova.anonymousplanet.core.constant.YesNoCode;
-import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.persistence.common.BaseEntity;
 import jakarta.persistence.*;
 import lombok.*;
@@ -46,18 +45,17 @@ public class UserProfileImageEntity extends BaseEntity implements Serializable {
     @Column(nullable = false, comment = "노출 순서")
     private Integer sortOrder;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user_id", nullable = false)
-    private UserEntity user;
+    @Column(name = "user_id", nullable = false, comment = "회원 ID")
+    private Long userId;
 
     /**
      * @param imageKey  파일 저장소의 키 (회원uuid/파일이름.jpg). 칸 이름은 imageUrl 이지만 주소가 아니라 키를 저장한다
      * @param sortOrder 노출 순서 (1부터). 1번이 대표 사진
      * @param idPhoto   증명사진인지. 대표 사진과 관계없다
      */
-    public static UserProfileImageEntity create(UserEntity user, String imageKey, int sortOrder, boolean idPhoto) {
+    public static UserProfileImageEntity create(Long userId, String imageKey, int sortOrder, boolean idPhoto) {
         return UserProfileImageEntity.builder()
-                .user(user)
+                .userId(userId)
                 .imageUrl(imageKey)
                 .sortOrder(sortOrder)
                 .isMain(sortOrder == 1 ? YesNoCode.YES : YesNoCode.NO)

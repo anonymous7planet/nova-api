@@ -1,6 +1,6 @@
 package com.nova.anonymousplanet.auth.member.service;
 
-import com.nova.anonymousplanet.auth.entity.UserEntity;
+import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.auth.member.constant.MemberModeCode;
@@ -12,7 +12,6 @@ import com.nova.anonymousplanet.auth.member.entity.UserRecommendationEntity;
 import com.nova.anonymousplanet.auth.member.repository.ManualMatchingRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserRecommendationRepository;
-import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.core.constant.error.ErrorCode;
@@ -70,18 +69,17 @@ class ManualMatchingServiceTest {
     private final ManualMatchingRepository matchings = mock(ManualMatchingRepository.class);
     private final UserRecommendationRepository recommendations = mock(UserRecommendationRepository.class);
     private final UserProfileRepository profiles = mock(UserProfileRepository.class);
-    private final UserRepository users = mock(UserRepository.class);
+    private final MemberAccountService accounts = mock(MemberAccountService.class);
     private final RecommendationService recommendationService = mock(RecommendationService.class);
     private final NotificationService notifications = mock(NotificationService.class);
     private final EncryptionProvider encryption = mock(EncryptionProvider.class);
-    private final ManualMatchingService service = new ManualMatchingService(matchings, recommendations, profiles, users,
+    private final ManualMatchingService service = new ManualMatchingService(matchings, recommendations, profiles, accounts,
             recommendationService, notifications, encryption, CLOCK);
     private final UserProfileEntity me = profile(1L);
     private final UserProfileEntity target = profile(2L);
 
     private UserProfileEntity profile(Long id) {
-        UserEntity user = UserEntity.builder().id(id).uuid("user-" + id).role(UserRoleCode.USER).status(UserStatusCode.NORMAL).build();
-        when(users.findByUuid("user-" + id)).thenReturn(Optional.of(user));
+        when(profiles.findIdByUserUuid("user-" + id)).thenReturn(Optional.of(id));
         UserProfileEntity profile = mock(UserProfileEntity.class);
         when(profile.getId()).thenReturn(id);
         when(profile.getUserUuid()).thenReturn("user-" + id);
@@ -100,6 +98,7 @@ class ManualMatchingServiceTest {
             ReflectionTestUtils.setField(call.<Object>getArgument(0), "id", 5L);
             return call.getArgument(0);
         });
+        when(accounts.getLoginIds(List.of(9L))).thenReturn(java.util.Map.of(9L, "manager01"));
         when(matchings.findMembers(any())).thenReturn(List.of(
                 new ManualMatchingRepository.Member(1L, "user-1", "하나"), new ManualMatchingRepository.Member(2L, "user-2", "둘")));
     }
@@ -129,6 +128,7 @@ class ManualMatchingServiceTest {
         assertThat(saved.getValue().getReason()).isEqualTo("enc:잘 맞음");
         assertThat(saved.getValue().getMatchedBy()).isEqualTo(9L);
         assertThat(response.reason()).isEqualTo("잘 맞음");
+        assertThat(response.matchedBy()).isEqualTo("manager01");
         assertThat(response.score()).isEqualTo(80);
         assertThat(response.members()).extracting(ManualMatchingDto.MemberResponse::userUuid).containsExactly("user-1", "user-2");
     }
@@ -163,7 +163,6 @@ class ManualMatchingServiceTest {
     @Test
     @DisplayName("없는 회원과 관리자 계정은 404")
     void notFound() {
-        when(users.findByUuid("admin")).thenReturn(Optional.of(UserEntity.builder().id(3L).uuid("admin").role(UserRoleCode.MANAGER).build()));
         for (String uuid : List.of("admin", "none")) {
             assertThatThrownBy(() -> service.create(ADMIN, new ManualMatchingDto.CreateRequest("user-1", uuid, "이유"))).isInstanceOf(UserNotFoundException.class);
         }

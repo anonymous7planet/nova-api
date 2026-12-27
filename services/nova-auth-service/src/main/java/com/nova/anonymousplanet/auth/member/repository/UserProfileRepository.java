@@ -4,10 +4,6 @@ import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.core.constant.GenderCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import jakarta.persistence.LockModeType;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.domain.Specification;
-import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
@@ -71,6 +67,10 @@ public interface UserProfileRepository extends JpaRepository<UserProfileEntity, 
     void copyStatus(@Param("userId") Long userId, @Param("status") UserStatusCode status, @Param("withdrawnAt") LocalDateTime withdrawnAt);
 
     @Modifying(flushAutomatically = true)
+    @Query("update UserProfileEntity p set p.reportCount = p.reportCount + 1 where p.id = :userId")
+    void copyReport(@Param("userId") Long userId);
+
+    @Modifying(flushAutomatically = true)
     @Query("update UserProfileEntity p set p.lastLoginAt = :lastLoginAt where p.id = :userId")
     void copyLastLogin(@Param("userId") Long userId, @Param("lastLoginAt") LocalDateTime lastLoginAt);
 
@@ -96,12 +96,14 @@ public interface UserProfileRepository extends JpaRepository<UserProfileEntity, 
     @Query("select count(p) from UserProfileEntity p where p.joinedAt >= :since")
     long countSignupsSince(@Param("since") LocalDateTime since);
 
-    /** 관리자 회원 검색. 계정과 개인정보를 함께 가져와 회원마다 다시 조회하지 않는다 */
-    @Override
-    @EntityGraph(attributePaths = {"user", "user.privacy"})
-    Page<UserProfileEntity> findAll(Specification<UserProfileEntity> condition, Pageable pageable);
-
-    /** 관리자 회원 상세 */
-    @EntityGraph(attributePaths = {"user", "user.privacy"})
     Optional<UserProfileEntity> findByUserUuid(String userUuid);
+
+    /** 번호만 읽는다. 엔티티를 미리 읽어 두면 잠근 뒤에도 옛 값이 보이므로, 잠그기 전에는 이것으로 찾는다 */
+    @Query("select p.id from UserProfileEntity p where p.userUuid = :userUuid")
+    Optional<Long> findIdByUserUuid(@Param("userUuid") String userUuid);
+
+    /** findForUpdate 와 같고 uuid 로 찾는다 */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from UserProfileEntity p where p.userUuid = :userUuid")
+    Optional<UserProfileEntity> findByUserUuidForUpdate(@Param("userUuid") String userUuid);
 }

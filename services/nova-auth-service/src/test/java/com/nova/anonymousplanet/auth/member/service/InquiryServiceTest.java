@@ -1,6 +1,8 @@
 package com.nova.anonymousplanet.auth.member.service;
 
-import com.nova.anonymousplanet.auth.entity.UserEntity;
+import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
+import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
+import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.member.constant.InquiryCategoryCode;
 import com.nova.anonymousplanet.auth.member.constant.InquiryStatusCode;
@@ -10,7 +12,6 @@ import com.nova.anonymousplanet.auth.member.entity.InquiryEntity;
 import com.nova.anonymousplanet.auth.member.entity.InquiryFileEntity;
 import com.nova.anonymousplanet.auth.member.repository.InquiryFileRepository;
 import com.nova.anonymousplanet.auth.member.repository.InquiryRepository;
-import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.auth.storage.FileStorage;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
@@ -71,10 +72,11 @@ class InquiryServiceTest {
     private final InquiryRepository inquiries = mock(InquiryRepository.class);
     private final InquiryFileRepository files = mock(InquiryFileRepository.class);
     private final FileStorage storage = mock(FileStorage.class);
-    private final UserRepository users = mock(UserRepository.class);
+    private final UserProfileRepository profiles = mock(UserProfileRepository.class);
+    private final MemberAccountService accounts = mock(MemberAccountService.class);
     private final NotificationService notifications = mock(NotificationService.class);
     private final EncryptionProvider encryption = mock(EncryptionProvider.class);
-    private final InquiryService service = new InquiryService(inquiries, new InquiryFileService(files, storage), users, notifications, encryption, CLOCK);
+    private final InquiryService service = new InquiryService(inquiries, new InquiryFileService(files, storage), profiles, accounts, notifications, encryption, CLOCK);
 
     @BeforeEach
     void setUp() {
@@ -85,16 +87,13 @@ class InquiryServiceTest {
             ReflectionTestUtils.setField(call.<Object>getArgument(0), "id", 7L);
             return call.getArgument(0);
         });
-        user(1L, UserRoleCode.USER);
+        when(profiles.findForUpdate(1L)).thenReturn(Optional.of(mock(UserProfileEntity.class)));
+        when(accounts.getLoginId(9L)).thenReturn("manager01");
     }
 
     @AfterEach
     void clear() {
         TransactionSynchronizationManager.clearSynchronization();
-    }
-
-    private void user(Long id, UserRoleCode role) {
-        when(users.findForUpdate(id)).thenReturn(Optional.of(UserEntity.builder().id(id).uuid("me").role(role).status(UserStatusCode.PENDING).build()));
     }
 
     private static InquiryDto.CreateRequest request(List<MultipartFile> files) {
@@ -131,7 +130,7 @@ class InquiryServiceTest {
     void invalid() {
         assertCode(() -> service.create(1L, request(List.of(text("a.txt"), text("b.txt"), text("c.txt"), text("d.txt")))), AuthErrorCode.INQUIRY_FILE_COUNT);
         assertCode(() -> service.create(1L, request(List.of(text("a.html")))), AuthErrorCode.REPORT_FILE_INVALID);
-        user(2L, UserRoleCode.MANAGER);
+        // 관리자 계정(2번)은 프로필이 없다
         assertCode(() -> service.create(2L, request(null)), CommonErrorCode.AUTH_FORBIDDEN);
         verify(inquiries, never()).save(any());
         verifyNoInteractions(storage);
@@ -167,7 +166,7 @@ class InquiryServiceTest {
 
     private void row(InquiryEntity inquiry, UserStatusCode status) {
         when(inquiries.findForAnswer(7L)).thenReturn(Optional.of(inquiry));
-        when(inquiries.findRow(7L)).thenReturn(Optional.of(new InquiryRepository.Row(inquiry, "me", "별빛", status, "manager01")));
+        when(inquiries.findRow(7L)).thenReturn(Optional.of(new InquiryRepository.Row(inquiry, "me", "별빛", status)));
     }
 
     @Test

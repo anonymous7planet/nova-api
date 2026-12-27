@@ -1,7 +1,8 @@
 package com.nova.anonymousplanet.auth.member.entity;
 
+import org.springframework.data.domain.Persistable;
+import com.nova.anonymousplanet.auth.dto.v1.MemberAccountDto;
 import com.nova.anonymousplanet.auth.member.constant.MemberModeCode;
-import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.member.constant.SignupApprovalCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.MemberProfileDto;
 import com.nova.anonymousplanet.auth.member.dto.v1.command.MemberCommand;
@@ -55,15 +56,11 @@ import java.time.LocalDate;
 })
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class UserProfileEntity extends BaseEntity implements Serializable {
+public class UserProfileEntity extends BaseEntity implements Persistable<Long>, Serializable {
 
     @Id
+    @Column(name = "user_id", comment = "회원 ID (계정 번호와 같다)")
     private Long id;
-
-    @OneToOne(fetch = FetchType.LAZY)
-    @MapsId
-    @JoinColumn(name = "user_id", nullable = false)
-    private UserEntity user;
 
     // --- 계정 사본 (V42). 원본은 tb_user, tb_user_privacy 이고 MemberAccountCopier 가 맞춘다. 조회할 때는 이 값을 쓴다 ---
     @Column(name = "user_uuid", nullable = false, unique = true, updatable = false, length = 40, comment = "외부 노출용 고유 식별값 (계정 사본)")
@@ -205,10 +202,10 @@ public class UserProfileEntity extends BaseEntity implements Serializable {
     /**
      * 정적 팩토리 메서드 (Command 객체를 받아 생성)
      */
-    public static UserProfileEntity create(UserEntity user, MemberCommand.UserProfileCommand command) {
+    public static UserProfileEntity create(MemberAccountDto.Created account, MemberCommand.UserProfileCommand command) {
         UserProfileEntity profile = new UserProfileEntity();
-        profile.user = user;
-        profile.copyAccount(user);
+        profile.id = account.userId();
+        profile.copyAccount(account);
         profile.serviceMode = ServiceModeCode.DATE; // 가입 처리에서 selectMode() 로 나이에 맞게, 승인제를 켰으면 waitForApproval() 로 바꾼다
         profile.friendEnabled = YesNoCode.YES; // 가입하면 바로 친구찾기를 쓴다. 소개팅/맞선은 회원이 켠다
         profile.datingEnabled = YesNoCode.NO;
@@ -252,18 +249,26 @@ public class UserProfileEntity extends BaseEntity implements Serializable {
     }
 
     /** 가입할 때 계정 값을 처음 복사한다. 그 뒤에는 바뀐 값만 MemberAccountCopier 가 맞춘다 */
-    private void copyAccount(UserEntity user) {
-        this.userUuid = user.getUuid();
-        this.accountStatus = user.getStatus();
-        this.lastLoginAt = user.getLastLoginAt();
-        this.joinedAt = user.getCreatedAt();
-        this.withdrawnAt = user.getWithdrawnAt();
-        this.reportCount = user.getReportCount();
-        if (user.getPrivacy() != null) {
-            this.city = user.getPrivacy().getCity();
-            this.cityHash = user.getPrivacy().getCityHash();
-            this.district = user.getPrivacy().getDistrict();
-        }
+    private void copyAccount(MemberAccountDto.Created account) {
+        this.userUuid = account.userUuid();
+        this.accountStatus = account.status();
+        this.lastLoginAt = account.lastLoginAt();
+        this.joinedAt = account.createdAt();
+        this.reportCount = 0;
+        this.city = account.city();
+        this.cityHash = account.cityHash();
+        this.district = account.district();
+    }
+
+    /** 번호를 직접 넣으므로, 저장한 적이 있는지는 생성 일시로 구분한다 (없으면 저장할 때 조회를 한 번 더 한다) */
+    @Override
+    public boolean isNew() {
+        return getCreatedAt() == null;
+    }
+
+    /** 탈퇴하고 기간이 지나 개인정보를 지운 회원인지 */
+    public boolean isPurged() {
+        return city == null;
     }
 
     /**
@@ -349,7 +354,7 @@ public class UserProfileEntity extends BaseEntity implements Serializable {
         this.siblingOrder = group.siblingOrder();
     }
 
-    /** 가입 승인 대기로 시작한다. 계정 상태(UserEntity.waitForApproval)와 함께 부른다 */
+    /** 가입 승인 대기로 시작한다. 계정 상태(MemberAccountService.waitForApproval)와 함께 부른다 */
     public void waitForApproval() {
         this.serviceMode = ServiceModeCode.NONE;
         this.accountStatus = UserStatusCode.PENDING;
@@ -385,7 +390,7 @@ public class UserProfileEntity extends BaseEntity implements Serializable {
         return serviceMode == ServiceModeCode.NONE || isDatingEnabled() ? serviceMode : null;
     }
 
-    /** 가입 승인. 나이와 고른 값에 맞는 서비스로 시작한다. 계정 승인(UserEntity.approveRegistration)과 함께 부른다 */
+    /** 가입 승인. 나이와 고른 값에 맞는 서비스로 시작한다. 계정 승인(MemberAccountService.approveRegistration)과 함께 부른다 */
     public void approve(ServiceModeCode mode) {
         this.serviceMode = mode;
         this.accountStatus = UserStatusCode.NORMAL;

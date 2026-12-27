@@ -1,6 +1,7 @@
 package com.nova.anonymousplanet.auth.member.service;
 
-import com.nova.anonymousplanet.auth.entity.UserEntity;
+import com.nova.anonymousplanet.core.constant.UserStatusCode;
+import com.nova.anonymousplanet.auth.dto.v1.MemberAccountDto;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.member.configuration.ServiceModeProperties;
 import com.nova.anonymousplanet.auth.member.constant.DatingItemCode;
@@ -62,7 +63,7 @@ class MemberModeServiceTest {
         MemberCommand.UserProfileCommand command = mock(MemberCommand.UserProfileCommand.class);
         when(command.birthDate()).thenReturn(LocalDate.of(birthYear, 1, 1));
         when(command.gender()).thenReturn(gender);
-        UserProfileEntity profile = UserProfileEntity.create(mock(UserEntity.class), command);
+        UserProfileEntity profile = UserProfileEntity.create(new MemberAccountDto.Created(1L, "member", UserStatusCode.NORMAL, null, null, "enc-city", "hash", "enc-district"), command);
         when(profiles.findById(1L)).thenReturn(Optional.of(profile));
         when(profiles.findForUpdate(1L)).thenReturn(Optional.of(profile));
         return profile;

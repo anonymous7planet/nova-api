@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.auth.member.sample;
 
+import com.nova.anonymousplanet.auth.dto.v1.MemberAccountDto;
+import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.auth.dto.v1.command.UserAuthCommand;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.member.constant.GuestInquiryCategoryCode;
@@ -145,6 +147,7 @@ public class SampleDataCreator {
     private final UserReportFileService reportFileService;
     private final UserReportMessageService reportMessageService;
     private final UserRepository userRepository;
+    private final MemberAccountService memberAccountService;
     private final UserProfileRepository profileRepository;
     private final UserIntroductionRepository introductionRepository;
     private final UserHobbyRepository hobbyRepository;
@@ -239,7 +242,7 @@ public class SampleDataCreator {
         LocalDateTime joinedAt = joinedAt(i, now);
         LocalDate birthDate = now.toLocalDate().minusYears(match ? 27 + i * 7 % 16 : 20 + i * 5 % 10).minusDays(30 + i * 11L % 300);
         ServiceModeCode mode = match ? ServiceModeCode.MATCH : ServiceModeCode.DATE;
-        UserProfileEntity profile = UserProfileEntity.create(user, profileOf(i, birthDate));
+        UserProfileEntity profile = UserProfileEntity.create(MemberAccountDto.Created.from(user), profileOf(i, birthDate));
         profile.selectMode(mode, serviceModeService.resolve(birthDate, mode));
         profile.changeMode(MemberModeCode.DATING, true);
         profile.changeMode(MemberModeCode.FRIEND, i % 3 != 2);
@@ -256,17 +259,17 @@ public class SampleDataCreator {
 
         for (int n = 0; n < 2; n++) {
             String[] introduction = INTRODUCTIONS[(i + n) % INTRODUCTIONS.length];
-            introductionRepository.save(UserIntroductionEntity.create(user, introduction[0], introduction[1]));
+            introductionRepository.save(UserIntroductionEntity.create(user.getId(), introduction[0], introduction[1]));
         }
         HobbyCode[] hobbies = HobbyCode.values();
         for (int n = 0; n < 3; n++) {
-            hobbyRepository.save(UserHobbyEntity.create(user, hobbies[(i / 4 + n * 4) % hobbies.length]));
+            hobbyRepository.save(UserHobbyEntity.create(user.getId(), hobbies[(i / 4 + n * 4) % hobbies.length]));
         }
         idealRepository.save(UserIdealEntity.create(user.getId(), PreferenceDto.Preference.NONE));
         for (int n = 1; n <= ProfileImageService.DATING_MIN_COUNT; n++) {
             String key = user.getUuid() + "/" + UUID.randomUUID() + ".jpg";
             saveFile(key, SampleImages.jpeg(i * 3 + n));
-            imageRepository.save(UserProfileImageEntity.create(user, key, n, n == ProfileImageService.DATING_MIN_COUNT));
+            imageRepository.save(UserProfileImageEntity.create(user.getId(), key, n, n == ProfileImageService.DATING_MIN_COUNT));
         }
         if (i >= WITHDRAWN_FROM) {
             user.withdraw(now.minusDays(3L * (i - WITHDRAWN_FROM + 1)));
@@ -424,7 +427,7 @@ public class SampleDataCreator {
         UserReportEntity report = reportRepository.save(UserReportEntity.create(reporter.id(), reported.id(), reason, description));
         byte[] image = SampleImages.jpeg(600 + report.getId().intValue() % 100);
         reportFileService.save(report.getId(), List.of(new UserReportFileService.CheckedFile("대화 화면.jpg", "jpg", "image/jpeg", image)));
-        reportRepository.increaseReportCount(reported.id());
+        memberAccountService.increaseReportCount(reported.id());
         friendService.separate(reporter.id(), reported.id());
         reportMessageService.saveRecent(report.getId(), reporter.id(), reported.id());
         jdbcTemplate.update("UPDATE tb_user_report SET created_at = ? WHERE report_id = ?", at, report.getId());

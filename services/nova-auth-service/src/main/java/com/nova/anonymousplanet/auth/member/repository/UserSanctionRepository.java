@@ -31,10 +31,9 @@ public interface UserSanctionRepository extends JpaRepository<UserSanctionEntity
     String SELECT_ROW = """
             select new com.nova.anonymousplanet.auth.member.repository.UserSanctionRepository$Row(
                 s.id, p.userUuid, p.nickname, s.reportId, s.violationCode, s.points, s.totalPoints, s.type,
-                s.startedAt, s.endsAt, s.cancelledAt, s.cancelReason, canceller.loginId)
+                s.startedAt, s.endsAt, s.cancelledAt, s.cancelReason, s.cancelledBy)
             from UserSanctionEntity s
             join UserProfileEntity p on p.id = s.userId
-            left join UserEntity canceller on canceller.id = s.cancelledBy
             """;
     String CONDITION = " where (:userUuid is null or p.userUuid = :userUuid) and (:type is null or s.type = :type) ";
 
@@ -71,6 +70,6 @@ public interface UserSanctionRepository extends JpaRepository<UserSanctionEntity
 
     record Row(Long sanctionId, String userUuid, String nickname, Long reportId, ReportReasonCode violationCode, Integer points,
                Integer totalPoints, SanctionTypeCode type, LocalDateTime startedAt, LocalDateTime endsAt, LocalDateTime cancelledAt,
-               String cancelReason, String cancelledByLoginId) {
+               String cancelReason, Long cancelledBy) {
     }
 }

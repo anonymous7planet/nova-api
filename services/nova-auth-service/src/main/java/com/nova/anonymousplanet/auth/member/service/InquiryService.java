@@ -1,6 +1,7 @@
 package com.nova.anonymousplanet.auth.member.service;
 
-import com.nova.anonymousplanet.auth.entity.UserEntity;
+import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
+import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.exception.inquiry.InquiryLimitException;
 import com.nova.anonymousplanet.auth.member.constant.InquiryStatusCode;
@@ -9,8 +10,6 @@ import com.nova.anonymousplanet.auth.member.dto.v1.InquiryDto;
 import com.nova.anonymousplanet.auth.member.dto.v1.ReportDto;
 import com.nova.anonymousplanet.auth.member.entity.InquiryEntity;
 import com.nova.anonymousplanet.auth.member.repository.InquiryRepository;
-import com.nova.anonymousplanet.auth.repository.UserRepository;
-import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.core.constant.error.CommonErrorCode;
 import com.nova.anonymousplanet.core.exception.category.ConflictException;
@@ -19,7 +18,6 @@ import com.nova.anonymousplanet.core.exception.category.NotFoundException;
 import com.nova.anonymousplanet.core.model.response.NovaPagingResponse;
 import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
 import com.nova.anonymousplanet.persistence.util.paging.NovaPagingUtils;
-import com.nova.anonymousplanet.security.activity.AdminActivityContext;
 import com.nova.anonymousplanet.security.context.UserInfo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -57,7 +55,8 @@ public class InquiryService {
 
     private final InquiryRepository inquiryRepository;
     private final InquiryFileService inquiryFileService;
-    private final UserRepository userRepository;
+    private final UserProfileRepository userProfileRepository;
+    private final MemberAccountService memberAccountService;
     private final NotificationService notificationService;
     private final EncryptionProvider encryptionProvider;
     private final Clock clock;
@@ -66,8 +65,7 @@ public class InquiryService {
     @Transactional
     public InquiryDto.Summary create(Long userId, InquiryDto.CreateRequest request) {
         List<UserReportFileService.CheckedFile> files = inquiryFileService.check(request.files());
-        userRepository.findForUpdate(userId) // 동시에 보내도 하루 제한을 넘지 않도록 회원을 잠근다
-                .filter(user -> user.getRole() == UserRoleCode.USER)
+        userProfileRepository.findForUpdate(userId) // 동시에 보내도 하루 제한을 넘지 않도록 회원을 잠근다. 관리자 계정은 프로필이 없다
                 .orElseThrow(() -> new ForbiddenException(CommonErrorCode.AUTH_FORBIDDEN));
         LocalDateTime now = LocalDateTime.now(clock);
         LocalDateTime today = LocalDate.now(clock.withZone(DAY_ZONE)).atStartOfDay(DAY_ZONE).withZoneSameInstant(clock.getZone()).toLocalDateTime();
@@ -112,7 +110,7 @@ public class InquiryService {
     @Transactional(readOnly = true)
     public InquiryDto.AdminDetail getInquiry(Long inquiryId) {
         InquiryRepository.Row row = inquiryRepository.findRow(inquiryId).orElseThrow(() -> notFound(inquiryId));
-        return new InquiryDto.AdminDetail(toDetail(row.inquiry(), true), toMember(row), isOverdue(row.inquiry()), row.answeredByLoginId());
+        return new InquiryDto.AdminDetail(toDetail(row.inquiry(), true), toMember(row), isOverdue(row.inquiry()), memberAccountService.getLoginId(row.inquiry().getAnsweredBy()));
     }
 
     /** 답변하고 회원의 알림함에 알린다. 한 번만 할 수 있고 고칠 수 없다. 탈퇴한 회원에게는 알리지 않는다 */

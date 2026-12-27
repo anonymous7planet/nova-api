@@ -1,6 +1,5 @@
 package com.nova.anonymousplanet.auth.member.service;
 
-import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.member.constant.FriendRequestDirectionCode;
 import com.nova.anonymousplanet.auth.member.constant.FriendRequestStatusCode;
@@ -14,7 +13,6 @@ import com.nova.anonymousplanet.auth.member.repository.ChatRoomRepository;
 import com.nova.anonymousplanet.auth.member.repository.FriendRequestRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserRecommendationRepository;
-import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.core.exception.NovaApplicationException;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
@@ -65,15 +63,15 @@ class FriendServiceTest {
     private final FriendRequestRepository requests = mock(FriendRequestRepository.class);
     private final ChatRoomRepository rooms = mock(ChatRoomRepository.class);
     private final UserRecommendationRepository recommendations = mock(UserRecommendationRepository.class);
-    private final UserRepository users = mock(UserRepository.class);
+    private final UserProfileRepository profiles = mock(UserProfileRepository.class);
     private final RecommendationService recommendationService = mock(RecommendationService.class);
     private final NotificationService notifications = mock(NotificationService.class);
-    private final FriendService service = new FriendService(requests, rooms, recommendations, mock(UserProfileRepository.class), users,
+    private final FriendService service = new FriendService(requests, rooms, recommendations, profiles,
             recommendationService, notifications, Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
 
     @BeforeEach
     void setUp() {
-        when(users.findByUuid("target")).thenReturn(Optional.of(UserEntity.builder().id(2L).uuid("target").build()));
+        when(profiles.findIdByUserUuid("target")).thenReturn(Optional.of(2L));
         when(recommendationService.isVisible(1L, 2L)).thenReturn(true);
         when(recommendations.findByUserIdAndTargetUserId(1L, 2L)).thenReturn(Optional.of(mock(UserRecommendationEntity.class)));
         when(requests.save(any())).thenAnswer(call -> call.getArgument(0));

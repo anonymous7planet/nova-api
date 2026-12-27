@@ -2,7 +2,6 @@ package com.nova.anonymousplanet.auth.member.repository;
 
 import com.nova.anonymousplanet.auth.member.dto.v1.AdminMemberDto;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
-import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.core.constant.YesNoCode;
 import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
@@ -16,6 +15,7 @@ import org.springframework.data.jpa.domain.Specification;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -115,13 +115,8 @@ public final class MemberSpecifications {
         return (profile, criteria, cb) -> cb.isNotNull(profile.get("city"));
     }
 
-    /** 이메일 또는 휴대폰의 검색용 해시가 같은 회원 */
-    public static Specification<UserProfileEntity> hasContactHash(String hash) {
-        return (profile, criteria, cb) -> {
-            Path<Object> user = profile.get("user");
-            return cb.and(cb.equal(user.get("role"), UserRoleCode.USER),
-                    cb.or(cb.equal(user.get("emailHash"), hash), cb.equal(user.get("phoneNumberHash"), hash)));
-        };
+    public static Specification<UserProfileEntity> hasIdIn(Collection<Long> userIds) {
+        return (profile, criteria, cb) -> profile.get("id").in(userIds);
     }
 
     /** 검색어의 %, _ 를 글자 그대로 찾는다 */

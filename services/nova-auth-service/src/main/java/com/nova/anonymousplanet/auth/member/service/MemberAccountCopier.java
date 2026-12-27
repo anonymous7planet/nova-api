@@ -34,6 +34,7 @@ public class MemberAccountCopier {
     public void copy(AccountEvent event) {
         switch (event) {
             case AccountEvent.StatusChanged e -> userProfileRepository.copyStatus(e.userId(), e.status(), e.withdrawnAt());
+            case AccountEvent.Reported e -> userProfileRepository.copyReport(e.userId());
             case AccountEvent.LoggedIn e -> userProfileRepository.copyLastLogin(e.userId(), e.lastLoginAt());
             case AccountEvent.AddressChanged e -> userProfileRepository.copyAddress(e.userId(), e.city(), e.cityHash(), e.district());
             case AccountEvent.CityHashFilled e -> userProfileRepository.copyCityHash(e.userId(), e.city(), e.cityHash());

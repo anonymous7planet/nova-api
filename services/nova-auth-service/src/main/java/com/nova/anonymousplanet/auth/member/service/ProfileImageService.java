@@ -1,6 +1,5 @@
 package com.nova.anonymousplanet.auth.member.service;
 
-import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.exception.token.NotFoundTokenException;
 import com.nova.anonymousplanet.auth.exception.user.InvalidProfileImageException;
@@ -13,7 +12,6 @@ import com.nova.anonymousplanet.auth.member.entity.UserProfileImageEntity;
 import com.nova.anonymousplanet.auth.member.image.ProfileImageProcessor;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileImageRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
-import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.auth.storage.FileStorage;
 import com.nova.anonymousplanet.core.exception.category.BadRequestException;
 import lombok.RequiredArgsConstructor;
@@ -57,7 +55,6 @@ public class ProfileImageService {
     /** 저장 파일 이름: UUID.jpg (사용자가 보낸 이름은 쓰지 않는다) */
     private static final Pattern FILE_NAME = Pattern.compile("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.jpg$");
 
-    private final UserRepository userRepository;
     private final UserProfileRepository userProfileRepository;
     private final UserProfileImageRepository imageRepository;
     private final ProfileImageProcessor imageProcessor;
@@ -71,8 +68,9 @@ public class ProfileImageService {
      */
     @Transactional
     public List<ProfileImageDto.ImageResponse> replace(Long userId, List<MultipartFile> files, Integer idPhotoOrder) {
-        UserEntity user = findUser(userId);
-        boolean dating = userProfileRepository.findById(userId).filter(UserProfileEntity::isDatingEnabled).isPresent();
+        requireLogin(userId);
+        UserProfileEntity profile = userProfileRepository.findById(userId).orElseThrow(UserNotFoundException::new);
+        boolean dating = profile.isDatingEnabled();
         int minCount = dating ? DATING_MIN_COUNT : MIN_COUNT;
         if (files == null || files.size() < minCount || files.size() > MAX_COUNT) {
             throw new ProfileImageCountException();
@@ -85,7 +83,7 @@ public class ProfileImageService {
         List<String> newKeys = new ArrayList<>();
         try {
             for (byte[] jpeg : jpegs) {
-                String key = user.getUuid() + "/" + UUID.randomUUID() + ".jpg";
+                String key = profile.getUserUuid() + "/" + UUID.randomUUID() + ".jpg";
                 fileStorage.save(key, jpeg);
                 newKeys.add(key);
             }
@@ -94,7 +92,7 @@ public class ProfileImageService {
             throw e;
         }
 
-        List<UserProfileImageEntity> old = imageRepository.findByUserIdOrderBySortOrderAsc(user.getId());
+        List<UserProfileImageEntity> old = imageRepository.findByUserIdOrderBySortOrderAsc(userId);
         List<String> oldKeys = old.stream().map(UserProfileImageEntity::getImageUrl).toList();
         boolean inTransaction = registerCleanup(oldKeys, newKeys);
         List<UserProfileImageEntity> saved;
@@ -102,7 +100,7 @@ public class ProfileImageService {
             imageRepository.deleteAll(old);
             List<UserProfileImageEntity> images = new ArrayList<>();
             for (int i = 0; i < newKeys.size(); i++) {
-                images.add(UserProfileImageEntity.create(user, newKeys.get(i), i + 1, idPhotoOrder != null && idPhotoOrder == i + 1));
+                images.add(UserProfileImageEntity.create(userId, newKeys.get(i), i + 1, idPhotoOrder != null && idPhotoOrder == i + 1));
             }
             saved = imageRepository.saveAll(images);
         } catch (RuntimeException e) {
@@ -120,9 +118,9 @@ public class ProfileImageService {
     /** 이미 올린 사진 중 한 장을 증명사진으로 정한다. 전에 정한 사진은 풀린다 */
     @Transactional(isolation = Isolation.READ_COMMITTED) // 잠금을 기다린 뒤, 앞에서 정한 증명사진까지 보고 풀어야 한 장만 남는다
     public List<ProfileImageDto.ImageResponse> chooseIdPhoto(Long userId, Long imageId) {
-        UserEntity user = findUser(userId);
+        requireLogin(userId);
         userProfileRepository.findForUpdate(userId).orElseThrow(UserNotFoundException::new); // 한 번에 하나씩
-        List<UserProfileImageEntity> images = imageRepository.findByUserIdOrderBySortOrderAsc(user.getId());
+        List<UserProfileImageEntity> images = imageRepository.findByUserIdOrderBySortOrderAsc(userId);
         if (images.stream().noneMatch(image -> image.getId().equals(imageId))) {
             throw new ProfileImageNotFoundException();
         }
@@ -133,8 +131,8 @@ public class ProfileImageService {
     /** 내 사진 목록 (노출 순서대로) */
     @Transactional(readOnly = true)
     public List<ProfileImageDto.ImageResponse> list(Long userId) {
-        UserEntity user = findUser(userId);
-        return imageRepository.findByUserIdOrderBySortOrderAsc(user.getId()).stream()
+        requireLogin(userId);
+        return imageRepository.findByUserIdOrderBySortOrderAsc(userId).stream()
                 .map(ProfileImageDto.ImageResponse::from).toList();
     }
 
@@ -154,11 +152,10 @@ public class ProfileImageService {
         return fileStorage.load(key).orElseThrow(ProfileImageNotFoundException::new);
     }
 
-    private UserEntity findUser(Long userId) {
+    private static void requireLogin(Long userId) {
         if (userId == null) {
             throw new NotFoundTokenException(); // 게이트웨이를 거치지 않았거나 로그인 정보가 없다
         }
-        return userRepository.findById(userId).orElseThrow(UserNotFoundException::new);
     }
 
     private byte[] compress(MultipartFile file) {

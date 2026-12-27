@@ -1,5 +1,8 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import org.springframework.test.util.ReflectionTestUtils;
+import com.nova.anonymousplanet.auth.repository.UserRepository;
+import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.auth.dto.v1.command.UserAuthCommand;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
@@ -66,9 +69,11 @@ class AdminMemberServiceTest {
     private final UserHobbyRepository hobbyRepository = mock(UserHobbyRepository.class);
     private final UserIntroductionRepository introductionRepository = mock(UserIntroductionRepository.class);
     private final UserProfileImageRepository imageRepository = mock(UserProfileImageRepository.class);
+    private final UserRepository users = mock(UserRepository.class);
     private final EncryptionProvider encryptionProvider = mock(EncryptionProvider.class);
     private final AdminMemberService service = new AdminMemberService(
-            profileRepository, hobbyRepository, introductionRepository, imageRepository, encryptionProvider, java.time.Clock.systemUTC());
+            profileRepository, hobbyRepository, introductionRepository, imageRepository,
+            new MemberAccountService(users, null, null, encryptionProvider, null, null), encryptionProvider, java.time.Clock.systemUTC());
 
     private static final UserInfo ADMIN = operator(UserRoleCode.ADMIN);
 
@@ -81,7 +86,11 @@ class AdminMemberServiceTest {
                 YesNoCode.YES, YesNoCode.YES, YesNoCode.NO, YesNoCode.NO);
         user.approveRegistration();
         user.registerPrivacy(new UserAuthCommand.UserPrivacyCommand("enc:user@example.com", "enc:01012345678", null, "enc:홍길동", "enc:서울", "hash", "enc:강남구"));
-        when(profile.getUser()).thenReturn(user);
+        ReflectionTestUtils.setField(user, "id", 1L);
+        when(profile.getId()).thenReturn(1L);
+        when(users.findById(1L)).thenReturn(Optional.of(user));
+        when(users.findAllByIdIn(any())).thenReturn(List.of(user));
+        when(users.findIdsByContactHash(any(), any())).thenReturn(List.of(1L));
         when(profile.getAccountStatus()).thenAnswer(call -> user.getStatus());
         when(profile.getWithdrawnAt()).thenAnswer(call -> user.getWithdrawnAt());
         when(profile.getNickname()).thenReturn("별빛");
@@ -152,7 +161,7 @@ class AdminMemberServiceTest {
     @Test
     @DisplayName("이메일·휴대폰 찾기: 저장할 때와 같은 모양의 해시로 찾는다 (휴대폰은 - 와 공백을 뺀다)")
     void findByContact() {
-        when(profileRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(new PageImpl<>(List.of(profile)));
+        when(profileRepository.findAll(any(Specification.class), any(org.springframework.data.domain.Sort.class))).thenReturn(List.of(profile));
 
         assertThat(service.findByContact(" 010-1234 5678 ")).hasSize(1);
         assertThat(service.findByContact("a-b@example.com")).hasSize(1);
@@ -165,8 +174,8 @@ class AdminMemberServiceTest {
     @DisplayName("상세: 이름·이메일·휴대폰을 가리고 정지 사유, 관심사, 사진을 함께 돌려준다")
     void detail() {
         user.suspend("욕설 신고", LocalDateTime.of(2026, 12, 24, 9, 0));
-        when(hobbyRepository.findByUserIdOrderByIdAsc(any())).thenReturn(List.of(UserHobbyEntity.create(user, HobbyCode.TRAVEL)));
-        when(imageRepository.findByUserIdOrderBySortOrderAsc(any())).thenReturn(List.of(UserProfileImageEntity.create(user, "member/a.jpg", 1, false)));
+        when(hobbyRepository.findByUserIdOrderByIdAsc(any())).thenReturn(List.of(UserHobbyEntity.create(1L, HobbyCode.TRAVEL)));
+        when(imageRepository.findByUserIdOrderBySortOrderAsc(any())).thenReturn(List.of(UserProfileImageEntity.create(1L, "member/a.jpg", 1, false)));
 
         AdminMemberDto.MemberDetail detail = service.getMember("member");
 

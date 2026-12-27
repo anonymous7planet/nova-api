@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.auth.configuration.properties.WithdrawalProperties;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
@@ -67,7 +68,7 @@ class WithdrawnMemberPurgeServiceTest {
     private UserEntity user;
 
     private WithdrawnMemberPurgeService service(Period purgeAfter) {
-        return new WithdrawnMemberPurgeService(withdrawn, users, mock(UserProfileRepository.class), images, mock(UserHobbyRepository.class),
+        return new WithdrawnMemberPurgeService(withdrawn, new MemberAccountService(users, null, null, null, null, entityManager), mock(UserProfileRepository.class), images, mock(UserHobbyRepository.class),
                 mock(UserIntroductionRepository.class), storage, entityManager, new WithdrawalProperties(null, purgeAfter), CLOCK);
     }
 
@@ -78,7 +79,7 @@ class WithdrawnMemberPurgeServiceTest {
         user = UserEntity.builder().id(1L).uuid("member").role(UserRoleCode.USER).status(UserStatusCode.NORMAL)
                 .emailHash("email").phoneNumberHash("phone").ciHash("ci").password("encoded").build();
         when(users.findForUpdate(1L)).thenReturn(Optional.of(user));
-        when(images.findByUserIdOrderBySortOrderAsc(1L)).thenReturn(List.of(UserProfileImageEntity.create(user, "member/a.jpg", 1, false)));
+        when(images.findByUserIdOrderBySortOrderAsc(1L)).thenReturn(List.of(UserProfileImageEntity.create(1L, "member/a.jpg", 1, false)));
         when(withdrawn.findRoomIds(1L)).thenReturn(List.of(5L));
         when(withdrawn.findChatImageKeys(List.of(5L))).thenReturn(List.of("chats/5/b.jpg"));
     }
@@ -146,7 +147,7 @@ class WithdrawnMemberPurgeServiceTest {
     @DisplayName("프로필은 성별·서비스·모드와 계정 기록만 남는다. 칸을 새로 추가하고 지우는 것을 잊으면 실패한다")
     void purgeProfile() throws Exception {
         UserProfileEntity profile = BeanUtils.instantiateClass(UserProfileEntity.class.getDeclaredConstructor());
-        Set<String> kept = Set.of("id", "user", "serviceMode", "friendEnabled", "datingEnabled", "gender", "height",
+        Set<String> kept = Set.of("id", "serviceMode", "friendEnabled", "datingEnabled", "gender", "height",
                 "userUuid", "accountStatus", "lastLoginAt", "joinedAt", "withdrawnAt", "reportCount"); // 계정 표에도 남는 기록
         for (Field field : UserProfileEntity.class.getDeclaredFields()) {
             if (!Modifier.isStatic(field.getModifiers()) && !kept.contains(field.getName())) {

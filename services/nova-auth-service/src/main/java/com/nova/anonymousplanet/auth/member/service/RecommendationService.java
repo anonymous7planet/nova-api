@@ -23,7 +23,6 @@ import com.nova.anonymousplanet.auth.member.repository.UserIntroductionRepositor
 import com.nova.anonymousplanet.auth.member.repository.UserProfileImageRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserRecommendationRepository;
-import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.core.constant.GenderCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.core.constant.YesNoCode;
@@ -81,7 +80,6 @@ public class RecommendationService {
     private final UserRecommendationRepository recommendationRepository;
     private final UserProfileRepository userProfileRepository;
     private final FriendRequestRepository friendRequestRepository;
-    private final UserRepository userRepository;
     private final UserIdealRepository userIdealRepository;
     private final UserHobbyRepository userHobbyRepository;
     private final UserIntroductionRepository userIntroductionRepository;
@@ -107,7 +105,7 @@ public class RecommendationService {
     /** 나에게 소개됐거나, 소개팅/맞선에서 나에게 친구 요청을 보냈거나 친구인 회원의 프로필. 그 밖이거나 지금 볼 수 없는 회원이면 404 */
     @Transactional
     public RecommendationDto.ProfileResponse getProfile(Long userId, String targetUuid) {
-        Long targetId = userRepository.findByUuid(targetUuid).orElseThrow(UserNotFoundException::new).getId();
+        Long targetId = userProfileRepository.findIdByUserUuid(targetUuid).orElseThrow(UserNotFoundException::new);
         LocalDateTime now = LocalDateTime.now(clock);
         Optional<UserRecommendationEntity> recommendation = recommendationRepository.findByUserIdAndTargetUserId(userId, targetId);
         boolean connected = friendRequestRepository.findBetween(MemberModeCode.DATING, userId, targetId).stream()
@@ -256,7 +254,7 @@ public class RecommendationService {
         Map<Long, Integer> scores = recommendationRepository.findBetween(userId, ids).stream().collect(Collectors.toMap(
                 r -> r.getUserId().equals(userId) ? r.getTargetUserId() : r.getUserId(), UserRecommendationEntity::getTotalScore, (a, b) -> a));
         Map<Long, ProfileImageDto.ImageResponse> images = userProfileImageRepository.findByUserIdInAndIsMain(ids, YesNoCode.YES).stream()
-                .collect(Collectors.toMap((UserProfileImageEntity image) -> image.getUser().getId(), ProfileImageDto.ImageResponse::from, (a, b) -> a));
+                .collect(Collectors.toMap((UserProfileImageEntity image) -> image.getUserId(), ProfileImageDto.ImageResponse::from, (a, b) -> a));
         ids.add(userId);
         Map<Long, Set<HobbyCode>> hobbies = hobbiesOf(ids);
         Set<HobbyCode> mine = hobbies.getOrDefault(userId, Set.of());
@@ -290,7 +288,7 @@ public class RecommendationService {
 
     private Map<Long, Set<HobbyCode>> hobbiesOf(Collection<Long> userIds) {
         return userHobbyRepository.findByUserIdIn(userIds).stream().collect(Collectors.groupingBy(
-                hobby -> hobby.getUser().getId(), Collectors.mapping(UserHobbyEntity::getHobby, Collectors.toSet())));
+                hobby -> hobby.getUserId(), Collectors.mapping(UserHobbyEntity::getHobby, Collectors.toSet())));
     }
 
     private MatchScore.Region regionOf(UserProfileEntity profile) {
