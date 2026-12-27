@@ -34,7 +34,7 @@ import java.util.List;
  * 2026-12-25      Jinhong Min      최초 생성
  * ==============================================
  */
-@Tag(name = "친구", description = "친구 목록과 친구 끊기. 로그인이 필요하다")
+@Tag(name = "친구", description = "친구 목록과 친구 삭제. 로그인이 필요하다")
 @RestController
 @RequestMapping("/v1/friends")
 @RequiredArgsConstructor
@@ -50,11 +50,11 @@ public class FriendController {
         return ResponseEntity.ok(NovaResponse.success(friendService.getFriends(userId, request.mode())));
     }
 
-    @Operation(summary = "친구 끊기", description = "이 모드의 친구만 끊고 다른 모드의 친구는 그대로다. 상대에게 알리지 않는다. 끊으면 이 모드에서 서로 다시 요청할 수 없다. 친구가 아니면 그대로 200, 없는 회원이면 404(AUTH-404-01).")
+    @Operation(summary = "친구 삭제", description = "이 모드의 친구만 삭제하고 다른 모드의 친구는 그대로다. 상대에게 알리지 않는다. 대화는 볼 수만 있다. 나중에 서로 다시 요청할 수 있고, 다시 친구가 되면 예전 채팅방을 이어서 쓴다. 친구가 아니면 그대로 200, 없는 회원이면 404(AUTH-404-01).")
     @DeleteMapping("/{userUuid}")
     public ResponseEntity<NovaResponse<Void>> unfriend(
             @Parameter(hidden = true) @CurrentUserId Long userId,
-            @Parameter(description = "끊을 친구의 uuid", example = "0f8fad5b-d9cb-469f-a165-70867728950e")
+            @Parameter(description = "삭제할 친구의 uuid", example = "0f8fad5b-d9cb-469f-a165-70867728950e")
             @PathVariable @Size(max = 40) String userUuid,
             @ParameterObject @ModelAttribute @Valid FriendDto.ModeRequest request) {
         friendService.unfriend(userId, request.mode(), userUuid);

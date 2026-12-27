@@ -189,7 +189,7 @@ class ChatServiceTest {
     }
 
     @Test
-    @DisplayName("친구를 끊으면 지난 대화는 보이지만 보낼 수 없다")
+    @DisplayName("친구를 삭제하면 지난 대화는 보이지만 보낼 수 없다")
     void unfriended() {
         ReflectionTestUtils.setField(friend, "status", com.nova.anonymousplanet.auth.member.constant.FriendRequestStatusCode.ENDED);
         when(messages.findByRoomIdAndIdLessThanOrderByIdDesc(eq(ROOM), anyLong(), any())).thenReturn(messages(1));

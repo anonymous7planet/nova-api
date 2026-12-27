@@ -324,7 +324,7 @@ public enum AuthErrorCode implements ErrorCode {
             DisplayTypeCode.ALERT),
     CHAT_NOT_FRIEND(HttpStatus.CONFLICT, "AUTH-409-17",
             "친구가 아니어서 메시지를 보낼 수 없습니다.",
-            "친구를 끊은 채팅방에 보내기 시도",
+            "친구를 삭제한 채팅방에 보내기 시도",
             DisplayTypeCode.ALERT),
     INQUIRY_ALREADY_ANSWERED(HttpStatus.CONFLICT, "AUTH-409-18",
             "이미 답변한 문의입니다.",

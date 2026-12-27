@@ -63,7 +63,7 @@ public class ChatController {
         return ResponseEntity.ok(NovaResponse.success(chatService.getMessages(userId, roomId, request)));
     }
 
-    @Operation(summary = "대화 보내기", description = "친구를 끊었으면 409(AUTH-409-17).")
+    @Operation(summary = "대화 보내기", description = "친구를 삭제했으면 409(AUTH-409-17).")
     @PostMapping("/{roomId}/messages")
     public ResponseEntity<NovaResponse<ChatDto.MessageResponse>> send(
             @Parameter(hidden = true) @CurrentUserId Long userId,
@@ -74,7 +74,7 @@ public class ChatController {
 
     @Operation(summary = "사진 보내기",
             description = "multipart 의 file 로 사진 한 장(JPEG·PNG, 10MB 까지)을 보낸다. 서버가 줄여(긴 변 1280px) JPEG 로 저장한다. "
-                    + "사진이 아니거나 깨졌으면 400(AUTH-400-09), 친구를 끊었으면 409(AUTH-409-17).")
+                    + "사진이 아니거나 깨졌으면 400(AUTH-400-09), 친구를 삭제했으면 409(AUTH-409-17).")
     @PostMapping(path = "/{roomId}/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<NovaResponse<ChatDto.MessageResponse>> sendImage(
             @Parameter(hidden = true) @CurrentUserId Long userId,

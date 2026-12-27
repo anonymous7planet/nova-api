@@ -62,7 +62,7 @@ public class FriendRequestEntity extends BaseEntity {
     @Column(name = "status_code", nullable = false, length = 20, comment = "상태 (PENDING, ACCEPTED, REJECTED, CANCELLED, ENDED)")
     private FriendRequestStatusCode status;
 
-    @Column(name = "requested_at", nullable = false, updatable = false, comment = "요청 일시")
+    @Column(name = "requested_at", nullable = false, comment = "요청 일시")
     private LocalDateTime requestedAt;
 
     @Column(name = "accepted_at", comment = "수락 일시 (친구가 된 일시)")
@@ -74,7 +74,7 @@ public class FriendRequestEntity extends BaseEntity {
     @Column(name = "cancelled_at", comment = "보낸 쪽이 취소한 일시. 이미 거절된 요청을 취소하면 상태는 REJECTED 로 두고 이 값만 남긴다")
     private LocalDateTime cancelledAt;
 
-    @Column(name = "ended_at", comment = "친구를 끊었거나 차단·신고로 끝난 일시")
+    @Column(name = "ended_at", comment = "친구를 삭제했거나 차단·신고로 끝난 일시. 다시 요청해도 남긴다")
     private LocalDateTime endedAt;
 
     public static FriendRequestEntity create(MemberModeCode mode, Long requesterUserId, Long receiverUserId, LocalDateTime now) {
@@ -85,6 +85,15 @@ public class FriendRequestEntity extends BaseEntity {
         request.status = FriendRequestStatusCode.PENDING;
         request.requestedAt = now;
         return request;
+    }
+
+    /** 친구를 삭제한 뒤 다시 요청한다. 두 회원 사이에 한 방향의 기록은 하나뿐이라 새로 만들지 않고 다시 쓴다 */
+    public void requestAgain(LocalDateTime now) {
+        status = FriendRequestStatusCode.PENDING;
+        requestedAt = now;
+        acceptedAt = null;
+        rejectedAt = null;
+        cancelledAt = null;
     }
 
     /** 받은 쪽이 답할 수 있는지 */
