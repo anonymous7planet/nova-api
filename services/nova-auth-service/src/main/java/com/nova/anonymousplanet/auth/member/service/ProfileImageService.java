@@ -19,6 +19,7 @@ import com.nova.anonymousplanet.core.exception.category.BadRequestException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -117,10 +118,10 @@ public class ProfileImageService {
     }
 
     /** 이미 올린 사진 중 한 장을 증명사진으로 정한다. 전에 정한 사진은 풀린다 */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED) // 잠금을 기다린 뒤, 앞에서 정한 증명사진까지 보고 풀어야 한 장만 남는다
     public List<ProfileImageDto.ImageResponse> chooseIdPhoto(Long userId, Long imageId) {
         UserEntity user = findUser(userId);
-        userProfileRepository.findForUpdate(userId).orElseThrow(UserNotFoundException::new); // 동시에 두 장을 정해도 한 장만 남게 한다
+        userProfileRepository.findForUpdate(userId).orElseThrow(UserNotFoundException::new); // 한 번에 하나씩
         List<UserProfileImageEntity> images = imageRepository.findByUserIdOrderBySortOrderAsc(user.getId());
         if (images.stream().noneMatch(image -> image.getId().equals(imageId))) {
             throw new ProfileImageNotFoundException();
