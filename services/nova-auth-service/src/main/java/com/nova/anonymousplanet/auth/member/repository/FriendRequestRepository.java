@@ -43,10 +43,10 @@ public interface FriendRequestRepository extends JpaRepository<FriendRequestEnti
     Optional<Users> findUsers(@Param("requestId") Long requestId);
 
     /** 아직 답할 수 있는 받은 요청 */
-    List<FriendRequestEntity> findByModeAndReceiverUserIdAndStatusAndRequestedAtAfterOrderByIdDesc(MemberModeCode mode, Long receiverUserId, FriendRequestStatusCode status, LocalDateTime since);
+    List<FriendRequestEntity> findByModeAndReceiverUserIdAndStatusAndRequestedAtAfterOrderByRequestedAtDescIdDesc(MemberModeCode mode, Long receiverUserId, FriendRequestStatusCode status, LocalDateTime since);
 
     /** 취소하지 않은 보낸 요청 */
-    List<FriendRequestEntity> findByModeAndRequesterUserIdAndCancelledAtIsNullOrderByIdDesc(MemberModeCode mode, Long requesterUserId, Limit limit);
+    List<FriendRequestEntity> findByModeAndRequesterUserIdAndCancelledAtIsNullOrderByRequestedAtDescIdDesc(MemberModeCode mode, Long requesterUserId, Limit limit);
 
     /** 친구. 최근에 친구가 된 순 */
     @Query("select f from FriendRequestEntity f where f.mode = :mode and (f.requesterUserId = :userId or f.receiverUserId = :userId) and f.status = :status order by f.acceptedAt desc, f.id desc")

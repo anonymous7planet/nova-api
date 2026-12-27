@@ -107,7 +107,7 @@ public class ChatService {
         }).toList();
     }
 
-    /** 최근 대화, 지난 대화(before), 새 대화(after). 친구를 끊은 뒤에도 볼 수 있다 */
+    /** 최근 대화, 지난 대화(before), 새 대화(after). 친구를 삭제한 뒤에도 볼 수 있다 */
     @Transactional(readOnly = true)
     public ChatDto.MessagesResponse getMessages(Long userId, Long roomId, ChatDto.MessagesRequest request) {
         ChatRoomEntity room = requireVisible(userId, roomId, chatRoomRepository.findById(roomId).orElse(null));
