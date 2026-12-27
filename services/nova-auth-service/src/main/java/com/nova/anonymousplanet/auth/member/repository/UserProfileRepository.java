@@ -2,7 +2,6 @@ package com.nova.anonymousplanet.auth.member.repository;
 
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.core.constant.GenderCode;
-import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
@@ -65,6 +64,24 @@ public interface UserProfileRepository extends JpaRepository<UserProfileEntity, 
             """)
     int moveToDate(@Param("bornAfter") LocalDate bornAfter);
 
+    // --- 계정 사본 맞추기 (MemberAccountCopier). 계정을 먼저 저장(flush)해, 잠그는 순서를 계정 → 프로필로 맞춘다 ---
+
+    @Modifying(flushAutomatically = true)
+    @Query("update UserProfileEntity p set p.accountStatus = :status, p.withdrawnAt = :withdrawnAt where p.id = :userId")
+    void copyStatus(@Param("userId") Long userId, @Param("status") UserStatusCode status, @Param("withdrawnAt") LocalDateTime withdrawnAt);
+
+    @Modifying(flushAutomatically = true)
+    @Query("update UserProfileEntity p set p.lastLoginAt = :lastLoginAt where p.id = :userId")
+    void copyLastLogin(@Param("userId") Long userId, @Param("lastLoginAt") LocalDateTime lastLoginAt);
+
+    @Modifying(flushAutomatically = true)
+    @Query("update UserProfileEntity p set p.city = :city, p.cityHash = :cityHash, p.district = :district where p.id = :userId")
+    void copyAddress(@Param("userId") Long userId, @Param("city") String city, @Param("cityHash") String cityHash, @Param("district") String district);
+
+    @Modifying(flushAutomatically = true)
+    @Query("update UserProfileEntity p set p.cityHash = :cityHash where p.id = :userId and p.cityHash is null and p.city = :city")
+    void copyCityHash(@Param("userId") Long userId, @Param("city") String city, @Param("cityHash") String cityHash);
+
     /** 닉네임 중복 검사 */
     boolean existsByNickname(String nickname);
 
@@ -72,11 +89,11 @@ public interface UserProfileRepository extends JpaRepository<UserProfileEntity, 
     boolean existsByNicknameAndIdNot(String nickname, Long id);
 
     /** 성별 정원에서 자리를 차지하는 회원 수. 탈퇴만 빼고 센다 (정지 회원 포함) */
-    @Query("select count(p) from UserProfileEntity p where p.gender = :gender and p.user.status <> :withdrawn")
+    @Query("select count(p) from UserProfileEntity p where p.gender = :gender and p.accountStatus <> :withdrawn")
     long countByGenderAndUserStatusNot(@Param("gender") GenderCode gender, @Param("withdrawn") UserStatusCode withdrawn);
 
     /** 이 시각부터 가입한 회원 수. 가입하고 탈퇴한 사람도 센다 */
-    @Query("select count(p) from UserProfileEntity p where p.user.createdAt >= :since")
+    @Query("select count(p) from UserProfileEntity p where p.joinedAt >= :since")
     long countSignupsSince(@Param("since") LocalDateTime since);
 
     /** 관리자 회원 검색. 계정과 개인정보를 함께 가져와 회원마다 다시 조회하지 않는다 */
@@ -86,5 +103,5 @@ public interface UserProfileRepository extends JpaRepository<UserProfileEntity, 
 
     /** 관리자 회원 상세 */
     @EntityGraph(attributePaths = {"user", "user.privacy"})
-    Optional<UserProfileEntity> findByUserUuidAndUserRole(String userUuid, UserRoleCode role);
+    Optional<UserProfileEntity> findByUserUuid(String userUuid);
 }

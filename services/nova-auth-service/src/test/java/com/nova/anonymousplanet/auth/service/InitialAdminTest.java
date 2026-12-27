@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.service;
 
+import org.springframework.context.ApplicationEventPublisher;
 import com.nova.anonymousplanet.auth.configuration.properties.InitialAdminProperties;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.repository.UserRepository;
@@ -53,6 +54,7 @@ class InitialAdminTest {
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private EncryptionProvider encryptionProvider;
     @Mock private ObjectProvider<LoginProfileProvider> loginProfileProvider;
+    @Mock private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private UserAuthService service;

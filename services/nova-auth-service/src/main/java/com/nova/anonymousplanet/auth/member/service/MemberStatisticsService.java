@@ -4,7 +4,6 @@ import com.nova.anonymousplanet.auth.member.dto.v1.MemberStatisticsDto;
 import com.nova.anonymousplanet.auth.member.repository.MemberStatisticsRepository;
 import com.nova.anonymousplanet.core.constant.BaseEnum;
 import com.nova.anonymousplanet.core.constant.GenderCode;
-import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
 import lombok.RequiredArgsConstructor;
@@ -49,15 +48,15 @@ public class MemberStatisticsService {
     public MemberStatisticsDto.MembersResponse getMembers() {
         LocalDate today = today();
         MemberStatisticsRepository.Totals totals = memberStatisticsRepository.countTotals(
-                UserRoleCode.USER, UserStatusCode.WITHDRAWN, UserStatusCode.SUSPENDED,
+                UserStatusCode.WITHDRAWN, UserStatusCode.SUSPENDED,
                 LocalDateTime.now(clock).minusDays(RECENT_LOGIN_DAYS),
                 today.minusYears(20), today.minusYears(30), today.minusYears(40), today.minusYears(50), today.minusYears(60));
 
         Map<GenderCode, Long> genders = new HashMap<>(); // 값을 정하지 않은 회원은 null 로 묶인다
-        memberStatisticsRepository.countByGender(UserRoleCode.USER, UserStatusCode.WITHDRAWN)
+        memberStatisticsRepository.countByGender(UserStatusCode.WITHDRAWN)
                 .forEach(row -> genders.put(row.gender(), row.count()));
         Map<ServiceModeCode, Long> modes = new HashMap<>();
-        memberStatisticsRepository.countByServiceMode(UserRoleCode.USER, UserStatusCode.WITHDRAWN)
+        memberStatisticsRepository.countByServiceMode(UserStatusCode.WITHDRAWN)
                 .forEach(row -> modes.put(row.serviceMode(), row.count()));
 
         Map<LocalDate, Long> signups = signupsByDay(today.minusDays(1));
@@ -85,7 +84,7 @@ public class MemberStatisticsService {
     private Map<LocalDate, Long> signupsByDay(LocalDate from) {
         LocalDateTime since = from.atStartOfDay(DAY_ZONE).withZoneSameInstant(clock.getZone()).toLocalDateTime();
         Map<LocalDate, Long> signups = new HashMap<>();
-        memberStatisticsRepository.countSignupsByHour(UserRoleCode.USER, since).forEach(row -> signups.merge(
+        memberStatisticsRepository.countSignupsByHour(since).forEach(row -> signups.merge(
                 row.date().atTime(row.hour(), 0).atZone(clock.getZone()).withZoneSameInstant(DAY_ZONE).toLocalDate(),
                 row.count(), Long::sum));
         return signups;

@@ -30,18 +30,17 @@ public interface UserSanctionRepository extends JpaRepository<UserSanctionEntity
 
     String SELECT_ROW = """
             select new com.nova.anonymousplanet.auth.member.repository.UserSanctionRepository$Row(
-                s.id, u.uuid, p.nickname, s.reportId, s.violationCode, s.points, s.totalPoints, s.type,
+                s.id, p.userUuid, p.nickname, s.reportId, s.violationCode, s.points, s.totalPoints, s.type,
                 s.startedAt, s.endsAt, s.cancelledAt, s.cancelReason, canceller.loginId)
             from UserSanctionEntity s
-            join UserEntity u on u.id = s.userId
-            left join UserProfileEntity p on p.user.id = s.userId
+            join UserProfileEntity p on p.id = s.userId
             left join UserEntity canceller on canceller.id = s.cancelledBy
             """;
-    String CONDITION = " where (:userUuid is null or u.uuid = :userUuid) and (:type is null or s.type = :type) ";
+    String CONDITION = " where (:userUuid is null or p.userUuid = :userUuid) and (:type is null or s.type = :type) ";
 
     /** 관리자 목록. 나중에 받은 것부터 (취소한 것도 나온다) */
     @Query(value = SELECT_ROW + CONDITION + " order by s.id desc",
-            countQuery = "select count(s) from UserSanctionEntity s join UserEntity u on u.id = s.userId " + CONDITION)
+            countQuery = "select count(s) from UserSanctionEntity s join UserProfileEntity p on p.id = s.userId " + CONDITION)
     Page<Row> search(@Param("userUuid") String userUuid, @Param("type") SanctionTypeCode type, Pageable pageable);
 
     @Query(SELECT_ROW + " where s.id = :sanctionId")
@@ -65,8 +64,8 @@ public interface UserSanctionRepository extends JpaRepository<UserSanctionEntity
     long sumPoints(@Param("userId") Long userId, @Param("since") LocalDateTime since);
 
     @Query("""
-            select count(s) > 0 from UserSanctionEntity s join UserEntity u on u.id = s.userId
-            where u.uuid = :userUuid and s.cancelledAt is null and s.type = :type
+            select count(s) > 0 from UserSanctionEntity s join UserProfileEntity p on p.id = s.userId
+            where p.userUuid = :userUuid and s.cancelledAt is null and s.type = :type
             """)
     boolean existsActive(@Param("userUuid") String userUuid, @Param("type") SanctionTypeCode type);
 

@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.auth.service;
 
+import java.util.Objects;
+import org.springframework.context.ApplicationEventPublisher;
 import com.nova.anonymousplanet.auth.dto.v1.AccountDto;
 import com.nova.anonymousplanet.auth.dto.v1.AdminAccountDto;
 import com.nova.anonymousplanet.auth.dto.v1.TokenDto;
@@ -74,6 +76,7 @@ public class UserAuthService {
 
     /** 예시 회원 항목을 빼면 구현이 없을 수 있다 */
     private final ObjectProvider<LoginProfileProvider> loginProfileProvider;
+    private final ApplicationEventPublisher eventPublisher;
 
     /** 없는 이메일일 때 비교할 가짜 해시. 처음 쓸 때 한 번 만든다 (비밀번호 비교와 같은 시간이 걸리도록 같은 인코더로) */
     private volatile String dummyPasswordHash;
@@ -303,6 +306,7 @@ public class UserAuthService {
         // 정지 기간이 끝났으면 풀고 이어서 로그인한다
         if (user.getSuspendedUntil() != null && user.isSuspensionExpired(LocalDateTime.now(clock))) {
             user.resume();
+            eventPublisher.publishEvent(new AccountEvent.StatusChanged(user.getId(), user.getStatus(), null));
         }
 
         // 정지도 비밀번호가 맞은 회원에게만 알려 준다. 관리자 계정·관리자 로그인은 아래 LOGIN_FAILED
@@ -387,6 +391,7 @@ public class UserAuthService {
 
         AdminActivityContext.change("상태", user.getStatus().getDesc(), UserStatusCode.WITHDRAWN.getDesc());
         user.withdraw(LocalDateTime.now(clock));
+        eventPublisher.publishEvent(new AccountEvent.StatusChanged(user.getId(), user.getStatus(), user.getWithdrawnAt()));
         tokenService.logoutAll(user.getUuid());
         log.info("회원 탈퇴 userUuid={}, reason={}", user.getUuid(), request.reason());
     }
@@ -530,7 +535,9 @@ public class UserAuthService {
      */
     @Transactional
     public void changeAddress(Long userId, String city, String district) {
-        findUser(userId).getPrivacy().changeAddress(encryptionProvider.encrypt(city), encryptionProvider.hashForSearch(city), encryptionProvider.encrypt(district));
+        var address = new AccountEvent.AddressChanged(userId, encryptionProvider.encrypt(city), encryptionProvider.hashForSearch(city), encryptionProvider.encrypt(district));
+        findUser(userId).getPrivacy().changeAddress(address.city(), address.cityHash(), address.district());
+        eventPublisher.publishEvent(address);
     }
 
     /**
@@ -578,7 +585,11 @@ public class UserAuthService {
     private TokenDto.IssueResponse issueToken(UserEntity user, String deviceId) {
         TokenDto.IssueResponse token = tokenService.Issue(new TokenDto.IssueRequest(user.getId(), user.getUuid(), deviceId, user.getRole(), user.getStatus()));
         // 토큰 발급까지 성공한 로그인만 기록한다. (변경 감지로 트랜잭션 종료 시 UPDATE)
+        LocalDateTime before = user.getLastLoginAt();
         user.updateLastLogin();
+        if (!Objects.equals(before, user.getLastLoginAt())) { // 1시간 안에 다시 로그인하면 바뀌지 않는다
+            eventPublisher.publishEvent(new AccountEvent.LoggedIn(user.getId(), user.getLastLoginAt()));
+        }
         return token;
     }
 

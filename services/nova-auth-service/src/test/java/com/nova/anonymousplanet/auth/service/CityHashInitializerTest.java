@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.auth.service;
 
+import org.springframework.transaction.support.TransactionOperations;
+import org.springframework.context.ApplicationEventPublisher;
 import com.nova.anonymousplanet.auth.repository.UserPrivacyRepository;
 import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
 import org.junit.jupiter.api.DisplayName;
@@ -11,6 +13,7 @@ import java.util.List;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -44,10 +47,14 @@ class CityHashInitializerTest {
         when(encryption.decrypt("enc")).thenReturn("서울");
         when(encryption.hashForSearch("서울")).thenReturn("hash");
 
-        new CityHashInitializer(repository, encryption).fill();
+        ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
+        new CityHashInitializer(repository, encryption, events, TransactionOperations.withoutTransaction()).fill();
 
         verify(repository, never()).fillCityHash(eq(3L), any(), any());
         verify(repository).fillCityHash(5L, "enc", "hash");
         verify(repository).fillCityHash(8L, "enc", "hash");
+        verify(events).publishEvent(new AccountEvent.CityHashFilled(5L, "enc", "hash"));
+        verify(events).publishEvent(new AccountEvent.CityHashFilled(8L, "enc", "hash"));
+        verifyNoMoreInteractions(events);
     }
 }

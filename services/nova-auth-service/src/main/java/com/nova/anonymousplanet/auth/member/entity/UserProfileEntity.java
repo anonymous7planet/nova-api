@@ -46,7 +46,13 @@ import java.time.LocalDate;
  */
 @Entity
 @DynamicUpdate // 바뀐 칸만 저장한다. 회원이 프로필을 고치는 사이에 관리자가 승인·반려한 값을 옛 값으로 덮어쓰지 않게 한다
-@Table(name = "tb_user_profile")
+@Table(name = "tb_user_profile", indexes = {
+        @Index(name = "idx_user_profile_status", columnList = "account_status_code"),
+        @Index(name = "idx_user_profile_last_login", columnList = "last_login_at"),
+        @Index(name = "idx_user_profile_joined_at", columnList = "joined_at"),
+        @Index(name = "idx_user_profile_report_count", columnList = "report_count"),
+        @Index(name = "idx_user_profile_city_hash", columnList = "city_hash")
+})
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class UserProfileEntity extends BaseEntity implements Serializable {
@@ -58,6 +64,34 @@ public class UserProfileEntity extends BaseEntity implements Serializable {
     @MapsId
     @JoinColumn(name = "user_id", nullable = false)
     private UserEntity user;
+
+    // --- 계정 사본 (V42). 원본은 tb_user, tb_user_privacy 이고 MemberAccountCopier 가 맞춘다. 조회할 때는 이 값을 쓴다 ---
+    @Column(name = "user_uuid", nullable = false, unique = true, updatable = false, length = 40, comment = "외부 노출용 고유 식별값 (계정 사본)")
+    private String userUuid;
+
+    @Column(name = "account_status_code", nullable = false, length = 10, comment = "계정 상태 (계정 사본)")
+    private UserStatusCode accountStatus;
+
+    @Column(name = "last_login_at", comment = "마지막 로그인 일시 (계정 사본)")
+    private LocalDateTime lastLoginAt;
+
+    @Column(name = "joined_at", comment = "가입 일시 (계정 사본)")
+    private LocalDateTime joinedAt;
+
+    @Column(name = "withdrawn_at", comment = "탈퇴 일시 (계정 사본)")
+    private LocalDateTime withdrawnAt;
+
+    @Column(name = "report_count", nullable = false, comment = "누적 신고 횟수 (계정 사본)")
+    private Integer reportCount;
+
+    @Column(name = "city", comment = "거주 시/도(암호화, 계정 사본). 개인정보를 지운 회원만 NULL")
+    private String city;
+
+    @Column(name = "city_hash", length = 100, comment = "거주 시/도 해시 (검색용, 계정 사본)")
+    private String cityHash;
+
+    @Column(name = "district", comment = "거주 구/군(암호화, 계정 사본)")
+    private String district;
 
     // 가장 긴 코드는 MATCH_PENDING(13자)
     @Column(name = "service_mode_code", nullable = false, length = 20, comment = "서비스 이용 단계 (소개팅, 맞선 등)")
@@ -174,6 +208,7 @@ public class UserProfileEntity extends BaseEntity implements Serializable {
     public static UserProfileEntity create(UserEntity user, MemberCommand.UserProfileCommand command) {
         UserProfileEntity profile = new UserProfileEntity();
         profile.user = user;
+        profile.copyAccount(user);
         profile.serviceMode = ServiceModeCode.DATE; // 가입 처리에서 selectMode() 로 나이에 맞게, 승인제를 켰으면 waitForApproval() 로 바꾼다
         profile.friendEnabled = YesNoCode.YES; // 가입하면 바로 친구찾기를 쓴다. 소개팅/맞선은 회원이 켠다
         profile.datingEnabled = YesNoCode.NO;
@@ -214,6 +249,21 @@ public class UserProfileEntity extends BaseEntity implements Serializable {
         profile.siblingOrder = command.siblingOrder();
 
         return profile;
+    }
+
+    /** 가입할 때 계정 값을 처음 복사한다. 그 뒤에는 바뀐 값만 MemberAccountCopier 가 맞춘다 */
+    private void copyAccount(UserEntity user) {
+        this.userUuid = user.getUuid();
+        this.accountStatus = user.getStatus();
+        this.lastLoginAt = user.getLastLoginAt();
+        this.joinedAt = user.getCreatedAt();
+        this.withdrawnAt = user.getWithdrawnAt();
+        this.reportCount = user.getReportCount();
+        if (user.getPrivacy() != null) {
+            this.city = user.getPrivacy().getCity();
+            this.cityHash = user.getPrivacy().getCityHash();
+            this.district = user.getPrivacy().getDistrict();
+        }
     }
 
     /**
@@ -302,6 +352,7 @@ public class UserProfileEntity extends BaseEntity implements Serializable {
     /** 가입 승인 대기로 시작한다. 계정 상태(UserEntity.waitForApproval)와 함께 부른다 */
     public void waitForApproval() {
         this.serviceMode = ServiceModeCode.NONE;
+        this.accountStatus = UserStatusCode.PENDING;
     }
 
     /** 회원이 고른 값(없으면 null)과 실제로 쓸 서비스. 승인 대기 중이면 고른 값만 적고 승인할 때 적용한다 */
@@ -337,6 +388,7 @@ public class UserProfileEntity extends BaseEntity implements Serializable {
     /** 가입 승인. 나이와 고른 값에 맞는 서비스로 시작한다. 계정 승인(UserEntity.approveRegistration)과 함께 부른다 */
     public void approve(ServiceModeCode mode) {
         this.serviceMode = mode;
+        this.accountStatus = UserStatusCode.NORMAL;
         clearRejection();
     }
 
@@ -352,7 +404,7 @@ public class UserProfileEntity extends BaseEntity implements Serializable {
         this.rejectedAt = null;
     }
 
-    /** 탈퇴 회원의 프로필을 비운다. 되돌릴 수 없다. 누구인지 알 수 없는 성별·서비스·모드만 남긴다. 칸을 추가하면 여기에도 넣는다 */
+    /** 탈퇴 회원의 프로필을 비운다. 되돌릴 수 없다. 누구인지 알 수 없는 성별·서비스·모드와 계정 기록(상태, 일시, 신고 횟수)만 남긴다. 칸을 추가하면 여기에도 넣는다 */
     public void purge() {
         this.nickname = null;
         this.mbti = null;
@@ -382,11 +434,14 @@ public class UserProfileEntity extends BaseEntity implements Serializable {
         this.selectedMode = null;
         this.rejectedReason = null;
         this.rejectedAt = null;
+        this.city = null;
+        this.cityHash = null;
+        this.district = null;
         this.height = BigDecimal.ZERO; // NULL 을 넣을 수 없는 칸
     }
 
     public SignupApprovalCode getApproval() {
-        if (user.getStatus() != UserStatusCode.PENDING) {
+        if (accountStatus != UserStatusCode.PENDING) {
             return SignupApprovalCode.APPROVED;
         }
         return rejectedAt == null ? SignupApprovalCode.WAITING : SignupApprovalCode.REJECTED;

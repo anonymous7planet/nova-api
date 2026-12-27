@@ -84,7 +84,7 @@ class ManualMatchingServiceTest {
         when(users.findByUuid("user-" + id)).thenReturn(Optional.of(user));
         UserProfileEntity profile = mock(UserProfileEntity.class);
         when(profile.getId()).thenReturn(id);
-        when(profile.getUser()).thenReturn(user);
+        when(profile.getUserUuid()).thenReturn("user-" + id);
         return profile;
     }
 
@@ -93,7 +93,7 @@ class ManualMatchingServiceTest {
         when(encryption.encrypt(anyString())).thenAnswer(call -> "enc:" + call.<String>getArgument(0));
         when(encryption.decrypt(anyString())).thenAnswer(call -> call.<String>getArgument(0).substring(4));
         when(profiles.findAllForUpdate(any())).thenReturn(List.of(me, target));
-        when(profiles.findByUserUuidAndUserRole("user-1", UserRoleCode.USER)).thenReturn(Optional.of(me));
+        when(profiles.findByUserUuid("user-1")).thenReturn(Optional.of(me));
         when(recommendationService.isRecommendable(me)).thenReturn(true);
         when(recommendationService.findManualCandidates(me, 2L)).thenReturn(List.of(candidate(target)));
         when(matchings.save(any())).thenAnswer(call -> {

@@ -82,6 +82,8 @@ class AdminMemberServiceTest {
         user.approveRegistration();
         user.registerPrivacy(new UserAuthCommand.UserPrivacyCommand("enc:user@example.com", "enc:01012345678", null, "enc:홍길동", "enc:서울", "hash", "enc:강남구"));
         when(profile.getUser()).thenReturn(user);
+        when(profile.getAccountStatus()).thenAnswer(call -> user.getStatus());
+        when(profile.getWithdrawnAt()).thenAnswer(call -> user.getWithdrawnAt());
         when(profile.getNickname()).thenReturn("별빛");
         when(profile.getGender()).thenReturn(GenderCode.MALE);
         when(encryptionProvider.decrypt(anyString())).thenAnswer(call -> {
@@ -91,7 +93,7 @@ class AdminMemberServiceTest {
             }
             return value.substring(4);
         });
-        when(profileRepository.findByUserUuidAndUserRole("member", UserRoleCode.USER)).thenReturn(Optional.of(profile));
+        when(profileRepository.findByUserUuid("member")).thenReturn(Optional.of(profile));
     }
 
     @Test
@@ -127,7 +129,7 @@ class AdminMemberServiceTest {
         assertThat(excludesPurged(null)).isTrue();
     }
 
-    /** 목록 조건에 "purgedAt 이 없는 회원" 이 들어갔는지 */
+    /** 목록 조건에 "사는 곳이 있는 회원" 이 들어갔는지 */
     @SuppressWarnings("unchecked")
     private boolean excludesPurged(UserInfo operator) {
         ArgumentCaptor<Specification<UserProfileEntity>> condition = ArgumentCaptor.forClass(Specification.class);
@@ -135,14 +137,12 @@ class AdminMemberServiceTest {
         service.getMembers(operator, new AdminMemberDto.SearchRequest(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 0, 20));
 
         Root<UserProfileEntity> root = mock(Root.class);
-        Path<Object> member = mock(Path.class);
-        Path<Object> purgedAt = mock(Path.class);
+        Path<Object> city = mock(Path.class);
         CriteriaBuilder cb = mock(CriteriaBuilder.class);
-        when(root.get("user")).thenReturn(member);
-        when(member.get("purgedAt")).thenReturn(purgedAt);
+        when(root.get("city")).thenReturn(city);
         condition.getValue().toPredicate(root, mock(CriteriaQuery.class), cb);
         return mockingDetails(cb).getInvocations().stream()
-                .anyMatch(call -> call.getMethod().getName().equals("isNull") && call.getArgument(0) == purgedAt);
+                .anyMatch(call -> call.getMethod().getName().equals("isNotNull") && call.getArgument(0) == city);
     }
 
     private static UserInfo operator(UserRoleCode role) {

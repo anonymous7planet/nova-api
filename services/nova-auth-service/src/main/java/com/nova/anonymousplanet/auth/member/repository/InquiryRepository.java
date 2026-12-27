@@ -31,10 +31,9 @@ public interface InquiryRepository extends JpaRepository<InquiryEntity, Long> {
 
     String SELECT_ROW = """
             select new com.nova.anonymousplanet.auth.member.repository.InquiryRepository$Row(
-                i, member.uuid, profile.nickname, member.status, operator.loginId)
+                i, member.userUuid, member.nickname, member.accountStatus, operator.loginId)
             from InquiryEntity i
-            join UserEntity member on member.id = i.userId
-            left join UserProfileEntity profile on profile.user.id = i.userId
+            join UserProfileEntity member on member.id = i.userId
             left join UserEntity operator on operator.id = i.answeredBy
             """;
 

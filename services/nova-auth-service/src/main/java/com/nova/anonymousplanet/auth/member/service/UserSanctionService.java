@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.auth.service.AccountEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import com.nova.anonymousplanet.auth.member.constant.NotificationTypeCode;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
@@ -54,6 +56,7 @@ public class UserSanctionService {
     private final UserRepository userRepository;
     private final TokenService tokenService;
     private final NotificationService notificationService;
+    private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
     /**
@@ -76,6 +79,7 @@ public class UserSanctionService {
         AdminActivityContext.change("위반 점수", String.valueOf(total - report.getViolationPoints()), String.valueOf(total));
         if (endsAt != null && canExtend(user, endsAt)) {
             user.suspendUntil(report.getViolationCode().getDesc(), now, endsAt);
+            publishStatus(user);
             tokenService.logoutAll(user.getUuid());
         }
         log.info("회원 제재 userUuid={}, reportId={}, type={}, totalPoints={}", user.getUuid(), report.getId(), policy.type(), total);
@@ -142,6 +146,7 @@ public class UserSanctionService {
         boolean bySanction = user.getSuspendedUntil() != null || (permanent && Objects.equals(user.getSuspendedAt(), sanction.getPermanentAt()));
         if (user.getStatus() == UserStatusCode.SUSPENDED && bySanction) {
             restore(user, remaining, now);
+            publishStatus(user);
         }
         return getSanction(sanctionId);
     }
@@ -183,6 +188,7 @@ public class UserSanctionService {
             sanction.makePermanent(now);
             if (user.getStatus() != UserStatusCode.WITHDRAWN) {
                 user.suspend("영구 정지: " + sanction.getViolationCode().getDesc(), now);
+                publishStatus(user);
                 tokenService.logoutAll(user.getUuid());
             }
         } else {
@@ -198,6 +204,10 @@ public class UserSanctionService {
         if (userSanctionRepository.existsActive(userUuid, SanctionTypeCode.PERMANENT)) {
             AdminPermissions.requireSuperAdmin(operator);
         }
+    }
+
+    private void publishStatus(UserEntity user) {
+        eventPublisher.publishEvent(new AccountEvent.StatusChanged(user.getId(), user.getStatus(), user.getWithdrawnAt()));
     }
 
     private UserEntity lockOwner(Long sanctionId) {

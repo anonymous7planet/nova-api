@@ -59,6 +59,7 @@ class AdminPasswordTest {
     private static final String KEY = "admin:planet02";
 
     @Mock private UserRepository userRepository;
+    @Mock private org.springframework.context.ApplicationEventPublisher eventPublisher;
     @Mock private TokenService tokenService;
     @Mock private LoginAttemptService loginAttemptService;
     @Mock private PasswordEncoder passwordEncoder;

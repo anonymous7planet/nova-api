@@ -37,14 +37,12 @@ public interface UserReportRepository extends JpaRepository<UserReportEntity, Lo
     String SELECT_ROW = """
             select new com.nova.anonymousplanet.auth.member.repository.UserReportRepository$Row(
                 r.id, r.status, r.reasonCode, r.description, r.createdAt, r.handledAt, r.handledMemo, handler.loginId,
-                reported.uuid, reportedProfile.nickname, reported.status, reported.reportCount,
-                reporter.uuid, reporterProfile.nickname, reporter.status, reporter.reportCount,
+                reported.userUuid, reported.nickname, reported.accountStatus, reported.reportCount,
+                reporter.userUuid, reporter.nickname, reporter.accountStatus, reporter.reportCount,
                 r.reportedUserId, r.violationCode, r.violationPoints, r.sameIncidentReportId, r.confirmedMemo, confirmer.loginId, r.confirmedAt, r.evidencePurgedAt)
             from UserReportEntity r
-            join UserEntity reported on reported.id = r.reportedUserId
-            join UserEntity reporter on reporter.id = r.reporterUserId
-            left join UserProfileEntity reportedProfile on reportedProfile.user.id = r.reportedUserId
-            left join UserProfileEntity reporterProfile on reporterProfile.user.id = r.reporterUserId
+            join UserProfileEntity reported on reported.id = r.reportedUserId
+            join UserProfileEntity reporter on reporter.id = r.reporterUserId
             left join UserEntity handler on handler.id = r.handledBy
             left join UserEntity confirmer on confirmer.id = r.confirmedBy
             """;
@@ -52,12 +50,12 @@ public interface UserReportRepository extends JpaRepository<UserReportEntity, Lo
     String CONDITION = """
             where (:status is null or r.status = :status)
               and (:reasonCode is null or r.reasonCode = :reasonCode)
-              and (:reportedUserUuid is null or reported.uuid = :reportedUserUuid)
+              and (:reportedUserUuid is null or reported.userUuid = :reportedUserUuid)
             """;
 
     /** 관리자 목록. 나중에 접수한 것부터 */
     @Query(value = SELECT_ROW + CONDITION + " order by r.id desc",
-            countQuery = "select count(r) from UserReportEntity r join UserEntity reported on reported.id = r.reportedUserId " + CONDITION)
+            countQuery = "select count(r) from UserReportEntity r join UserProfileEntity reported on reported.id = r.reportedUserId " + CONDITION)
     Page<Row> search(@Param("status") ReportStatusCode status, @Param("reasonCode") ReportReasonCode reasonCode,
                      @Param("reportedUserUuid") String reportedUserUuid, Pageable pageable);
 
@@ -73,10 +71,19 @@ public interface UserReportRepository extends JpaRepository<UserReportEntity, Lo
     @Query("select r from UserReportEntity r where r.id = :reportId")
     Optional<UserReportEntity> findForHandling(@Param("reportId") Long reportId);
 
-    /** 동시에 신고해도 빠지지 않도록 DB 에서 바로 더한다 */
+    /** 신고 횟수를 1 올린다 (계정과 프로필의 사본). 동시에 신고해도 빠지지 않도록 DB 에서 바로 더한다 */
+    default void increaseReportCount(Long userId) {
+        increaseAccountReportCount(userId);
+        increaseProfileReportCount(userId);
+    }
+
     @Modifying
     @Query("update UserEntity u set u.reportCount = u.reportCount + 1 where u.id = :userId")
-    void increaseReportCount(@Param("userId") Long userId);
+    void increaseAccountReportCount(@Param("userId") Long userId);
+
+    @Modifying
+    @Query("update UserProfileEntity p set p.reportCount = p.reportCount + 1 where p.id = :userId")
+    void increaseProfileReportCount(@Param("userId") Long userId);
 
     /** 신고와 두 회원의 정보를 한 번에 읽은 것 */
     record Row(Long reportId, ReportStatusCode status, ReportReasonCode reasonCode, String description,

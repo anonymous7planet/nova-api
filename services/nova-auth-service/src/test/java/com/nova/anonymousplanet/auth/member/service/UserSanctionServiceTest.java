@@ -62,7 +62,7 @@ class UserSanctionServiceTest {
     private final UserRepository users = mock(UserRepository.class);
     private final TokenService tokens = mock(TokenService.class);
     private final NotificationService notifications = mock(NotificationService.class);
-    private final UserSanctionService service = new UserSanctionService(sanctions, users, tokens, notifications, Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
+    private final UserSanctionService service = new UserSanctionService(sanctions, users, tokens, notifications, mock(org.springframework.context.ApplicationEventPublisher.class), Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
     private final List<UserSanctionEntity> saved = new ArrayList<>();
     private UserEntity member;
 

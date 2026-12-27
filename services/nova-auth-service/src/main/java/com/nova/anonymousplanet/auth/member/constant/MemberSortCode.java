@@ -25,8 +25,8 @@ import org.springframework.data.domain.Sort;
 public enum MemberSortCode implements BaseEnum<String> {
 
     JOINED("JOINED", "최근 가입 순", Sort.by(Sort.Direction.DESC, "id")), // 회원 번호는 가입 순서다
-    LAST_LOGIN("LAST_LOGIN", "최근 로그인 순 (로그인한 적 없는 회원은 맨 뒤)", Sort.by(Sort.Direction.DESC, "user.lastLoginAt", "id")),
-    REPORT_COUNT("REPORT_COUNT", "신고 많은 순", Sort.by(Sort.Direction.DESC, "user.reportCount", "id"))
+    LAST_LOGIN("LAST_LOGIN", "최근 로그인 순 (로그인한 적 없는 회원은 맨 뒤)", Sort.by(Sort.Direction.DESC, "lastLoginAt", "id")),
+    REPORT_COUNT("REPORT_COUNT", "신고 많은 순", Sort.by(Sort.Direction.DESC, "reportCount", "id"))
     ;
 
     private final String code;
