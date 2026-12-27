@@ -33,10 +33,8 @@ import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.core.constant.LoginProviderCode;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
-import com.nova.anonymousplanet.core.constant.GenderCode;
 import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -57,6 +55,7 @@ import java.util.*;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2025-11-04      Jinhong Min      최초 생성
+ * 2026-12-27      Jinhong Min      생년월일·성별을 계정에 저장
  * ==============================================
  */
 @Slf4j
@@ -74,8 +73,6 @@ public class UserAuthService {
     private final PasswordEncoder passwordEncoder;
     private final EncryptionProvider encryptionProvider;
 
-    /** 예시 회원 항목을 빼면 구현이 없을 수 있다 */
-    private final ObjectProvider<LoginProfileProvider> loginProfileProvider;
     private final ApplicationEventPublisher eventPublisher;
 
     /** 없는 이메일일 때 비교할 가짜 해시. 처음 쓸 때 한 번 만든다 (비밀번호 비교와 같은 시간이 걸리도록 같은 인코더로) */
@@ -156,6 +153,7 @@ public class UserAuthService {
                         command.isLocationAgreed(), command.isMarketingAgreed()
                 );
 
+                user.registerIdentity(command.birthDate(), command.gender());
                 // 암호화한 개인정보 연결
                 user.registerPrivacy(new UserAuthCommand.UserPrivacyCommand(
                         encryptedEmail, encryptedPhoneNumber, encryptedCi, encryptedName, encryptedCity, encryptionProvider.hashForSearch(command.city()), encryptedDistrict));
@@ -575,11 +573,8 @@ public class UserAuthService {
     private UserAuthDto.LoginResponse issueLogin(UserEntity user, String email, String deviceId) {
         TokenDto.IssueResponse token = issueToken(user, deviceId);
         String name = decryptName(user);
-        // 성별은 예시 프로필에 있다. 제공하는 쪽(auth.member)이 없으면 비운다.
-        LoginProfileProvider profileProvider = loginProfileProvider.getIfAvailable();
-        GenderCode gender = profileProvider != null ? profileProvider.findGender(user.getId()) : null;
 
-        return new UserAuthDto.LoginResponse(email, name, gender, token);
+        return new UserAuthDto.LoginResponse(email, name, user.getGender(), token);
     }
 
     private TokenDto.IssueResponse issueToken(UserEntity user, String deviceId) {

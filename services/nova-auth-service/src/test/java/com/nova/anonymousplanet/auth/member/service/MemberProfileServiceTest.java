@@ -1,5 +1,8 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
+import com.nova.anonymousplanet.core.exception.category.BadRequestException;
+import com.nova.anonymousplanet.core.exception.category.ConflictException;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.auth.dto.v1.MemberAccountDto;
 import com.nova.anonymousplanet.auth.service.MemberAccountService;
@@ -33,6 +36,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -62,13 +66,14 @@ class MemberProfileServiceTest {
     private final UserHobbyRepository hobbyRepository = mock(UserHobbyRepository.class);
     private final UserIntroductionRepository introductionRepository = mock(UserIntroductionRepository.class);
     private final DatingItemService datingItems = mock(DatingItemService.class);
-    private final MemberProfileService service = new MemberProfileService(accounts, profileRepository, hobbyRepository, introductionRepository, datingItems);
+    private final ServiceModeService serviceModes = mock(ServiceModeService.class);
+    private final MemberProfileService service = new MemberProfileService(accounts, profileRepository, hobbyRepository, introductionRepository, datingItems, serviceModes);
 
     private UserProfileEntity profile;
 
     @BeforeEach
     void setUp() {
-        profile = UserProfileEntity.create(new MemberAccountDto.Created(7L, "uuid-7", UserStatusCode.NORMAL, null, null, "enc-city", "hash", "enc-district"), new MemberCommand.UserProfileCommand(
+        profile = UserProfileEntity.create(new MemberAccountDto.Created(7L, "uuid-7", UserStatusCode.NORMAL, null, null, "enc-city", "hash", "enc-district", null, null), new MemberCommand.UserProfileCommand(
                 "예전닉", GenderCode.values()[0], LocalDate.of(1990, 1, 1), new BigDecimal("175.5"), MbtiCode.values()[0], BloodTypeCode.values()[0],
                 EducationLevelCode.values()[0], null, null, null, null, null, JobCategoryCode.values()[0], "개발자", ReligionCode.values()[0],
                 YesNoCode.NO, 0, null, YesNoCode.NO, 0.0, null,
@@ -232,5 +237,88 @@ class MemberProfileServiceTest {
         assertThat(profile.getNickname()).isEqualTo("예전닉");
         assertThatThrownBy(() -> service.patchProfile(null, request)).isInstanceOf(NotFoundTokenException.class);
         assertThatThrownBy(() -> service.patchProfile(99L, request)).isInstanceOf(UserNotFoundException.class);
+    }
+
+    private static MemberSignupDto.ProfileCreateRequest createRequest(ServiceModeCode serviceMode) {
+        return new MemberSignupDto.ProfileCreateRequest("별빛여행자", MbtiCode.values()[0], BloodTypeCode.values()[0], new BigDecimal("175.5"),
+                EducationLevelCode.values()[0], "초", "중", "고", null, null, JobCategoryCode.values()[0], "개발자", ReligionCode.values()[0],
+                YesNoCode.NO, null, null, YesNoCode.NO, null, null,
+                BodyTypeCode.NORMAL, IncomeRangeCode.PRIVATE, MaritalStatusCode.SINGLE, YesNoCode.NO, MarriagePlanCode.WITHIN_2Y, SiblingOrderCode.FIRST,
+                List.of(HobbyCode.TRAVEL, HobbyCode.MOVIE, HobbyCode.TRAVEL),
+                List.of(new MemberSignupDto.IntroductionRequest("  주말에는  ", "  산책해요  ")), serviceMode);
+    }
+
+    private static final LocalDate ACCOUNT_BIRTH = LocalDate.of(1992, 3, 4);
+
+    private void account(UserStatusCode status, GenderCode gender) {
+        when(accounts.lockForProfile(7L)).thenReturn(new MemberAccountDto.Created(7L, "uuid-7", status, null, null, "enc-city", "hash", "enc-district", gender, ACCOUNT_BIRTH));
+        when(serviceModes.resolve(ACCOUNT_BIRTH, ServiceModeCode.MATCH)).thenReturn(ServiceModeCode.MATCH);
+        when(serviceModes.resolve(ACCOUNT_BIRTH, null)).thenReturn(ServiceModeCode.DATE);
+    }
+
+    private UserProfileEntity savedProfile() {
+        ArgumentCaptor<UserProfileEntity> saved = ArgumentCaptor.forClass(UserProfileEntity.class);
+        verify(profileRepository).save(saved.capture());
+        return saved.getValue();
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    @DisplayName("프로필 만들기: 생년월일·성별·사는 곳은 계정 값을 쓰고, 고른 서비스와 자기소개·관심사(중복 제거)를 저장한다")
+    void create() {
+        account(UserStatusCode.NORMAL, GenderCode.FEMALE);
+
+        service.createProfile(7L, createRequest(ServiceModeCode.MATCH));
+
+        UserProfileEntity saved = savedProfile();
+        assertThat(saved).extracting("id", "userUuid", "nickname", "gender", "birthDate", "city", "serviceMode", "selectedMode", "accountStatus")
+                .containsExactly(7L, "uuid-7", "별빛여행자", GenderCode.FEMALE, ACCOUNT_BIRTH, "enc-city", ServiceModeCode.MATCH, ServiceModeCode.MATCH, UserStatusCode.NORMAL);
+        assertThat(saved.isDatingEnabled()).isTrue();
+        assertThat(saved.isFriendEnabled()).isTrue();
+        ArgumentCaptor<List<UserHobbyEntity>> hobbies = ArgumentCaptor.forClass(List.class);
+        verify(hobbyRepository).saveAll(hobbies.capture());
+        assertThat(hobbies.getValue()).extracting(UserHobbyEntity::getHobby).containsExactly(HobbyCode.TRAVEL, HobbyCode.MOVIE);
+        ArgumentCaptor<List<UserIntroductionEntity>> introductions = ArgumentCaptor.forClass(List.class);
+        verify(introductionRepository).saveAll(introductions.capture());
+        assertThat(introductions.getValue()).singleElement().satisfies(i -> {
+            assertThat(i.getTitle()).isEqualTo("주말에는");
+            assertThat(i.getContent()).isEqualTo("산책해요");
+        });
+    }
+
+    @Test
+    @DisplayName("프로필 만들기: 서비스를 고르지 않으면 소개팅/맞선은 꺼진 채 시작하고, 성별이 기타여도 만들 수 있다")
+    void createWithoutServiceMode() {
+        account(UserStatusCode.NORMAL, GenderCode.OTHER);
+
+        service.createProfile(7L, createRequest(null));
+
+        assertThat(savedProfile().isDatingEnabled()).isFalse();
+    }
+
+    @Test
+    @DisplayName("프로필 만들기: 계정이 승인 대기면 프로필도 대기로 시작하고 고른 서비스만 적어 둔다")
+    void createWaiting() {
+        account(UserStatusCode.PENDING, GenderCode.MALE);
+
+        service.createProfile(7L, createRequest(ServiceModeCode.MATCH));
+
+        assertThat(savedProfile()).extracting("accountStatus", "serviceMode", "selectedMode").containsExactly(UserStatusCode.PENDING, ServiceModeCode.NONE, ServiceModeCode.MATCH);
+    }
+
+    @Test
+    @DisplayName("프로필 만들기: 이미 있으면 409(AUTH-409-26), 닉네임이 겹치면 409, 성별 기타가 소개팅/맞선을 고르면 400 이고 저장하지 않는다")
+    void createRejected() {
+        account(UserStatusCode.NORMAL, GenderCode.OTHER);
+        assertThatThrownBy(() -> service.createProfile(7L, createRequest(ServiceModeCode.MATCH))).isInstanceOf(BadRequestException.class);
+
+        when(profileRepository.existsByNickname("별빛여행자")).thenReturn(true);
+        assertThatThrownBy(() -> service.createProfile(7L, createRequest(null))).isInstanceOf(DuplicateNicknameException.class);
+
+        when(profileRepository.existsById(7L)).thenReturn(true);
+        assertThatThrownBy(() -> service.createProfile(7L, createRequest(null))).isInstanceOfSatisfying(ConflictException.class,
+                e -> assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.PROFILE_ALREADY_EXISTS));
+        assertThatThrownBy(() -> service.createProfile(null, createRequest(null))).isInstanceOf(NotFoundTokenException.class);
+        verify(profileRepository, never()).save(any());
     }
 }

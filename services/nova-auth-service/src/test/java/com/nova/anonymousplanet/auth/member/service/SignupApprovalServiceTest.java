@@ -74,7 +74,7 @@ class SignupApprovalServiceTest {
         user = UserEntity.createUser("member", "e", "p", null, "encoded", LoginProviderCode.LOCAL, UserRoleCode.USER,
                 YesNoCode.YES, YesNoCode.YES, YesNoCode.NO, YesNoCode.NO);
         user.waitForApproval();
-        profile = UserProfileEntity.create(new com.nova.anonymousplanet.auth.dto.v1.MemberAccountDto.Created(1L, "member", UserStatusCode.PENDING, null, null, "enc-city", "hash", "enc-district"), mock(MemberCommand.UserProfileCommand.class));
+        profile = UserProfileEntity.create(new com.nova.anonymousplanet.auth.dto.v1.MemberAccountDto.Created(1L, "member", UserStatusCode.PENDING, null, null, "enc-city", "hash", "enc-district", null, null), mock(MemberCommand.UserProfileCommand.class));
         profile.waitForApproval();
         when(settings.findById(SignupLimitEntity.ID)).thenReturn(Optional.of(setting));
         when(settings.findForUpdate()).thenReturn(Optional.of(setting));

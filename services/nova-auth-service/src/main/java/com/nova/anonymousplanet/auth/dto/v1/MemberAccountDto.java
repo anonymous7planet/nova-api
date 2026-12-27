@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.auth.dto.v1;
 
+import java.time.LocalDate;
+import com.nova.anonymousplanet.core.constant.GenderCode;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
@@ -24,13 +26,14 @@ import java.time.LocalDateTime;
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class MemberAccountDto {
 
-    /** 새로 만든 계정. 프로필에 사본을 만들 때 쓴다. 시/도와 구/군은 암호문이다 */
+    /** 프로필을 만들 계정. 프로필에 사본을 만들 때 쓴다. 시/도와 구/군은 암호문이다 */
     public record Created(Long userId, String userUuid, UserStatusCode status, LocalDateTime createdAt, LocalDateTime lastLoginAt,
-                          String city, String cityHash, String district) {
+                          String city, String cityHash, String district, GenderCode gender, LocalDate birthDate) {
 
         public static Created from(UserEntity user) {
             return new Created(user.getId(), user.getUuid(), user.getStatus(), user.getCreatedAt(), user.getLastLoginAt(),
-                    user.getPrivacy().getCity(), user.getPrivacy().getCityHash(), user.getPrivacy().getDistrict());
+                    user.getPrivacy().getCity(), user.getPrivacy().getCityHash(), user.getPrivacy().getDistrict(),
+                    user.getGender(), user.getBirthDate());
         }
 
         @Override

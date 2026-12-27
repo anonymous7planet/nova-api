@@ -131,7 +131,7 @@ Gradle Wrapper를 사용합니다. 프로젝트는 **폴더를 포함한 전체 
 
 | 테스트 | 확인하는 것 |
 |---|---|
-| `AuthFlowIntegrationTest` (auth) | 가입 → 로그인 → 토큰 재발급 → 로그아웃, 개인정보 암호화 저장, 중복 가입 거절 |
+| `AuthFlowIntegrationTest` (auth) | 가입 → 프로필 저장 → 로그인 → 토큰 재발급 → 로그아웃, 개인정보 암호화 저장, 중복 가입 거절 |
 | `RateLimitIntegrationTest` (게이트웨이) | 요청 수 제한 429, 기다리면 다시 통과, Redis가 멈추면 통과 |
 
 - **준비:** Docker Desktop만 켜 두면 됩니다. 처음에는 이미지를 받느라 더 걸립니다.

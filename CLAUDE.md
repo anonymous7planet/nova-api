@@ -103,8 +103,9 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
   - `services/*`: 7개 공통 라이브러리, Config·Eureka·Bus 클라이언트, Redis. 각 서비스 `build.gradle`에는 그 서비스에만 필요한 의존성만 둡니다.
 - 특정 서비스의 도메인 코드(MBTI 같은 코드 Enum, 회원 이벤트·메일)는 공통 라이브러리에 넣지 않고 `nova-sample`에 둡니다. 공통 라이브러리·`infra/*`는 `nova-sample`을 쓰지 않습니다(`SampleDependencyTest`). 쓰는 서비스만 `build.gradle`에 추가합니다.
 - auth는 **공통 인증**(계정·로그인·토큰·세션)과 **예시 회원**(`auth.member`: 가입 API·프로필·가입 이벤트)으로 나뉩니다. `auth.member`가 공통을 쓰고, 공통은 `auth.member`와 `nova-sample`을 쓰지 않습니다(`MemberSeparationTest`).
-  - 가입은 `MemberSignupService` → `UserAuthService.register`(계정 만들기) → 프로필 저장 순서이고, 한 트랜잭션입니다.
-  - 공통 로그인에 프로필 값이 필요하면 엔티티를 직접 쓰지 않고 `LoginProfileProvider`로 받습니다.
+  - 가입은 두 단계입니다: 계정 만들기(`MemberSignupService`, 로그인 없이) → 로그인한 상태로 프로필 저장(`MemberProfileService.createProfile`). 나이·정원은 계정을 만들 때 확인합니다.
+  - 생년월일·성별의 원본은 계정(`tb_user`)이고, 프로필은 만들 때 복사합니다.
+  - 프로필이 없는 회원은 403입니다. 프로필이 필요한 API를 새로 만들면 `ProfileRequiredInterceptor`의 주소 목록에 넣습니다.
   - 회원 조회(소개·목록·통계 등)는 계정 표를 join하지 않고 프로필(`tb_user_profile`)에 있는 **계정 사본**(uuid·상태·마지막 로그인·가입일·탈퇴일·신고 횟수·사는 곳)을 씁니다. 원본은 계정 표입니다.
     - 회원의 상태·마지막 로그인·사는 곳을 바꾸는 코드는 같은 트랜잭션에서 `AccountEvent`를 올립니다. `MemberAccountCopier`가 받아 사본을 맞춥니다.
     - 회원 코드(`auth.member`)는 계정 표·엔티티·저장소를 직접 쓰지 않습니다. 정지·신고 횟수·관리자 아이디처럼 계정이 필요한 일은 공통의 `MemberAccountService`로만 합니다(`MemberSeparationTest`). 엔티티를 돌려주는 메서드는 만들지 않습니다. 샘플 데이터(`auth.member.sample`)만 예외입니다.

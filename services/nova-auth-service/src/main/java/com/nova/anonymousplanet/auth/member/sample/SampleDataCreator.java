@@ -234,14 +234,14 @@ public class SampleDataCreator {
     private Member createMember(int i, String password, LocalDateTime now) {
         boolean match = i % 4 >= 2;
         String[] region = REGIONS[i % REGIONS.length];
-        // 가입 API 를 거치지 않으므로 가입 이벤트와 환영 메일은 나가지 않는다
-        UserEntity user = userAuthService.register(new UserAuthCommand.RegisterCommand(email(i), password,
-                FAMILY_NAMES[i % FAMILY_NAMES.length] + GIVEN_NAMES[i % GIVEN_NAMES.length], "0100000%04d".formatted(i + 1),
-                "sample-ci-%02d".formatted(i + 1), region[0], region[1],
-                YesNoCode.YES, YesNoCode.YES, YesNoCode.YES, i % 3 == 0 ? YesNoCode.YES : YesNoCode.NO));
         LocalDateTime joinedAt = joinedAt(i, now);
         LocalDate birthDate = now.toLocalDate().minusYears(match ? 27 + i * 7 % 16 : 20 + i * 5 % 10).minusDays(30 + i * 11L % 300);
         ServiceModeCode mode = match ? ServiceModeCode.MATCH : ServiceModeCode.DATE;
+        // 가입 API 를 거치지 않으므로 가입 이벤트와 환영 메일은 나가지 않는다
+        UserEntity user = userAuthService.register(new UserAuthCommand.RegisterCommand(email(i), password,
+                FAMILY_NAMES[i % FAMILY_NAMES.length] + GIVEN_NAMES[i % GIVEN_NAMES.length], "0100000%04d".formatted(i + 1),
+                "sample-ci-%02d".formatted(i + 1), region[0], region[1], birthDate, genderOf(i),
+                YesNoCode.YES, YesNoCode.YES, YesNoCode.YES, i % 3 == 0 ? YesNoCode.YES : YesNoCode.NO));
         UserProfileEntity profile = UserProfileEntity.create(MemberAccountDto.Created.from(user), profileOf(i, birthDate));
         profile.selectMode(mode, serviceModeService.resolve(birthDate, mode));
         profile.changeMode(MemberModeCode.DATING, true);
@@ -285,6 +285,10 @@ public class SampleDataCreator {
         return i < NORMAL_COUNT ? now.minusDays(3 + i * i % 26).minusHours(i % 10) : now.minusHours(8L + (i - NORMAL_COUNT) * 9L);
     }
 
+    private static GenderCode genderOf(int i) {
+        return i % 2 == 0 ? GenderCode.MALE : GenderCode.FEMALE;
+    }
+
     private static MemberCommand.UserProfileCommand profileOf(int i, LocalDate birthDate) {
         boolean male = i % 2 == 0;
         boolean smoker = i % 9 == 4;
@@ -292,7 +296,7 @@ public class SampleDataCreator {
         String[] job = JOBS[i % JOBS.length];
         return new MemberCommand.UserProfileCommand(
                 NICKNAME_HEADS[i % NICKNAME_HEADS.length] + NICKNAME_TAILS[i / NICKNAME_HEADS.length],
-                male ? GenderCode.MALE : GenderCode.FEMALE, birthDate, BigDecimal.valueOf((male ? 170 : 157) + i % 13),
+                genderOf(i), birthDate, BigDecimal.valueOf((male ? 170 : 157) + i % 13),
                 MbtiCode.values()[i % 16], BloodTypeCode.values()[i % 4 * 2],
                 i % 5 == 0 ? EducationLevelCode.MASTER : EducationLevelCode.UNIVERSITY_4Y, null, null, null, "샘플대학교", "경영학",
                 JobCategoryCode.valueOf(job[0]), job[1], ReligionCode.values()[i % 4],

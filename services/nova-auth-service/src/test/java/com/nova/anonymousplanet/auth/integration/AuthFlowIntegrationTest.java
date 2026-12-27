@@ -71,7 +71,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.doAnswer;
@@ -337,11 +336,11 @@ class AuthFlowIntegrationTest {
     void rejectsDuplicateNickname() throws Exception {
         Map<String, Object> first = signupBody("nick1@example.com", "01011110032", "ci-nick-1");
         first.put("nickname", "같은닉네임");
-        assertThat(post("/v1/signup", first, Map.of("X-Device-Id", "d")).status()).isEqualTo(200);
+        assertThat(signup(first).status()).isEqualTo(200);
 
         Map<String, Object> second = signupBody("nick2@example.com", "01011110033", "ci-nick-2");
         second.put("nickname", "같은닉네임");
-        Result duplicate = post("/v1/signup", second, Map.of("X-Device-Id", "d"));
+        Result duplicate = signup(second);
         assertThat(duplicate.status()).isEqualTo(409);
         assertThat(duplicate.code()).isEqualTo("AUTH-409-03");
     }
@@ -369,7 +368,7 @@ class AuthFlowIntegrationTest {
                 + " drop column user_uuid, drop column account_status_code, drop column last_login_at, drop column joined_at, drop column withdrawn_at," // V42 가 추가하는 칸 (인덱스도 함께 지워진다)
                 + " drop column report_count, drop column city, drop column city_hash, drop column district");
         existingJdbc.execute("alter table tb_user drop index uk_user_login_id, drop column login_id, drop column password_change_required_yn,"
-                + " drop column suspended_reason, drop column suspended_at, drop column suspended_until, drop column purged_at, drop index idx_user_created_at, drop index idx_user_report_count"); // V6·V7·V8·V17·V27·V29 가 추가하는 칸, V13 이 추가하는 인덱스
+                + " drop column suspended_reason, drop column suspended_at, drop column suspended_until, drop column purged_at, drop column birth_date, drop column gender, drop index idx_user_created_at, drop index idx_user_report_count"); // V6·V7·V8·V17·V27·V29 가 추가하는 칸, V13 이 추가하는 인덱스
         existingJdbc.update("insert into tb_user (email_hash, phone_number_hash, user_uuid, active_yn, location_agreed_yn, marketing_agreed_yn,"
                 + " privacy_agreed_yn, terms_agreed_yn, login_provider, report_count, role_code, status_code)"
                 + " values ('old-email', 'old-phone', 'old-uuid', 'Y', 'Y', 'N', 'Y', 'Y', 'LOCAL', 0, 'USER', 'NORMAL')");
@@ -420,6 +419,8 @@ class AuthFlowIntegrationTest {
         assertThat(existingJdbc.queryForList("select concat(user1_id, '-', user2_id, ' ', date(last_active_at)) from tb_chat_room", String.class))
                 .as("이미 친구인 회원만 채팅방이 생긴다").containsExactly("3-7 2026-12-21");
 
+        assertThat(existingJdbc.queryForList("select concat(user_id, ' ', gender) from tb_user where gender is not null order by user_id", String.class))
+                .as("프로필의 성별이 계정에도 들어간다").containsExactly("101 M", "102 F", "103 O");
         assertThat(existingJdbc.queryForObject("select role_code from tb_user where user_uuid = 'admin-uuid'", String.class)).isEqualTo("ROLE_SYSTEM");
         assertThat(existingJdbc.queryForMap("select max_system, max_admin, max_manager, max_analyst from tb_admin_account_limit"))
                 .containsExactlyInAnyOrderEntriesOf(Map.of("max_system", 10, "max_admin", 20, "max_manager", 5, "max_analyst", 10));
@@ -483,7 +484,27 @@ class AuthFlowIntegrationTest {
     }
 
     private Result signup(String email, String phone, String ci) throws Exception {
-        return post("/v1/signup", signupBody(email, phone, ci), Map.of("X-Device-Id", "signup-device"));
+        return signup(signupBody(email, phone, ci));
+    }
+
+    /** 계정을 만들고 이어서 프로필까지 저장한다. 둘 다 되면 가입 응답(토큰)을, 실패하면 실패한 쪽의 응답을 돌려준다 */
+    private Result signup(Map<String, Object> body) throws Exception {
+        Result account = post("/v1/signup", body, Map.of("X-Device-Id", "signup-device"));
+        if (account.status() != 200) {
+            return account;
+        }
+        Result profile = createProfile(body);
+        return profile.status() == 200 ? account : profile;
+    }
+
+    /** 가입 2단계. 동시에 가입하는 테스트가 있어 회원 번호는 이메일로 찾는다 */
+    private Result createProfile(Map<String, Object> body) throws Exception {
+        Long userId = userIdOf(body.get("email").toString());
+        return asUser("POST", "/v1/members/me/profile", body, userId, uuidOf(userId), Map.of("X-User-Role", "ROLE_USER"));
+    }
+
+    private Long userIdOf(String email) {
+        return jdbc.queryForObject("select user_id from tb_user where email_hash = ?", Long.class, encryptionProvider.hashForSearch(email));
     }
 
     /** 가입마다 다른 닉네임 (닉네임은 중복될 수 없다) */
@@ -575,9 +596,9 @@ class AuthFlowIntegrationTest {
         Map<String, Object> body = signupBody("mode@example.com", "01011110011", "ci-mode");
         body.put("birthDate", today.minusYears(20).toString());
         body.put("serviceMode", "MATCH");
-        assertThat(post("/v1/signup", body, Map.of("X-Device-Id", "d")).code()).as("20세는 맞선을 고를 수 없다").isEqualTo("AUTH-400-20");
+        assertThat(signup(body).code()).as("20세는 맞선을 고를 수 없다").isEqualTo("AUTH-400-20");
         body.remove("serviceMode");
-        assertThat(post("/v1/signup", body, Map.of("X-Device-Id", "d")).status()).isEqualTo(200);
+        assertThat(createProfile(body).status()).as("계정은 이미 만들어졌으므로 프로필만 다시 보낸다").isEqualTo(200);
         Long userId = jdbc.queryForObject("select max(user_id) from tb_user_profile", Long.class);
         assertThat(serviceMode(userId)).isEqualTo("DATE");
 
@@ -678,17 +699,49 @@ class AuthFlowIntegrationTest {
     }
 
     @Test
-    @DisplayName("프로필 저장에 실패하면 계정도 만들어지지 않고 가입 이벤트도 보내지 않는다")
-    void rollsBackAccountWhenProfileFails() throws Exception {
-        Integer before = jdbc.queryForObject("select count(*) from tb_user", Integer.class);
-        Map<String, Object> body = signupBody("rollback@example.com", "01011110010", "ci-rollback");
-        body.put("jobDetail", "가".repeat(300)); // 칸 길이(255)를 넘겨 프로필 저장만 실패하게 한다
+    @DisplayName("가입하고 프로필을 저장하지 않으면 회원 기능은 403(AUTH-403-11)이고, 다시 로그인해 이어서 저장할 수 있다. 두 번은 409")
+    void profileIsSavedAfterSignup() throws Exception {
+        Map<String, Object> body = signupBody("later@example.com", "01011110995", "ci-later");
+        Result account = post("/v1/signup", body, Map.of("X-Device-Id", "d"));
+        assertThat(account.status()).as("가입 응답: %s", account.body()).isEqualTo(200);
+        assertThat(account.body().path("data").path("gender").asString()).isEqualTo("M");
+        Long userId = userIdOf("later@example.com");
+        String uuid = uuidOf(userId);
+        Map<String, String> member = Map.of("X-User-Role", "ROLE_USER");
+        assertThat(jdbc.queryForObject("select concat(date(birth_date), ' ', gender) from tb_user where user_id = ?", String.class, userId)).isEqualTo("1990-01-01 M");
 
-        assertThat(post("/v1/signup", body, Map.of("X-Device-Id", "d")).status()).isGreaterThanOrEqualTo(400);
+        assertThat(login("later@example.com", "phone").status()).as("중간에 나가도 로그인된다").isEqualTo(200);
+        for (String path : List.of("/v1/members/me", "/v1/recommendations", "/v1/friends", "/v1/chat-rooms", "/v1/members/me/modes")) {
+            assertThat(asUser("GET", path, null, userId, uuid, member).code()).as(path).isEqualTo("AUTH-403-11");
+        }
+        assertThat(asUser("GET", "/v1/notifications", null, userId, uuid, member).status()).as("프로필이 필요 없는 기능").isEqualTo(200);
 
-        assertThat(jdbc.queryForObject("select count(*) from tb_user", Integer.class)).isEqualTo(before);
-        verify(outboxMessageSender, after(2000).never()).send(argThat(message -> message.payload().contains("rollback@example.com")));
-        assertThat(signup("rollback@example.com", "01011110010", "ci-rollback").status()).as("같은 정보로 다시 가입할 수 있다").isEqualTo(200);
+        Map<String, Object> tooLong = new HashMap<>(body);
+        tooLong.put("jobDetail", "가".repeat(300));
+        assertThat(createProfile(tooLong).status()).isEqualTo(400);
+        body.putAll(Map.of("birthDate", "1970-01-01", "gender", "F")); // 가입할 때 정한 값은 바꿀 수 없다
+        Result profile = createProfile(body);
+        assertThat(profile.status()).as("프로필 응답: %s", profile.body()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("select concat(date(birthDate), ' ', gender) from tb_user_profile where user_id = ?", String.class, userId)).isEqualTo("1990-01-01 M");
+        assertThat(asUser("GET", "/v1/members/me", null, userId, uuid, member).status()).isEqualTo(200);
+        assertThat(createProfile(body).code()).isEqualTo("AUTH-409-26");
+    }
+
+    @Test
+    @DisplayName("프로필 만들기를 동시에 여러 번 보내도 하나만 저장되고 나머지는 409(AUTH-409-26)")
+    void createsProfileOnce() throws Exception {
+        Map<String, Object> body = signupBody("twice@example.com", "01011110996", "ci-twice");
+        assertThat(post("/v1/signup", body, Map.of("X-Device-Id", "d")).status()).isEqualTo(200);
+
+        List<Result> results = new java.util.ArrayList<>();
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(4)) {
+            for (var future : pool.invokeAll(java.util.Collections.nCopies(4, (java.util.concurrent.Callable<Result>) () -> createProfile(body)))) {
+                results.add(future.get());
+            }
+        }
+
+        assertThat(results).filteredOn(r -> r.status() == 200).hasSize(1);
+        assertThat(results).filteredOn(r -> r.status() != 200).extracting(Result::code).containsOnly("AUTH-409-26");
     }
 
     @Test
@@ -921,9 +974,11 @@ class AuthFlowIntegrationTest {
             }
             assertThat(results).filteredOn(result -> result.status() == 200).as("가입 성공").hasSize(1);
             assertThat(results).filteredOn(result -> result.status() != 200).extracting(Result::code).containsOnly("AUTH-409-05");
-            assertThat(jdbc.queryForObject("select count(*) from tb_user_privacy p join tb_user u on u.user_id = p.user_id"
-                    + " left join tb_user_profile f on f.user_id = u.user_id where f.user_id is null and u.role_code = 'ROLE_USER'", Integer.class))
-                    .as("거절된 가입은 계정도 남지 않음").isZero();
+            int accounts = 0;
+            for (int i = 0; i < people; i++) {
+                accounts += jdbc.queryForObject("select count(*) from tb_user where email_hash = ?", Integer.class, encryptionProvider.hashForSearch("quota" + i + "@example.com"));
+            }
+            assertThat(accounts).as("거절된 가입은 계정도 남지 않음").isEqualTo(1);
 
             Result availability = asUser("GET", "/v1/signup/availability", null, 1L, "admin", Map.of());
             assertThat(availability.body().path("data").path("maleAvailable").asBoolean(true)).isFalse();
@@ -1457,7 +1512,7 @@ class AuthFlowIntegrationTest {
         Map<String, Object> body = signupBody(key + "@example.com", phone, "ci-" + key);
         body.putAll(Map.of("gender", gender, "birthDate", "1980-05-05", "city", "제주", "district", "서귀포시",
                 "hobbies", List.of("WINE", "ART", "PET", "GAME"), "serviceMode", "MATCH"));
-        Result result = post("/v1/signup", body, Map.of("X-Device-Id", "d"));
+        Result result = signup(body);
         assertThat(result.status()).as("가입 응답: %s", result.body()).isEqualTo(200);
         Long userId = jdbc.queryForObject("select max(user_id) from tb_user_profile", Long.class);
         fillPhotosAndPreference(userId);
@@ -1700,7 +1755,7 @@ class AuthFlowIntegrationTest {
         String count = "select count(*) from tb_user_profile p join tb_user u on u.user_id = p.user_id where p.service_mode_code = 'MATCH' and p.dating_enabled_yn = 'Y' and u.role_code = 'ROLE_USER' and u.status_code <> 'WITHDRAWN'";
         Map<String, Object> other = signupBody("mode-other@example.com", "01011110984", "ci-mode-other");
         other.putAll(Map.of("gender", "O", "serviceMode", "MATCH"));
-        assertThat(post("/v1/signup", other, Map.of("X-Device-Id", "d")).code()).as("성별 기타").isEqualTo("AUTH-400-24");
+        assertThat(signup(other).code()).as("성별 기타").isEqualTo("AUTH-400-24");
 
         Long meId = signupForMatch("mode-me", "01011110985", "F");
         Long targetId = signupForMatch("mode-target", "01011110986", "M");

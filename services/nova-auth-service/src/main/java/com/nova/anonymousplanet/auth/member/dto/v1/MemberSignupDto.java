@@ -35,7 +35,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * fileName : MemberSignupDto
  * author : Jinhong Min
  * date : 2026-01-24
- * description : 예시 회원가입 요청. 계정 항목(이메일·비밀번호 등)과 예시 프로필 항목(MBTI·키 등)을 함께 받는다.
+ * description : 회원가입 요청. 계정(SignupRequest)과 프로필(ProfileCreateRequest)을 따로 받는다.
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
@@ -44,14 +44,15 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * 2026-12-22      Jinhong Min      검증 문구를 메시지 키({violation.*})로 변경 (4개 언어)
  * 2026-12-22      Jinhong Min      재사용 검증 어노테이션(@Password, @PhoneNumber, @AgreedYes)으로 변경
  * 2026-12-23      Jinhong Min      이메일 인증 확인증(emailVerificationToken) 추가
+ * 2026-12-27      Jinhong Min      계정과 프로필을 두 단계로 나눔
  * ==============================================
  */
 public record MemberSignupDto() {
 
     /**
-     * 회원가입 요청 DTO
+     * 회원가입 요청 (가입 1단계). 계정만 만든다
      */
-    @Schema(description = "회원가입 요청 (예시 도메인)")
+    @Schema(description = "회원가입 요청. 계정만 만들고 프로필은 가입한 뒤 따로 받는다")
     public record SignupRequest(
 
 
@@ -97,13 +98,7 @@ public record MemberSignupDto() {
             String district,
 
 
-            // profile
-            @NotBlank(message = "{violation.nickname.required}")
-            @Size(min = 2, max = 10, message = "{violation.nickname.size}")
-            @Pattern(regexp = "^[가-힣a-zA-Z0-9]+$", message = "{violation.nickname.format}")
-            @Schema(description = "닉네임. 2~10자, 한글·영문·숫자만. 다른 회원과 같을 수 없다", example = "별빛여행자", requiredMode = Schema.RequiredMode.REQUIRED)
-            String nickname,
-
+            // 본인 확인 값. 가입한 뒤에는 바꿀 수 없다
             @NotNull(message = "{violation.birthDate.required}")
             @Past(message = "{violation.birthDate.past}")
             @Schema(description = "생년월일", example = "1990-01-01", requiredMode = Schema.RequiredMode.REQUIRED)
@@ -112,6 +107,69 @@ public record MemberSignupDto() {
             @NotNull(message = "{violation.gender.required}")
             @Schema(description = "성별 코드 (M: 남성, F: 여성)", example = "M", requiredMode = Schema.RequiredMode.REQUIRED)
             GenderCode gender,
+
+            /* --- 약관 동의 관련 (필수: 이용약관·개인정보 수집은 Y여야 한다. 선택: 위치기반·마케팅) --- */
+            @NotNull(message = "{violation.isTermsAgreed.required}")
+            @AgreedYes(message = "{violation.isTermsAgreed.must-agree}")
+            @Schema(description = "서비스 이용약관 동의. Y여야 가입된다", example = "Y", requiredMode = Schema.RequiredMode.REQUIRED)
+            YesNoCode isTermsAgreed,
+
+            @NotNull(message = "{violation.isPrivacyAgreed.required}")
+            @AgreedYes(message = "{violation.isPrivacyAgreed.must-agree}")
+            @Schema(description = "개인정보 수집·이용 동의. Y여야 가입된다", example = "Y", requiredMode = Schema.RequiredMode.REQUIRED)
+            YesNoCode isPrivacyAgreed,
+
+            @NotNull(message = "{violation.isLocationAgreed.required}")
+            @Schema(description = "위치기반 서비스 동의 (Y/N)", example = "N", requiredMode = Schema.RequiredMode.REQUIRED)
+            YesNoCode isLocationAgreed,
+
+            @NotNull(message = "{violation.isMarketingAgreed.required}")
+            @Schema(description = "마케팅 활용 동의 (Y/N)", example = "N", requiredMode = Schema.RequiredMode.REQUIRED)
+            YesNoCode isMarketingAgreed,
+
+            @Schema(hidden = true)
+            @Size(max = 10, message = "{violation.loginProvider.size}")
+            String loginProvider,   // 지금은 쓰지 않음 (선택, 예전 형식 호환용). 이메일·비밀번호 가입은 서버가 LOCAL로 저장한다
+
+            @Schema(description = "이메일 인증 확인증. POST /v1/signup/email/verify 의 응답 값. 서버가 이메일 인증을 켰을 때만 필수", example = "q3Zk0c7m...")
+            @Size(max = 100, message = "{violation.emailVerificationToken.size}")
+            String emailVerificationToken
+    ) {
+        /**
+         * 비밀번호와 비밀번호 확인이 같은지 검사한다. 요청 검증(@Valid) 때 자동으로 실행되고, 다르면 400이다.
+         * 둘 중 하나가 비어 있으면 @NotBlank 가 알려 주므로 여기서는 통과시킨다 (오류 문구가 겹치지 않도록).
+         */
+        @JsonIgnore // 요청·응답 JSON과 API 문서에 나오지 않도록
+        @AssertTrue(message = "{violation.passwordConfirm.mismatch}")
+        public boolean isPasswordMatch() {
+            if (password == null || password.isBlank() || passwordConfirm == null || passwordConfirm.isBlank()) {
+                return true;
+            }
+            return password.equals(passwordConfirm);
+        }
+
+
+        /**
+         * 공통 계정 만들기(UserAuthService.register)에 넘길 값
+         */
+        public UserAuthCommand.RegisterCommand toRegisterCommand() {
+            return new UserAuthCommand.RegisterCommand(
+                    email, password, name, phoneNumber, ci, city, district, birthDate, gender,
+                    isTermsAgreed, isPrivacyAgreed, isLocationAgreed, isMarketingAgreed
+            );
+        }
+    }
+
+    /**
+     * 가입한 회원의 프로필 (가입 2단계). 생년월일·성별·사는 곳은 가입할 때 받은 계정 값을 쓴다
+     */
+    @Schema(description = "프로필 만들기 요청")
+    public record ProfileCreateRequest(
+            @NotBlank(message = "{violation.nickname.required}")
+            @Size(min = 2, max = 10, message = "{violation.nickname.size}")
+            @Pattern(regexp = "^[가-힣a-zA-Z0-9]+$", message = "{violation.nickname.format}")
+            @Schema(description = "닉네임. 2~10자, 한글·영문·숫자만. 다른 회원과 같을 수 없다", example = "별빛여행자", requiredMode = Schema.RequiredMode.REQUIRED)
+            String nickname,
 
             @NotNull(message = "{violation.mbti.required}")
             @Schema(description = "MBTI 코드", example = "INTJ", requiredMode = Schema.RequiredMode.REQUIRED)
@@ -226,102 +284,22 @@ public record MemberSignupDto() {
             @Size(min = 1, max = 3, message = "{violation.introductions.size}")
             @Schema(description = "자기소개 1~3개", requiredMode = Schema.RequiredMode.REQUIRED)
             List<@NotNull(message = "{violation.introductions.required}") @Valid IntroductionRequest> introductions,
-
-
-            /* --- 약관 동의 관련 (필수: 이용약관·개인정보 수집은 Y여야 한다. 선택: 위치기반·마케팅) --- */
-            @NotNull(message = "{violation.isTermsAgreed.required}")
-            @AgreedYes(message = "{violation.isTermsAgreed.must-agree}")
-            @Schema(description = "서비스 이용약관 동의. Y여야 가입된다", example = "Y", requiredMode = Schema.RequiredMode.REQUIRED)
-            YesNoCode isTermsAgreed,
-
-            @NotNull(message = "{violation.isPrivacyAgreed.required}")
-            @AgreedYes(message = "{violation.isPrivacyAgreed.must-agree}")
-            @Schema(description = "개인정보 수집·이용 동의. Y여야 가입된다", example = "Y", requiredMode = Schema.RequiredMode.REQUIRED)
-            YesNoCode isPrivacyAgreed,
-
-            @NotNull(message = "{violation.isLocationAgreed.required}")
-            @Schema(description = "위치기반 서비스 동의 (Y/N)", example = "N", requiredMode = Schema.RequiredMode.REQUIRED)
-            YesNoCode isLocationAgreed,
-
-            @NotNull(message = "{violation.isMarketingAgreed.required}")
-            @Schema(description = "마케팅 활용 동의 (Y/N)", example = "N", requiredMode = Schema.RequiredMode.REQUIRED)
-            YesNoCode isMarketingAgreed,
-
-
-            // 기본 정보
-            @Schema(hidden = true)
-            @Size(max = 10, message = "{violation.loginProvider.size}")
-            String loginProvider,   // 지금은 쓰지 않음 (선택, 예전 형식 호환용). 이메일·비밀번호 가입은 서버가 LOCAL로 저장한다
-
-            @Schema(description = "이메일 인증 확인증. POST /v1/signup/email/verify 의 응답 값. 서버가 이메일 인증을 켰을 때만 필수", example = "q3Zk0c7m...")
-            @Size(max = 100, message = "{violation.emailVerificationToken.size}")
-            String emailVerificationToken,
-
-            @Schema(description = "쓸 서비스 (DATE: 소개팅, MATCH: 맞선). 보내면 소개팅/맞선 모드도 켜진다. 없으면 꺼진 채 가입하고 나중에 켤 수 있다", example = "DATE")
+            @Schema(description = "쓸 서비스 (DATE: 소개팅, MATCH: 맞선). 보내면 소개팅/맞선 모드도 켜진다. 없으면 꺼진 채 시작하고 나중에 켤 수 있다", example = "DATE")
             ServiceModeCode serviceMode
     ) {
-        /**
-         * 비밀번호와 비밀번호 확인이 같은지 검사한다. 요청 검증(@Valid) 때 자동으로 실행되고, 다르면 400이다.
-         * 둘 중 하나가 비어 있으면 @NotBlank 가 알려 주므로 여기서는 통과시킨다 (오류 문구가 겹치지 않도록).
-         */
-        @JsonIgnore // 요청·응답 JSON과 API 문서에 나오지 않도록
-        @AssertTrue(message = "{violation.passwordConfirm.mismatch}")
-        public boolean isPasswordMatch() {
-            if (password == null || password.isBlank() || passwordConfirm == null || passwordConfirm.isBlank()) {
-                return true;
-            }
-            return password.equals(passwordConfirm);
-        }
 
-
-        /**
-         * 공통 계정 만들기(UserAuthService.register)에 넘길 값
-         */
-        public UserAuthCommand.RegisterCommand toRegisterCommand() {
-            return new UserAuthCommand.RegisterCommand(
-                    email, password, name, phoneNumber, ci, city, district,
-                    isTermsAgreed, isPrivacyAgreed, isLocationAgreed, isMarketingAgreed
-            );
-        }
-
-        /**
-         * 단순 정보성 데이터를 ProfileCommand로 변환 (암호화 필요 없음)
-         */
-        public MemberCommand.UserProfileCommand toProfileCommand() {
+        /** 프로필 값. 생년월일·성별은 계정에서 가져온다 */
+        public MemberCommand.UserProfileCommand toProfileCommand(GenderCode gender, LocalDate birthDate) {
             return new MemberCommand.UserProfileCommand(
-                    this.nickname,
-                    this.gender,
-                    this.birthDate,
-                    this.height,
-                    this.mbti,
-                    this.bloodType,
-                    this.educationLevel,
-                    this.elementarySchool,
-                    this.middleSchool,
-                    this.highSchool,
-                    this.university,
-                    this.major,
-                    this.jobCategory,
-                    this.jobDetail,
-                    this.religion,
-                    this.isSmoker,
-                    this.smokingAmount != null ? this.smokingAmount : 0,
-                    this.smokeType,
-                    this.isDrinker,
-                    this.drinkingAmount != null ? this.drinkingAmount : 0.0,
-                    this.drinkingType,
-                    this.bodyType,
-                    this.incomeRange,
-                    this.maritalStatus,
-                    this.hasChildren,
-                    this.marriagePlan,
-                    this.siblingOrder
+                    nickname, gender, birthDate, height, mbti, bloodType,
+                    educationLevel, elementarySchool, middleSchool, highSchool, university, major,
+                    jobCategory, jobDetail, religion,
+                    isSmoker, smokingAmount != null ? smokingAmount : 0, smokeType,
+                    isDrinker, drinkingAmount != null ? drinkingAmount : 0.0, drinkingType,
+                    bodyType, incomeRange, maritalStatus, hasChildren, marriagePlan, siblingOrder
             );
         }
-        public List<MemberCommand.UserProfileImageCommand> toProfileImagesCommand() {
-            List<MemberCommand.UserProfileImageCommand> profileImages = new ArrayList<>();
-            return profileImages;
-        }
+
         /** 자기소개. 앞뒤 공백을 지운다 */
         public List<MemberCommand.UserIntroductionCommand> toIntroductionsCommand() {
             List<MemberCommand.UserIntroductionCommand> result = new ArrayList<>();

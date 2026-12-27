@@ -21,7 +21,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.Optional;
@@ -58,7 +57,6 @@ class UserAuthServiceTest {
     @Mock private java.time.Clock clock;
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private EncryptionProvider encryptionProvider;
-    @Mock private ObjectProvider<LoginProfileProvider> loginProfileProvider;
     @Mock private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
@@ -94,9 +92,7 @@ class UserAuthServiceTest {
     void loginSuccess() {
         UserPrivacyEntity privacy = mock(UserPrivacyEntity.class);
         when(privacy.getName()).thenReturn("encrypted-name");
-        LoginProfileProvider profileProvider = mock(LoginProfileProvider.class);
-        when(profileProvider.findGender(10L)).thenReturn(GenderCode.values()[0]);
-        when(loginProfileProvider.getIfAvailable()).thenReturn(profileProvider);
+        when(user.getGender()).thenReturn(GenderCode.values()[0]);
         when(user.getPrivacy()).thenReturn(privacy);
         when(userRepository.findByEmailHash(EMAIL_HASH)).thenReturn(Optional.of(user));
         when(passwordEncoder.matches(PASSWORD, "encoded")).thenReturn(true);
@@ -119,7 +115,7 @@ class UserAuthServiceTest {
     }
 
     @Test
-    @DisplayName("개인정보가 없고 프로필을 주는 쪽(예시 member)이 없어도 로그인되고, 이름·성별을 비워서 돌려준다")
+    @DisplayName("개인정보와 성별이 없는 계정도 로그인되고, 이름·성별을 비워서 돌려준다")
     void loginWithoutPrivacyAndProfile() {
         when(userRepository.findByEmailHash(EMAIL_HASH)).thenReturn(Optional.of(user));
         when(passwordEncoder.matches(PASSWORD, "encoded")).thenReturn(true);

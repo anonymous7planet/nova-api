@@ -17,7 +17,6 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.List;
@@ -53,7 +52,6 @@ class InitialAdminTest {
     @Mock private java.time.Clock clock;
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private EncryptionProvider encryptionProvider;
-    @Mock private ObjectProvider<LoginProfileProvider> loginProfileProvider;
     @Mock private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks

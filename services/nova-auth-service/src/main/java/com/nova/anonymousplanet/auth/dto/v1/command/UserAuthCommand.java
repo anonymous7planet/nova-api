@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.auth.dto.v1.command;
 
+import java.time.LocalDate;
+import com.nova.anonymousplanet.core.constant.GenderCode;
 import com.nova.anonymousplanet.core.constant.YesNoCode;
 
 /**
@@ -30,6 +32,8 @@ public record UserAuthCommand() {
             String ci,
             String city,
             String district,
+            LocalDate birthDate,
+            GenderCode gender,
             YesNoCode isTermsAgreed,
             YesNoCode isPrivacyAgreed,
             YesNoCode isLocationAgreed,
