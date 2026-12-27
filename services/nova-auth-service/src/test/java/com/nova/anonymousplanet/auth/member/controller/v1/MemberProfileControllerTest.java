@@ -144,7 +144,7 @@ class MemberProfileControllerTest {
     }
 
     @ParameterizedTest(name = "{0} 빠짐 → 400")
-    @CsvSource({"nickname", "city", "district", "mbti", "jobDetail", "bodyType", "hobbies", "introductions"})
+    @CsvSource({"nickname", "city", "district"})
     @DisplayName("필수 항목이 빠지면 400이고 수정하지 않는다")
     void requiredFields(String field) throws Exception {
         Map<String, Object> overrides = new HashMap<>();
@@ -175,6 +175,46 @@ class MemberProfileControllerTest {
         verify(service).updateProfile(eq(7L), any());
     }
 
+    @Test
+    @DisplayName("PUT: 닉네임과 사는 곳만 보내도 된다. MBTI·혈액형은 \"모름\"을 고를 수 있다")
+    void onlyRequired() throws Exception {
+        mockMvc.perform(put("/v1/members/me/profile").contentType(MediaType.APPLICATION_JSON).characterEncoding("UTF-8")
+                        .content(JsonUtils.toJson(Map.of("body", Map.of("nickname", "새닉네임", "city", "서울", "district", "강남구", "mbti", "NONE", "bloodType", "UNK")))))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<MemberProfileDto.ProfileUpdateRequest> request = ArgumentCaptor.forClass(MemberProfileDto.ProfileUpdateRequest.class);
+        verify(service).updateProfile(eq(7L), request.capture());
+        assertThat(request.getValue()).extracting("mbti", "bloodType", "height", "hobbies")
+                .containsExactly(com.nova.anonymousplanet.sample.constant.MbtiCode.NONE, com.nova.anonymousplanet.sample.constant.BloodTypeCode.UNKNOWN, null, null);
+    }
+
+    @ParameterizedTest(name = "{0}: {1}자는 통과, {2}자는 400")
+    @CsvSource({
+            "elementarySchool, 100, 101", "middleSchool, 100, 101", "highSchool, 100, 101",
+            "university, 100, 101", "major, 100, 101", "jobDetail, 100, 101",
+            "smokeType, 50, 51", "drinkingType, 50, 51", "nickname, 10, 11"
+    })
+    @DisplayName("문자열은 정한 길이까지만 받는다 (넘으면 DB 오류 500 대신 400)")
+    void maxLength(String field, int max, int over) throws Exception {
+        update(Map.of(field, "가".repeat(max))).andExpect(status().isOk());
+        update(Map.of(field, "가".repeat(over))).andExpect(status().isBadRequest()).andExpect(content().string(containsString(field)));
+    }
+
+    @Test
+    @DisplayName("자기소개는 최대 3개, 제목 100자·내용 1000자까지 받는다")
+    void introductions() throws Exception {
+        Map<String, String> one = Map.of("title", "제목", "content", "내용");
+        update(Map.of("introductions", List.of())).andExpect(status().isOk());
+        update(Map.of("introductions", List.of(one, one, one))).andExpect(status().isOk());
+        update(Map.of("introductions", List.of(one, one, one, one)))
+                .andExpect(status().isBadRequest()).andExpect(content().string(containsString("자기소개는 최대 3개까지 작성할 수 있습니다.")));
+        update(Map.of("introductions", List.of(Map.of("title", "가".repeat(100), "content", "가".repeat(1000))))).andExpect(status().isOk());
+        update(Map.of("introductions", List.of(Map.of("title", "가".repeat(101), "content", "내용"))))
+                .andExpect(status().isBadRequest()).andExpect(content().string(containsString("자기소개 제목은 100자 이하로 입력해주세요.")));
+        update(Map.of("introductions", List.of(Map.of("title", "제목", "content", " "))))
+                .andExpect(status().isBadRequest()).andExpect(content().string(containsString("자기소개 내용은 필수입니다.")));
+    }
+
     private ResultActions patchProfile(Map<String, ?> body) throws Exception {
         return mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch("/v1/members/me/profile")
                 .header("Accept-Language", "ko").contentType(MediaType.APPLICATION_JSON).characterEncoding("UTF-8")
@@ -200,7 +240,7 @@ class MemberProfileControllerTest {
         patchProfile(validBody()).andExpect(status().isBadRequest());
         patchProfile(Map.of("basic", Map.of("nickname", "새닉네임", "city", "서울"))).andExpect(status().isBadRequest());
         patchProfile(Map.of("basic", Map.of("nickname", "공백 닉", "city", "서울", "district", "강남구"))).andExpect(status().isBadRequest());
-        patchProfile(Map.of("appearance", Map.of("mbti", "INTJ"))).andExpect(status().isBadRequest());
+        patchProfile(Map.of("appearance", Map.of("height", 49.9))).andExpect(status().isBadRequest());
         patchProfile(Map.of("hobby", Map.of("hobbies", List.of("TRAVEL", "MOVIE", "READING", "MUSIC", "COOKING", "GAME")))).andExpect(status().isBadRequest());
         patchProfile(Map.of("introduction", Map.of("introductions", List.of(Map.of("title", " ", "content", "내용"))))).andExpect(status().isBadRequest());
         patchProfile(Map.of("job", Map.of("jobDetail", "가".repeat(101)))).andExpect(status().isBadRequest());

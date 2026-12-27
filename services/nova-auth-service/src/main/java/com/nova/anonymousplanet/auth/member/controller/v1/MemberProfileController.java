@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.auth.member.controller.v1;
 
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
 import com.nova.anonymousplanet.auth.member.dto.v1.MemberSignupDto;
 import com.nova.anonymousplanet.auth.member.dto.v1.MemberProfileDto;
@@ -50,17 +52,18 @@ public class MemberProfileController {
     }
 
     @Operation(summary = "프로필 만들기 (가입 2단계)",
-            description = "가입한 뒤 프로필을 처음 저장한다. 생년월일·성별·사는 곳은 가입할 때 보낸 값을 쓴다. 저장하기 전에는 소개·친구·채팅 같은 회원 기능이 403(AUTH-403-11)이다. "
-                    + "이미 있으면 409(AUTH-409-26), 다른 회원과 같은 닉네임이면 409(AUTH-409-03). 저장한 내 정보를 돌려준다.")
-    @PostMapping("/me/profile")
+            description = "가입한 뒤 닉네임과 사진 1장, 관심사(선택)를 multipart 로 보내 프로필을 처음 저장한다. 생년월일·성별·사는 곳은 가입할 때 보낸 값을 쓴다. "
+                    + "친구찾기만 켜진 상태로 시작하고, 나머지 항목은 프로필 수정으로 채운다. 저장하기 전에는 소개·친구·채팅 같은 회원 기능이 403(AUTH-403-11)이다. "
+                    + "이미 있으면 409(AUTH-409-26), 다른 회원과 같은 닉네임이면 409(AUTH-409-03), 사진이 아니거나 깨졌으면 400(AUTH-400-09). 저장한 내 정보를 돌려준다.")
+    @PostMapping(path = "/me/profile", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<NovaResponse<MemberProfileDto.MyInfoResponse>> createProfile(
             @Parameter(hidden = true) @CurrentUserId Long userId,
-            @RequestBody @Valid NovaRequest<MemberSignupDto.ProfileCreateRequest> request) {
-        return ResponseEntity.ok(NovaResponse.success(memberProfileService.createProfile(userId, request.body()), "프로필 저장 성공"));
+            @ModelAttribute @Valid MemberSignupDto.ProfileCreateRequest request) {
+        return ResponseEntity.ok(NovaResponse.success(memberProfileService.createProfile(userId, request), "프로필 저장 성공"));
     }
 
     @Operation(summary = "프로필 수정",
-            description = "프로필 전체를 바꾼다 (보내지 않은 선택 항목은 비워진다). 가입과 같은 검증 규칙을 쓴다. "
+            description = "프로필 전체를 바꾼다 (보내지 않은 항목은 비워진다). 사는 곳과 닉네임만 필수다. 소개팅/맞선을 켠 회원이 채워 둔 필수 항목을 비우면 400 AUTH-400-27. "
                     + "이름·휴대폰·생년월일·성별·이메일은 바꿀 수 없다. 다른 회원과 같은 닉네임이면 409. 바뀐 내 정보를 돌려준다.")
     @PutMapping("/me/profile")
     public ResponseEntity<NovaResponse<MemberProfileDto.MyInfoResponse>> updateProfile(

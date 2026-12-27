@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.sample.constant.BloodTypeCode;
+import com.nova.anonymousplanet.sample.constant.MbtiCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.PreferenceDto;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.sample.constant.HobbyCode;
@@ -21,6 +23,7 @@ import java.util.stream.Stream;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-12-25      Jinhong Min      최초 생성
+ * 2026-12-27      Jinhong Min      MBTI·혈액형 "모름"은 맞는 것으로 세지 않음
  * ==============================================
  */
 final class PreferenceMatch {
@@ -29,7 +32,7 @@ final class PreferenceMatch {
     }
 
     /**
-     * 정하지 않은 조건과, 상대가 값을 입력하지 않은 조건은 세지 않는다.
+     * 정하지 않은 조건과, 상대가 값을 입력하지 않았거나 "모름"인 조건은 세지 않는다.
      * 연 소득과 결혼·가족 조건은 맞선에서만 센다. 맞선에서 소개팅으로 돌아온 회원은 이 조건을 화면에서 볼 수 없다. 저장된 값은 지우지 않으므로 맞선으로 돌아가면 다시 센다
      *
      * @param mode 소개받는 회원의 서비스
@@ -39,8 +42,8 @@ final class PreferenceMatch {
         return (int) Stream.of(
                 heightMatches(wanted, target.getHeight()),
                 contains(wanted.cities(), targetCity),
-                contains(wanted.mbtis(), target.getMbti()),
-                contains(wanted.bloodTypes(), target.getBloodType()),
+                target.getMbti() != MbtiCode.NONE && contains(wanted.mbtis(), target.getMbti()),
+                target.getBloodType() != BloodTypeCode.UNKNOWN && contains(wanted.bloodTypes(), target.getBloodType()),
                 contains(wanted.educationLevels(), target.getEducationLevel()),
                 contains(wanted.jobCategories(), target.getJobCategory()),
                 contains(wanted.religions(), target.getReligion()),

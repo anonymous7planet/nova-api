@@ -387,7 +387,7 @@ class AuthFlowIntegrationTest {
         // V38 직전에 소개팅(FRIEND)·맞선·성별 기타 회원이 있는 서버
         Flyway.configure().dataSource(existing).target("37").load().migrate();
         existingJdbc.update("insert into tb_user_profile (user_id, height, gender, service_mode_code, selected_mode)"
-                + " values (101, 170, 'M', 'FRIEND', 'FRIEND'), (102, 160, 'F', 'MATCH', null), (103, 165, 'O', 'FRIEND', null)");
+                + " values (101, 170, 'M', 'FRIEND', 'FRIEND'), (102, 0, 'F', 'MATCH', null), (103, 165, 'O', 'FRIEND', null)");
         existingJdbc.update("insert into tb_user_notification (user_id, type_code, actor_user_id, notified_at)"
                 + " values (7, 'FRIEND_ACCEPTED', 3, now()), (7, 'NEW_RECOMMENDATION', 3, now()), (7, 'SANCTIONED', null, now())");
         // V42 직전에 정지·탈퇴(개인정보 삭제)한 회원이 있는 서버
@@ -425,6 +425,8 @@ class AuthFlowIntegrationTest {
         assertThat(existingJdbc.queryForMap("select max_system, max_admin, max_manager, max_analyst from tb_admin_account_limit"))
                 .containsExactlyInAnyOrderEntriesOf(Map.of("max_system", 10, "max_admin", 20, "max_manager", 5, "max_analyst", 10));
 
+        assertThat(existingJdbc.queryForList("select concat(user_id, ' ', ifnull(height, '-')) from tb_user_profile order by user_id", String.class))
+                .as("개인정보를 지우며 넣어 둔 키 0 은 비운다").containsExactly("101 170.00", "102 -", "103 165.00");
         assertThat(existingJdbc.queryForObject("select type from flyway_schema_history where version = '1'", String.class)).isEqualTo("BASELINE");
         assertThat(existingJdbc.queryForObject("select count(*) from tb_user", Integer.class)).isEqualTo(5);
     }
@@ -494,13 +496,46 @@ class AuthFlowIntegrationTest {
             return account;
         }
         Result profile = createProfile(body);
+        if (profile.status() == 200) { // 가입할 때 받지 않는 나머지 항목을 채운다
+            Long userId = userIdOf(body.get("email").toString());
+            profile = asUser("PUT", "/v1/members/me/profile", body, userId, uuidOf(userId), Map.of("X-User-Role", "ROLE_USER"));
+        }
         return profile.status() == 200 ? account : profile;
     }
 
-    /** 가입 2단계. 동시에 가입하는 테스트가 있어 회원 번호는 이메일로 찾는다 */
     private Result createProfile(Map<String, Object> body) throws Exception {
+        return createProfile(body, TestImages.png(40, 20));
+    }
+
+    /** 가입 2단계 (multipart). 받지 않는 항목도 함께 보내 무시되는지 본다. 동시에 가입하는 테스트가 있어 회원 번호는 이메일로 찾는다 */
+    private Result createProfile(Map<String, Object> body, byte[] photo) throws Exception {
         Long userId = userIdOf(body.get("email").toString());
-        return asUser("POST", "/v1/members/me/profile", body, userId, uuidOf(userId), Map.of("X-User-Role", "ROLE_USER"));
+        String boundary = "nova-" + UUID.randomUUID();
+        ByteArrayOutputStream parts = new ByteArrayOutputStream();
+        for (Map.Entry<String, Object> item : body.entrySet()) {
+            if (item.getKey().equals("introductions")) {
+                continue; // 묶음 값이라 multipart 로 보낼 수 없다
+            }
+            for (Object value : item.getValue() instanceof List<?> list ? list : List.of(item.getValue())) {
+                parts.writeBytes(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + item.getKey() + "\"\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n"
+                        + value + "\r\n").getBytes(StandardCharsets.UTF_8));
+            }
+        }
+        parts.writeBytes(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"p.png\"\r\nContent-Type: image/png\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+        parts.writeBytes(photo);
+        parts.writeBytes(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/v1/members/me/profile"))
+                .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                .header("X-Gateway-Secret", GATEWAY_SECRET)
+                .header("X-User-Id", userId.toString())
+                .header("X-User-Uuid", uuidOf(userId))
+                .header("X-User-Role", "ROLE_USER")
+                .POST(HttpRequest.BodyPublishers.ofByteArray(parts.toByteArray()))
+                .build();
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            return new Result(response.statusCode(), JSON.readTree(response.body()));
+        }
     }
 
     private Long userIdOf(String email) {
@@ -595,10 +630,7 @@ class AuthFlowIntegrationTest {
         java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul"));
         Map<String, Object> body = signupBody("mode@example.com", "01011110011", "ci-mode");
         body.put("birthDate", today.minusYears(20).toString());
-        body.put("serviceMode", "MATCH");
-        assertThat(signup(body).code()).as("20세는 맞선을 고를 수 없다").isEqualTo("AUTH-400-20");
-        body.remove("serviceMode");
-        assertThat(createProfile(body).status()).as("계정은 이미 만들어졌으므로 프로필만 다시 보낸다").isEqualTo(200);
+        assertThat(signup(body).status()).isEqualTo(200);
         Long userId = jdbc.queryForObject("select max(user_id) from tb_user_profile", Long.class);
         assertThat(serviceMode(userId)).isEqualTo("DATE");
 
@@ -717,13 +749,25 @@ class AuthFlowIntegrationTest {
         assertThat(asUser("GET", "/v1/notifications", null, userId, uuid, member).status()).as("프로필이 필요 없는 기능").isEqualTo(200);
 
         Map<String, Object> tooLong = new HashMap<>(body);
-        tooLong.put("jobDetail", "가".repeat(300));
+        tooLong.put("nickname", "가".repeat(11));
         assertThat(createProfile(tooLong).status()).isEqualTo(400);
+        assertThat(createProfile(body, "사진 아님".getBytes(StandardCharsets.UTF_8)).code()).isEqualTo("AUTH-400-09");
+        assertThat(count("select count(*) from tb_user_profile where user_id = ?", userId)).as("사진이 잘못되면 프로필도 저장하지 않는다").isZero();
+        assertThat(count("select count(*) from tb_user_hobby where user_id = ?", userId)).isZero();
         body.putAll(Map.of("birthDate", "1970-01-01", "gender", "F")); // 가입할 때 정한 값은 바꿀 수 없다
         Result profile = createProfile(body);
         assertThat(profile.status()).as("프로필 응답: %s", profile.body()).isEqualTo(200);
         assertThat(jdbc.queryForObject("select concat(date(birthDate), ' ', gender) from tb_user_profile where user_id = ?", String.class, userId)).isEqualTo("1990-01-01 M");
-        assertThat(asUser("GET", "/v1/members/me", null, userId, uuid, member).status()).isEqualTo(200);
+        JsonNode mine = asUser("GET", "/v1/members/me", null, userId, uuid, member).body().path("data");
+        assertThat(mine.path("nickname").asString()).isEqualTo(body.get("nickname"));
+        assertThat(mine.path("hobbies").size()).isEqualTo(2);
+        for (String item : List.of("height", "mbti", "bloodType", "jobCategory", "isSmoker")) { // 보내도 받지 않는다
+            assertThat(mine.path(item).asString("")).as(item).isEmpty();
+        }
+        assertThat(jdbc.queryForObject("select concat(friend_enabled_yn, dating_enabled_yn) from tb_user_profile where user_id = ?", String.class, userId)).isEqualTo("YN");
+        JsonNode photos = asUser("GET", "/v1/members/me/profile-images", null, userId, uuid, member).body().path("data");
+        assertThat(photos.size()).isEqualTo(1);
+        assertThat(getImage(photos.path(0).path("url").asString(), userId).statusCode()).as("사진 파일도 저장된다").isEqualTo(200);
         assertThat(createProfile(body).code()).isEqualTo("AUTH-409-26");
     }
 
@@ -955,7 +999,7 @@ class AuthFlowIntegrationTest {
             assertThat(before.body().path("data").path("maxMale").isNumber()).as("처음에는 제한 없음").isFalse();
             long males = before.body().path("data").path("currentMale").asLong();
 
-            Map<String, Object> limit = Map.of("maxMale", males + 1, "maxOther", 0);
+            Map<String, Object> limit = Map.of("maxMale", males + 1);
             assertThat(asUser("PUT", "/v1/admin/signup-limit", limit, 1L, "admin", Map.of("X-User-Role", "ROLE_USER")).status())
                     .as("일반 회원은 바꿀 수 없음").isEqualTo(403);
             assertThat(asUser("PUT", "/v1/admin/signup-limit", limit, 1L, "admin", admin).status()).isEqualTo(200);
@@ -987,7 +1031,7 @@ class AuthFlowIntegrationTest {
             updateAccount("update tb_user set status_code = 'WITHDRAWN' where user_id = (select user_id from tb_user_profile order by user_id desc limit 1)");
             signupAndActivate("quota-next@example.com", "01011110079", "ci-quota-next");
         } finally {
-            jdbc.update("update tb_signup_limit set max_male = null, max_female = null, max_other = null, max_daily = null");
+            jdbc.update("update tb_signup_limit set max_male = null, max_female = null, max_daily = null");
         }
     }
 
@@ -1511,17 +1555,19 @@ class AuthFlowIntegrationTest {
     private Long signupForMatch(String key, String phone, String gender) throws Exception {
         Map<String, Object> body = signupBody(key + "@example.com", phone, "ci-" + key);
         body.putAll(Map.of("gender", gender, "birthDate", "1980-05-05", "city", "제주", "district", "서귀포시",
-                "hobbies", List.of("WINE", "ART", "PET", "GAME"), "serviceMode", "MATCH"));
+                "hobbies", List.of("WINE", "ART", "PET", "GAME")));
         Result result = signup(body);
         assertThat(result.status()).as("가입 응답: %s", result.body()).isEqualTo(200);
         Long userId = jdbc.queryForObject("select max(user_id) from tb_user_profile", Long.class);
         fillPhotosAndPreference(userId);
+        jdbc.update("update tb_user_profile set dating_enabled_yn = 'Y' where user_id = ?", userId);
         return userId;
     }
 
     /** 가입할 때 받지 않는 소개팅/맞선 필수 항목: 사진 3장(첫 장이 증명사진)과 이상형(모두 상관없음) */
     private void fillPhotosAndPreference(Long userId) throws Exception {
         String uuid = uuidOf(userId);
+        jdbc.update("delete from tb_profile_image where user_id = ?", userId); // 가입할 때 올린 사진
         for (int i = 1; i <= 3; i++) {
             jdbc.update("insert into tb_profile_image (user_id, imageUrl, isMain, id_photo_yn, sortOrder) values (?, ?, ?, ?, ?)",
                     userId, uuid + "/" + UUID.randomUUID() + ".jpg", i == 1 ? "Y" : "N", i == 1 ? "Y" : "N", i);
@@ -1754,8 +1800,8 @@ class AuthFlowIntegrationTest {
     void memberModes() throws Exception {
         String count = "select count(*) from tb_user_profile p join tb_user u on u.user_id = p.user_id where p.service_mode_code = 'MATCH' and p.dating_enabled_yn = 'Y' and u.role_code = 'ROLE_USER' and u.status_code <> 'WITHDRAWN'";
         Map<String, Object> other = signupBody("mode-other@example.com", "01011110984", "ci-mode-other");
-        other.putAll(Map.of("gender", "O", "serviceMode", "MATCH"));
-        assertThat(signup(other).code()).as("성별 기타").isEqualTo("AUTH-400-24");
+        other.put("gender", "O");
+        assertThat(signup(other).status()).as("성별 기타는 가입할 수 없다").isEqualTo(400);
 
         Long meId = signupForMatch("mode-me", "01011110985", "F");
         Long targetId = signupForMatch("mode-target", "01011110986", "M");
@@ -1778,6 +1824,9 @@ class AuthFlowIntegrationTest {
 
         assertThat(modes.path("requirements").toString()).isEqualTo("[{\"serviceMode\":\"MATCH\",\"missingItems\":[\"PHOTO\",\"ID_PHOTO\",\"PREFERENCE\"]}]");
         assertThat(asUser("PUT", api + "/DATING", Map.of("enabled", true), friendOnlyId, friendOnly, asMember).code()).as("사진과 이상형이 없다").isEqualTo("AUTH-400-25");
+        jdbc.update("update tb_user_profile set gender = 'O' where user_id = ?", friendOnlyId);
+        assertThat(asUser("PUT", api + "/DATING", Map.of("enabled", true), friendOnlyId, friendOnly, asMember).code()).as("전에 기타로 가입한 회원은 친구찾기만").isEqualTo("AUTH-400-24");
+        jdbc.update("update tb_user_profile set gender = 'M' where user_id = ?", friendOnlyId);
         fillPhotosAndPreference(friendOnlyId);
         assertThat(asUser("PUT", api + "/DATING", Map.of("enabled", true), friendOnlyId, friendOnly, asMember).body().path("data").path("serviceMode").asString()).isEqualTo("MATCH");
         jdbc.update("delete from tb_user_recommendation where user_id = ?", meId);

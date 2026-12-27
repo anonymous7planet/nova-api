@@ -1,7 +1,8 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import org.springframework.mock.web.MockMultipartFile;
+import com.nova.anonymousplanet.auth.member.constant.MemberModeCode;
 import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
-import com.nova.anonymousplanet.core.exception.category.BadRequestException;
 import com.nova.anonymousplanet.core.exception.category.ConflictException;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.auth.dto.v1.MemberAccountDto;
@@ -44,6 +45,7 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -67,7 +69,8 @@ class MemberProfileServiceTest {
     private final UserIntroductionRepository introductionRepository = mock(UserIntroductionRepository.class);
     private final DatingItemService datingItems = mock(DatingItemService.class);
     private final ServiceModeService serviceModes = mock(ServiceModeService.class);
-    private final MemberProfileService service = new MemberProfileService(accounts, profileRepository, hobbyRepository, introductionRepository, datingItems, serviceModes);
+    private final ProfileImageService images = mock(ProfileImageService.class);
+    private final MemberProfileService service = new MemberProfileService(accounts, profileRepository, hobbyRepository, introductionRepository, datingItems, serviceModes, images);
 
     private UserProfileEntity profile;
 
@@ -79,6 +82,7 @@ class MemberProfileServiceTest {
                 YesNoCode.NO, 0, null, YesNoCode.NO, 0.0, null,
                 BodyTypeCode.NORMAL, IncomeRangeCode.PRIVATE, MaritalStatusCode.SINGLE, YesNoCode.NO, MarriagePlanCode.UNDECIDED, SiblingOrderCode.ONLY));
         when(profileRepository.findById(7L)).thenReturn(Optional.of(profile));
+        when(profileRepository.findForUpdate(7L)).thenReturn(Optional.of(profile));
         when(accounts.getAccount(7L)).thenReturn(new AccountDto.AccountResponse("uuid-7", "a@b.c", "홍길동", "010", "서울", "강남구", null, null));
     }
 
@@ -167,8 +171,6 @@ class MemberProfileServiceTest {
     @Test
     @DisplayName("묶음별 수정: 보낸 묶음만 바뀌고, 묶음 안에서 뺀 항목은 비워지며, 나머지는 그대로다")
     void patchOnlySentGroup() {
-        when(profileRepository.findForUpdate(7L)).thenReturn(Optional.of(profile));
-
         service.patchProfile(7L, patch(new MemberProfileDto.JobGroup(JobCategoryCode.values()[1], null, IncomeRangeCode.OVER_100M), null));
 
         assertThat(profile.getJobCategory()).isEqualTo(JobCategoryCode.values()[1]);
@@ -185,8 +187,6 @@ class MemberProfileServiceTest {
     @Test
     @DisplayName("묶음별 수정: 여러 묶음을 함께 바꿀 수 있고, 흡연량·주량을 비우면 0이다")
     void patchGroups() {
-        when(profileRepository.findForUpdate(7L)).thenReturn(Optional.of(profile));
-
         service.patchProfile(7L, new MemberProfileDto.ProfilePatchRequest(new MemberProfileDto.BasicGroup("새닉", "부산", "해운대구"), null, null,
                 new MemberProfileDto.AppearanceGroup(new BigDecimal("180.0"), null, MbtiCode.values()[1], null), null,
                 new MemberProfileDto.LifestyleGroup(YesNoCode.YES, null, "전자담배", YesNoCode.YES, null, "와인", null),
@@ -212,12 +212,11 @@ class MemberProfileServiceTest {
     @Test
     @DisplayName("묶음별 수정: 소개팅/맞선을 켠 회원이 채워 둔 필수 항목을 비우면 400, 전부터 비어 있던 항목은 괜찮다")
     void patchCannotClearRequired() {
-        when(profileRepository.findForUpdate(7L)).thenReturn(Optional.of(profile));
         MemberProfileDto.ProfilePatchRequest noHobby = patch(null, new MemberProfileDto.HobbyGroup(null));
         service.patchProfile(7L, noHobby); // 모드가 꺼져 있으면 비울 수 있다
         org.mockito.Mockito.verifyNoInteractions(datingItems);
 
-        profile.changeMode(com.nova.anonymousplanet.auth.member.constant.MemberModeCode.DATING, true);
+        profile.changeMode(MemberModeCode.DATING, true);
         when(datingItems.findMissing(profile, profile.getServiceMode())).thenReturn(List.of(DatingItemCode.PHOTO), List.of(DatingItemCode.PHOTO, DatingItemCode.HOBBY));
         assertThatThrownBy(() -> service.patchProfile(7L, noHobby))
                 .isInstanceOfSatisfying(NovaApplicationException.class, e -> assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.DATING_ITEM_CLEARED));
@@ -229,7 +228,6 @@ class MemberProfileServiceTest {
     @Test
     @DisplayName("묶음별 수정: 남의 닉네임은 409, 로그인 정보가 없으면 401, 프로필이 없으면 404")
     void patchRejected() {
-        when(profileRepository.findForUpdate(7L)).thenReturn(Optional.of(profile));
         when(profileRepository.existsByNicknameAndIdNot("남의닉", 7L)).thenReturn(true);
         MemberProfileDto.ProfilePatchRequest request = new MemberProfileDto.ProfilePatchRequest(
                 new MemberProfileDto.BasicGroup("남의닉", "부산", "해운대구"), null, null, null, null, null, null, null);
@@ -239,20 +237,30 @@ class MemberProfileServiceTest {
         assertThatThrownBy(() -> service.patchProfile(99L, request)).isInstanceOf(UserNotFoundException.class);
     }
 
-    private static MemberSignupDto.ProfileCreateRequest createRequest(ServiceModeCode serviceMode) {
-        return new MemberSignupDto.ProfileCreateRequest("별빛여행자", MbtiCode.values()[0], BloodTypeCode.values()[0], new BigDecimal("175.5"),
-                EducationLevelCode.values()[0], "초", "중", "고", null, null, JobCategoryCode.values()[0], "개발자", ReligionCode.values()[0],
-                YesNoCode.NO, null, null, YesNoCode.NO, null, null,
-                BodyTypeCode.NORMAL, IncomeRangeCode.PRIVATE, MaritalStatusCode.SINGLE, YesNoCode.NO, MarriagePlanCode.WITHIN_2Y, SiblingOrderCode.FIRST,
-                List.of(HobbyCode.TRAVEL, HobbyCode.MOVIE, HobbyCode.TRAVEL),
-                List.of(new MemberSignupDto.IntroductionRequest("  주말에는  ", "  산책해요  ")), serviceMode);
+    @Test
+    @DisplayName("전체 수정: 닉네임과 사는 곳만 보내도 되고 나머지는 비워진다. 소개팅/맞선을 켠 회원이 채워 둔 필수 항목을 비우면 400")
+    void updateCanClear() {
+        MemberProfileDto.ProfileUpdateRequest onlyRequired = new MemberProfileDto.ProfileUpdateRequest("부산", "해운대구", "새닉",
+                null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+        service.updateProfile(7L, onlyRequired);
+        assertThat(profile).extracting("nickname", "height", "mbti", "bloodType", "jobDetail", "isSmoker", "bodyType").containsExactly("새닉", null, null, null, null, null, null);
+
+        profile.changeMode(MemberModeCode.DATING, true);
+        when(datingItems.findMissing(profile, profile.getServiceMode())).thenReturn(List.of(), List.of(DatingItemCode.HEIGHT));
+        assertThatThrownBy(() -> service.updateProfile(7L, onlyRequired))
+                .isInstanceOfSatisfying(NovaApplicationException.class, e -> assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.DATING_ITEM_CLEARED));
+    }
+
+    private static final MockMultipartFile PHOTO = new MockMultipartFile("photo", "a.png", "image/png", new byte[]{1});
+
+    private static MemberSignupDto.ProfileCreateRequest createRequest(List<HobbyCode> hobbies) {
+        return new MemberSignupDto.ProfileCreateRequest("별빛여행자", PHOTO, hobbies);
     }
 
     private static final LocalDate ACCOUNT_BIRTH = LocalDate.of(1992, 3, 4);
 
     private void account(UserStatusCode status, GenderCode gender) {
         when(accounts.lockForProfile(7L)).thenReturn(new MemberAccountDto.Created(7L, "uuid-7", status, null, null, "enc-city", "hash", "enc-district", gender, ACCOUNT_BIRTH));
-        when(serviceModes.resolve(ACCOUNT_BIRTH, ServiceModeCode.MATCH)).thenReturn(ServiceModeCode.MATCH);
         when(serviceModes.resolve(ACCOUNT_BIRTH, null)).thenReturn(ServiceModeCode.DATE);
     }
 
@@ -264,54 +272,40 @@ class MemberProfileServiceTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    @DisplayName("프로필 만들기: 생년월일·성별·사는 곳은 계정 값을 쓰고, 고른 서비스와 자기소개·관심사(중복 제거)를 저장한다")
+    @DisplayName("프로필 만들기: 닉네임·관심사(중복 제거)·사진을 저장하고, 친구찾기만 켜진 채 나머지 항목은 비어 있다")
     void create() {
         account(UserStatusCode.NORMAL, GenderCode.FEMALE);
 
-        service.createProfile(7L, createRequest(ServiceModeCode.MATCH));
+        service.createProfile(7L, createRequest(List.of(HobbyCode.TRAVEL, HobbyCode.MOVIE, HobbyCode.TRAVEL)));
 
         UserProfileEntity saved = savedProfile();
         assertThat(saved).extracting("id", "userUuid", "nickname", "gender", "birthDate", "city", "serviceMode", "selectedMode", "accountStatus")
-                .containsExactly(7L, "uuid-7", "별빛여행자", GenderCode.FEMALE, ACCOUNT_BIRTH, "enc-city", ServiceModeCode.MATCH, ServiceModeCode.MATCH, UserStatusCode.NORMAL);
-        assertThat(saved.isDatingEnabled()).isTrue();
+                .containsExactly(7L, "uuid-7", "별빛여행자", GenderCode.FEMALE, ACCOUNT_BIRTH, "enc-city", ServiceModeCode.DATE, null, UserStatusCode.NORMAL);
+        assertThat(saved).extracting("height", "mbti", "bloodType", "jobCategory", "isSmoker").containsOnlyNulls();
+        assertThat(saved.isDatingEnabled()).isFalse();
         assertThat(saved.isFriendEnabled()).isTrue();
         ArgumentCaptor<List<UserHobbyEntity>> hobbies = ArgumentCaptor.forClass(List.class);
         verify(hobbyRepository).saveAll(hobbies.capture());
         assertThat(hobbies.getValue()).extracting(UserHobbyEntity::getHobby).containsExactly(HobbyCode.TRAVEL, HobbyCode.MOVIE);
-        ArgumentCaptor<List<UserIntroductionEntity>> introductions = ArgumentCaptor.forClass(List.class);
-        verify(introductionRepository).saveAll(introductions.capture());
-        assertThat(introductions.getValue()).singleElement().satisfies(i -> {
-            assertThat(i.getTitle()).isEqualTo("주말에는");
-            assertThat(i.getContent()).isEqualTo("산책해요");
-        });
+        InOrder order = inOrder(profileRepository, images);
+        order.verify(profileRepository).save(any());
+        order.verify(images).replace(7L, List.of(PHOTO), null);
     }
 
     @Test
-    @DisplayName("프로필 만들기: 서비스를 고르지 않으면 소개팅/맞선은 꺼진 채 시작하고, 성별이 기타여도 만들 수 있다")
-    void createWithoutServiceMode() {
-        account(UserStatusCode.NORMAL, GenderCode.OTHER);
-
-        service.createProfile(7L, createRequest(null));
-
-        assertThat(savedProfile().isDatingEnabled()).isFalse();
-    }
-
-    @Test
-    @DisplayName("프로필 만들기: 계정이 승인 대기면 프로필도 대기로 시작하고 고른 서비스만 적어 둔다")
+    @DisplayName("프로필 만들기: 관심사는 없어도 되고, 계정이 승인 대기면 프로필도 대기로 시작한다")
     void createWaiting() {
         account(UserStatusCode.PENDING, GenderCode.MALE);
 
-        service.createProfile(7L, createRequest(ServiceModeCode.MATCH));
+        service.createProfile(7L, createRequest(null));
 
-        assertThat(savedProfile()).extracting("accountStatus", "serviceMode", "selectedMode").containsExactly(UserStatusCode.PENDING, ServiceModeCode.NONE, ServiceModeCode.MATCH);
+        assertThat(savedProfile()).extracting("accountStatus", "serviceMode").containsExactly(UserStatusCode.PENDING, ServiceModeCode.NONE);
     }
 
     @Test
-    @DisplayName("프로필 만들기: 이미 있으면 409(AUTH-409-26), 닉네임이 겹치면 409, 성별 기타가 소개팅/맞선을 고르면 400 이고 저장하지 않는다")
+    @DisplayName("프로필 만들기: 이미 있으면 409(AUTH-409-26), 닉네임이 겹치면 409 이고 프로필도 사진도 저장하지 않는다")
     void createRejected() {
-        account(UserStatusCode.NORMAL, GenderCode.OTHER);
-        assertThatThrownBy(() -> service.createProfile(7L, createRequest(ServiceModeCode.MATCH))).isInstanceOf(BadRequestException.class);
-
+        account(UserStatusCode.NORMAL, GenderCode.MALE);
         when(profileRepository.existsByNickname("별빛여행자")).thenReturn(true);
         assertThatThrownBy(() -> service.createProfile(7L, createRequest(null))).isInstanceOf(DuplicateNicknameException.class);
 
@@ -320,5 +314,6 @@ class MemberProfileServiceTest {
                 e -> assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.PROFILE_ALREADY_EXISTS));
         assertThatThrownBy(() -> service.createProfile(null, createRequest(null))).isInstanceOf(NotFoundTokenException.class);
         verify(profileRepository, never()).save(any());
+        verifyNoInteractions(images);
     }
 }

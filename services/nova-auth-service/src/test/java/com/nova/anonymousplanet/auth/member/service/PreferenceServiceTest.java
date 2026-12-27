@@ -199,4 +199,18 @@ class PreferenceServiceTest {
         JsonMapper lenient = JsonMapper.builder().disable(tools.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
         assertThat(VALIDATOR.validate(lenient.readValue(json, PreferenceDto.PatchRequest.class)).isEmpty()).isEqualTo(valid);
     }
+
+    @Test
+    @DisplayName("상대의 MBTI·혈액형이 \"모름\"이면 이상형에서 골랐어도 맞는 것으로 세지 않는다")
+    void unknownDoesNotMatch() {
+        PreferenceDto.Preference wanted = parse("{\"mbtis\":[\"NONE\",\"INFP\"],\"bloodTypes\":[\"UNK\",\"A+\"]}");
+        UserProfileEntity target = mock(UserProfileEntity.class);
+        when(target.getMbti()).thenReturn(MbtiCode.NONE);
+        when(target.getBloodType()).thenReturn(BloodTypeCode.UNKNOWN);
+        assertThat(PreferenceMatch.count(ServiceModeCode.DATE, wanted, target, Set.of(), null)).isZero();
+
+        when(target.getMbti()).thenReturn(MbtiCode.INFP);
+        when(target.getBloodType()).thenReturn(BloodTypeCode.A_POS);
+        assertThat(PreferenceMatch.count(ServiceModeCode.DATE, wanted, target, Set.of(), null)).isEqualTo(2);
+    }
 }

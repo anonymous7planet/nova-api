@@ -67,7 +67,13 @@ public record MemberCommand() {
             YesNoCode hasChildren,
             MarriagePlanCode marriagePlan,
             SiblingOrderCode siblingOrder
-    ) {}
+    ) {
+        /** 가입할 때 받는 값만 있는 프로필. 나머지는 회원이 나중에 채운다 */
+        public static UserProfileCommand basic(String nickname, GenderCode gender, LocalDate birthDate) {
+            return new UserProfileCommand(nickname, gender, birthDate, null, null, null, null, null, null, null, null, null,
+                    null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+        }
+    }
 
     public record UserProfileImageCommand() {}
     /** 자기소개 한 개 (제목·내용) */
