@@ -23,6 +23,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum DatingItemCode implements BaseEnum<String> {
     PHOTO("PHOTO", "사진 3장", false),
+    ID_PHOTO("ID_PHOTO", "증명사진", false),
     HOBBY("HOBBY", "관심사", false),
     INTRODUCTION("INTRODUCTION", "자기소개", false),
     HEIGHT("HEIGHT", "키", false),

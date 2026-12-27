@@ -27,6 +27,8 @@ public interface UserProfileImageRepository extends JpaRepository<UserProfileIma
 
     long countByUserId(Long userId);
 
+    boolean existsByUserIdAndIdPhoto(Long userId, YesNoCode idPhoto);
+
     /** 여러 회원의 대표 사진을 한 번에 */
     List<UserProfileImageEntity> findByUserIdInAndIsMain(Collection<Long> userIds, YesNoCode isMain);
 

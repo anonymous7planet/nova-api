@@ -242,7 +242,7 @@ class AuthFlowIntegrationTest {
     }
 
     /** 프로필 사진 교체 요청 (multipart). 게이트웨이가 넣어 주는 로그인 회원 헤더를 직접 넣는다 */
-    private HttpResponse<String> putImages(Long userId, String userUuid, int count) throws Exception {
+    private HttpResponse<String> putImages(Long userId, String userUuid, int count, Integer idPhotoOrder) throws Exception {
         String boundary = "nova-" + UUID.randomUUID();
         ByteArrayOutputStream body = new ByteArrayOutputStream();
         for (int i = 0; i < count; i++) {
@@ -250,6 +250,9 @@ class AuthFlowIntegrationTest {
                     + ".png\"\r\nContent-Type: image/png\r\n\r\n").getBytes(StandardCharsets.UTF_8));
             body.writeBytes(TestImages.png(2000, 1000));
             body.writeBytes("\r\n".getBytes(StandardCharsets.UTF_8));
+        }
+        if (idPhotoOrder != null) {
+            body.writeBytes(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"idPhotoOrder\"\r\n\r\n" + idPhotoOrder + "\r\n").getBytes(StandardCharsets.UTF_8));
         }
         body.writeBytes(("--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
         HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/v1/members/me/profile-images"))
@@ -282,7 +285,7 @@ class AuthFlowIntegrationTest {
         Long userId = jdbc.queryForObject("select max(user_id) from tb_user", Long.class);
         String uuid = jdbc.queryForObject("select user_uuid from tb_user where user_id = ?", String.class, userId);
 
-        HttpResponse<String> first = putImages(userId, uuid, 3);
+        HttpResponse<String> first = putImages(userId, uuid, 3, null);
         assertThat(first.statusCode()).as("사진 올리기 응답: %s", first.body()).isEqualTo(200);
         JsonNode images = JSON.readTree(first.body()).path("data");
         assertThat(images.size()).isEqualTo(3);
@@ -300,16 +303,31 @@ class AuthFlowIntegrationTest {
         String oldKey = jdbc.queryForObject("select imageUrl from tb_profile_image where user_id = ? and sortOrder = 1", String.class, userId);
         assertThat(IMAGE_DIR.resolve(oldKey)).exists();
 
-        HttpResponse<String> second = putImages(userId, uuid, 4);
+        HttpResponse<String> second = putImages(userId, uuid, 4, 2);
         assertThat(second.statusCode()).isEqualTo(200);
         assertThat(jdbc.queryForObject("select count(*) from tb_profile_image where user_id = ?", Integer.class, userId)).isEqualTo(4);
         assertThat(getImage(oldUrl, userId).statusCode()).as("교체된 사진은 볼 수 없다").isEqualTo(404);
         assertThat(IMAGE_DIR.resolve(oldKey)).as("트랜잭션이 끝나면 예전 파일을 지운다").doesNotExist();
 
         jdbc.update("update tb_user_profile set dating_enabled_yn = 'Y' where user_id = ?", userId); // 소개팅/맞선을 켠 회원은 3장부터
-        HttpResponse<String> tooFew = putImages(userId, uuid, 2);
+        HttpResponse<String> tooFew = putImages(userId, uuid, 2, 1);
         assertThat(tooFew.statusCode()).isEqualTo(400);
         assertThat(tooFew.body()).contains("AUTH-400-08");
+        assertThat(putImages(userId, uuid, 4, null).body()).as("소개팅/맞선은 증명사진이 필수").contains("AUTH-400-28");
+
+        // 이미 올린 사진으로 증명사진 바꾸기: 동시에 서로 다른 사진을 골라도 한 장만 남는다
+        String idPhotos = "select count(*) from tb_profile_image where id_photo_yn = 'Y' and user_id = ?";
+        assertThat(jdbc.queryForObject("select sortOrder from tb_profile_image where id_photo_yn = 'Y' and user_id = ?", Integer.class, userId)).isEqualTo(2);
+        List<Long> imageIds = jdbc.queryForList("select id from tb_profile_image where user_id = ? order by sortOrder", Long.class, userId);
+        String api = "/v1/members/me/profile-images/";
+        Map<String, String> asMember = Map.of("X-User-Role", "ROLE_USER");
+        assertThat(together(List.of(
+                () -> asUser("PUT", api + imageIds.get(0) + "/id-photo", null, userId, uuid, asMember),
+                () -> asUser("PUT", api + imageIds.get(2) + "/id-photo", null, userId, uuid, asMember),
+                () -> asUser("PUT", api + imageIds.get(3) + "/id-photo", null, userId, uuid, asMember)))).containsOnly(200);
+        assertThat(jdbc.queryForObject(idPhotos, Integer.class, userId)).isEqualTo(1);
+        assertThat(asUser("PUT", api + "0/id-photo", null, userId, uuid, asMember).code()).isEqualTo("AUTH-404-02");
+        assertThat(jdbc.queryForObject(idPhotos, Integer.class, userId)).isEqualTo(1);
         assertThat(jdbc.queryForObject("select count(*) from tb_profile_image where user_id = ?", Integer.class, userId)).isEqualTo(4);
     }
 
@@ -339,6 +357,9 @@ class AuthFlowIntegrationTest {
         existingJdbc.execute("create table tb_user_privacy like " + MYSQL.getDatabaseName() + ".tb_user_privacy"); // V2 가 고치는 테이블
         existingJdbc.execute("alter table tb_user_privacy drop index idx_user_privacy_city_hash, drop column city_hash"); // V29 가 추가하는 칸
         existingJdbc.execute("create table tb_user_profile like " + MYSQL.getDatabaseName() + ".tb_user_profile"); // V3 가 고치는 테이블
+        existingJdbc.execute("create table tb_profile_image like " + MYSQL.getDatabaseName() + ".tb_profile_image"); // V41 이 고치는 테이블
+        existingJdbc.execute("alter table tb_profile_image drop column id_photo_yn");
+        existingJdbc.update("insert into tb_profile_image (user_id, imageUrl, isMain, sortOrder) values (101, 'old.jpg', 'Y', 1)");
         // V3 가 추가하는 칸·제약을 지워 V3 이전 모양으로 만든다 (LIKE 는 지금 모양을 복사하므로)
         existingJdbc.execute("alter table tb_user_profile drop index uk_user_profile_nickname, drop column nickname, drop column body_type,"
                 + " drop column income_range, drop column marital_status, drop column has_children, drop column marriage_plan, drop column sibling_order,"
@@ -371,6 +392,7 @@ class AuthFlowIntegrationTest {
 
         assertThat(existingJdbc.queryForList("select concat(requester_user_id, '-', receiver_user_id, ' ', status_code, ' ', mode_code) from tb_friend_request order by friend_request_id", String.class))
                 .as("이미 맺은 친구와 끝난 요청은 모두 소개팅/맞선으로 남는다").containsExactly("7-3 ACCEPTED DATING", "3-8 ENDED DATING");
+        assertThat(existingJdbc.queryForList("select id_photo_yn from tb_profile_image", String.class)).as("이미 올린 사진은 증명사진이 아니다").containsExactly("N");
         assertThat(existingJdbc.queryForList("select mode_code from tb_chat_room", String.class)).containsExactly("DATING");
         assertThat(existingJdbc.queryForList("select concat(type_code, ' ', ifnull(mode_code, '-')) from tb_user_notification order by notification_id", String.class))
                 .as("계정 알림은 모드가 없다").containsExactly("FRIEND_ACCEPTED DATING", "NEW_RECOMMENDATION DATING", "SANCTIONED -");
@@ -1400,12 +1422,12 @@ class AuthFlowIntegrationTest {
         return userId;
     }
 
-    /** 가입할 때 받지 않는 소개팅/맞선 필수 항목: 사진 3장과 이상형(모두 상관없음) */
+    /** 가입할 때 받지 않는 소개팅/맞선 필수 항목: 사진 3장(첫 장이 증명사진)과 이상형(모두 상관없음) */
     private void fillPhotosAndPreference(Long userId) throws Exception {
         String uuid = uuidOf(userId);
         for (int i = 1; i <= 3; i++) {
-            jdbc.update("insert into tb_profile_image (user_id, imageUrl, isMain, sortOrder) values (?, ?, ?, ?)",
-                    userId, uuid + "/" + UUID.randomUUID() + ".jpg", i == 1 ? "Y" : "N", i);
+            jdbc.update("insert into tb_profile_image (user_id, imageUrl, isMain, id_photo_yn, sortOrder) values (?, ?, ?, ?, ?)",
+                    userId, uuid + "/" + UUID.randomUUID() + ".jpg", i == 1 ? "Y" : "N", i == 1 ? "Y" : "N", i);
         }
         assertThat(asUser("PUT", "/v1/members/me/preference", Map.of(), userId, uuid, Map.of("X-User-Role", "ROLE_USER")).status()).isEqualTo(200);
     }
@@ -1657,7 +1679,7 @@ class AuthFlowIntegrationTest {
         JsonNode cards = asUser("GET", "/v1/recommendations", null, meId, uuidOf(meId), asMember).body().path("data");
         assertThat(cards.toString()).contains(uuidOf(targetId)).doesNotContain(friendOnly);
 
-        assertThat(modes.path("requirements").toString()).isEqualTo("[{\"serviceMode\":\"MATCH\",\"missingItems\":[\"PHOTO\",\"PREFERENCE\"]}]");
+        assertThat(modes.path("requirements").toString()).isEqualTo("[{\"serviceMode\":\"MATCH\",\"missingItems\":[\"PHOTO\",\"ID_PHOTO\",\"PREFERENCE\"]}]");
         assertThat(asUser("PUT", api + "/DATING", Map.of("enabled", true), friendOnlyId, friendOnly, asMember).code()).as("사진과 이상형이 없다").isEqualTo("AUTH-400-25");
         fillPhotosAndPreference(friendOnlyId);
         assertThat(asUser("PUT", api + "/DATING", Map.of("enabled", true), friendOnlyId, friendOnly, asMember).body().path("data").path("serviceMode").asString()).isEqualTo("MATCH");
@@ -1702,6 +1724,7 @@ class AuthFlowIntegrationTest {
         var profiles = beanFactory.getBean(com.nova.anonymousplanet.auth.member.repository.UserProfileRepository.class);
         Map<String, String> sqls = new java.util.LinkedHashMap<>(Map.of(
                 "PHOTO", "delete from tb_profile_image where sortOrder = 3 and user_id = ?",
+                "ID_PHOTO", "update tb_profile_image set id_photo_yn = 'N' where user_id = ?",
                 "HOBBY", "delete from tb_user_hobby where user_id = ?",
                 "INTRODUCTION", "delete from tb_user_introduction where user_id = ?",
                 "PREFERENCE", "delete from tb_user_ideal where user_id = ?"));
@@ -2495,7 +2518,7 @@ class AuthFlowIntegrationTest {
         assertThat(asUser("PUT", "/v1/members/me/preference", Map.of("minAge", 20, "maxAge", 60), meId, me, asMember).status()).isEqualTo(200);
         String imageKey = me + "/" + java.util.UUID.randomUUID() + ".jpg";
         fileStorage.save(imageKey, new byte[]{1});
-        jdbc.update("insert into tb_profile_image (user_id, imageUrl, isMain, sortOrder) values (?, ?, 'Y', 1)", meId, imageKey);
+        jdbc.update("insert into tb_profile_image (user_id, imageUrl, isMain, id_photo_yn, sortOrder) values (?, ?, 'Y', 'N', 1)", meId, imageKey);
         List<String> chatImages = new java.util.ArrayList<>();
         for (Long partnerId : List.of(friendId, reporterId)) {
             introduce(meId, partnerId);

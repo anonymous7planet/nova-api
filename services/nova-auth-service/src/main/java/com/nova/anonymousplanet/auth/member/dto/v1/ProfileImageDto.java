@@ -24,7 +24,10 @@ public record ProfileImageDto() {
     @Schema(description = "내 프로필 사진 전체 교체")
     public record ReplaceRequest(
             @Schema(description = "사진 1~5장, 소개팅/맞선을 켰으면 3~5장 (JPEG·PNG). 보낸 순서가 노출 순서다")
-            List<MultipartFile> files
+            List<MultipartFile> files,
+
+            @Schema(description = "증명사진이 몇 번째 사진인지 (1부터). 소개팅/맞선을 켰으면 필수, 아니면 생략할 수 있다", example = "2")
+            Integer idPhotoOrder
     ) {
     }
 
@@ -39,6 +42,9 @@ public record ProfileImageDto() {
             Integer sortOrder,
             @Schema(description = "대표 사진 여부 (첫 장이 대표)", example = "Y")
             YesNoCode isMain,
+
+            @Schema(description = "증명사진 여부 (최대 1장)", example = "N")
+            YesNoCode isIdPhoto,
             @Schema(description = "사진 보기 주소. 로그인 토큰을 함께 보내야 한다 (img 태그 대신 fetch 로 받아 표시)",
                     example = "/api/auth/v1/members/0f8c.../profile-images/5b1e....jpg")
             String url
@@ -48,7 +54,7 @@ public record ProfileImageDto() {
             String key = image.getImageUrl();
             int slash = key.indexOf('/');
             String url = VIEW_PATH_PREFIX + key.substring(0, slash) + "/profile-images/" + key.substring(slash + 1);
-            return new ImageResponse(image.getId(), image.getSortOrder(), image.getIsMain(), url);
+            return new ImageResponse(image.getId(), image.getSortOrder(), image.getIsMain(), image.getIdPhoto(), url);
         }
     }
 }

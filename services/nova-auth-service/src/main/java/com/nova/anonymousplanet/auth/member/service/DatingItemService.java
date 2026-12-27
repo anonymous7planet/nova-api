@@ -7,6 +7,7 @@ import com.nova.anonymousplanet.auth.member.repository.UserHobbyRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserIdealRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserIntroductionRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileImageRepository;
+import com.nova.anonymousplanet.core.constant.YesNoCode;
 import com.nova.anonymousplanet.core.exception.category.BadRequestException;
 import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
 import lombok.RequiredArgsConstructor;
@@ -57,6 +58,7 @@ public class DatingItemService {
         Long userId = profile.getId();
         return switch (item) {
             case PHOTO -> userProfileImageRepository.countByUserId(userId) >= ProfileImageService.DATING_MIN_COUNT;
+            case ID_PHOTO -> userProfileImageRepository.existsByUserIdAndIdPhoto(userId, YesNoCode.YES);
             case HOBBY -> userHobbyRepository.existsByUserId(userId);
             case INTRODUCTION -> userIntroductionRepository.existsByUserId(userId);
             case PREFERENCE -> userIdealRepository.existsById(userId); // 모두 "상관없음"이어도 한 번 저장했으면 된다

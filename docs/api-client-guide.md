@@ -186,7 +186,7 @@
   - `appearance`: `bodyTypes`, `mbtis`, `bloodTypes` / `career`: `jobCategories`, `incomeRanges`, `educationLevels`
   - `lifestyle`: `smoker`, `drinker`, `religions` / `family`: `maritalStatuses`, `hasChildren`, `marriagePlans`, `siblingOrders`
 - 소개팅/맞선 필수 항목: 다 채운 회원만 켤 수 있고 소개됩니다. 이미 켠 회원이 모자라면 모드는 켜진 채 소개만 멈추고, 채우면 다시 소개됩니다.
-  - 소개팅과 맞선 공통: `PHOTO`(사진 3장), `HOBBY`(관심사), `INTRODUCTION`(자기소개), `HEIGHT`(키), `JOB`(직업), `EDUCATION`(최종 학력), `RELIGION`(종교), `SMOKING`(흡연), `DRINKING`(음주), `PREFERENCE`(이상형. 모두 비워도 한 번 저장하면 됨)
+  - 소개팅과 맞선 공통: `PHOTO`(사진 3장), `ID_PHOTO`(증명사진 1장), `HOBBY`(관심사), `INTRODUCTION`(자기소개), `HEIGHT`(키), `JOB`(직업), `EDUCATION`(최종 학력), `RELIGION`(종교), `SMOKING`(흡연), `DRINKING`(음주), `PREFERENCE`(이상형. 모두 비워도 한 번 저장하면 됨)
   - 맞선만: `INCOME`(소득), `BODY_TYPE`(체형), `MARITAL_STATUS`(결혼 여부), `CHILDREN`(자녀), `MARRIAGE_PLAN`(결혼 계획), `SIBLING`(형제 관계), `MBTI`, `BLOOD_TYPE`(혈액형)
   - 가입할 때 `serviceMode`를 보낸 회원은 모드가 켜지지만, 사진과 이상형을 채울 때까지 소개되지 않습니다.
 - 이름·휴대폰·생년월일·성별·이메일은 바꿀 수 없습니다(보내도 무시). 다른 회원과 같은 닉네임이면 409 `AUTH-409-03`.
@@ -546,11 +546,13 @@
 
 | 메서드 | 주소 | 내용 |
 |---|---|---|
-| PUT | `/api/auth/v1/members/me/profile-images` | `multipart/form-data`의 `files`로 1~5장(소개팅/맞선을 켰으면 3~5장)을 보내 **전체 교체**. 보낸 순서가 노출 순서, 첫 장이 대표 |
-| GET | `/api/auth/v1/members/me/profile-images` | 내 사진 목록 `[{imageId, sortOrder, isMain, url}]` |
+| PUT | `/api/auth/v1/members/me/profile-images` | `multipart/form-data`의 `files`로 1~5장(소개팅/맞선을 켰으면 3~5장)을 보내 **전체 교체**. 보낸 순서가 노출 순서, 첫 장이 대표. `idPhotoOrder`로 증명사진이 몇 번째인지(1부터) 보냄 |
+| PUT | `/api/auth/v1/members/me/profile-images/{imageId}/id-photo` | 이미 올린 사진 중 한 장을 증명사진으로 정하기. 전에 정한 사진은 풀림. 응답은 내 사진 목록 |
+| GET | `/api/auth/v1/members/me/profile-images` | 내 사진 목록 `[{imageId, sortOrder, isMain, isIdPhoto, url}]` |
 | GET | 목록의 `url` | 사진 파일(JPEG) |
 
 - JPEG·PNG만, 장당 10MB까지 받습니다. 서버가 긴 변 1280px JPEG로 줄이고, 휴대폰 회전 정보대로 세우며, 위치 정보 같은 메타데이터는 지웁니다.
+- 증명사진은 최대 1장이고 다른 회원에게도 보입니다. **소개팅/맞선을 켰으면 꼭 있어야** 하므로 `idPhotoOrder` 없이 바꾸면 400 `AUTH-400-28`입니다(사진 수를 벗어난 값도 같음). 친구찾기만 쓰면 생략할 수 있습니다. 대표 사진은 증명사진이 아니어도 됩니다.
 - 오류: 개수가 맞지 않으면 `AUTH-400-08`, 사진이 아니거나 깨졌으면 `AUTH-400-09`, 너무 크면 `COMMON-413-00`. 하나라도 잘못되면 아무것도 바뀌지 않습니다.
 - 사진 보기에도 로그인 토큰이 필요합니다. `<img src>`에는 헤더를 넣을 수 없으므로 `fetch`로 받아 `URL.createObjectURL(blob)`으로 표시합니다. 같은 주소는 하루 동안 브라우저가 다시 받지 않습니다(사진을 바꾸면 주소가 바뀝니다).
 

@@ -78,7 +78,7 @@ class WithdrawnMemberPurgeServiceTest {
         user = UserEntity.builder().id(1L).uuid("member").role(UserRoleCode.USER).status(UserStatusCode.NORMAL)
                 .emailHash("email").phoneNumberHash("phone").ciHash("ci").password("encoded").build();
         when(users.findForUpdate(1L)).thenReturn(Optional.of(user));
-        when(images.findByUserIdOrderBySortOrderAsc(1L)).thenReturn(List.of(UserProfileImageEntity.create(user, "member/a.jpg", 1)));
+        when(images.findByUserIdOrderBySortOrderAsc(1L)).thenReturn(List.of(UserProfileImageEntity.create(user, "member/a.jpg", 1, false)));
         when(withdrawn.findRoomIds(1L)).thenReturn(List.of(5L));
         when(withdrawn.findChatImageKeys(List.of(5L))).thenReturn(List.of("chats/5/b.jpg"));
     }
