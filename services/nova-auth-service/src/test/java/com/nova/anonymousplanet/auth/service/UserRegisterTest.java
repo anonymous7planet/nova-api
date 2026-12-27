@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.auth.service;
 
+import java.time.LocalDate;
+import com.nova.anonymousplanet.core.constant.GenderCode;
 import org.springframework.context.ApplicationEventPublisher;
 import com.nova.anonymousplanet.auth.dto.v1.command.UserAuthCommand;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
@@ -25,7 +27,6 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -48,7 +49,6 @@ class UserRegisterTest {
     @Mock private RejoinPolicy rejoinPolicy;
     @Mock private java.time.Clock clock;
     @Mock private EncryptionProvider encryptionProvider;
-    @Mock private ObjectProvider<LoginProfileProvider> loginProfileProvider;
     @Mock private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
@@ -60,7 +60,7 @@ class UserRegisterTest {
 
     private static UserAuthCommand.RegisterCommand command(String ci) {
         return new UserAuthCommand.RegisterCommand(
-                "user@example.com", "Password1!", "홍길동", "01012345678", ci, "서울", "강남구",
+                "user@example.com", "Password1!", "홍길동", "01012345678", ci, "서울", "강남구", LocalDate.of(1990, 5, 5), GenderCode.FEMALE,
                 YesNoCode.YES, YesNoCode.YES, YesNoCode.NO, YesNoCode.NO);
     }
 
@@ -77,9 +77,9 @@ class UserRegisterTest {
         verify(userRepository).save(saved.capture());
         assertThat(user).isSameAs(saved.getValue());
         assertThat(user.getUuid()).isNotBlank();
-        assertThat(user).extracting("emailHash", "phoneNumberHash", "ciHash", "password", "loginProvider", "isTermsAgreed", "isLocationAgreed")
+        assertThat(user).extracting("emailHash", "phoneNumberHash", "ciHash", "password", "loginProvider", "isTermsAgreed", "isLocationAgreed", "birthDate", "gender")
                 .containsExactly("hash:user@example.com", "hash:01012345678", "hash:test-ci", "encoded",
-                        LoginProviderCode.LOCAL, YesNoCode.YES, YesNoCode.NO);
+                        LoginProviderCode.LOCAL, YesNoCode.YES, YesNoCode.NO, LocalDate.of(1990, 5, 5), GenderCode.FEMALE);
         assertThat(user.getPrivacy())
                 .extracting("email", "phoneNumber", "ci", "name", "city", "district")
                 .containsExactly("enc:user@example.com", "enc:01012345678", "enc:test-ci", "enc:홍길동", "enc:서울", "enc:강남구");

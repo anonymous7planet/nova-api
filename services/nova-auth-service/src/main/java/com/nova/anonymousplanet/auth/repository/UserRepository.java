@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.repository;
 
+import com.nova.anonymousplanet.core.constant.GenderCode;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.domain.Limit;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
@@ -101,6 +102,12 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
 
     /** 해당 권한의 계정 중 그 상태가 아닌 것 (예: 탈퇴하지 않은 최고관리자) */
     List<UserEntity> findAllByRoleAndStatusNot(UserRoleCode role, UserStatusCode status);
+
+    /** 성별 정원에서 자리를 차지하는 회원 수. 탈퇴만 빼고 센다 (정지 회원, 프로필을 아직 저장하지 않은 회원 포함) */
+    long countByRoleAndGenderAndStatusNot(UserRoleCode role, GenderCode gender, UserStatusCode status);
+
+    /** 이 시각부터 가입한 회원 수. 가입하고 탈퇴한 사람도 센다 */
+    long countByRoleAndCreatedAtGreaterThanEqual(UserRoleCode role, LocalDateTime since);
 
     record LoginId(Long userId, String loginId) {
     }

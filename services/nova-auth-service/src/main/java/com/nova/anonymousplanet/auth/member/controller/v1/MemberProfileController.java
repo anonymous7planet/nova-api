@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.auth.member.controller.v1;
 
+import org.springframework.web.bind.annotation.PostMapping;
+import com.nova.anonymousplanet.auth.member.dto.v1.MemberSignupDto;
 import com.nova.anonymousplanet.auth.member.dto.v1.MemberProfileDto;
 import com.nova.anonymousplanet.auth.member.service.MemberProfileService;
 import com.nova.anonymousplanet.core.model.request.NovaRequest;
@@ -29,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-12-22      Jinhong Min      최초 생성
+ * 2026-12-27      Jinhong Min      프로필 만들기 추가
  * ==============================================
  */
 @Tag(name = "내 정보 (예시)", description = "내 정보 보기와 프로필 수정. 모두 로그인이 필요하다")
@@ -44,6 +47,16 @@ public class MemberProfileController {
     public ResponseEntity<NovaResponse<MemberProfileDto.MyInfoResponse>> getMyInfo(
             @Parameter(hidden = true) @CurrentUserId Long userId) {
         return ResponseEntity.ok(NovaResponse.success(memberProfileService.getMyInfo(userId)));
+    }
+
+    @Operation(summary = "프로필 만들기 (가입 2단계)",
+            description = "가입한 뒤 프로필을 처음 저장한다. 생년월일·성별·사는 곳은 가입할 때 보낸 값을 쓴다. 저장하기 전에는 소개·친구·채팅 같은 회원 기능이 403(AUTH-403-11)이다. "
+                    + "이미 있으면 409(AUTH-409-26), 다른 회원과 같은 닉네임이면 409(AUTH-409-03). 저장한 내 정보를 돌려준다.")
+    @PostMapping("/me/profile")
+    public ResponseEntity<NovaResponse<MemberProfileDto.MyInfoResponse>> createProfile(
+            @Parameter(hidden = true) @CurrentUserId Long userId,
+            @RequestBody @Valid NovaRequest<MemberSignupDto.ProfileCreateRequest> request) {
+        return ResponseEntity.ok(NovaResponse.success(memberProfileService.createProfile(userId, request.body()), "프로필 저장 성공"));
     }
 
     @Operation(summary = "프로필 수정",

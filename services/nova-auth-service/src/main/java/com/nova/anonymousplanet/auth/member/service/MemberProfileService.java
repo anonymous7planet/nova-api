@@ -1,5 +1,10 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.auth.dto.v1.MemberAccountDto;
+import com.nova.anonymousplanet.auth.member.constant.MemberModeCode;
+import com.nova.anonymousplanet.core.constant.UserStatusCode;
+import com.nova.anonymousplanet.core.exception.category.ConflictException;
+import org.springframework.transaction.annotation.Isolation;
 import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.exception.token.NotFoundTokenException;
@@ -34,6 +39,7 @@ import org.springframework.transaction.annotation.Transactional;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-12-22      Jinhong Min      최초 생성
+ * 2026-12-27      Jinhong Min      프로필 만들기(가입 2단계) 추가
  * ==============================================
  */
 @Service
@@ -45,6 +51,7 @@ public class MemberProfileService {
     private final UserHobbyRepository userHobbyRepository;
     private final UserIntroductionRepository userIntroductionRepository;
     private final DatingItemService datingItemService;
+    private final ServiceModeService serviceModeService;
 
     /**
      * 내 정보: 계정 정보 + 프로필 + 관심사 + 자기소개
@@ -59,6 +66,41 @@ public class MemberProfileService {
                 userIntroductionRepository.findByUserIdOrderByIdAsc(userId).stream()
                         .map(i -> new MemberSignupDto.IntroductionRequest(i.getTitle(), i.getContent()))
                         .toList());
+    }
+
+    /**
+     * 가입한 회원의 프로필을 처음 저장한다 (가입 2단계). 생년월일·성별·사는 곳은 계정에서 가져온다.
+     * 계정이 승인 대기면 프로필도 대기로 시작한다. 프로필 사진은 저장한 뒤 별도 API 로 올린다.
+     * READ_COMMITTED: 같은 요청이 동시에 오면 뒤에 온 쪽이 계정 잠금을 기다렸다가, 먼저 저장된 프로필을 보고 409 가 되게 한다.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public MemberProfileDto.MyInfoResponse createProfile(Long userId, MemberSignupDto.ProfileCreateRequest request) {
+        if (userId == null) {
+            throw new NotFoundTokenException();
+        }
+        MemberAccountDto.Created account = memberAccountService.lockForProfile(userId);
+        if (userProfileRepository.existsById(userId)) {
+            throw new ConflictException(AuthErrorCode.PROFILE_ALREADY_EXISTS);
+        }
+        serviceModeService.check(account.birthDate(), request.serviceMode());
+        boolean dating = request.serviceMode() != null; // 서비스를 골랐으면 소개팅/맞선도 켠다
+        if (dating) {
+            MemberModeService.requireDatable(account.gender());
+        }
+        if (userProfileRepository.existsByNickname(request.nickname())) {
+            throw new DuplicateNicknameException();
+        }
+
+        UserProfileEntity profile = UserProfileEntity.create(account, request.toProfileCommand(account.gender(), account.birthDate()));
+        profile.selectMode(request.serviceMode(), serviceModeService.resolve(account.birthDate(), request.serviceMode()));
+        profile.changeMode(MemberModeCode.DATING, dating);
+        if (account.status() == UserStatusCode.PENDING) { // 승인제: 관리자가 승인할 때까지 대기
+            profile.waitForApproval();
+        }
+        userProfileRepository.save(profile);
+        saveHobbies(userId, request.toHobbies());
+        saveIntroductions(userId, request.toIntroductionsCommand());
+        return getMyInfo(userId);
     }
 
     /**
@@ -133,11 +175,19 @@ public class MemberProfileService {
 
     private void replaceHobbies(Long userId, List<HobbyCode> hobbies) {
         userHobbyRepository.deleteAllByUserId(userId);
+        saveHobbies(userId, hobbies);
+    }
+
+    private void saveHobbies(Long userId, List<HobbyCode> hobbies) {
         userHobbyRepository.saveAll(hobbies.stream().map(hobby -> UserHobbyEntity.create(userId, hobby)).toList());
     }
 
     private void replaceIntroductions(Long userId, List<MemberCommand.UserIntroductionCommand> introductions) {
         userIntroductionRepository.deleteAllByUserId(userId);
+        saveIntroductions(userId, introductions);
+    }
+
+    private void saveIntroductions(Long userId, List<MemberCommand.UserIntroductionCommand> introductions) {
         userIntroductionRepository.saveAll(introductions.stream()
                 .map(c -> UserIntroductionEntity.create(userId, c.title(), c.content())).toList());
     }

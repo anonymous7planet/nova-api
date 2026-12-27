@@ -206,6 +206,10 @@ public enum AuthErrorCode implements ErrorCode {
             "설문은 맞선 회원만 참여할 수 있습니다.",
             "맞선 회원이 아닌 회원의 설문 시도",
             DisplayTypeCode.ALERT),
+    PROFILE_REQUIRED(HttpStatus.FORBIDDEN, "AUTH-403-11",
+            "프로필을 먼저 입력해 주세요.",
+            "프로필이 없는 회원의 회원 기능 사용 시도",
+            DisplayTypeCode.ALERT),
 
     // --- [404] 리소스 없음 ---
     USER_NOT_FOUND(HttpStatus.NOT_FOUND, "AUTH-404-01",
@@ -353,6 +357,10 @@ public enum AuthErrorCode implements ErrorCode {
     MANUAL_MATCHING_NOT_ALLOWED(HttpStatus.CONFLICT, "AUTH-409-25",
             "이어 줄 수 없는 두 회원입니다. 이미 서로 소개됐거나 소개 조건에 맞지 않습니다.",
             "소개 조건에 맞지 않는 두 회원의 수동 매칭 시도",
+            DisplayTypeCode.ALERT),
+    PROFILE_ALREADY_EXISTS(HttpStatus.CONFLICT, "AUTH-409-26",
+            "이미 프로필을 저장했습니다. 프로필 수정을 이용해 주세요.",
+            "프로필이 있는 회원의 프로필 만들기 시도",
             DisplayTypeCode.ALERT),
     SURVEY_CHANGED(HttpStatus.CONFLICT, "AUTH-409-23",
             "질문이 바뀌었습니다. 다시 확인해 주세요.",

@@ -63,7 +63,7 @@ class MemberModeServiceTest {
         MemberCommand.UserProfileCommand command = mock(MemberCommand.UserProfileCommand.class);
         when(command.birthDate()).thenReturn(LocalDate.of(birthYear, 1, 1));
         when(command.gender()).thenReturn(gender);
-        UserProfileEntity profile = UserProfileEntity.create(new MemberAccountDto.Created(1L, "member", UserStatusCode.NORMAL, null, null, "enc-city", "hash", "enc-district"), command);
+        UserProfileEntity profile = UserProfileEntity.create(new MemberAccountDto.Created(1L, "member", UserStatusCode.NORMAL, null, null, "enc-city", "hash", "enc-district", null, null), command);
         when(profiles.findById(1L)).thenReturn(Optional.of(profile));
         when(profiles.findForUpdate(1L)).thenReturn(Optional.of(profile));
         return profile;

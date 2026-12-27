@@ -1,13 +1,12 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.auth.exception.user.SignupDailyLimitException;
 import com.nova.anonymousplanet.auth.exception.user.SignupQuotaFullException;
 import com.nova.anonymousplanet.auth.member.dto.v1.SignupLimitDto;
 import com.nova.anonymousplanet.auth.member.entity.SignupLimitEntity;
 import com.nova.anonymousplanet.auth.member.repository.SignupLimitRepository;
-import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.core.constant.GenderCode;
-import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.security.activity.AdminActivityContext;
 import com.nova.anonymousplanet.security.context.UserInfo;
 import com.nova.anonymousplanet.security.permission.AdminPermissions;
@@ -38,6 +37,7 @@ import java.util.Arrays;
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
  * 2026-12-24      Jinhong Min      최초 생성
+ * 2026-12-27      Jinhong Min      프로필이 아니라 계정을 기준으로 셈
  * ==============================================
  */
 @Slf4j
@@ -49,21 +49,22 @@ public class SignupLimitService {
     private static final ZoneId DAY_ZONE = ZoneId.of("Asia/Seoul");
 
     private final SignupLimitRepository signupLimitRepository;
-    private final UserProfileRepository userProfileRepository;
+    private final MemberAccountService memberAccountService;
     private final Clock clock;
 
     /**
-     * 가입할 자리를 확인한다. 없으면 409 (정원 AUTH-409-05, 하루 AUTH-409-06).
-     * 제한 줄을 잠그고 세므로, 부른 쪽은 같은 트랜잭션에서 프로필까지 저장해야 한다. 또 앞서 끝난 가입이 보이도록
+     * 가입할 자리를 확인한다. 없으면 409 (정원 AUTH-409-05, 하루 AUTH-409-06). 계정을 저장한 뒤 불러야 하며, 방금 저장한 자신은 빼고 센다.
+     * 제한 줄을 잠그고 세므로, 부른 쪽은 계정을 저장한 트랜잭션에서 불러야 한다. 또 앞서 끝난 가입이 보이도록
      * READ_COMMITTED 트랜잭션에서 불러야 한다 (MySQL 기본값은 트랜잭션을 시작할 때의 인원수를 계속 보여 준다).
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void checkForSignup(GenderCode gender) {
+    public void checkAfterRegister(GenderCode gender) {
         SignupLimitEntity limit = signupLimitRepository.findForUpdate().orElseThrow(SignupLimitService::missingRow);
-        if (isDailyFull(limit)) {
+        if (limit.getMaxDaily() != null && countToday() - 1 >= limit.getMaxDaily()) {
             throw new SignupDailyLimitException();
         }
-        if (isGenderFull(limit, gender)) {
+        Integer max = limit.maxOf(gender);
+        if (max != null && countMembers(gender) - 1 >= max) {
             throw new SignupQuotaFullException();
         }
     }
@@ -128,14 +129,14 @@ public class SignupLimitService {
     }
 
     private long countMembers(GenderCode gender) {
-        return userProfileRepository.countByGenderAndUserStatusNot(gender, UserStatusCode.WITHDRAWN);
+        return memberAccountService.countMembers(gender);
     }
 
     private long countToday() {
         // 가입 일시(created_at)는 서버 시간대로 저장되므로, 한국 시간 0시를 서버 시간대로 바꿔 비교한다
         LocalDateTime startOfDay = LocalDate.now(clock.withZone(DAY_ZONE)).atStartOfDay(DAY_ZONE)
                 .withZoneSameInstant(clock.getZone()).toLocalDateTime();
-        return userProfileRepository.countSignupsSince(startOfDay);
+        return memberAccountService.countSignupsSince(startOfDay);
     }
 
     private SignupLimitEntity find() {

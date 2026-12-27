@@ -54,11 +54,10 @@ class MemberSeparationTest {
         assertThat(violations).as("예시를 쓰는 공통 파일").isEmpty();
     }
 
-    /** 회원 코드가 쓸 수 있는 공통 서비스 → 쓸 수 있는 파일 (빈 목록이면 어디서나). 가입과 로그인은 회원 서비스를 떼어 낼 때 옮긴다 (#227) */
+    /** 회원 코드가 쓸 수 있는 공통 서비스 → 쓸 수 있는 파일 (빈 목록이면 어디서나). 가입은 회원 서비스를 떼어 낼 때 옮긴다 (#227) */
     private static final Map<String, Set<String>> ALLOWED_SERVICES = Map.of(
             "MemberAccountService", Set.of(),
             "AccountEvent", Set.of("MemberAccountCopier.java"),
-            "LoginProfileProvider", Set.of("MemberLoginProfileProvider.java"),
             "UserAuthService", Set.of("MemberSignupController.java", "SignupEmailService.java"),
             "EmailVerificationService", Set.of("SignupEmailService.java"),
             "UserSuspensionService", Set.of("AdminMemberController.java"),

@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.entity;
 
+import java.time.LocalDate;
 import com.nova.anonymousplanet.auth.dto.v1.command.UserAuthCommand;
 import com.nova.anonymousplanet.core.constant.*;
 import com.nova.anonymousplanet.persistence.common.BaseEntity;
@@ -26,6 +27,7 @@ import java.time.LocalDateTime;
  * ----------------------------------------------
  * 2025-10-27      Jinhong Min      최초 생성
  * 2026-12-14      Jinhong Min      Hibernate @Comment(폐기 예정) → JPA 표준 @Column(comment) 로 변경
+ * 2026-12-27      Jinhong Min      생년월일·성별 추가
  * ==============================================
  */
 @Entity
@@ -77,6 +79,13 @@ public class UserEntity extends BaseEntity implements Serializable {
 
     @Column(name = "role_code", nullable = false, length = 20, comment = "권한 (USER, ADMIN 등)")
     private UserRoleCode role;
+
+    // 가입할 때 받고 바꾸지 않는다. 프로필은 이 값을 복사해 쓴다. 관리자는 null
+    @Column(name = "birth_date", comment = "생년월일 (일반 회원만, 개인정보를 지우면 NULL)")
+    private LocalDate birthDate;
+
+    @Column(name = "gender", length = 1, comment = "성별 (일반 회원만)")
+    private GenderCode gender;
 
     /* --- 회원 상태 --- */
     // @Convert(converter = UserStatusCode.UserStatusCodeConverter.class)
@@ -198,6 +207,12 @@ public class UserEntity extends BaseEntity implements Serializable {
      */
     public void registerPrivacy(UserAuthCommand.UserPrivacyCommand command) {
         this.privacy = UserPrivacyEntity.create(this, command);
+    }
+
+    /** 본인 확인 값을 넣는다. 가입할 때 한 번만 부른다 */
+    public void registerIdentity(LocalDate birthDate, GenderCode gender) {
+        this.birthDate = birthDate;
+        this.gender = gender;
     }
 
     /**
@@ -353,6 +368,7 @@ public class UserEntity extends BaseEntity implements Serializable {
      */
     public void purge(LocalDateTime now) {
         this.password = null;
+        this.birthDate = null;
         this.privacy = null;
         this.purgedAt = now;
     }

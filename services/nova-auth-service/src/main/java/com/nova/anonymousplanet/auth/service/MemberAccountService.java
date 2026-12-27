@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.service;
 
+import com.nova.anonymousplanet.core.constant.GenderCode;
 import com.nova.anonymousplanet.auth.dto.v1.AccountDto;
 import com.nova.anonymousplanet.auth.dto.v1.MemberAccountDto;
 import com.nova.anonymousplanet.auth.dto.v1.command.UserAuthCommand;
@@ -55,10 +56,32 @@ public class MemberAccountService {
 
     // ---------- 가입과 내 정보 ----------
 
-    /** 계정을 만든다. 프로필은 부르는 쪽이 같은 트랜잭션에서 저장한다 */
+    /** 계정을 만든다. 프로필은 회원이 로그인한 뒤 저장한다 (lockForProfile) */
     @Transactional
     public MemberAccountDto.Created register(UserAuthCommand.RegisterCommand command) {
         return MemberAccountDto.Created.from(userAuthService.register(command));
+    }
+
+    /** 프로필을 만들 계정을 잠그고 읽는다. 관리자 계정은 프로필이 없으므로 404 */
+    @Transactional
+    public MemberAccountDto.Created lockForProfile(Long userId) {
+        UserEntity user = find(userId);
+        if (user.getRole() != UserRoleCode.USER) {
+            throw new UserNotFoundException();
+        }
+        return MemberAccountDto.Created.from(user);
+    }
+
+    /** 성별 회원 수. 탈퇴한 회원만 빼고 센다 */
+    @Transactional(readOnly = true)
+    public long countMembers(GenderCode gender) {
+        return userRepository.countByRoleAndGenderAndStatusNot(UserRoleCode.USER, gender, UserStatusCode.WITHDRAWN);
+    }
+
+    /** 이 시각부터 가입한 회원 수. 가입하고 탈퇴한 사람도 센다 */
+    @Transactional(readOnly = true)
+    public long countSignupsSince(LocalDateTime since) {
+        return userRepository.countByRoleAndCreatedAtGreaterThanEqual(UserRoleCode.USER, since);
     }
 
     /** 가입 승인 대기로 바꾼다. 가입하는 중에만 부르며 아직 프로필이 없으므로 사본은 맞추지 않는다 */

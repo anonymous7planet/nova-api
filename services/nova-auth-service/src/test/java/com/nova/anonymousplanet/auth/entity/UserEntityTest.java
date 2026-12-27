@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.entity;
 
+import com.nova.anonymousplanet.core.constant.GenderCode;
 import com.nova.anonymousplanet.core.constant.LoginProviderCode;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
@@ -7,6 +8,7 @@ import com.nova.anonymousplanet.core.constant.YesNoCode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -127,5 +129,19 @@ class UserEntityTest {
         assertEquals(user.getEmailHash(), user.getPhoneNumberHash());
         assertNull(user.getCiHash());
         assertTrue(user.getEmailHash().length() <= 100);
+    }
+
+    @Test
+    @DisplayName("개인정보를 지우면 생년월일도 지우고, 통계에 쓰는 성별은 남긴다")
+    void purgeRemovesBirthDate() {
+        UserEntity user = UserEntity.createUser("uuid", "email-hash", "phone-hash", "ci-hash", "encoded",
+                LoginProviderCode.LOCAL, UserRoleCode.USER, YesNoCode.YES, YesNoCode.YES, YesNoCode.NO, YesNoCode.NO);
+        user.registerIdentity(LocalDate.of(1990, 5, 5), GenderCode.FEMALE);
+        user.withdraw(LocalDateTime.of(2026, 1, 1, 0, 0));
+
+        user.purge(LocalDateTime.of(2026, 8, 1, 0, 0));
+
+        assertNull(user.getBirthDate());
+        assertEquals(GenderCode.FEMALE, user.getGender());
     }
 }
