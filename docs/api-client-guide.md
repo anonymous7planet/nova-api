@@ -186,8 +186,8 @@
   - `appearance`: `bodyTypes`, `mbtis`, `bloodTypes` / `career`: `jobCategories`, `incomeRanges`, `educationLevels`
   - `lifestyle`: `smoker`, `drinker`, `religions` / `family`: `maritalStatuses`, `hasChildren`, `marriagePlans`, `siblingOrders`
 - 소개팅/맞선 필수 항목: 다 채운 회원만 켤 수 있고 소개됩니다. 이미 켠 회원이 모자라면 모드는 켜진 채 소개만 멈추고, 채우면 다시 소개됩니다.
-  - 소개팅과 맞선 공통: `PHOTO`(사진 3장), `HOBBY`(관심사), `INTRODUCTION`(자기소개), `HEIGHT`(키), `JOB`(직업), `SMOKING`(흡연), `DRINKING`(음주), `PREFERENCE`(이상형. 모두 비워도 한 번 저장하면 됨)
-  - 맞선만: `EDUCATION`(학력), `INCOME`(소득), `BODY_TYPE`(체형), `RELIGION`(종교), `MARITAL_STATUS`(결혼 여부), `CHILDREN`(자녀), `MARRIAGE_PLAN`(결혼 계획), `SIBLING`(형제 관계), `MBTI`, `BLOOD_TYPE`(혈액형)
+  - 소개팅과 맞선 공통: `PHOTO`(사진 3장), `HOBBY`(관심사), `INTRODUCTION`(자기소개), `HEIGHT`(키), `JOB`(직업), `EDUCATION`(최종 학력), `RELIGION`(종교), `SMOKING`(흡연), `DRINKING`(음주), `PREFERENCE`(이상형. 모두 비워도 한 번 저장하면 됨)
+  - 맞선만: `INCOME`(소득), `BODY_TYPE`(체형), `MARITAL_STATUS`(결혼 여부), `CHILDREN`(자녀), `MARRIAGE_PLAN`(결혼 계획), `SIBLING`(형제 관계), `MBTI`, `BLOOD_TYPE`(혈액형)
   - 가입할 때 `serviceMode`를 보낸 회원은 모드가 켜지지만, 사진과 이상형을 채울 때까지 소개되지 않습니다.
 - 이름·휴대폰·생년월일·성별·이메일은 바꿀 수 없습니다(보내도 무시). 다른 회원과 같은 닉네임이면 409 `AUTH-409-03`.
 - 비밀번호를 바꾸면 **다른 기기는 모두 로그아웃**되고, 응답 `data.tokenInfo`의 새 토큰으로 이 기기의 로그인을 이어 갑니다(저장된 토큰을 바꿔 두세요).
@@ -200,7 +200,7 @@
 | 메서드 | 주소 | 내용 |
 |---|---|---|
 | GET | `/api/auth/v1/recommendations` | 오늘 소개된 회원. 보통 3명이고 더 많을 수 있음 `[{userUuid, nickname, age, city, mainImage, commonHobbies, score, similarCategories}]` |
-| GET | `/api/auth/v1/recommendations/{userUuid}` | 소개된 회원의 프로필 `{summary, images, hobbies, introductions}` |
+| GET | `/api/auth/v1/recommendations/{userUuid}` | 소개된 회원의 프로필 `{summary, images, hobbies, introductions, educationLevel, religion, matchInfo}` |
 | POST | `/api/auth/v1/friend-requests` | 친구 요청 보내기. `{userUuid, mode}` → `{requestId, status}` |
 | GET | `/api/auth/v1/friend-requests?direction=&mode=` | 친구 요청 목록. `RECEIVED`(받은 것) 또는 `SENT`(보낸 것) `[{requestId, mode, member, status, requestedAt, expiresAt}]` |
 | POST | `/api/auth/v1/friend-requests/{requestId}/accept` | 수락 (받은 사람) |
@@ -225,6 +225,7 @@
 | POST | `/api/auth/v1/blocks` | 회원 차단. `{userUuid}` |
 | DELETE | `/api/auth/v1/blocks/{userUuid}` | 차단 해제 |
 
+- 소개된 회원의 프로필: `educationLevel`(최종 학력)과 `religion`(종교)은 소개팅·맞선 모두 옵니다. `matchInfo`(`{incomeRange, maritalStatus, hasChildren, marriagePlan, siblingOrder}`)는 **나와 상대가 모두 맞선 회원일 때만** 오고 아니면 `null`입니다. 아직 서류 확인이 없으므로 모두 "본인 입력"으로 표시해 주세요.
 - 이성 회원만 소개합니다. 한국 시간으로 날짜가 바뀌기 전에는 같은 회원이 나오고, 한 번 소개한 회원은 다시 소개하지 않습니다.
 - **같은 서비스를 쓰는 회원끼리만** 소개합니다. 만 19~23세는 소개팅(`FRIEND`), 31세부터는 맞선(`MATCH`)이고, 24~30세는 둘 중 하나를 고릅니다(고르지 않으면 소개팅).
   - 나이 구간은 서버 설정이라 바뀔 수 있으므로 화면에서 계산하지 말고 `selectable`을 쓰세요. 하나뿐이면 고르는 화면을 숨깁니다.

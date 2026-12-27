@@ -9,7 +9,9 @@ import com.nova.anonymousplanet.auth.member.repository.UserIntroductionRepositor
 import com.nova.anonymousplanet.auth.member.repository.UserProfileImageRepository;
 import com.nova.anonymousplanet.core.constant.YesNoCode;
 import com.nova.anonymousplanet.core.exception.NovaApplicationException;
+import com.nova.anonymousplanet.sample.constant.EducationLevelCode;
 import com.nova.anonymousplanet.sample.constant.JobCategoryCode;
+import com.nova.anonymousplanet.sample.constant.ReligionCode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -47,10 +49,10 @@ class DatingItemServiceTest {
     private final UserProfileEntity profile = mock(UserProfileEntity.class);
 
     @Test
-    @DisplayName("아무것도 없으면 맞선은 모든 항목, 소개팅은 맞선 전용 항목을 뺀 8개가 모자란다")
+    @DisplayName("아무것도 없으면 맞선은 모든 항목, 소개팅은 맞선 전용 항목을 뺀 10개가 모자란다")
     void everythingMissing() {
         assertThat(service.findMissing(profile, MATCH)).containsExactly(DatingItemCode.values());
-        assertThat(service.findMissing(profile, DATE)).hasSize(8)
+        assertThat(service.findMissing(profile, DATE)).hasSize(10)
                 .containsExactlyElementsOf(Arrays.stream(DatingItemCode.values()).filter(item -> !item.isMatchOnly()).toList());
     }
 
@@ -64,8 +66,11 @@ class DatingItemServiceTest {
         when(ideals.existsById(1L)).thenReturn(true);
         when(profile.getHeight()).thenReturn(BigDecimal.TEN);
         when(profile.getJobCategory()).thenReturn(JobCategoryCode.values()[0]);
+        when(profile.getEducationLevel()).thenReturn(EducationLevelCode.values()[0]);
         when(profile.getIsSmoker()).thenReturn(YesNoCode.NO);
         when(profile.getIsDrinker()).thenReturn(YesNoCode.NO);
+        assertThat(service.findMissing(profile, DATE)).containsExactly(DatingItemCode.PHOTO, DatingItemCode.RELIGION);
+        when(profile.getReligion()).thenReturn(ReligionCode.NONE);
         assertThat(service.findMissing(profile, DATE)).containsExactly(DatingItemCode.PHOTO);
 
         when(images.countByUserId(1L)).thenReturn(3L);

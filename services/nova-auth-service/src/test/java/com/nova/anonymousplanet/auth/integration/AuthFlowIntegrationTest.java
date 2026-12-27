@@ -1724,6 +1724,35 @@ class AuthFlowIntegrationTest {
             assertThat(recommendationService.isRecommendable(target)).as(item).isEqualTo(complete);
             assertThat(recommendationService.findManualCandidates(profiles.findById(meId).orElseThrow(), targetId)).as(item).hasSize(complete ? 1 : 0);
         }));
+
+        // 소개팅: 최종 학력·종교는 필수이고 맞선 전용 항목은 비어 있어도 소개한다
+        sqls.forEach((item, sql) -> new org.springframework.transaction.support.TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            status.setRollbackOnly();
+            jdbc.update("update tb_user_profile set service_mode_code = 'DATE' where user_id in (?, ?)", meId, targetId);
+            if (!item.equals("없음")) {
+                jdbc.update(sql, targetId);
+            }
+            boolean required = !item.equals("없음") && !com.nova.anonymousplanet.auth.member.constant.DatingItemCode.valueOf(item).isMatchOnly();
+            var target = profiles.findById(targetId).orElseThrow();
+            assertThat(items.findMissing(target, target.getServiceMode()).stream().map(Enum::name).toList()).as("소개팅 " + item).isEqualTo(required ? List.of(item) : List.of());
+            assertThat(recommendationService.findManualCandidates(profiles.findById(meId).orElseThrow(), targetId)).as("소개팅 " + item).hasSize(required ? 0 : 1);
+        }));
+
+        // 다른 회원의 프로필: 학력·종교는 늘 보이고, 소득·결혼·가족은 둘 다 맞선일 때만 보인다
+        introduce(meId, targetId);
+        String path = "/v1/recommendations/" + uuidOf(targetId);
+        Map<String, String> asMember = Map.of("X-User-Role", "ROLE_USER");
+        JsonNode both = asUser("GET", path, null, meId, uuidOf(meId), asMember).body().path("data");
+        assertThat(both.path("educationLevel").asString()).isEqualTo("UNIVERSITY");
+        assertThat(both.path("religion").asString()).isNotEmpty();
+        assertThat(both.path("matchInfo").path("incomeRange").asString()).isNotEmpty();
+        for (Long dateId : List.of(meId, targetId)) {
+            jdbc.update("update tb_user_profile set service_mode_code = 'DATE' where user_id = ?", dateId);
+            JsonNode profile = asUser("GET", path, null, meId, uuidOf(meId), asMember).body().path("data");
+            assertThat(profile.path("educationLevel").asString()).isEqualTo("UNIVERSITY");
+            assertThat(profile.hasNonNull("matchInfo")).as("한쪽이 소개팅").isFalse();
+            jdbc.update("update tb_user_profile set service_mode_code = 'MATCH' where user_id = ?", dateId);
+        }
     }
 
     @Test

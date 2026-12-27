@@ -1,7 +1,15 @@
 package com.nova.anonymousplanet.auth.member.dto.v1;
 
 import com.nova.anonymousplanet.auth.member.constant.SurveyCategoryCode;
+import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
+import com.nova.anonymousplanet.core.constant.YesNoCode;
+import com.nova.anonymousplanet.sample.constant.EducationLevelCode;
 import com.nova.anonymousplanet.sample.constant.HobbyCode;
+import com.nova.anonymousplanet.sample.constant.IncomeRangeCode;
+import com.nova.anonymousplanet.sample.constant.MaritalStatusCode;
+import com.nova.anonymousplanet.sample.constant.MarriagePlanCode;
+import com.nova.anonymousplanet.sample.constant.ReligionCode;
+import com.nova.anonymousplanet.sample.constant.SiblingOrderCode;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.util.List;
@@ -34,12 +42,28 @@ public record RecommendationDto() {
     ) {
     }
 
+    @Schema(description = "맞선 회원끼리만 보는 항목. 입력하지 않은 항목은 null")
+    public record MatchInfoResponse(
+            @Schema(description = "연소득 구간 코드") IncomeRangeCode incomeRange,
+            @Schema(description = "결혼 경험 코드", example = "SINGLE") MaritalStatusCode maritalStatus,
+            @Schema(description = "자녀 유무 (Y/N)", example = "N") YesNoCode hasChildren,
+            @Schema(description = "희망 결혼 시기 코드") MarriagePlanCode marriagePlan,
+            @Schema(description = "형제 관계 코드", example = "FIRST") SiblingOrderCode siblingOrder
+    ) {
+        public static MatchInfoResponse from(UserProfileEntity p) {
+            return new MatchInfoResponse(p.getIncomeRange(), p.getMaritalStatus(), p.getHasChildren(), p.getMarriagePlan(), p.getSiblingOrder());
+        }
+    }
+
     @Schema(description = "소개된 회원의 프로필")
     public record ProfileResponse(
             @Schema(description = "카드와 같은 기본 정보") CardResponse summary,
             @Schema(description = "사진 (노출 순서)") List<ProfileImageDto.ImageResponse> images,
             @Schema(description = "관심사 코드", example = "[\"TRAVEL\", \"MOVIE\"]") List<HobbyCode> hobbies,
-            @Schema(description = "자기소개") List<MemberSignupDto.IntroductionRequest> introductions
+            @Schema(description = "자기소개") List<MemberSignupDto.IntroductionRequest> introductions,
+            @Schema(description = "최종 학력 코드 (본인 입력). 입력하지 않았으면 null", example = "UNIVERSITY") EducationLevelCode educationLevel,
+            @Schema(description = "종교 코드 (본인 입력). 입력하지 않았으면 null", example = "NONE") ReligionCode religion,
+            @Schema(description = "소득과 결혼·가족 (본인 입력). 나와 상대가 모두 맞선 회원일 때만 있고, 아니면 null") MatchInfoResponse matchInfo
     ) {
     }
 }

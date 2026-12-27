@@ -51,9 +51,10 @@ public interface UserRecommendationRepository extends JpaRepository<UserRecommen
               and exists (select 1 from UserHobbyEntity h where h.user.id = u.id)
               and exists (select 1 from UserIntroductionEntity i where i.user.id = u.id)
               and exists (select 1 from UserIdealEntity w where w.userId = u.id)
-              and p.height is not null and p.jobCategory is not null and p.isSmoker is not null and p.isDrinker is not null
+              and p.height is not null and p.jobCategory is not null and p.educationLevel is not null and p.religion is not null
+              and p.isSmoker is not null and p.isDrinker is not null
               and (p.serviceMode <> com.nova.anonymousplanet.sample.constant.ServiceModeCode.MATCH
-                   or (p.educationLevel is not null and p.incomeRange is not null and p.bodyType is not null and p.religion is not null
+                   or (p.incomeRange is not null and p.bodyType is not null
                        and p.maritalStatus is not null and p.hasChildren is not null and p.marriagePlan is not null and p.siblingOrder is not null
                        and p.mbti is not null and p.bloodType is not null))
             """;
