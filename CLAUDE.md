@@ -59,7 +59,7 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
 
 ## 4. 로컬 실행
 
-**기동 순서:** config-server(8888) → discovery-server(8761) → system(9000) → notification(9001) → auth(9002) → gateway(8080)
+**기동 순서:** config-server(8888) → discovery-server(8761) → system(9000) → notification(9001) → auth(9002) → member(9003) → gateway(8080)
 
 - Spring Cloud Bus 때문에 모든 서비스에 Kafka가 필요합니다.
 
@@ -93,7 +93,7 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
 | 폴더 | 모듈 |
 |---|---|
 | `infra/` | `nova-config-server`, `nova-discovery-server`(Eureka, Basic 인증), `nova-gateway-server`(Spring Cloud Gateway, **WebFlux**) |
-| `services/` | `nova-auth-service`, `nova-system-service`, `nova-notification-service` — 모두 Servlet/MVC |
+| `services/` | `nova-auth-service`, `nova-member-service`(뼈대만 있음, 회원 기능은 auth에서 옮길 예정), `nova-system-service`, `nova-notification-service` — 모두 Servlet/MVC |
 | `library/` | 공유 jar(Boot 플러그인 없음): `nova-core`(상수·예외·`NovaRequest`·`LogContextCode`·i18n), `nova-web`, `nova-security`, `nova-persistence`(JPA + QueryDSL, MySQL), `nova-messaging`(Kafka), `nova-logging`(MDC·logback), `nova-client`(Feign 기본 설정·오류 디코더), `nova-sample`(예시 도메인: 회원 코드·이벤트·메일) |
 
 - 루트 `build.gradle`이 모듈 종류별 공통 설정을 한 번만 적용합니다.

@@ -7,6 +7,7 @@
 #     SYSTEM_DB_USER / SYSTEM_DB_PASSWORD
 #     NOTIFICATION_DB_USER / NOTIFICATION_DB_PASSWORD
 #     AUTH_DB_USER / AUTH_DB_PASSWORD
+#     MEMBER_DB_USER / MEMBER_DB_PASSWORD
 # - 값은 nova-api-config의 각 서비스 설정(nova.datasource.username/password)과 같아야 한다.
 # - 계정 정보가 비어 있는 서비스는 건너뛴다.
 # - 이미 데이터 볼륨이 있으면 MySQL이 이 스크립트를 다시 실행하지 않는다.
@@ -34,6 +35,7 @@ SQL
 create_database nova_system_db       "${SYSTEM_DB_USER:-}"       "${SYSTEM_DB_PASSWORD:-}"
 create_database nova_notification_db "${NOTIFICATION_DB_USER:-}" "${NOTIFICATION_DB_PASSWORD:-}"
 create_database nova_auth_db         "${AUTH_DB_USER:-}"         "${AUTH_DB_PASSWORD:-}"
+create_database nova_member_db       "${MEMBER_DB_USER:-}"       "${MEMBER_DB_PASSWORD:-}"
 
 mysql --protocol=socket -uroot -p"${MYSQL_ROOT_PASSWORD}" -e "FLUSH PRIVILEGES;"
 echo "[nova-init] 완료"

@@ -73,7 +73,7 @@ class SwaggerRouteTest {
     void noSwaggerRoutesInProd() {
         try (ConfigurableApplicationContext context = start("prod")) {
             assertThat(routes(context)).extracting(Route::getId)
-                    .containsExactlyInAnyOrder("system-service", "notification-service", "auth-chat-socket", "auth-service");
+                    .containsExactlyInAnyOrder("system-service", "notification-service", "auth-chat-socket", "auth-service", "member-service");
             ConfigurableEnvironment environment = context.getEnvironment();
             assertThat(environment.getProperty("springdoc.api-docs.enabled")).isEqualTo("false");
             assertThat(environment.getProperty("springdoc.swagger-ui.enabled")).isEqualTo("false");
@@ -90,6 +90,11 @@ class SwaggerRouteTest {
             assertThat(matches(authDocs, "/nova-auth-service/v3/api-docs/swagger-config")).isTrue();
             assertThat(matches(authDocs, "/nova-auth-service/v1/login")).isFalse();
             assertThat(matches(authDocs, "/nova-auth-service/v1/admin/sessions")).isFalse();
+
+            Route memberDocs = routes(context).stream().filter(r -> r.getId().equals("member-api-docs")).findFirst().orElseThrow();
+            assertThat(memberDocs.getUri()).hasToString("lb://NOVA-MEMBER-SERVICE");
+            assertThat(matches(memberDocs, "/nova-member-service/v3/api-docs")).isTrue();
+            assertThat(matches(memberDocs, "/nova-member-service/v1/members")).isFalse();
         }
     }
 
