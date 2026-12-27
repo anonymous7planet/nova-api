@@ -25,6 +25,9 @@ findProject(':services:nova-notification-service')?.name = 'nova-notification-se
 include 'services:nova-auth-service'
 findProject(':services:nova-auth-service')?.name = 'nova-auth-service'
 
+include 'services:nova-member-service'
+findProject(':services:nova-member-service')?.name = 'nova-member-service'
+
 
 // library
 include 'library:nova-core'

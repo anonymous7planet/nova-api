@@ -40,6 +40,7 @@
 flowchart LR
     FE([프론트]) -->|"/api/{서비스}/v1/..."| GW[Gateway :8080]
     GW -->|"lb://서비스 (Eureka)"| AUTH[auth :9002]
+    GW --> MEM[member :9003]
     GW --> SYS[system :9000]
     GW --> NOTI[notification :9001]
     GW <-->|토큰 세션 조회| REDIS[(Redis)]

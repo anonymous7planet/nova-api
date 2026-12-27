@@ -86,13 +86,15 @@ public class GatewayRouteConfiguration {
                 .route("system-service", this::createSystemServiceRoute)
                 .route("notification-service", this::createNotificationServiceRoute)
                 .route("auth-chat-socket", this::createChatSocketRoute) // auth-service 보다 먼저 확인해야 한다
-                .route("auth-service", this::createAuthServiceRoute);
+                .route("auth-service", this::createAuthServiceRoute)
+                .route("member-service", this::createMemberServiceRoute);
         if (swaggerEnabled) {
             // Swagger 를 켰으면 서비스로 넘길 Swagger 키가 반드시 있어야 한다
             SecretUtils.require(headerValue, "nova.swagger.header-value");
             routes.route("system-api-docs", this::createSystemServiceSwaggerRoute)
                     .route("notification-api-docs", this::createNotificationServiceSwaggerRoute)
-                    .route("auth-api-docs", this::createAuthServiceSwaggerRoute);
+                    .route("auth-api-docs", this::createAuthServiceSwaggerRoute)
+                    .route("member-api-docs", this::createMemberServiceSwaggerRoute);
         }
         return routes.build();
     }
@@ -133,6 +135,18 @@ public class GatewayRouteConfiguration {
                         f -> applyCommonFilters(f, "auth-service")
                 )
                 .uri("lb://NOVA-AUTH-SERVICE");
+    }
+
+    /**
+     * Member Service 라우팅 정의
+     */
+    private Buildable<Route> createMemberServiceRoute(PredicateSpec r) {
+        return r
+                .path("/api/member/**")
+                .filters(
+                        f -> applyCommonFilters(f, "member-service")
+                )
+                .uri("lb://NOVA-MEMBER-SERVICE");
     }
 
 
@@ -215,6 +229,18 @@ public class GatewayRouteConfiguration {
                         .addRequestHeader(headerName, headerValue)
                 )
                 .uri("lb://NOVA-AUTH-SERVICE");
+    }
+
+    private Buildable<Route> createMemberServiceSwaggerRoute(PredicateSpec r) {
+        return r
+                .path(apiDocsPaths("nova-member-service"))
+                .filters(f -> f
+                        .rewritePath("/nova-member-service/(?<segment>.*)", "/${segment}")
+                        .filter(SERVICE_MANAGEMENT_BLOCK)
+                        .addRequestHeader(LogContextCode.GATEWAY_SECRET.getHeaderKey(), gatewaySecret)
+                        .addRequestHeader(headerName, headerValue)
+                )
+                .uri("lb://NOVA-MEMBER-SERVICE");
     }
 
     /**

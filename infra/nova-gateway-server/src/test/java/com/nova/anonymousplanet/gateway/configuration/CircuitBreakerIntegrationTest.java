@@ -99,7 +99,7 @@ class CircuitBreakerIntegrationTest {
     @DynamicPropertySource
     static void services(DynamicPropertyRegistry properties) {
         String uri = "http://127.0.0.1:" + SERVICE.getAddress().getPort();
-        for (String service : new String[]{"NOVA-AUTH-SERVICE", "NOVA-SYSTEM-SERVICE"}) {
+        for (String service : new String[]{"NOVA-AUTH-SERVICE", "NOVA-SYSTEM-SERVICE", "NOVA-MEMBER-SERVICE"}) {
             properties.add("spring.cloud.discovery.client.simple.instances.[" + service + "][0].uri", () -> uri);
         }
         properties.add("spring.cloud.discovery.client.simple.instances.[NOVA-NOTIFICATION-SERVICE][0].uri", () -> "http://127.0.0.1:1");
@@ -145,6 +145,7 @@ class CircuitBreakerIntegrationTest {
         assertThat(RECEIVED).hasValue(received);
         mode = Mode.OK;
         assertThat(call("/api/system/v1/test").statusCode()).isEqualTo(200);
+        assertThat(call("/api/member/v1/test").statusCode()).as("회원 서비스는 auth 와 따로 센다").isEqualTo(200);
     }
 
     @Test

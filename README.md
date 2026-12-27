@@ -34,16 +34,17 @@
 flowchart LR
     Client([클라이언트]) --> GW[Gateway :8080<br/>JWT 검증 · 헤더 전달]
     GW --> AUTH[auth :9002]
+    GW --> MEM[member :9003]
     GW --> SYS[system :9000]
     GW --> NOTI[notification :9001]
 
-    AUTH & SYS & NOTI -.설정.-> CFG[Config Server :8888]
-    AUTH & SYS & NOTI & GW -.등록.-> EUREKA[Eureka :8761]
+    AUTH & MEM & SYS & NOTI -.설정.-> CFG[Config Server :8888]
+    AUTH & MEM & SYS & NOTI & GW -.등록.-> EUREKA[Eureka :8761]
 
     AUTH --> REDIS[(Redis)]
     GW --> REDIS
-    AUTH & SYS & NOTI --> MYSQL[(MySQL)]
-    AUTH & NOTI <--> KAFKA[(Kafka)]
+    AUTH & MEM & SYS & NOTI --> MYSQL[(MySQL)]
+    AUTH & MEM & NOTI <--> KAFKA[(Kafka)]
 ```
 
 ### 모듈
@@ -56,6 +57,7 @@ nova-api/
 │   └── nova-gateway-server      # API 게이트웨이 (WebFlux). JWT 검증, 라우팅, Swagger 통합
 ├── services/                    # 비즈니스 서비스 (Servlet/MVC) — 도메인은 예시
 │   ├── nova-auth-service        # 회원가입·로그인·토큰 재발급·세션 관리
+│   ├── nova-member-service      # 회원 기능 (지금은 뼈대만 있고, 기능은 auth에서 옮길 예정)
 │   ├── nova-system-service      # 공통 코드 조회·관리
 │   └── nova-notification-service# 이메일 등 알림 (Kafka 이벤트 구독)
 ├── library/                     # 공통 라이브러리 jar (auto-configuration)
@@ -78,6 +80,7 @@ nova-api/
 | nova-system-service | 9000 | 19000 | `/api/system/**` |
 | nova-notification-service | 9001 | 19001 | `/api/notification/**` |
 | nova-auth-service | 9002 | 19002 | `/api/auth/**` |
+| nova-member-service | 9003 | 19003 | `/api/member/**` |
 
 **관리 포트**는 헬스체크·Prometheus 지표 같은 관리 엔드포인트 전용 "직원 출입문"입니다(아래 5장 "관리 포트와 Prometheus").
 
@@ -97,7 +100,7 @@ docker compose up -d
 
 2) IntelliJ에서 아래 순서로 실행합니다(앞 서버가 뜬 뒤 다음 서버).
 
-**config-server → discovery-server → system → notification → auth → gateway**
+**config-server → discovery-server → system → notification → auth → member → gateway**
 
 | 확인할 곳 | 주소 |
 |---|---|
@@ -248,7 +251,7 @@ Flyway는 DB 변경 일지입니다. 서비스가 켜질 때 `src/main/resources
 
 | 서비스 | 테이블 관리 |
 |---|---|
-| system, notification, auth | Flyway |
+| system, notification, auth, member | Flyway |
 
 테이블을 바꾸는 순서:
 
@@ -348,8 +351,10 @@ openssl pkey -in jwt-private.pem -pubout -outform DER | base64 -w0 > public-key.
 3. 패키지를 `com.nova.anonymousplanet.<이름>`으로 바꾸고, `application.yml`의 `spring.application.name`을 수정합니다.
    - `@SpringBootApplication`만 두면 됩니다. `@ComponentScan`·`@EntityScan`은 필요 없습니다.
 4. `nova-api-config`에 `nova-<이름>-service*.yml`을 추가합니다(포트, DB 등).
+   - config 서버의 `application-local.yml`·`application-docker.yml`에 있는 `search-paths`에도 폴더 이름을 넣습니다. 빠지면 설정을 찾지 못합니다.
 5. 게이트웨이에 노출하려면 `GatewayRouteConfiguration`에 라우트를 추가합니다.
-6. 로컬 DB가 필요하면 `docker/mysql/init/01-create-databases.sh`와 `docker/local/.env.example`에 DB·계정을 추가합니다.
+6. 로컬 DB가 필요하면 `docker/mysql/init/01-create-databases.sh`, `docker/local/.env.example`, `env/.env.docker.example`에 DB·계정을 추가합니다.
+7. 루트 `docker-compose.yml`에 컨테이너를 추가합니다.
 
 ---
 

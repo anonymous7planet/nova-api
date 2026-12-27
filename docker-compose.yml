@@ -224,6 +224,24 @@ services:
       retries: 5
       start_period: 60s
 
+  # --- [SERVICE 4] Member ---
+  member-service:
+    <<: *spring-app
+    build:
+      context: ./
+      dockerfile: services/nova-member-service/Dockerfile
+    container_name: nova-member-service
+    depends_on:
+      <<: *service-depends
+      auth-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:19003/nova/management/health > /dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
   # --- [GATEWAY] 외부 진입점: 사용자는 8080 포트로만 접속 ---
   gateway-server:
     <<: *spring-app
