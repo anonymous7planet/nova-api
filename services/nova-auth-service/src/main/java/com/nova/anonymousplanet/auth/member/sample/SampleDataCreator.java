@@ -266,7 +266,7 @@ public class SampleDataCreator {
         for (int n = 1; n <= ProfileImageService.DATING_MIN_COUNT; n++) {
             String key = user.getUuid() + "/" + UUID.randomUUID() + ".jpg";
             saveFile(key, SampleImages.jpeg(i * 3 + n));
-            imageRepository.save(UserProfileImageEntity.create(user, key, n));
+            imageRepository.save(UserProfileImageEntity.create(user, key, n, n == ProfileImageService.DATING_MIN_COUNT));
         }
         if (i >= WITHDRAWN_FROM) {
             user.withdraw(now.minusDays(3L * (i - WITHDRAWN_FROM + 1)));

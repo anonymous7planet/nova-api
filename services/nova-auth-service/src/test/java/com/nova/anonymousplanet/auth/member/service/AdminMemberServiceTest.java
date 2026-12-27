@@ -166,7 +166,7 @@ class AdminMemberServiceTest {
     void detail() {
         user.suspend("욕설 신고", LocalDateTime.of(2026, 12, 24, 9, 0));
         when(hobbyRepository.findByUserIdOrderByIdAsc(any())).thenReturn(List.of(UserHobbyEntity.create(user, HobbyCode.TRAVEL)));
-        when(imageRepository.findByUserIdOrderBySortOrderAsc(any())).thenReturn(List.of(UserProfileImageEntity.create(user, "member/a.jpg", 1)));
+        when(imageRepository.findByUserIdOrderBySortOrderAsc(any())).thenReturn(List.of(UserProfileImageEntity.create(user, "member/a.jpg", 1, false)));
 
         AdminMemberDto.MemberDetail detail = service.getMember("member");
 

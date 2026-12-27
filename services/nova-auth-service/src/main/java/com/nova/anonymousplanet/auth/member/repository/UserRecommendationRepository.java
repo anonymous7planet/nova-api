@@ -48,6 +48,7 @@ public interface UserRecommendationRepository extends JpaRepository<UserRecommen
     String COMPLETE = """
               and (select count(im) from UserProfileImageEntity im where im.user.id = u.id) >=\s""" + ProfileImageService.DATING_MIN_COUNT + """
 
+              and exists (select 1 from UserProfileImageEntity ip where ip.user.id = u.id and ip.idPhoto = com.nova.anonymousplanet.core.constant.YesNoCode.YES)
               and exists (select 1 from UserHobbyEntity h where h.user.id = u.id)
               and exists (select 1 from UserIntroductionEntity i where i.user.id = u.id)
               and exists (select 1 from UserIdealEntity w where w.userId = u.id)

@@ -30,6 +30,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -71,12 +72,13 @@ class ProfileImageControllerTest {
     @SuppressWarnings("unchecked")
     void replace() throws Exception {
         loginAs(7L);
-        when(service.replace(eq(7L), any())).thenReturn(List.of());
+        when(service.replace(eq(7L), any(), any())).thenReturn(List.of());
 
         mockMvc.perform(multipart("/v1/members/me/profile-images")
                         .file(new MockMultipartFile("files", "a.jpg", "image/jpeg", new byte[]{1}))
                         .file(new MockMultipartFile("files", "b.jpg", "image/jpeg", new byte[]{2}))
                         .file(new MockMultipartFile("files", "c.png", "image/png", new byte[]{3}))
+                        .param("idPhotoOrder", "2")
                         .with(request -> {
                             request.setMethod("PUT");
                             return request;
@@ -84,7 +86,7 @@ class ProfileImageControllerTest {
                 .andExpect(status().isOk());
 
         ArgumentCaptor<List<MultipartFile>> files = ArgumentCaptor.forClass(List.class);
-        verify(service).replace(eq(7L), files.capture());
+        verify(service).replace(eq(7L), files.capture(), eq(2));
         assertThat(files.getValue()).extracting(MultipartFile::getOriginalFilename).containsExactly("a.jpg", "b.jpg", "c.png");
     }
 
@@ -92,7 +94,7 @@ class ProfileImageControllerTest {
     @DisplayName("files 항목이 없으면 서비스에 null 로 넘겨 개수 오류(AUTH-400-08)로 처리한다")
     void missingFiles() throws Exception {
         loginAs(7L);
-        when(service.replace(7L, null)).thenThrow(new ProfileImageCountException());
+        when(service.replace(7L, null, null)).thenThrow(new ProfileImageCountException());
 
         mockMvc.perform(multipart("/v1/members/me/profile-images")
                         .file(new MockMultipartFile("other", "a.jpg", "image/jpeg", new byte[]{1}))
@@ -102,6 +104,15 @@ class ProfileImageControllerTest {
                         }))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("AUTH-400-08"));
+    }
+
+    @Test
+    @DisplayName("PUT /v1/members/me/profile-images/{imageId}/id-photo: 로그인한 회원의 사진을 증명사진으로 정한다")
+    void chooseIdPhoto() throws Exception {
+        loginAs(7L);
+        when(service.chooseIdPhoto(7L, 12L)).thenReturn(List.of());
+        mockMvc.perform(put("/v1/members/me/profile-images/12/id-photo")).andExpect(status().isOk());
+        verify(service).chooseIdPhoto(7L, 12L);
     }
 
     @Test
