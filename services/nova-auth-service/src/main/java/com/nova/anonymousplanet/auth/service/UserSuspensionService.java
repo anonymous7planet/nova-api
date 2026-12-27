@@ -1,12 +1,13 @@
 package com.nova.anonymousplanet.auth.service;
 
+import java.util.List;
+import org.springframework.context.ApplicationEventPublisher;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
-import com.nova.anonymousplanet.core.constant.YesNoCode;
 import com.nova.anonymousplanet.core.exception.category.ConflictException;
 import com.nova.anonymousplanet.security.activity.AdminActivityContext;
 import com.nova.anonymousplanet.security.context.UserInfo;
@@ -40,6 +41,7 @@ public class UserSuspensionService {
 
     private final UserRepository userRepository;
     private final TokenService tokenService;
+    private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
     /** 정지: 로그인을 막고 모든 기기를 바로 로그아웃한다. 이미 정지 중이면 사유와 일시를 새로 적는다 */
@@ -51,6 +53,7 @@ public class UserSuspensionService {
         }
         AdminActivityContext.change("상태", user.getStatus().getDesc(), UserStatusCode.SUSPENDED.getDesc());
         user.suspend(reason.trim(), LocalDateTime.now(clock));
+        publishStatus(user);
         tokenService.logoutAll(user.getUuid());
         log.info("회원 이용 정지 userUuid={}, operatorUuid={}", user.getUuid(), operator.userUuid());
     }
@@ -64,6 +67,7 @@ public class UserSuspensionService {
         }
         AdminActivityContext.change("상태", user.getStatus().getDesc(), UserStatusCode.NORMAL.getDesc());
         user.resume();
+        publishStatus(user);
         log.info("회원 이용 정지 해제 userUuid={}, operatorUuid={}", user.getUuid(), operator.userUuid());
     }
 
@@ -71,10 +75,18 @@ public class UserSuspensionService {
     @Scheduled(cron = "0 10 * * * *")
     @Transactional
     public void releaseExpired() {
-        int released = userRepository.releaseExpiredSuspensions(UserStatusCode.SUSPENDED, UserStatusCode.NORMAL, YesNoCode.YES, LocalDateTime.now(clock));
-        if (released > 0) {
-            log.info("기간이 끝난 이용 정지 해제 count={}", released);
+        List<UserEntity> expired = userRepository.findExpiredSuspensions(UserStatusCode.SUSPENDED, LocalDateTime.now(clock));
+        expired.forEach(user -> {
+            user.resume();
+            publishStatus(user);
+        });
+        if (!expired.isEmpty()) {
+            log.info("기간이 끝난 이용 정지 해제 count={}", expired.size());
         }
+    }
+
+    private void publishStatus(UserEntity user) {
+        eventPublisher.publishEvent(new AccountEvent.StatusChanged(user.getId(), user.getStatus(), user.getWithdrawnAt()));
     }
 
     /** 없거나 탈퇴한 회원, 관리자 계정은 404 */

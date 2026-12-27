@@ -105,6 +105,10 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
 - auth는 **공통 인증**(계정·로그인·토큰·세션)과 **예시 회원**(`auth.member`: 가입 API·프로필·가입 이벤트)으로 나뉩니다. `auth.member`가 공통을 쓰고, 공통은 `auth.member`와 `nova-sample`을 쓰지 않습니다(`MemberSeparationTest`).
   - 가입은 `MemberSignupService` → `UserAuthService.register`(계정 만들기) → 프로필 저장 순서이고, 한 트랜잭션입니다.
   - 공통 로그인에 프로필 값이 필요하면 엔티티를 직접 쓰지 않고 `LoginProfileProvider`로 받습니다.
+  - 회원 조회(소개·목록·통계 등)는 계정 표를 join하지 않고 프로필(`tb_user_profile`)에 있는 **계정 사본**(uuid·상태·마지막 로그인·가입일·탈퇴일·신고 횟수·사는 곳)을 씁니다. 원본은 계정 표입니다.
+    - 회원의 상태·마지막 로그인·사는 곳을 바꾸는 코드는 같은 트랜잭션에서 `AccountEvent`를 올립니다. `MemberAccountCopier`가 받아 사본을 맞춥니다.
+    - 이메일·휴대폰·실명은 복사하지 않습니다.
+    - 통합 테스트에서 계정 표를 SQL로 바꿀 때는 `updateAccount`를 씁니다. 테스트마다 원본과 사본이 같은지 검사합니다.
   - 가입 승인제(`SignupApprovalService`)를 켜면 새 회원은 승인받을 때까지 `PENDING`입니다. 로그인은 되므로, 다른 회원을 보거나 연락하는 API를 새로 만들면 `SignupApprovalInterceptor`의 주소 목록에 넣습니다.
   - 모드는 친구찾기(`MemberModeCode.FRIEND`)와 소개팅/맞선(`DATING`)이고 회원이 따로 켭니다(`MemberModeService`). 소개는 소개팅/맞선을 켜고 필수 항목을 다 채운 회원끼리만 합니다. 필수 항목을 바꾸면 `DatingItemService`와 소개 조회 조건 `UserRecommendationRepository.COMPLETE`를 함께 고칩니다.
   - 친구·채팅방·알림은 모드 칸(`mode_code`)으로 나눕니다. 조회·통계에서 `FriendRequestEntity`를 쓰면 모드 조건을 꼭 넣습니다. 친구 삭제는 그 모드만 끝내고 다시 요청할 수 있으며, 차단·신고(`FriendService.separate`)는 두 모드 모두 끝냅니다. 제재·문의 같은 계정 알림은 모드가 `null`입니다.

@@ -3,7 +3,6 @@ package com.nova.anonymousplanet.auth.member.service;
 import com.nova.anonymousplanet.sample.constant.IncomeRangeCode;
 import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
-import com.nova.anonymousplanet.auth.entity.UserPrivacyEntity;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.auth.member.constant.SurveyCategoryCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.SurveyQuestionDto;
@@ -120,11 +119,9 @@ class RecommendationServiceTest {
 
     /** 번호가 작을수록 나와 나이가 가까워 점수가 높다 */
     private static UserProfileEntity profile(long id, GenderCode gender) {
-        UserEntity user = mock(UserEntity.class);
-        when(user.getUuid()).thenReturn("user-" + id);
         UserProfileEntity profile = mock(UserProfileEntity.class);
         when(profile.getId()).thenReturn(id);
-        when(profile.getUser()).thenReturn(user);
+        when(profile.getUserUuid()).thenReturn("user-" + id);
         when(profile.getGender()).thenReturn(gender);
         when(profile.getServiceMode()).thenReturn(ServiceModeCode.DATE);
         when(profile.isDatingEnabled()).thenReturn(true);
@@ -136,7 +133,7 @@ class RecommendationServiceTest {
         UserProfileEntity myProfile = profile(0L, me);
         when(profiles.findForUpdate(0L)).thenReturn(Optional.of(myProfile));
         List<UserProfileEntity> targets = LongStream.rangeClosed(1, count).mapToObj(id -> profile(id, expected)).toList();
-        when(recommendations.findCandidates(eq(0L), eq(ServiceModeCode.DATE), eq(expected), any(), any(), any(), any(), any(Limit.class))).thenReturn(targets);
+        when(recommendations.findCandidates(eq(0L), eq(ServiceModeCode.DATE), eq(expected), any(), any(), any(), any(Limit.class))).thenReturn(targets);
         when(recommendations.findVisible(anyLong(), any(), any())).thenReturn(targets);
     }
 
@@ -179,10 +176,8 @@ class RecommendationServiceTest {
     /** 이 회원들만 경기도에 산다 */
     private void livesInGyeonggi(long... ids) {
         when(encryption.decrypt("enc")).thenReturn("경기도");
-        UserPrivacyEntity privacy = mock(UserPrivacyEntity.class);
-        when(privacy.getCity()).thenReturn("enc");
         List<UserProfileEntity> targets = recommendations.findVisible(0L, List.of(), null);
-        LongStream.of(ids).forEach(id -> when(targets.get((int) id - 1).getUser().getPrivacy()).thenReturn(privacy));
+        LongStream.of(ids).forEach(id -> when(targets.get((int) id - 1).getCity()).thenReturn("enc"));
     }
 
     @Test
@@ -190,10 +185,10 @@ class RecommendationServiceTest {
     void idealAge() {
         candidates(GenderCode.MALE, GenderCode.FEMALE, 1);
         service.getToday(0L);
-        verify(recommendations).findCandidates(eq(0L), any(), any(), any(), any(), isNull(), eq(LocalDate.of(2007, 12, 25)), any());
+        verify(recommendations).findCandidates(eq(0L), any(), any(), any(), isNull(), eq(LocalDate.of(2007, 12, 25)), any());
         ideal(25, 35);
         service.getToday(0L);
-        verify(recommendations).findCandidates(eq(0L), any(), any(), any(), any(), eq(LocalDate.of(1990, 12, 25)), eq(LocalDate.of(2001, 12, 25)), any());
+        verify(recommendations).findCandidates(eq(0L), any(), any(), any(), eq(LocalDate.of(1990, 12, 25)), eq(LocalDate.of(2001, 12, 25)), any());
     }
 
     /** 나와 6번 회원만 설문 6개에 똑같이 답했다 */
@@ -217,7 +212,7 @@ class RecommendationServiceTest {
         UserProfileEntity me = profiles.findForUpdate(0L).orElseThrow();
         when(me.getServiceMode()).thenReturn(ServiceModeCode.MATCH);
         targets.forEach(target -> when(target.getServiceMode()).thenReturn(ServiceModeCode.MATCH));
-        when(recommendations.findCandidates(eq(0L), eq(ServiceModeCode.MATCH), any(), any(), any(), any(), any(), any(Limit.class)))
+        when(recommendations.findCandidates(eq(0L), eq(ServiceModeCode.MATCH), any(), any(), any(), any(), any(Limit.class)))
                 .thenReturn(targets.subList(3, 6)); // 나이 점수: 4번 13점, 5번 10점, 6번 7점
         sameAnswers();
 
@@ -256,7 +251,7 @@ class RecommendationServiceTest {
         when(me.getServiceMode()).thenReturn(mode);
         List<UserProfileEntity> targets = recommendations.findVisible(0L, null, null);
         when(targets.getLast().getIncomeRange()).thenReturn(IncomeRangeCode.values()[0]);
-        when(recommendations.findCandidates(eq(0L), eq(mode), any(), any(), any(), any(), any(), any(Limit.class))).thenReturn(targets);
+        when(recommendations.findCandidates(eq(0L), eq(mode), any(), any(), any(), any(), any(Limit.class))).thenReturn(targets);
         UserIdealEntity ideal = UserIdealEntity.create(0L, new PreferenceDto.Preference(null, null, null, null, null, null, null, null, null,
                 null, null, List.of(IncomeRangeCode.values()), null, null, null, null, null, null, null));
         when(ideals.findById(0L)).thenReturn(Optional.of(ideal));
@@ -319,7 +314,7 @@ class RecommendationServiceTest {
     void manualDoesNotReplaceAutomatic() {
         candidates(GenderCode.MALE, GenderCode.FEMALE, 4);
         List<UserProfileEntity> targets = recommendations.findVisible(0L, List.of(), null);
-        when(recommendations.findCandidates(eq(0L), any(), any(), any(), any(), any(), any(), any()))
+        when(recommendations.findCandidates(eq(0L), any(), any(), any(), any(), any(), any()))
                 .thenReturn(targets.subList(0, 3));
         MatchScore score = new MatchScore(10, 5, 10, 5, SurveyMatch.NONE);
         when(recommendations.findByUserIdAndRecommendedOnOrderBySortOrderAsc(0L, TODAY))
@@ -334,7 +329,7 @@ class RecommendationServiceTest {
     void manualCandidates() {
         UserProfileEntity me = profile(0L, GenderCode.MALE); // 1990-01-01, 만 36세
         List<UserProfileEntity> targets = LongStream.of(3, 1, 2, 4).mapToObj(id -> profile(id, GenderCode.FEMALE)).toList();
-        when(recommendations.findManualCandidates(eq(0L), eq(ServiceModeCode.DATE), eq(GenderCode.FEMALE), any(), any(), any(), any(), isNull(), any(Limit.class)))
+        when(recommendations.findManualCandidates(eq(0L), eq(ServiceModeCode.DATE), eq(GenderCode.FEMALE), any(), any(), any(), isNull(), any(Limit.class)))
                 .thenReturn(targets);
         List<UserIdealEntity> wanted = List.of(wantedAge(1L, 30, 35), wantedAge(2L, 36, 36), wantedAge(4L, 37, null));
         when(ideals.findAllById(any())).thenReturn(wanted);

@@ -1,7 +1,6 @@
 package com.nova.anonymousplanet.auth.member.service;
 
 import com.nova.anonymousplanet.auth.member.configuration.SignupAgeProperties;
-import com.nova.anonymousplanet.auth.entity.UserPrivacyEntity;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.auth.member.constant.FriendRequestStatusCode;
 import com.nova.anonymousplanet.auth.member.constant.MemberModeCode;
@@ -26,7 +25,6 @@ import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserRecommendationRepository;
 import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.core.constant.GenderCode;
-import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.core.constant.YesNoCode;
 import com.nova.anonymousplanet.sample.constant.HobbyCode;
@@ -146,7 +144,7 @@ public class RecommendationService {
         }
         PreferenceDto.Preference wanted = userIdealRepository.findById(me.getId()).map(UserIdealEntity::getPreference).orElse(PreferenceDto.Preference.NONE);
         List<UserProfileEntity> profiles = recommendationRepository.findCandidates(me.getId(), me.getServiceMode(), opposite(me.getGender()),
-                UserRoleCode.USER, UserStatusCode.NORMAL, bornAfter(wanted), bornUntil(wanted), Limit.of(CANDIDATE_LIMIT));
+                UserStatusCode.NORMAL, bornAfter(wanted), bornUntil(wanted), Limit.of(CANDIDATE_LIMIT));
         if (profiles.isEmpty()) {
             return List.of();
         }
@@ -172,7 +170,7 @@ public class RecommendationService {
 
     /** 지금 다른 회원에게 소개할 수 있는 회원인지. 정지·탈퇴·승인 대기, 만 19세 미만, 성별이 기타인 회원, 소개팅/맞선을 끈 회원, 필수 항목이 모자란 회원은 안 된다 */
     public boolean isRecommendable(UserProfileEntity member) {
-        return member.getUser().getRole() == UserRoleCode.USER && member.getUser().getStatus() == UserStatusCode.NORMAL && isMatchable(member);
+        return member.getAccountStatus() == UserStatusCode.NORMAL && isMatchable(member);
     }
 
     /** 관리자가 me 와 이어 줄 수 있는 회원. 이상형의 나이는 두 회원 모두 지킨다. 점수가 높은 회원부터. targetId 를 주면 그 회원만 확인한다 */
@@ -180,7 +178,7 @@ public class RecommendationService {
     public List<Candidate> findManualCandidates(UserProfileEntity me, Long targetId) {
         PreferenceDto.Preference wanted = userIdealRepository.findById(me.getId()).map(UserIdealEntity::getPreference).orElse(PreferenceDto.Preference.NONE);
         List<UserProfileEntity> profiles = recommendationRepository.findManualCandidates(me.getId(), me.getServiceMode(), opposite(me.getGender()),
-                UserRoleCode.USER, UserStatusCode.NORMAL, bornAfter(wanted), bornUntil(wanted), targetId, Limit.of(CANDIDATE_LIMIT));
+                UserStatusCode.NORMAL, bornAfter(wanted), bornUntil(wanted), targetId, Limit.of(CANDIDATE_LIMIT));
         Map<Long, PreferenceDto.Preference> theirs = userIdealRepository.findAllById(profiles.stream().map(UserProfileEntity::getId).toList()).stream()
                 .collect(Collectors.toMap(UserIdealEntity::getUserId, UserIdealEntity::getPreference));
         int myAge = age(me.getBirthDate());
@@ -264,7 +262,7 @@ public class RecommendationService {
         Set<HobbyCode> mine = hobbies.getOrDefault(userId, Set.of());
         Map<Long, SurveyMatch> surveys = surveysWith(userId, targets);
         return targets.stream().collect(Collectors.toMap(UserProfileEntity::getId, target ->
-                new RecommendationDto.CardResponse(target.getUser().getUuid(), target.getNickname(), age(target.getBirthDate()),
+                new RecommendationDto.CardResponse(target.getUserUuid(), target.getNickname(), age(target.getBirthDate()),
                         regionOf(target).city(),
                         images.get(target.getId()),
                         hobbies.getOrDefault(target.getId(), Set.of()).stream().filter(mine::contains).sorted().toList(),
@@ -296,9 +294,7 @@ public class RecommendationService {
     }
 
     private MatchScore.Region regionOf(UserProfileEntity profile) {
-        UserPrivacyEntity privacy = profile.getUser().getPrivacy();
-        return privacy == null ? new MatchScore.Region(null, null)
-                : new MatchScore.Region(encryptionProvider.decrypt(privacy.getCity()), encryptionProvider.decrypt(privacy.getDistrict()));
+        return new MatchScore.Region(encryptionProvider.decrypt(profile.getCity()), encryptionProvider.decrypt(profile.getDistrict()));
     }
 
     /** 한국 날짜로 센 만 나이 */

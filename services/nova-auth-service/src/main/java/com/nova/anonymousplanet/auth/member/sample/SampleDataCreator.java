@@ -515,9 +515,12 @@ public class SampleDataCreator {
 
     /** 가입 일시는 저장할 때 자동으로 들어가므로 저장한 뒤에 고친다 */
     private void backdate(Member member, LocalDateTime now) {
-        LocalDateTime lastLoginAt = now.minusHours(member.id() % 60);
-        jdbcTemplate.update("UPDATE tb_user SET created_at = ?, last_login_at = ? WHERE user_id = ?", member.joinedAt(),
-                lastLoginAt.isBefore(member.joinedAt()) ? member.joinedAt() : lastLoginAt, member.id());
+        LocalDateTime recent = now.minusHours(member.id() % 60);
+        LocalDateTime lastLoginAt = recent.isBefore(member.joinedAt()) ? member.joinedAt() : recent;
+        jdbcTemplate.update("UPDATE tb_user SET created_at = ?, last_login_at = ? WHERE user_id = ?", member.joinedAt(), lastLoginAt, member.id());
+        // 프로필에 있는 계정 사본도 맞춘다. 정지·탈퇴 상태는 이벤트를 올리지 않고 바꿨으므로 여기서 함께 옮긴다
+        jdbcTemplate.update("UPDATE tb_user_profile SET joined_at = ?, last_login_at = ?, account_status_code = ?, withdrawn_at = ? WHERE user_id = ?",
+                member.joinedAt(), lastLoginAt, member.user().getStatus().getCode(), member.user().getWithdrawnAt(), member.id());
     }
 
     private LocalDate koreanDate(LocalDateTime at) {

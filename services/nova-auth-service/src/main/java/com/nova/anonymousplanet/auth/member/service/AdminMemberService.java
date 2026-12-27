@@ -16,7 +16,6 @@ import com.nova.anonymousplanet.auth.member.repository.UserHobbyRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserIntroductionRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileImageRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
-import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.model.response.NovaPagingResponse;
 import com.nova.anonymousplanet.core.util.MaskingUtils;
 import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
@@ -90,12 +89,12 @@ public class AdminMemberService {
 
     /** 회원 상세. 없는 회원과 관리자 계정은 404 */
     public AdminMemberDto.MemberDetail getMember(String userUuid) {
-        UserProfileEntity profile = userProfileRepository.findByUserUuidAndUserRole(userUuid, UserRoleCode.USER)
+        UserProfileEntity profile = userProfileRepository.findByUserUuid(userUuid)
                 .orElseThrow(UserNotFoundException::new);
         UserEntity user = profile.getUser();
         Long userId = user.getId();
         return new AdminMemberDto.MemberDetail(
-                toSummary(profile), user.getSuspendedReason(), user.getSuspendedAt(), user.getSuspendedUntil(), user.getWithdrawnAt(), user.getPurgedAt(),
+                toSummary(profile), user.getSuspendedReason(), user.getSuspendedAt(), user.getSuspendedUntil(), profile.getWithdrawnAt(), user.getPurgedAt(),
                 profile.getRejectedReason(), profile.getRejectedAt(),
                 MemberProfileDto.MyInfoResponse.of(
                         maskedAccount(user),
@@ -110,10 +109,9 @@ public class AdminMemberService {
     }
 
     private AdminMemberDto.MemberSummary toSummary(UserProfileEntity profile) {
-        UserEntity user = profile.getUser();
-        return new AdminMemberDto.MemberSummary(user.getUuid(), profile.getNickname(), maskedName(user), user.getStatus(),
-                profile.getUsedServiceMode(), profile.getGender(), profile.getBirthDate(), user.getCreatedAt(), user.getLastLoginAt(),
-                user.getReportCount(), profile.getApproval());
+        return new AdminMemberDto.MemberSummary(profile.getUserUuid(), profile.getNickname(), maskedName(profile.getUser()), profile.getAccountStatus(),
+                profile.getUsedServiceMode(), profile.getGender(), profile.getBirthDate(), profile.getJoinedAt(), profile.getLastLoginAt(),
+                profile.getReportCount(), profile.getApproval());
     }
 
     private String maskedName(UserEntity user) {

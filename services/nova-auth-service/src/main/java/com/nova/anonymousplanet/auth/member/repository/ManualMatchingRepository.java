@@ -39,8 +39,8 @@ public interface ManualMatchingRepository extends JpaRepository<ManualMatchingEn
 
     /** 개인정보를 지운 회원의 닉네임은 null */
     @Query("""
-            select new com.nova.anonymousplanet.auth.member.repository.ManualMatchingRepository$Member(p.id, u.uuid, p.nickname)
-            from UserProfileEntity p join p.user u where p.id in :userIds
+            select new com.nova.anonymousplanet.auth.member.repository.ManualMatchingRepository$Member(p.id, p.userUuid, p.nickname)
+            from UserProfileEntity p where p.id in :userIds
             """)
     List<Member> findMembers(@Param("userIds") Collection<Long> userIds);
 

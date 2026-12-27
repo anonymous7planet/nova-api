@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.auth.service;
 
+import java.util.List;
+import org.springframework.context.ApplicationEventPublisher;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.auth.repository.UserRepository;
@@ -48,7 +50,8 @@ class UserSuspensionServiceTest {
 
     private final UserRepository userRepository = mock(UserRepository.class);
     private final TokenService tokenService = mock(TokenService.class);
-    private final UserSuspensionService service = new UserSuspensionService(userRepository, tokenService,
+    private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
+    private final UserSuspensionService service = new UserSuspensionService(userRepository, tokenService, eventPublisher,
             Clock.fixed(Instant.parse("2026-12-24T09:00:00Z"), ZoneOffset.UTC));
     private UserEntity member;
 
@@ -128,5 +131,30 @@ class UserSuspensionServiceTest {
         assertThatThrownBy(() -> service.resume(ADMIN, "member")).isInstanceOf(UserNotFoundException.class);
         assertThat(member.getStatus()).as("탈퇴한 회원을 되살리지 않는다").isEqualTo(UserStatusCode.WITHDRAWN);
         verify(tokenService, never()).logoutAll(any());
+    }
+
+    @Test
+    @DisplayName("정지·해제하면 바뀐 상태를 알리고, 바뀐 것이 없으면 알리지 않는다")
+    void publishStatus() {
+        service.resume(ADMIN, "member");
+        verifyNoInteractions(eventPublisher);
+
+        service.suspend(ADMIN, "member", "욕설");
+        verify(eventPublisher).publishEvent(new AccountEvent.StatusChanged(null, UserStatusCode.SUSPENDED, null));
+        service.resume(ADMIN, "member");
+        verify(eventPublisher).publishEvent(new AccountEvent.StatusChanged(null, UserStatusCode.NORMAL, null));
+    }
+
+    @Test
+    @DisplayName("기간이 끝난 정지를 풀 때마다 알린다")
+    void releaseExpired() {
+        member.suspendUntil("욕설", NOW.minusDays(8), NOW);
+        when(userRepository.findExpiredSuspensions(UserStatusCode.SUSPENDED, NOW)).thenReturn(List.of(member));
+
+        service.releaseExpired();
+
+        assertThat(member.getStatus()).isEqualTo(UserStatusCode.NORMAL);
+        assertThat(member.getSuspendedUntil()).isNull();
+        verify(eventPublisher).publishEvent(new AccountEvent.StatusChanged(null, UserStatusCode.NORMAL, null));
     }
 }

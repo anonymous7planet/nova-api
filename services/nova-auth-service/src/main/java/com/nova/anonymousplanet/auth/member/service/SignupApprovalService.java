@@ -86,7 +86,7 @@ public class SignupApprovalService {
         UserProfileEntity profile = findWaiting(userUuid);
         AdminActivityContext.change("가입 승인", profile.getApproval().getDesc(), SignupApprovalCode.REJECTED.getDesc());
         profile.reject(reason.trim(), LocalDateTime.now(clock));
-        notificationService.notify(profile.getUser().getId(), NotificationTypeCode.SIGNUP_REJECTED, null, null, null);
+        notificationService.notify(profile.getId(), NotificationTypeCode.SIGNUP_REJECTED, null, null, null);
         log.info("가입 반려 userUuid={}, operatorUuid={}", userUuid, operator.userUuid());
     }
 
@@ -102,7 +102,7 @@ public class SignupApprovalService {
         UserProfileEntity profile = findProfile(userId);
         if (profile.getApproval() == SignupApprovalCode.REJECTED) {
             profile.clearRejection();
-            log.info("가입 다시 신청 userUuid={}", profile.getUser().getUuid());
+            log.info("가입 다시 신청 userUuid={}", profile.getUserUuid());
         }
         return SignupApprovalDto.MyApproval.from(profile);
     }

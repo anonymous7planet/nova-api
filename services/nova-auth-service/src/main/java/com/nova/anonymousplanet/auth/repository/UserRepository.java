@@ -3,11 +3,9 @@ package com.nova.anonymousplanet.auth.repository;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
-import com.nova.anonymousplanet.core.constant.YesNoCode;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
-import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -63,15 +61,10 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
     @Query("select u from UserEntity u where u.uuid = :uuid")
     Optional<UserEntity> findByUuidForUpdate(@Param("uuid") String uuid);
 
-    /** 기간이 끝난 정지를 모두 푼다 */
-    @Modifying
-    @Query("""
-            update UserEntity u set u.status = :normal, u.isActive = :active,
-                u.suspendedReason = null, u.suspendedAt = null, u.suspendedUntil = null
-            where u.status = :suspended and u.suspendedUntil <= :now
-            """)
-    int releaseExpiredSuspensions(@Param("suspended") UserStatusCode suspended, @Param("normal") UserStatusCode normal,
-                                  @Param("active") YesNoCode active, @Param("now") LocalDateTime now);
+    /** 기간이 끝난 정지. 푸는 동안 다시 정지되지 않게 잠근다 */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from UserEntity u where u.status = :suspended and u.suspendedUntil <= :now order by u.id")
+    List<UserEntity> findExpiredSuspensions(@Param("suspended") UserStatusCode suspended, @Param("now") LocalDateTime now);
 
     boolean existsByRole(UserRoleCode role);
 

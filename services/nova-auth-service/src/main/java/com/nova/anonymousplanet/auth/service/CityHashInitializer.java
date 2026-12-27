@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.auth.service;
 
+import org.springframework.transaction.support.TransactionOperations;
+import org.springframework.context.ApplicationEventPublisher;
 import com.nova.anonymousplanet.auth.repository.UserPrivacyRepository;
 import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
 import lombok.RequiredArgsConstructor;
@@ -33,6 +35,8 @@ public class CityHashInitializer {
 
     private final UserPrivacyRepository userPrivacyRepository;
     private final EncryptionProvider encryptionProvider;
+    private final ApplicationEventPublisher eventPublisher;
+    private final TransactionOperations transaction;
 
     @EventListener(ApplicationReadyEvent.class)
     public void fill() {
@@ -42,7 +46,11 @@ public class CityHashInitializer {
         while (!(rows = userPrivacyRepository.findWithoutCityHash(lastId, Limit.of(BATCH))).isEmpty()) {
             for (UserPrivacyRepository.City row : rows) {
                 try {
-                    userPrivacyRepository.fillCityHash(row.userId(), row.city(), encryptionProvider.hashForSearch(encryptionProvider.decrypt(row.city())));
+                    String hash = encryptionProvider.hashForSearch(encryptionProvider.decrypt(row.city()));
+                    transaction.executeWithoutResult(status -> { // 회원 쪽 사본과 함께 저장한다
+                        userPrivacyRepository.fillCityHash(row.userId(), row.city(), hash);
+                        eventPublisher.publishEvent(new AccountEvent.CityHashFilled(row.userId(), row.city(), hash));
+                    });
                     filled++;
                 } catch (RuntimeException e) { // 한 회원의 값이 깨졌어도 나머지는 채운다. 그 회원은 사는 곳 조건에만 나오지 않는다
                     log.warn("시/도 해시 채우기 실패 userId={}", row.userId(), e);

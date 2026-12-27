@@ -19,6 +19,7 @@ import com.nova.anonymousplanet.messaging.producer.outbox.OutboxMessageSender;
 import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
 import com.nova.anonymousplanet.sample.email.MemberEmail;
 import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -364,7 +365,9 @@ class AuthFlowIntegrationTest {
         existingJdbc.execute("alter table tb_user_profile drop index uk_user_profile_nickname, drop column nickname, drop column body_type,"
                 + " drop column income_range, drop column marital_status, drop column has_children, drop column marriage_plan, drop column sibling_order,"
                 + " drop column rejected_reason, drop column rejected_at, drop column selected_mode,"
-                + " drop column friend_enabled_yn, drop column dating_enabled_yn");
+                + " drop column friend_enabled_yn, drop column dating_enabled_yn,"
+                + " drop column user_uuid, drop column account_status_code, drop column last_login_at, drop column joined_at, drop column withdrawn_at," // V42 가 추가하는 칸 (인덱스도 함께 지워진다)
+                + " drop column report_count, drop column city, drop column city_hash, drop column district");
         existingJdbc.execute("alter table tb_user drop index uk_user_login_id, drop column login_id, drop column password_change_required_yn,"
                 + " drop column suspended_reason, drop column suspended_at, drop column suspended_until, drop column purged_at, drop index idx_user_created_at, drop index idx_user_report_count"); // V6·V7·V8·V17·V27·V29 가 추가하는 칸, V13 이 추가하는 인덱스
         existingJdbc.update("insert into tb_user (email_hash, phone_number_hash, user_uuid, active_yn, location_agreed_yn, marketing_agreed_yn,"
@@ -388,7 +391,22 @@ class AuthFlowIntegrationTest {
                 + " values (101, 170, 'M', 'FRIEND', 'FRIEND'), (102, 160, 'F', 'MATCH', null), (103, 165, 'O', 'FRIEND', null)");
         existingJdbc.update("insert into tb_user_notification (user_id, type_code, actor_user_id, notified_at)"
                 + " values (7, 'FRIEND_ACCEPTED', 3, now()), (7, 'NEW_RECOMMENDATION', 3, now()), (7, 'SANCTIONED', null, now())");
+        // V42 직전에 정지·탈퇴(개인정보 삭제)한 회원이 있는 서버
+        Flyway.configure().dataSource(existing).target("41").load().migrate();
+        existingJdbc.update("insert into tb_user (user_id, email_hash, phone_number_hash, user_uuid, active_yn, location_agreed_yn, marketing_agreed_yn,"
+                + " privacy_agreed_yn, terms_agreed_yn, login_provider, report_count, role_code, status_code, created_at, last_login_at, withdrawn_at) values"
+                + " (101, 'e1', 'p1', 'uuid-101', 'Y', 'Y', 'N', 'Y', 'Y', 'LOCAL', 3, 'ROLE_USER', 'SUSPENDED', '2026-12-01 10:00:00', '2026-12-20 10:00:00', null),"
+                + " (102, 'e2', 'p2', 'uuid-102', 'N', 'Y', 'N', 'Y', 'Y', 'LOCAL', 0, 'ROLE_USER', 'WITHDRAWN', '2026-01-01 10:00:00', null, '2026-02-01 10:00:00'),"
+                + " (103, 'e3', 'p3', 'uuid-103', 'Y', 'Y', 'N', 'Y', 'Y', 'LOCAL', 0, 'ROLE_USER', 'NORMAL', '2026-12-02 10:00:00', null, null)");
+        existingJdbc.update("insert into tb_user_privacy (user_id, email, phoneNumber, name, city, city_hash, district)"
+                + " values (101, 'e1', 'p1', 'n', 'enc-city', 'hash', 'enc-district'), (103, 'e3', 'p3', 'n', 'enc-city3', null, 'enc-district3')");
         Flyway.configure().dataSource(existing).load().migrate();
+
+        assertThat(existingJdbc.queryForList("select concat_ws(' ', user_uuid, account_status_code, ifnull(date(last_login_at), '-'), date(joined_at), ifnull(date(withdrawn_at), '-'), report_count,"
+                + " ifnull(city, '-'), ifnull(city_hash, '-'), ifnull(district, '-')) from tb_user_profile order by user_id", String.class)).as("지금 있는 회원의 계정 값이 옮겨진다").containsExactly(
+                "uuid-101 SUSPENDED 2026-12-20 2026-12-01 - 3 enc-city hash enc-district",
+                "uuid-102 WITHDRAWN - 2026-01-01 2026-02-01 0 - - -",
+                "uuid-103 NORMAL - 2026-12-02 - 0 enc-city3 - enc-district3");
 
         assertThat(existingJdbc.queryForList("select concat(requester_user_id, '-', receiver_user_id, ' ', status_code, ' ', mode_code) from tb_friend_request order by friend_request_id", String.class))
                 .as("이미 맺은 친구와 끝난 요청은 모두 소개팅/맞선으로 남는다").containsExactly("7-3 ACCEPTED DATING", "3-8 ENDED DATING");
@@ -407,7 +425,30 @@ class AuthFlowIntegrationTest {
                 .containsExactlyInAnyOrderEntriesOf(Map.of("max_system", 10, "max_admin", 20, "max_manager", 5, "max_analyst", 10));
 
         assertThat(existingJdbc.queryForObject("select type from flyway_schema_history where version = '1'", String.class)).isEqualTo("BASELINE");
-        assertThat(existingJdbc.queryForObject("select count(*) from tb_user", Integer.class)).isEqualTo(2);
+        assertThat(existingJdbc.queryForObject("select count(*) from tb_user", Integer.class)).isEqualTo(5);
+    }
+
+    private static final String ACCOUNT_COPY = "user_id, user_uuid, account_status_code, last_login_at, joined_at, withdrawn_at, report_count, city, city_hash, district";
+
+    /** 계정 표의 원본. 프로필이 있는 회원만 */
+    private List<Map<String, Object>> accounts() {
+        return jdbc.queryForList("select u.user_id, u.user_uuid, u.status_code as account_status_code, u.last_login_at, u.created_at as joined_at, u.withdrawn_at, u.report_count,"
+                + " v.city, v.city_hash, v.district from tb_user_profile p join tb_user u on u.user_id = p.user_id left join tb_user_privacy v on v.user_id = p.user_id order by u.user_id");
+    }
+
+    /** 모든 테스트가 끝날 때마다, 프로필의 계정 사본이 원본과 같은지 본다. 사본을 맞추지 않고 계정을 바꾸는 코드가 생기면 실패한다 */
+    @AfterEach
+    void accountCopiesAreSame() {
+        assertThat(jdbc.queryForList("select " + ACCOUNT_COPY + " from tb_user_profile order by user_id")).as("프로필의 계정 사본").isEqualTo(accounts());
+    }
+
+    /** 계정 표를 SQL 로 직접 바꾼다. 서비스를 거치지 않으므로 프로필의 사본도 여기서 맞춘다 */
+    private void updateAccount(String sql, Object... args) {
+        accountCopiesAreSame(); // 앞에서 이미 달라진 것을 덮어 가리지 않게 한다
+        jdbc.update(sql, args);
+        accounts().forEach(a -> jdbc.update("update tb_user_profile set account_status_code = ?, last_login_at = ?, joined_at = ?, withdrawn_at = ?, report_count = ?,"
+                        + " city = ?, city_hash = ?, district = ? where user_id = ?", a.get("account_status_code"), a.get("last_login_at"), a.get("joined_at"), a.get("withdrawn_at"),
+                a.get("report_count"), a.get("city"), a.get("city_hash"), a.get("district"), a.get("user_id")));
     }
 
     @BeforeEach
@@ -888,7 +929,7 @@ class AuthFlowIntegrationTest {
             assertThat(availability.body().path("data").path("maleAvailable").asBoolean(true)).isFalse();
             assertThat(availability.body().path("data").path("femaleAvailable").asBoolean(false)).isTrue();
 
-            jdbc.update("update tb_user set status_code = 'WITHDRAWN' where user_id = (select user_id from tb_user_profile order by user_id desc limit 1)");
+            updateAccount("update tb_user set status_code = 'WITHDRAWN' where user_id = (select user_id from tb_user_profile order by user_id desc limit 1)");
             signupAndActivate("quota-next@example.com", "01011110079", "ci-quota-next");
         } finally {
             jdbc.update("update tb_signup_limit set max_male = null, max_female = null, max_other = null, max_daily = null");
@@ -905,7 +946,7 @@ class AuthFlowIntegrationTest {
             jdbc.update("update tb_signup_limit set max_daily = ?", today);
             assertThat(signup("daily2@example.com", "01011110082", "ci-daily-2").code()).isEqualTo("AUTH-409-06");
 
-            jdbc.update("update tb_user set status_code = 'WITHDRAWN' where user_id = (select user_id from tb_user_profile order by user_id desc limit 1)");
+            updateAccount("update tb_user set status_code = 'WITHDRAWN' where user_id = (select user_id from tb_user_profile order by user_id desc limit 1)");
             assertThat(signup("daily2@example.com", "01011110082", "ci-daily-2").code()).as("탈퇴해도 자리가 나지 않음").isEqualTo("AUTH-409-06");
         } finally {
             jdbc.update("update tb_signup_limit set max_daily = null");
@@ -917,10 +958,11 @@ class AuthFlowIntegrationTest {
     void resetPasswordDoesNotRevealAccount() throws Exception {
         assertThat(post("/v1/password/reset/code", Map.of("email", "nobody@example.com"), Map.of()).status()).isEqualTo(200);
         signupAndActivate("manager@example.com", "01011110059", "ci-manager");
-        jdbc.update("update tb_user set role_code = 'ROLE_MANAGER' where user_id = (select user_id from tb_user_profile order by user_id desc limit 1)");
+        updateAccount("update tb_user set role_code = 'ROLE_MANAGER' where user_id = (select user_id from tb_user_profile order by user_id desc limit 1)");
         assertThat(post("/v1/password/reset/code", Map.of("email", "manager@example.com"), Map.of()).status()).isEqualTo(200);
 
         verify(emailEventProducer, never()).send(any(), any(), any());
+        updateAccount("update tb_user set role_code = 'ROLE_USER' where role_code = 'ROLE_MANAGER' and user_id in (select user_id from tb_user_profile)"); // 관리자는 프로필이 없다
     }
 
     private Result resetPassword(String email, String code, String newPassword) throws Exception {
@@ -991,7 +1033,7 @@ class AuthFlowIntegrationTest {
         Long oldId = jdbc.queryForObject("select max(user_id) from tb_user", Long.class);
         String oldUuid = jdbc.queryForObject("select user_uuid from tb_user where user_id = ?", String.class, oldId);
         assertThat(asUser("POST", "/v1/members/me/withdraw", Map.of("password", PASSWORD), oldId, oldUuid, Map.of()).status()).isEqualTo(200);
-        jdbc.update("update tb_user set withdrawn_at = date_sub(now(6), interval 31 day) where user_id = ?", oldId);
+        updateAccount("update tb_user set withdrawn_at = date_sub(now(6), interval 31 day) where user_id = ?", oldId);
 
         Result rejoin = signup("again@example.com", "01011110056", "ci-again");
 
@@ -1020,7 +1062,7 @@ class AuthFlowIntegrationTest {
     void initialAdmin() throws Exception {
         // 다른 테스트가 같은 DB에 만든 관리자(admin1, admin2)는 목록에서 빠지게 한다
         String first = "role_code = 'ROLE_SYSTEM' and login_id = 'planet01'";
-        jdbc.update("update tb_user set status_code = 'WITHDRAWN' where user_uuid in ('admin1', 'admin2')");
+        updateAccount("update tb_user set status_code = 'WITHDRAWN' where user_uuid in ('admin1', 'admin2')");
         assertThat(jdbc.queryForObject("select count(*) from tb_user where " + first + " and password <> ?", Integer.class, ADMIN_PASSWORD))
                 .as("첫 관리자 한 명, 비밀번호는 인코딩해서 저장").isEqualTo(1);
 
@@ -1153,8 +1195,8 @@ class AuthFlowIntegrationTest {
             uuids.add(uuidOf(id));
             assertThat(jdbc.queryForObject("select city_hash from tb_user_privacy where user_id = ?", String.class, id)).as("가입할 때 저장").isNotBlank();
             jdbc.update("update tb_user_profile set nickname = ?, birthDate = ? where user_id = ?", "조건검색" + i, births[i], id);
-            jdbc.update("update tb_user_privacy set city = ?, city_hash = null where user_id = ?", encryptionProvider.encrypt(cities[i]), id);
-            jdbc.update("update tb_user set report_count = ?, last_login_at = ? where user_id = ?", reports[i],
+            updateAccount("update tb_user_privacy set city = ?, city_hash = null where user_id = ?", encryptionProvider.encrypt(cities[i]), id);
+            updateAccount("update tb_user set report_count = ?, last_login_at = ? where user_id = ?", reports[i],
                     logins[i] == null ? null : java.time.LocalDateTime.parse(logins[i]), id);
         }
         cityHashInitializer.fill(); // 해시가 없던 기존 회원과 같은 상황
@@ -1379,7 +1421,7 @@ class AuthFlowIntegrationTest {
         assertThat(report(targetUuid, reporterId, reporterUuid).status()).isEqualTo(200);
         assertThat(confirmThreat(targetUuid).path("totalPoints").asInt()).as("취소한 점수는 세지 않는다").isEqualTo(4);
         assertThat(login("reported@example.com", "phone").code()).isEqualTo("AUTH-403-06");
-        jdbc.update("update tb_user set suspended_until = ? where user_uuid = ?", java.time.LocalDateTime.now().minusDays(1), targetUuid);
+        updateAccount("update tb_user set suspended_until = ? where user_uuid = ?", java.time.LocalDateTime.now().minusDays(1), targetUuid);
         assertThat(login("reported@example.com", "phone").status()).as("기간이 끝난 뒤").isEqualTo(200);
         assertThat(jdbc.queryForObject("select status_code from tb_user where user_uuid = ?", String.class, targetUuid)).isEqualTo("NORMAL");
 
@@ -1389,8 +1431,8 @@ class AuthFlowIntegrationTest {
         assertThat(asManager("GET", "/v1/admin/sanctions?userUuid=" + targetUuid, null).body().path("data").path("totalElements").asInt()).isEqualTo(3);
 
         // 매시간 도는 작업도 기간이 끝난 정지만 푼다
-        jdbc.update("update tb_user set status_code = 'SUSPENDED', suspended_until = ? where user_id = ?", java.time.LocalDateTime.now().minusDays(1), targetId);
-        jdbc.update("update tb_user set status_code = 'SUSPENDED', suspended_until = null where user_id = ?", reporterId);
+        updateAccount("update tb_user set status_code = 'SUSPENDED', suspended_until = ? where user_id = ?", java.time.LocalDateTime.now().minusDays(1), targetId);
+        updateAccount("update tb_user set status_code = 'SUSPENDED', suspended_until = null where user_id = ?", reporterId);
         userSuspensionService.releaseExpired();
         assertThat(jdbc.queryForObject("select status_code from tb_user where user_id = ?", String.class, targetId)).isEqualTo("NORMAL");
         assertThat(jdbc.queryForObject("select status_code from tb_user where user_id = ?", String.class, reporterId)).isEqualTo("SUSPENDED");
@@ -1478,7 +1520,7 @@ class AuthFlowIntegrationTest {
         assertThat(asAdmin("POST", matchings, Map.of("userUuid", me, "targetUserUuid", me, "reason", "나")).code()).isEqualTo("AUTH-409-25");
         assertThat(asAdmin("POST", matchings, Map.of("userUuid", me, "targetUserUuid", uuidOf(blockedId), "reason", "차단")).code()).isEqualTo("AUTH-409-25");
         assertThat(asAdmin("POST", matchings, Map.of("userUuid", me, "targetUserUuid", "none", "reason", "없음")).status()).isEqualTo(404);
-        jdbc.update("update tb_user set status_code = 'SUSPENDED' where user_id = ?", blockedId);
+        updateAccount("update tb_user set status_code = 'SUSPENDED' where user_id = ?", blockedId);
         assertThat(asAdmin("GET", "/v1/admin/members/" + uuidOf(blockedId) + "/matching-candidates", null).code()).as("정지 회원").isEqualTo("AUTH-409-24");
         assertThat(jdbc.queryForObject("select max(reason) from tb_manual_matching where ? in (user1_id, user2_id)", String.class, meId))
                 .as("암호화").doesNotContain("취미", "반대쪽");
@@ -1525,7 +1567,7 @@ class AuthFlowIntegrationTest {
         assertThat(counted).as("비율별 결과는 자동 소개만").isEqualTo(statistics.path("recommendations").path("total").asLong());
 
         // 탈퇴하고 6개월이 지나면 이유만 지운다
-        jdbc.update("update tb_user set status_code = 'WITHDRAWN', withdrawn_at = ? where user_id = ?", java.time.LocalDateTime.now().minusMonths(7), halfId);
+        updateAccount("update tb_user set status_code = 'WITHDRAWN', withdrawn_at = ? where user_id = ?", java.time.LocalDateTime.now().minusMonths(7), halfId);
         withdrawnMemberCleaner.purgeExpired();
         rows = asAdmin("GET", matchings, null).body().path("data").path("content");
         assertThat(rows.get(0).path("reason").isNull()).isTrue();
@@ -1825,9 +1867,9 @@ class AuthFlowIntegrationTest {
         assertThat(friendUuids(otherId, other)).containsExactly(me);
 
         // 정지되면 숨기고 풀리면 다시 보인다
-        jdbc.update("update tb_user set status_code = 'SUSPENDED' where user_id = ?", otherId);
+        updateAccount("update tb_user set status_code = 'SUSPENDED' where user_id = ?", otherId);
         assertThat(friendUuids(meId, me)).isEmpty();
-        jdbc.update("update tb_user set status_code = 'NORMAL' where user_id = ?", otherId);
+        updateAccount("update tb_user set status_code = 'NORMAL' where user_id = ?", otherId);
         assertThat(friendUuids(meId, me)).containsExactly(other);
 
         // 차단하면 끊기고, 풀어도 되살아나지 않으며, 다시 요청할 수 없다
@@ -2121,10 +2163,10 @@ class AuthFlowIntegrationTest {
         assertThat(received.toString()).as("실명은 없다").doesNotContain("홍길동");
 
         // 보낸 회원이 정지되면 목록과 안 읽은 수에서 빠졌다가 풀리면 돌아온다
-        jdbc.update("update tb_user set status_code = 'SUSPENDED' where user_id = ?", meId);
+        updateAccount("update tb_user set status_code = 'SUSPENDED' where user_id = ?", meId);
         assertThat(notificationsOf(otherId, "").path("unreadCount").asLong()).isZero();
         assertThat(notificationsOf(otherId, "").path("notifications").size()).isZero();
-        jdbc.update("update tb_user set status_code = 'NORMAL' where user_id = ?", meId);
+        updateAccount("update tb_user set status_code = 'NORMAL' where user_id = ?", meId);
 
         assertThat(asUser("POST", "/v1/friend-requests/" + requestId + "/accept", null, otherId, other, asMember).status()).isEqualTo(200);
         JsonNode accepted = notificationsOf(meId, "").path("notifications").get(0);
@@ -2133,7 +2175,7 @@ class AuthFlowIntegrationTest {
                 "select chat_room_id from tb_chat_room where user1_id = ? and user2_id = ?", Long.class, Math.min(meId, otherId), Math.max(meId, otherId)));
 
         // 승인 대기 회원도 반려·승인 결과를 본다
-        jdbc.update("update tb_user set status_code = 'PENDING' where user_id = ?", meId);
+        updateAccount("update tb_user set status_code = 'PENDING' where user_id = ?", meId);
         assertThat(asAdmin("POST", "/v1/admin/members/" + me + "/reject", Map.of("reason", "사진")).status()).isEqualTo(200);
         assertThat(asUser("GET", "/v1/notifications", null, meId, me, Map.of("X-User-Role", "ROLE_USER", "X-User-Status", "PENDING")).body()
                 .path("data").path("notifications").get(0).path("type").asString()).isEqualTo("SIGNUP_REJECTED");
@@ -2227,7 +2269,7 @@ class AuthFlowIntegrationTest {
         String key = jdbc.queryForObject("select storage_key from tb_inquiry_file where inquiry_id = ?", String.class, id);
         assertThat(fileStorage.load(key)).isPresent();
         assertThat(asUser("POST", "/v1/members/me/withdraw", Map.of("password", PASSWORD), meId, me, asMember).status()).isEqualTo(200);
-        jdbc.update("update tb_user set withdrawn_at = ? where user_id = ?", java.time.LocalDateTime.now().minusMonths(7), meId);
+        updateAccount("update tb_user set withdrawn_at = ? where user_id = ?", java.time.LocalDateTime.now().minusMonths(7), meId);
         withdrawnMemberCleaner.purgeExpired();
         assertThat(count("select count(*) from tb_inquiry where user_id = ?", meId)).isZero();
         assertThat(count("select count(*) from tb_inquiry_file where inquiry_id between ? and ?", id, id + 4)).isZero();
@@ -2559,7 +2601,7 @@ class AuthFlowIntegrationTest {
 
         jdbc.update("insert into tb_survey_answer (user_id, question_id, choice_no, survey_date) values (?, 1, 1, '2026-01-01')", meId);
         java.time.LocalDateTime now = java.time.LocalDateTime.now();
-        jdbc.update("update tb_user set withdrawn_at = ? where user_id = ?", now.minusMonths(6).plusDays(1), meId);
+        updateAccount("update tb_user set withdrawn_at = ? where user_id = ?", now.minusMonths(6).plusDays(1), meId);
         withdrawnMemberCleaner.purgeExpired();
         assertThat(count("select count(*) from tb_user_privacy where user_id = ?", meId)).as("6개월 전에는 그대로").isEqualTo(1);
         String withdrawnList = "/v1/admin/members?status=WITHDRAWN&size=100";
@@ -2570,7 +2612,7 @@ class AuthFlowIntegrationTest {
         // 다른 테스트가 이미 지운 회원은 관리자에게만 보이므로 따로 센다
         int adminBefore = asAdmin("GET", withdrawnList, null).body().path("data").path("totalElements").asInt();
 
-        jdbc.update("update tb_user set withdrawn_at = ? where user_id = ?", now.minusMonths(6).minusDays(1), meId);
+        updateAccount("update tb_user set withdrawn_at = ? where user_id = ?", now.minusMonths(6).minusDays(1), meId);
         withdrawnMemberCleaner.purgeExpired();
         for (String table : List.of("tb_user_privacy", "tb_profile_image", "tb_user_hobby", "tb_user_introduction", "tb_user_ideal", "tb_user_notification", "tb_member_memo", "tb_survey_answer")) {
             assertThat(count("select count(*) from " + table + " where user_id = ?", meId)).as(table).isZero();
@@ -2619,7 +2661,7 @@ class AuthFlowIntegrationTest {
         Long memberId = signupForMatch("memo-member", "01011110961", "F");
         Long otherId = signupForMatch("memo-other", "01011110962", "M");
         Long writerId = signupForMatch("memo-writer", "01011110963", "M");
-        jdbc.update("update tb_user set login_id = 'memo-writer' where user_id = ?", writerId); // 쓴 관리자 아이디가 나오는지 보기 위해
+        updateAccount("update tb_user set login_id = 'memo-writer' where user_id = ?", writerId); // 쓴 관리자 아이디가 나오는지 보기 위해
         String member = uuidOf(memberId);
         String memos = "/v1/admin/members/" + member + "/memos";
         String secret = "사진 & <b>교체</b> 안내함";
@@ -2939,8 +2981,8 @@ class AuthFlowIntegrationTest {
         Long first = jdbc.queryForObject("select max(user_id) from tb_user_profile", Long.class);
         signupAndActivate("stat_2@example.com", "01011110202", "ci-stat-2");
         Long second = jdbc.queryForObject("select max(user_id) from tb_user_profile", Long.class);
-        jdbc.update("update tb_user set status_code = 'SUSPENDED', last_login_at = '2020-01-01' where user_id = ?", first);
-        jdbc.update("update tb_user set status_code = 'WITHDRAWN' where user_id = ?", second);
+        updateAccount("update tb_user set status_code = 'SUSPENDED', last_login_at = '2020-01-01' where user_id = ?", first);
+        updateAccount("update tb_user set status_code = 'WITHDRAWN' where user_id = ?", second);
 
         JsonNode after = statistics("/members");
         assertThat(increase(before, after, "todaySignups")).as("탈퇴한 사람도 가입자로 센다").isEqualTo(2);
@@ -2957,7 +2999,7 @@ class AuthFlowIntegrationTest {
             assertThat(sum).as(group).isEqualTo(after.path("totalMembers").asLong());
         }
 
-        jdbc.update("update tb_user set created_at = date_sub(created_at, interval 3 day) where user_id = ?", first);
+        updateAccount("update tb_user set created_at = ? where user_id = ?", java.time.LocalDateTime.now().minusDays(3), first);
         JsonNode days = statistics("/signups?days=7");
         assertThat(days.size()).isEqualTo(7);
         assertThat(days.get(3).path("count").asLong()).as("3일 전").isPositive();
@@ -3083,7 +3125,7 @@ class AuthFlowIntegrationTest {
         }
         Long waitingId = signupForMatch("todo-waiting", "01011110901", "F");
         Long rejectedId = signupForMatch("todo-rejected", "01011110902", "F");
-        jdbc.update("update tb_user set status_code = 'PENDING' where user_id in (?, ?)", waitingId, rejectedId);
+        updateAccount("update tb_user set status_code = 'PENDING' where user_id in (?, ?)", waitingId, rejectedId);
         jdbc.update("update tb_user_profile set rejected_at = ? where user_id = ?", now, rejectedId);
         try {
             assertThat(increases(before, todos(), "receivedReports", "reviewedReports", "waitingApprovals", "permanentReviews")).containsExactly(2L, 1L, 1L, 1L);
@@ -3096,7 +3138,7 @@ class AuthFlowIntegrationTest {
             jdbc.update("delete from tb_user_report where reporter_user_id = 980000");
             jdbc.update("delete from tb_user_sanction where user_id = 980000");
             jdbc.update("update tb_user_profile set rejected_at = null where user_id = ?", rejectedId);
-            jdbc.update("update tb_user set status_code = 'NORMAL' where user_id in (?, ?)", waitingId, rejectedId);
+            updateAccount("update tb_user set status_code = 'NORMAL' where user_id in (?, ?)", waitingId, rejectedId);
         }
     }
 
@@ -3151,7 +3193,7 @@ class AuthFlowIntegrationTest {
         String others = "role_code = 'ROLE_SYSTEM' and status_code = 'NORMAL' and login_id not in ('rolea01', 'roleb01')";
         List<Long> paused = jdbc.queryForList("select user_id from tb_user where " + others, Long.class);
         try {
-            paused.forEach(id -> jdbc.update("update tb_user set status_code = 'SUSPENDED' where user_id = ?", id));
+            paused.forEach(id -> updateAccount("update tb_user set status_code = 'SUSPENDED' where user_id = ?", id));
             Map<String, String> role = Map.of("X-User-Role", "ROLE_SYSTEM");
             List<java.util.concurrent.Callable<Result>> demotions = List.of(
                     () -> asUser("PUT", accounts + "roleb01/role", Map.of("role", "ROLE_MANAGER"), 1L, uuidOf("rolea01"), role),
@@ -3166,7 +3208,7 @@ class AuthFlowIntegrationTest {
             assertThat(results).filteredOn(result -> result.status() == 409).extracting(Result::code).containsExactly("AUTH-409-04");
             assertThat(List.of(roleOf("rolea01"), roleOf("roleb01"))).containsExactlyInAnyOrder("ROLE_SYSTEM", "ROLE_MANAGER");
         } finally {
-            paused.forEach(id -> jdbc.update("update tb_user set status_code = 'NORMAL' where user_id = ?", id));
+            paused.forEach(id -> updateAccount("update tb_user set status_code = 'NORMAL' where user_id = ?", id));
         }
 
         for (String loginId : List.of("rolea01", "roleb01")) {
@@ -3272,5 +3314,75 @@ class AuthFlowIntegrationTest {
         try (var paths = Files.walk(IMAGE_DIR)) {
             return paths.filter(Files::isRegularFile).count();
         }
+    }
+
+    @Autowired
+    com.nova.anonymousplanet.auth.member.repository.UserReportRepository userReportRepository;
+
+    @Autowired
+    org.springframework.context.ApplicationEventPublisher events;
+
+    @Test
+    @DisplayName("계정 사본: 가입·로그인·주소 변경·정지·해제·기간 만료·신고·탈퇴마다 프로필의 사본이 원본과 같다")
+    void accountCopyFollowsAccount() throws Exception {
+        Long meId = signupForMatch("copy-me", "01011110993", "F");
+        Long otherId = signupForMatch("copy-other", "01011110994", "M");
+        String me = uuidOf(meId);
+        accountCopiesAreSame();
+        assertThat(copyOf(meId, "account_status_code")).isEqualTo("NORMAL");
+        assertThat(copyOf(meId, "user_uuid")).isEqualTo(me);
+
+        assertThat(asAdmin("POST", "/v1/admin/members/" + me + "/suspend", Map.of("reason", "검사")).status()).isEqualTo(200);
+        assertThat(copyOf(meId, "account_status_code")).isEqualTo("SUSPENDED");
+        accountCopiesAreSame();
+        assertThat(asAdmin("POST", "/v1/admin/members/" + me + "/resume", null).status()).isEqualTo(200);
+        assertThat(copyOf(meId, "account_status_code")).isEqualTo("NORMAL");
+        accountCopiesAreSame();
+
+        // 기간이 끝난 정지: 매시간 작업
+        updateAccount("update tb_user set status_code = 'SUSPENDED', suspended_until = ? where user_id = ?", java.time.LocalDateTime.now().minusDays(1), meId);
+        userSuspensionService.releaseExpired();
+        assertThat(copyOf(meId, "account_status_code")).isEqualTo("NORMAL");
+        accountCopiesAreSame();
+
+        // 오랜만에 로그인하면서 기간이 끝난 정지도 풀린다
+        updateAccount("update tb_user set status_code = 'SUSPENDED', suspended_until = ?, last_login_at = '2026-01-01' where user_id = ?", java.time.LocalDateTime.now().minusDays(1), meId);
+        assertThat(login("copy-me@example.com", "phone").status()).isEqualTo(200);
+        assertThat(copyOf(meId, "account_status_code")).isEqualTo("NORMAL");
+        assertThat(copyOf(meId, "last_login_at").toString()).doesNotStartWith("2026-01-01");
+        accountCopiesAreSame();
+
+        Object city = copyOf(meId, "city");
+        String nickname = (String) copyOf(meId, "nickname");
+        assertThat(asUser("PATCH", "/v1/members/me/profile", Map.of("basic", Map.of("nickname", nickname, "city", "부산", "district", "중구")), meId, me,
+                Map.of("X-User-Role", "ROLE_USER")).status()).isEqualTo(200);
+        assertThat(copyOf(meId, "city")).isNotEqualTo(city);
+        accountCopiesAreSame();
+
+        // 신고 횟수는 두 곳 모두 1만 오른다
+        Object before = copyOf(meId, "report_count");
+        new org.springframework.transaction.support.TransactionTemplate(transactionManager).executeWithoutResult(tx -> userReportRepository.increaseReportCount(meId));
+        assertThat(((Number) copyOf(meId, "report_count")).intValue()).isEqualTo(((Number) before).intValue() + 1);
+        accountCopiesAreSame();
+
+        // 계정이 저장되지 않으면 사본도 취소된다. 트랜잭션 밖에서는 바꿀 수 없다
+        new org.springframework.transaction.support.TransactionTemplate(transactionManager).executeWithoutResult(tx -> {
+            userReportRepository.increaseReportCount(otherId);
+            events.publishEvent(new com.nova.anonymousplanet.auth.service.AccountEvent.StatusChanged(otherId, com.nova.anonymousplanet.core.constant.UserStatusCode.SUSPENDED, null));
+            tx.setRollbackOnly();
+        });
+        assertThat(copyOf(otherId, "account_status_code")).isEqualTo("NORMAL");
+        assertThatThrownBy(() -> events.publishEvent(new com.nova.anonymousplanet.auth.service.AccountEvent.LoggedIn(otherId, null)))
+                .isInstanceOf(org.springframework.transaction.IllegalTransactionStateException.class);
+        accountCopiesAreSame();
+
+        assertThat(asUser("POST", "/v1/members/me/withdraw", Map.of("password", PASSWORD), meId, me, Map.of()).status()).isEqualTo(200);
+        assertThat(copyOf(meId, "account_status_code")).isEqualTo("WITHDRAWN");
+        assertThat(copyOf(meId, "withdrawn_at")).isNotNull();
+        accountCopiesAreSame();
+    }
+
+    private Object copyOf(Long userId, String column) {
+        return jdbc.queryForMap("select * from tb_user_profile where user_id = ?", userId).get(column);
     }
 }

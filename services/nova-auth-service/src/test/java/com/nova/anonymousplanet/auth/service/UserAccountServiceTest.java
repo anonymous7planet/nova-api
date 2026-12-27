@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.service;
 
+import org.springframework.context.ApplicationEventPublisher;
 import com.nova.anonymousplanet.auth.dto.v1.AccountDto;
 import com.nova.anonymousplanet.auth.dto.v1.TokenDto;
 import com.nova.anonymousplanet.auth.dto.v1.UserAuthDto;
@@ -65,6 +66,7 @@ class UserAccountServiceTest {
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private EncryptionProvider encryptionProvider;
     @Mock private ObjectProvider<LoginProfileProvider> loginProfileProvider;
+    @Mock private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private UserAuthService service;

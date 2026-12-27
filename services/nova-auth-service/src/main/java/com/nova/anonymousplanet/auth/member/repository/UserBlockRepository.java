@@ -29,7 +29,7 @@ public interface UserBlockRepository extends JpaRepository<UserBlockEntity, Long
 
     /** 내가 차단한 회원. 나중에 차단한 회원부터 */
     @Query("""
-            select new com.nova.anonymousplanet.auth.member.dto.v1.BlockDto$BlockResponse(p.user.uuid, p.nickname, b.createdAt)
+            select new com.nova.anonymousplanet.auth.member.dto.v1.BlockDto$BlockResponse(p.userUuid, p.nickname, b.createdAt)
             from UserBlockEntity b join UserProfileEntity p on p.id = b.targetUserId
             where b.userId = :userId
             order by b.id desc

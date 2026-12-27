@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.service;
 
+import org.springframework.context.ApplicationEventPublisher;
 import com.nova.anonymousplanet.auth.dto.v1.command.UserAuthCommand;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.user.DuplicateEmailException;
@@ -48,6 +49,7 @@ class UserRegisterTest {
     @Mock private java.time.Clock clock;
     @Mock private EncryptionProvider encryptionProvider;
     @Mock private ObjectProvider<LoginProfileProvider> loginProfileProvider;
+    @Mock private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private UserAuthService userAuthService;

@@ -38,14 +38,12 @@ public final class MemberSpecifications {
 
     public static Specification<UserProfileEntity> matches(AdminMemberDto.SearchQuery query) {
         return (profile, criteria, cb) -> {
-            Path<Object> user = profile.get("user");
-            List<Predicate> conditions = new ArrayList<>();
-            conditions.add(cb.equal(user.get("role"), UserRoleCode.USER));
+            List<Predicate> conditions = new ArrayList<>(); // 프로필은 회원에게만 있어 관리자 계정은 나오지 않는다
             if (query.nickname() != null && !query.nickname().isBlank()) {
                 conditions.add(cb.like(profile.get("nickname"), "%" + escapeLike(query.nickname().trim()) + "%", ESCAPE));
             }
             if (query.status() != null) {
-                conditions.add(cb.equal(user.get("status"), query.status()));
+                conditions.add(cb.equal(profile.get("accountStatus"), query.status()));
             }
             if (query.gender() != null) {
                 conditions.add(cb.equal(profile.get("gender"), query.gender()));
@@ -64,14 +62,14 @@ public final class MemberSpecifications {
                 });
             }
             if (query.approval() != null) {
-                Predicate pending = cb.equal(user.get("status"), UserStatusCode.PENDING);
+                Predicate pending = cb.equal(profile.get("accountStatus"), UserStatusCode.PENDING);
                 conditions.add(switch (query.approval()) { // UserProfileEntity.getApproval 과 같은 기준
                     case WAITING -> cb.and(pending, cb.isNull(profile.get("rejectedAt")));
                     case REJECTED -> cb.and(pending, cb.isNotNull(profile.get("rejectedAt")));
-                    case APPROVED -> cb.notEqual(user.get("status"), UserStatusCode.PENDING);
+                    case APPROVED -> cb.notEqual(profile.get("accountStatus"), UserStatusCode.PENDING);
                 });
             }
-            Path<LocalDateTime> joinedAt = user.get("createdAt");
+            Path<LocalDateTime> joinedAt = profile.get("joinedAt");
             if (query.joinedFrom() != null) {
                 conditions.add(cb.greaterThanOrEqualTo(joinedAt, query.joinedFrom().atStartOfDay()));
             }
@@ -86,13 +84,13 @@ public final class MemberSpecifications {
                 conditions.add(cb.lessThanOrEqualTo(birthDate, query.bornUntil()));
             }
             if (query.cityHash() != null) {
-                conditions.add(cb.equal(user.get("privacy").get("cityHash"), query.cityHash()));
+                conditions.add(cb.equal(profile.get("cityHash"), query.cityHash()));
             }
             if (query.reported() != null) {
-                Path<Integer> reportCount = user.get("reportCount");
+                Path<Integer> reportCount = profile.get("reportCount");
                 conditions.add(query.reported() ? cb.greaterThan(reportCount, 0) : cb.equal(reportCount, 0));
             }
-            Path<LocalDateTime> lastLoginAt = user.get("lastLoginAt");
+            Path<LocalDateTime> lastLoginAt = profile.get("lastLoginAt");
             if (query.lastLoginFrom() != null) {
                 conditions.add(cb.greaterThanOrEqualTo(lastLoginAt, query.lastLoginFrom().atStartOfDay()));
             }
@@ -112,9 +110,9 @@ public final class MemberSpecifications {
         return (profile, criteria, cb) -> cb.not(usesDating(profile, cb, ServiceModeCode.MATCH));
     }
 
-    /** 탈퇴 뒤 개인정보를 지운 회원을 뺀다 */
+    /** 탈퇴 뒤 개인정보를 지운 회원을 뺀다. 사는 곳은 가입할 때 꼭 받으므로, 비어 있으면 지운 회원이다 */
     public static Specification<UserProfileEntity> notPurged() {
-        return (profile, criteria, cb) -> cb.isNull(profile.get("user").get("purgedAt"));
+        return (profile, criteria, cb) -> cb.isNotNull(profile.get("city"));
     }
 
     /** 이메일 또는 휴대폰의 검색용 해시가 같은 회원 */

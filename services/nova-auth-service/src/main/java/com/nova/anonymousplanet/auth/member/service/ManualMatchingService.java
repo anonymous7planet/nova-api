@@ -68,7 +68,7 @@ public class ManualMatchingService {
     @Transactional(readOnly = true)
     public NovaPagingResponse<ManualMatchingDto.CandidateResponse> getCandidates(UserInfo operator, String userUuid, int page, int size) {
         AdminPermissions.requireAdmin(operator);
-        UserProfileEntity member = userProfileRepository.findByUserUuidAndUserRole(userUuid, UserRoleCode.USER).orElseThrow(UserNotFoundException::new);
+        UserProfileEntity member = userProfileRepository.findByUserUuid(userUuid).orElseThrow(UserNotFoundException::new);
         List<RecommendationService.Candidate> candidates = recommendable(member, null);
 
         PageRequest pageable = PageRequest.of(page, size);
@@ -137,7 +137,7 @@ public class ManualMatchingService {
 
     private ManualMatchingDto.CandidateResponse toResponse(RecommendationService.Candidate candidate, Set<Long> introduced) {
         MatchScore score = candidate.score();
-        return new ManualMatchingDto.CandidateResponse(candidate.profile().getUser().getUuid(), candidate.profile().getNickname(),
+        return new ManualMatchingDto.CandidateResponse(candidate.profile().getUserUuid(), candidate.profile().getNickname(),
                 recommendationService.age(candidate.profile().getBirthDate()), candidate.city(),
                 new ManualMatchingDto.ScoreResponse(score.total(), score.hobby(), score.age(), score.region(), score.lifestyle(),
                         score.survey().score(), score.survey().count()),
