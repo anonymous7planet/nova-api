@@ -1836,7 +1836,7 @@ class AuthFlowIntegrationTest {
         assertThat(friendUuids(meId, me)).isEmpty();
         assertThat(asUser("POST", api, Map.of("userUuid", other), meId, me, asMember).code()).isEqualTo("AUTH-409-13");
 
-        // 친구를 끊는다. 다시 끊어도 그대로 200
+        // 친구를 삭제한다. 다시 삭제해도 그대로 200
         jdbc.update("update tb_friend_request set status_code = 'ACCEPTED'");
         assertThat(asUser("DELETE", "/v1/friends/" + other, null, meId, me, asMember).status()).isEqualTo(200);
         assertThat(asUser("DELETE", "/v1/friends/" + other, null, meId, me, asMember).status()).isEqualTo(200);
@@ -1848,7 +1848,7 @@ class AuthFlowIntegrationTest {
     }
 
     @Test
-    @DisplayName("모드 구분: 같은 회원과 두 모드에서 따로 친구가 되고, 끊기는 그 모드만, 차단은 모두 끝내며, 친구찾기 친구는 소개와 프로필에 영향을 주지 않는다")
+    @DisplayName("모드 구분: 같은 회원과 두 모드에서 따로 친구가 되고, 삭제는 그 모드만, 차단은 모두 끝내며, 친구찾기 친구는 소개와 프로필에 영향을 주지 않는다")
     void friendAndChatByMode() throws Exception {
         Long meId = signupForMatch("mode-split-me", "01011110991", "F");
         Long otherId = signupForMatch("mode-split-other", "01011110992", "M");
@@ -1904,7 +1904,7 @@ class AuthFlowIntegrationTest {
         assertThat(asUser("GET", "/v1/notifications?mode=DATING", null, otherId, other, asMember).body().path("data").path("unreadCount").asLong())
                 .as("소개팅/맞선 알림은 안 읽은 채로 남는다").isEqualTo(1);
 
-        // 소개팅/맞선 친구만 끊으면 친구찾기 채팅방에서는 계속 보낼 수 있다
+        // 소개팅/맞선 친구만 삭제하면 친구찾기 채팅방에서는 계속 보낼 수 있다
         assertThat(asUser("DELETE", "/v1/friends/" + other, null, meId, me, asMember).status()).isEqualTo(200);
         assertThat(friendUuids(meId, me)).isEmpty();
         assertThat(asUser("POST", "/v1/chat-rooms/" + dating.get(0).path("roomId").asLong() + "/messages", Map.of("content", "글"), meId, me, asMember).code()).isEqualTo("AUTH-409-17");
@@ -1917,7 +1917,7 @@ class AuthFlowIntegrationTest {
     }
 
     @Test
-    @DisplayName("채팅: 친구가 되면 방이 생기고, 암호화해서 저장하며, 새 대화·안 읽은 수·읽음이 맞고, 친구를 끊으면 보기만, 차단하면 양쪽에서 사라진다")
+    @DisplayName("채팅: 친구가 되면 방이 생기고, 암호화해서 저장하며, 새 대화·안 읽은 수·읽음이 맞고, 친구를 삭제하면 보기만, 다시 친구가 되면 이어서 쓰고, 차단하면 양쪽에서 사라진다")
     void chat() throws Exception {
         Long meId = signupForMatch("chat-me", "01011110801", "F");
         Long otherId = signupForMatch("chat-other", "01011110802", "M");
@@ -1975,12 +1975,32 @@ class AuthFlowIntegrationTest {
         assertThat(asUser("GET", messages, null, strangerId, uuidOf(strangerId), asMember).code()).as("남의 채팅방").isEqualTo("AUTH-404-07");
         assertThat(asUser("GET", api, null, meId, me, Map.of("X-User-Role", "ROLE_USER", "X-User-Status", "PENDING")).status()).as("승인 대기 회원").isEqualTo(403);
 
-        // 친구를 끊으면 볼 수만 있다
+        // 친구를 삭제하면 볼 수만 있다
         assertThat(asUser("DELETE", "/v1/friends/" + other, null, meId, me, asMember).status()).isEqualTo(200);
         assertThat(asUser("POST", messages, Map.of("content", "글"), otherId, other, asMember).code()).isEqualTo("AUTH-409-17");
         JsonNode ended = asUser("GET", messages, null, otherId, other, asMember).body().path("data");
         assertThat(ended.path("messages").size()).isEqualTo(5);
         assertThat(ended.path("sendable").asBoolean()).isFalse();
+
+        // 다시 요청하는 것도 동시에 눌러 한 번뿐이고, 다시 친구가 되면 예전 채팅방과 대화를 이어서 쓴다. 소개 기록이 없어도 된다
+        jdbc.update("delete from tb_user_recommendation where user_id in (?, ?)", meId, otherId);
+        String requests = "/v1/friend-requests";
+        assertThat(together(List.of(
+                () -> asUser("POST", requests, Map.of("userUuid", other), meId, me, asMember),
+                () -> asUser("POST", requests, Map.of("userUuid", other), meId, me, asMember)))).containsExactlyInAnyOrder(200, 409);
+        assertThat(asUser("POST", messages, Map.of("content", "글"), meId, me, asMember).code()).as("수락 전").isEqualTo("AUTH-409-17");
+        assertThat(asUser("POST", requests + "/" + requestId + "/accept", null, otherId, other, asMember).status()).isEqualTo(200);
+        assertThat(asUser("GET", api, null, meId, me, asMember).body().path("data").get(0).path("roomId").asLong()).isEqualTo(roomId);
+        assertThat(asUser("POST", messages, Map.of("content", "다시"), otherId, other, asMember).status()).isEqualTo(200);
+        assertThat(asUser("GET", messages, null, meId, me, asMember).body().path("data").path("messages").size()).isEqualTo(6);
+
+        // 전에 요청을 받았던 회원도 삭제한 뒤 먼저 요청할 수 있고, 서로 동시에 보내면 친구가 된다
+        assertThat(asUser("DELETE", "/v1/friends/" + me, null, otherId, other, asMember).status()).isEqualTo(200);
+        assertThat(together(List.of(
+                () -> asUser("POST", requests, Map.of("userUuid", other), meId, me, asMember),
+                () -> asUser("POST", requests, Map.of("userUuid", me), otherId, other, asMember)))).containsOnly(200);
+        assertThat(friendUuids(meId, me)).containsExactly(other);
+        assertThat(count("select count(*) from tb_chat_room where user1_id = ?", Math.min(meId, otherId))).isEqualTo(1);
 
         // 차단하면 양쪽에서 사라지고, 풀어도 돌아오지 않는다
         assertThat(asUser("POST", "/v1/blocks", Map.of("userUuid", me), otherId, other, asMember).status()).isEqualTo(200);

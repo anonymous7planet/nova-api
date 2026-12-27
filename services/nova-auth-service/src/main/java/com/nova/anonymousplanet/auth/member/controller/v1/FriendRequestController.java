@@ -45,7 +45,7 @@ public class FriendRequestController {
     private final FriendService friendService;
 
     @Operation(summary = "친구 요청 보내기",
-            description = "나에게 소개된 회원에게 한 번만 보낼 수 있다. 상대도 나에게 요청했으면 바로 친구가 된다(status=ACCEPTED). "
+            description = "나에게 소개된 회원에게 한 번만 보낼 수 있다. 친구였다가 삭제한 회원에게는 다시 한 번 보낼 수 있다. 상대도 나에게 요청했으면 바로 친구가 된다(status=ACCEPTED). "
                     + "소개되지 않았거나 정지·탈퇴했거나 차단·신고한 사이면 404(AUTH-404-01), 이미 보냈거나 친구였으면 409(AUTH-409-13). "
                     + "친구찾기(mode=FRIEND)는 모임이 생길 때까지 보낼 수 없어 404(AUTH-404-01)다.")
     @PostMapping

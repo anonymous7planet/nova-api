@@ -27,8 +27,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 
@@ -65,6 +67,7 @@ public class FriendService {
      * 친구 요청. 모드마다 따로 맺는다.
      * 1. 상대가 보낸 요청이 있으면 바로 친구가 된다
      * 2. 없으면 나에게 소개된 회원에게만, 한 사람에게 한 번만 보낼 수 있다. 친구찾기는 같은 모임의 확정자끼리만인데 아직 모임이 없어 보낼 수 없다
+     * 3. 친구였다가 삭제했으면 두 회원 모두 다시 한 번 보낼 수 있다. 차단·신고로 끝난 사이는 차단을 풀어도 보낼 수 없다
      */
     @Transactional(isolation = Isolation.READ_COMMITTED) // 두 회원을 잠근 뒤에 방금 끝난 다른 변경까지 보이게 한다
     public FriendDto.CreateResponse request(Long userId, MemberModeCode mode, String targetUuid) {
@@ -74,8 +77,15 @@ public class FriendService {
 
         LocalDateTime now = LocalDateTime.now(clock);
         List<FriendRequestEntity> requests = friendRequestRepository.findBetween(mode, userId, targetId);
-        // 친구였던 적이 있으면 끊은 뒤에도 다시 요청할 수 없다
-        if (requests.stream().anyMatch(r -> r.getRequesterUserId().equals(userId) || r.getAcceptedAt() != null)) {
+        FriendRequestEntity mine = requests.stream().filter(r -> r.getRequesterUserId().equals(userId)).findFirst().orElse(null);
+        // 채팅방은 친구가 될 때 생기므로, 있으면 친구였던 사이다. 차단·신고하면 닫힌다
+        ChatRoomEntity room = findRoom(mode, userId, targetId);
+        LocalDateTime deletedAt = room == null ? null
+                : requests.stream().map(FriendRequestEntity::getEndedAt).filter(Objects::nonNull).max(Comparator.naturalOrder()).orElse(null);
+        boolean sentBeforeDelete = mine != null && deletedAt != null && mine.getRequestedAt().isBefore(deletedAt);
+        if (requests.stream().anyMatch(r -> r.getStatus() == FriendRequestStatusCode.ACCEPTED)
+                || room != null && room.getClosedAt() != null
+                || mine != null && !sentBeforeDelete) {
             throw new ConflictException(AuthErrorCode.FRIEND_REQUEST_ALREADY_SENT);
         }
         FriendRequestEntity theirs = requests.stream()
@@ -84,10 +94,15 @@ public class FriendService {
             becomeFriends(theirs, now);
             return new FriendDto.CreateResponse(theirs.getId(), theirs.getStatus());
         }
-        if (mode != MemberModeCode.DATING || userRecommendationRepository.findByUserIdAndTargetUserId(userId, targetId).isEmpty()) {
+        if (room == null && (mode != MemberModeCode.DATING || userRecommendationRepository.findByUserIdAndTargetUserId(userId, targetId).isEmpty())) {
             throw new UserNotFoundException();
         }
-        FriendRequestEntity request = friendRequestRepository.save(FriendRequestEntity.create(mode, userId, targetId, now));
+        FriendRequestEntity request = mine;
+        if (request == null) {
+            request = friendRequestRepository.save(FriendRequestEntity.create(mode, userId, targetId, now));
+        } else {
+            request.requestAgain(now);
+        }
         notificationService.notify(targetId, NotificationTypeCode.FRIEND_REQUEST_RECEIVED, mode, userId, request.getId());
         return new FriendDto.CreateResponse(request.getId(), request.getStatus());
     }
@@ -97,11 +112,11 @@ public class FriendService {
     public List<FriendDto.RequestResponse> getRequests(Long userId, MemberModeCode mode, FriendRequestDirectionCode direction) {
         LocalDateTime now = LocalDateTime.now(clock);
         if (direction == FriendRequestDirectionCode.SENT) {
-            return toResponses(userId, friendRequestRepository.findByModeAndRequesterUserIdAndCancelledAtIsNullOrderByIdDesc(mode, userId, Limit.of(SENT_LIMIT)),
+            return toResponses(userId, friendRequestRepository.findByModeAndRequesterUserIdAndCancelledAtIsNullOrderByRequestedAtDescIdDesc(mode, userId, Limit.of(SENT_LIMIT)),
                     FriendRequestEntity::getReceiverUserId,
                     (request, member) -> toResponse(request, member, request.statusForRequester(now)));
         }
-        return toResponses(userId, friendRequestRepository.findByModeAndReceiverUserIdAndStatusAndRequestedAtAfterOrderByIdDesc(
+        return toResponses(userId, friendRequestRepository.findByModeAndReceiverUserIdAndStatusAndRequestedAtAfterOrderByRequestedAtDescIdDesc(
                         mode, userId, FriendRequestStatusCode.PENDING, now.minusDays(FriendRequestEntity.VALID_DAYS)),
                 FriendRequestEntity::getRequesterUserId,
                 (request, member) -> toResponse(request, member, request.getStatus()));
@@ -138,7 +153,7 @@ public class FriendService {
                 (request, member) -> new FriendDto.FriendResponse(request.getMode(), member, request.getAcceptedAt()));
     }
 
-    /** 이 모드의 친구만 끊는다. 친구가 아니면 아무것도 바꾸지 않는다 */
+    /** 이 모드의 친구만 삭제한다. 채팅방은 닫지 않아 다시 친구가 되면 이어서 쓴다. 친구가 아니면 아무것도 바꾸지 않는다 */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void unfriend(Long userId, MemberModeCode mode, String targetUuid) {
         end(List.of(mode), userId, findUser(targetUuid).getId(), List.of(FriendRequestStatusCode.ACCEPTED));
@@ -152,13 +167,19 @@ public class FriendService {
         notificationService.separate(userId, otherUserId);
     }
 
-    /** 친구가 되면 그 모드의 채팅방이 생기고, 요청을 보낸 회원에게 알린다 */
+    /** 친구가 되면 그 모드의 채팅방이 생기고(예전 방이 있으면 이어서 쓴다), 요청을 보낸 회원에게 알린다 */
     private void becomeFriends(FriendRequestEntity request, LocalDateTime now) {
         request.accept(now);
-        ChatRoomEntity room = findRooms(request.getRequesterUserId(), request.getReceiverUserId()).stream()
-                .filter(found -> found.getMode() == request.getMode()).findFirst()
-                .orElseGet(() -> chatRoomRepository.save(ChatRoomEntity.open(request.getMode(), request.getRequesterUserId(), request.getReceiverUserId(), now)));
+        ChatRoomEntity room = findRoom(request.getMode(), request.getRequesterUserId(), request.getReceiverUserId());
+        if (room == null) {
+            room = chatRoomRepository.save(ChatRoomEntity.open(request.getMode(), request.getRequesterUserId(), request.getReceiverUserId(), now));
+        }
         notificationService.notify(request.getRequesterUserId(), NotificationTypeCode.FRIEND_ACCEPTED, request.getMode(), request.getReceiverUserId(), room.getId());
+    }
+
+    /** 이 모드의 채팅방. 친구였던 적이 없으면 null */
+    private ChatRoomEntity findRoom(MemberModeCode mode, Long userId, Long otherUserId) {
+        return findRooms(userId, otherUserId).stream().filter(room -> room.getMode() == mode).findFirst().orElse(null);
     }
 
     private List<ChatRoomEntity> findRooms(Long userId, Long otherUserId) {

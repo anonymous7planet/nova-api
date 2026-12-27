@@ -52,7 +52,7 @@ public record MatchingStatisticsDto() {
     @Schema(description = "친구 요청 현황. 결과 6가지를 더하면 total 이다")
     public record FriendRequestResponse(
             @Schema(description = "보낸 요청 수", example = "50") long total,
-            @Schema(description = "수락된 수. 나중에 친구를 끊은 것도 포함", example = "20") long accepted,
+            @Schema(description = "수락된 수. 나중에 친구를 삭제한 것도 포함. 삭제한 뒤 다시 요청하면 다시 요청한 결과로 센다", example = "20") long accepted,
             @Schema(description = "거절된 수", example = "10") long rejected,
             @Schema(description = "답을 기다리는 수", example = "10") long pending,
             @Schema(description = "7일 동안 답이 없어 끝난 수", example = "5") long expired,

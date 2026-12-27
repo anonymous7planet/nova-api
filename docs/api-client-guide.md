@@ -207,7 +207,7 @@
 | POST | `/api/auth/v1/friend-requests/{requestId}/reject` | 거절 (받은 사람) |
 | DELETE | `/api/auth/v1/friend-requests/{requestId}` | 요청 취소 (보낸 사람) |
 | GET | `/api/auth/v1/friends?mode=` | 친구 목록 `[{mode, member, friendsSince}]` |
-| DELETE | `/api/auth/v1/friends/{userUuid}?mode=` | 친구 끊기 (이 모드만) |
+| DELETE | `/api/auth/v1/friends/{userUuid}?mode=` | 친구 삭제 (이 모드만) |
 | GET | `/api/auth/v1/chat-rooms?mode=` | 채팅방 목록 `[{roomId, mode, member, lastMessage, lastActiveAt, unreadCount, sendable}]` |
 | GET | `/api/auth/v1/chat-rooms/{roomId}/messages?before=&after=&size=` | 대화 보기와 새 대화 확인 `{messages, hasMore, partnerReadMessageId, sendable}` |
 | POST | `/api/auth/v1/chat-rooms/{roomId}/messages` | 보내기. `{content}` → `{messageId, mine, content, imageUrl, sentAt}` |
@@ -252,10 +252,12 @@
 - **친구·채팅·알림은 모드별로 나뉩니다.** `mode`는 `FRIEND`(친구찾기), `DATING`(소개팅/맞선)이고, 같은 회원과 두 모드에서 따로 친구가 되고 채팅방도 따로 생깁니다.
   - 친구 요청·친구·채팅방 목록에 `mode`를 넣지 않으면 `DATING`입니다. 이미 맺은 친구와 채팅방은 모두 `DATING`입니다. 요청 수락·거절·취소와 대화는 번호로 하므로 `mode`가 필요 없습니다.
   - 알림함은 `mode`를 넣으면 그 모드의 알림과 계정 알림(제재·문의·가입 승인, `mode`가 `null`)만 주고, 넣지 않으면 전부 줍니다. 읽음 처리도 같습니다.
-  - 친구 끊기는 그 모드만 끝냅니다. 차단과 신고는 두 모드를 모두 끝냅니다.
+  - 친구 삭제는 그 모드만 끝냅니다. 차단과 신고는 두 모드를 모두 끝냅니다.
   - 친구찾기 친구 요청은 아직 보낼 수 없습니다(404 `AUTH-404-01`). 모임 참여 기능이 생기면 같은 모임의 확정자끼리 보냅니다.
   - 프로필 보기(`/recommendations/{userUuid}`)는 소개팅/맞선용입니다. 친구찾기에서만 친구인 회원은 404입니다.
-- 친구 요청은 나에게 소개된 회원에게 **한 번만** 보낼 수 있습니다. 취소하거나 거절당하거나 친구를 끊은 뒤에도 다시 보낼 수 없습니다(409 `AUTH-409-13`). 상대가 먼저 보낸 요청이 있으면 `status`가 `ACCEPTED`이고 바로 친구가 됩니다.
+- 친구 요청은 나에게 소개된 회원에게 **한 번만** 보낼 수 있습니다. 취소하거나 거절당한 뒤에는 다시 보낼 수 없습니다(409 `AUTH-409-13`). 상대가 먼저 보낸 요청이 있으면 `status`가 `ACCEPTED`이고 바로 친구가 됩니다.
+  - **친구를 삭제하면 두 회원 모두 다시 한 번 요청할 수 있습니다.** 소개 기록이 없어도 됩니다. 다시 친구가 되면 예전 채팅방(`roomId`)과 대화를 이어서 씁니다. 상대에게는 삭제를 알리지 않습니다. 차단·신고로 끝난 사이는 차단을 풀어도 요청할 수 없습니다(409 `AUTH-409-13`).
+  - 다시 요청하면 `requestId`가 예전 요청과 같을 수 있습니다. 요청 목록은 요청한 시각(`requestedAt`)이 최근인 순서입니다.
   - 7일(`expiresAt`) 안에 답하지 않으면 끝납니다. 이미 끝난 요청에 수락·거절·취소하면 409 `AUTH-409-14`, 내 요청이 아니면 404 `AUTH-404-06`입니다.
   - 받은 요청은 아직 답할 수 있는 것만 옵니다. 푸시 알림이 없으므로 앱을 열 때 조회해 **개수를 표시**해 주세요.
   - 보낸 요청의 `status`는 `PENDING`(대기 중), `ACCEPTED`(친구), `ENDED`(종료)입니다. **거절당해도 7일 동안 `PENDING`으로 옵니다.** 거절됐다고 표시하지 마세요.
@@ -287,7 +289,7 @@
   - 화면에 보인 마지막 `messageId`로 읽음 처리합니다. 내가 보낸 대화의 번호가 `partnerReadMessageId`보다 크면 상대가 아직 읽지 않은 것입니다.
   - 내용은 1,000자까지이고, `&`, `<` 등을 바꾸지 않은 원래 글자입니다. **HTML로 넣지 말고 글자로만** 보여 주세요.
   - 사진은 한 장이 대화 하나입니다. JPEG·PNG, 10MB까지이고 아니면 400 `AUTH-400-09`입니다. 사진 대화는 `content`가 `null`이고 `imageUrl`이 있으므로, 목록의 `lastMessage`에는 "사진"이라고 보여 주세요. `imageUrl`은 토큰을 함께 보내 받고, 없으면 404 `AUTH-404-08`입니다.
-  - 친구를 끊으면 `sendable`이 `false`입니다. 지난 대화는 볼 수 있지만 보내면 409 `AUTH-409-17`입니다.
+  - 친구를 삭제하면 `sendable`이 `false`입니다. 지난 대화는 볼 수 있지만 보내면 409 `AUTH-409-17`입니다. 다시 친구가 되면 `true`로 돌아옵니다.
   - 차단하거나 신고하면 양쪽 모두에게서 사라지고, 차단을 풀어도 돌아오지 않습니다. 내 채팅방이 아니거나 사라졌으면 404 `AUTH-404-07`입니다.
 - 채팅 신호: 앱이 화면에 있는 동안 웹소켓 연결을 하나 유지합니다. 주소는 `wss://{게이트웨이}/api/auth/v1/chat-socket`(로컬은 `ws://`)입니다.
   - 연결할 때 다른 API처럼 `Authorization: Bearer {accessToken}`과 `X-Nova-Secret` 헤더를 보냅니다. 토큰을 주소에 넣지 마세요. 브라우저는 웹소켓에 헤더를 붙일 수 없으므로 앱의 웹 버전은 3초마다 확인하는 방식을 그대로 씁니다.
@@ -411,7 +413,7 @@
 - 매칭 통계는 탈퇴한 회원의 기록도 셉니다. `days`는 오늘을 포함해 `7, 30, 90` 중 하나(기본 30)입니다.
   - `recommendations`: `{total, viewed, requested, viewRate, requestRate}`. 기간 안에 자동으로 소개한 것 중 프로필을 본 수와 친구 요청을 보낸 수입니다. `scores`와 점수 비율별 결과도 자동 소개만 셉니다.
   - `manualRecommendations`: 관리자가 이어 준 소개이고 모양은 `recommendations`와 같습니다. 두 회원에게 소개하면 2로 셉니다. 일별 추이의 `recommendations`는 자동과 수동을 더한 수입니다.
-  - `friendRequests`: `{total, accepted, rejected, pending, expired, cancelled, separated, acceptanceRate}`. 기간 안에 보낸 요청의 지금 결과이고, 6가지를 더하면 `total`입니다. 수락률은 `pending`을 빼고 계산합니다.
+  - `friendRequests`: `{total, accepted, rejected, pending, expired, cancelled, separated, acceptanceRate}`. 기간 안에 보낸 요청의 지금 결과이고, 6가지를 더하면 `total`입니다. 친구를 삭제한 뒤 같은 회원이 다시 요청하면 예전 요청은 세지 않고 다시 요청한 결과만 셉니다. 수락률은 `pending`을 빼고 계산합니다.
   - `scores`: 점수 구간 10개 `[{from, to, recommendations, requests, friends}]`. 구간은 0~9, 10~19, … 90~100입니다.
   - 비율은 퍼센트(소수 첫째 자리)이고, 계산할 기록이 없으면 `null`입니다. 0%로 표시하지 마세요.
   - `friendRequests.total`과 `recommendations.requested`는 다를 수 있습니다. 앞은 요청을 보낸 날, 뒤는 소개한 날이 기준입니다.
