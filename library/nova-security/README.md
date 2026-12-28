@@ -12,6 +12,7 @@
    - Eureka에 등록된 서비스 IP + `X-Service-Name` 헤더 (`DiscoveryIpProvider`, 서비스 간 호출)
    - 설정 `nova.security.allowed-ips`의 IP·CIDR (local·dev 직접 호출용)
 4. `/v1/admin/**`는 `NovaAdminAccessInterceptor`가 매니저 이상(SYSTEM·ADMIN·MANAGER)인지 확인합니다. 사용자 정보가 없으면 401, 권한이 없으면 403입니다.
+   - `/internal/**`는 `InternalApiInterceptor`가 다른 서비스가 직접 부른 요청인지(`X-Service-Name`) 확인합니다. 게이트웨이가 넘겼거나 이름이 없으면 403입니다.
 5. 서비스가 다른 서비스를 Feign으로 부르면 `NovaFeignInterceptor`가 같은 헤더(시크릿, 사용자, trace id, IP, 언어)를 자동으로 붙입니다.
 
 ## 제공하는 것
@@ -25,6 +26,7 @@
 | 관리자 활동 기록 | `@AdminActivity`, `AdminActivityContext` | 관리자 API의 이름표와 바꾸기 전/후 값 ([사용법](#관리자-활동-기록)) |
 | 예외 처리 | `NovaAuthenticationEntryPoint`, `NovaAccessDeniedHandler` | 401·403을 Nova 표준 오류 응답으로 |
 | XSS | `xssObjectMapper` (`JsonMapper`) | MVC JSON 응답의 HTML 특수문자를 이스케이프. 타입으로는 주입되지 않습니다(이름으로만) |
+| | `InternalPayload` (nova-core) | 서비스끼리만 주고받는 응답 record에 붙이면 이스케이프하지 않고 보냄 |
 | | `rawObjectMapper` (`@XssRaw`, `JsonMapper`) | 이스케이프하지 않는 원본 매퍼 |
 | | `PlainTextSerializer` (빈 아님) | 화면이 글자로만 보여 주는 필드에 `@JsonSerialize(using = PlainTextSerializer.class)`로 붙이면 `&`, `<` 등을 바꾸지 않고 보냄 (예: 팝업·배너 제목, 링크) |
 
@@ -34,7 +36,7 @@
 
 | auto-configuration | 켜지는 조건 | 등록하는 빈 |
 |---|---|---|
-| `NovaSecurityAutoConfiguration` | 서블릿 앱 | `NovaSecurityFilter`, `NovaSecurityConfigurer`, `ManagementPortRequestMatcher`, `GatewayIpProvider`, `DiscoveryIpProvider`, `TrustedSourceVerifier`, 401·403 처리기, `NovaFeignInterceptor`, 사용자 파라미터 리졸버, 관리자 인터셉터 |
+| `NovaSecurityAutoConfiguration` | 서블릿 앱 | `NovaSecurityFilter`, `NovaSecurityConfigurer`, `ManagementPortRequestMatcher`, `GatewayIpProvider`, `DiscoveryIpProvider`, `TrustedSourceVerifier`, 401·403 처리기, `NovaFeignInterceptor`, 사용자 파라미터 리졸버, 관리자·내부 API 인터셉터 |
 | `NovaAdminActivityAutoConfiguration` | 서블릿 앱이고, `AdminActivityRecorder` 빈이 있거나 Outbox(`nova.kafka.outbox.enabled`)를 켰을 때 | `OutboxAdminActivityRecorder`(직접 등록한 기록기가 없을 때), `AdminActivityBodyAdvice`, 활동 기록 인터셉터 |
 | `XssAutoConfiguration` | 항상 (Boot Jackson 설정 이후) | `xssObjectMapper`, `rawObjectMapper` |
 | `XssWebMvcAutoConfiguration` | 서블릿 앱 | 서버 응답용 JSON 컨버터만 `xssObjectMapper`로 교체(`ServerHttpMessageConvertersCustomizer`) |

@@ -34,18 +34,25 @@ class ServiceManagementBlockFilterTest {
             "/x/../nova/management/env",         // 상위 경로 이동
             "/nova;jsessionid=1/management/env", // ; 파라미터
             "/nova/%6Danagement/env",            // %인코딩
-            "/NOVA/Management/env"               // 대소문자
+            "/NOVA/Management/env",              // 대소문자
+            "/internal",                         // 서비스끼리만 쓰는 API
+            "/internal/v1/accounts/1/suspend",
+            "//internal/v1/accounts/1/suspend",
+            "/v1/../internal/v1/accounts/1/suspend",
+            "/%69nternal/v1/accounts/1/suspend",
+            "/internal;a=1/v1/accounts/1/suspend",
+            "/Internal/v1/accounts/1/suspend"
     })
-    @DisplayName("서비스 관리 경로와 그 우회 형태를 모두 관리 경로로 본다")
+    @DisplayName("서비스 관리 경로·내부 API 와 그 우회 형태를 모두 막을 경로로 본다")
     void detectsManagementPaths(String path) {
-        assertThat(ServiceManagementBlockFilter.isManagementPath(path)).isTrue();
+        assertThat(ServiceManagementBlockFilter.isBlockedPath(path)).isTrue();
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/v1/login", "/v1/users/nova/management", "/nova/managementx", "/v3/api-docs", "/"})
-    @DisplayName("일반 API 경로는 관리 경로로 보지 않는다")
+    @ValueSource(strings = {"/v1/login", "/v1/users/nova/management", "/nova/managementx", "/internals", "/v1/internal/accounts", "/v3/api-docs", "/"})
+    @DisplayName("일반 API 경로는 막을 경로로 보지 않는다")
     void ignoresNormalPaths(String path) {
-        assertThat(ServiceManagementBlockFilter.isManagementPath(path)).isFalse();
+        assertThat(ServiceManagementBlockFilter.isBlockedPath(path)).isFalse();
     }
 
     @Test

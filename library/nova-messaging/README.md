@@ -11,6 +11,7 @@
 | 토픽 | `NovaTopic` | 토픽 이름 규칙: `nova.{서비스}.{이벤트}.v1` |
 | | `EmailTopic` | 메일 토픽 (`SEND_REQUESTED`) |
 | | `AdminActivityTopic` | 관리자 활동 기록 토픽 (`RECORDED`). 내용은 `schema/activity/AdminActivityEvent`, 보내는 쪽은 [nova-security](../nova-security/README.md#관리자-활동-기록) |
+| | `AccountTopic` | 계정 변경 토픽 (`STATUS_CHANGED`, `LOGGED_IN`, `ADDRESS_CHANGED`). auth가 보내고 내용은 `schema/account/*`. 순서가 바뀌어 올 수 있으므로, 받는 쪽은 이벤트의 시각이 이미 받은 것보다 옛날이면 버림 |
 | 이벤트 내용 | `schema/email/EmailSendEvent` 등 | 서비스끼리 주고받는 payload 정의 |
 | 발행 | `OutboxEventPublisher` | `publish(event)`. 업무 데이터와 함께 DB에 저장한 뒤 보냄. **잃어버리면 안 되는 이벤트**에 사용 ([Outbox](#발행-보장-outbox)) |
 | | `NovaEventPublisher` | `publish(topic, payload)`. 바로 보내고 성공·실패를 로그로 남김. Kafka가 꺼져 있으면 이벤트가 사라짐 |

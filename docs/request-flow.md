@@ -79,6 +79,7 @@ flowchart LR
 - **관리 경로(게이트웨이):**
   - 게이트웨이 자신의 `/nova/management/**`(busrefresh·metrics 등)는 **최고관리자(`ROLE_SYSTEM`) 토큰**이 있어야 합니다. 다른 권한은 403(`GATEWAY-403-03`)입니다. `free-paths`에 넣어도 열리지 않습니다.
   - 게이트웨이를 거쳐 **서비스의** 관리 경로로 가는 요청(예: `/api/auth/nova/management/env`)은 `ServiceManagementBlockFilter`가 404로 막습니다. 서비스 관리 경로는 내부망·Eureka에서만 씁니다.
+- **서비스끼리만 쓰는 API(`/internal/**`):** 예를 들어 `/api/auth/internal/v1/accounts/1/suspend`도 같은 필터가 404로 막습니다. 서비스에서도 `InternalApiInterceptor`가 `X-Service-Name`을 보고, 게이트웨이가 넘긴 요청이면 403으로 막습니다.
 
 ## 3. 서비스 필터 순서
 
@@ -236,6 +237,7 @@ sequenceDiagram
 | 관리 포트(19000~)의 `/nova/management/**` (헬스체크, prometheus, busrefresh 등) | 없음 | 내부망에서만 열어 두는 전용 포트. 로드밸런서·인터넷에 열지 않음 |
 | Swagger | local·dev에서만 Swagger 키 (운영은 항상 꺼짐) | 키가 있으면 문서만 볼 수 있음 |
 | 공개 경로(로그인·회원가입·토큰 재발급·로그아웃·공통 코드) | ① `X-Gateway-Secret` ② 요청 출처 | 시크릿을 알고, 허용된 출처에서 보내면 통과 |
+| 서비스끼리만 쓰는 API `/internal/**` | ① ② 같음 ③ `X-Service-Name`이 게이트웨이가 아닌 서비스 | 셋 다 맞으면 통과 |
 | 일반 포트의 관리 경로 `/nova/management/**` | - | 없음 (관리 엔드포인트는 관리 포트에만 있음) |
 | 그 밖의 모든 API | ① ② 같음 | 같음 |
 

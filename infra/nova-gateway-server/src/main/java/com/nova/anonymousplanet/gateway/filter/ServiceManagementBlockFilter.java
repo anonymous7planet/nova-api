@@ -37,23 +37,29 @@ import java.util.Deque;
 public class ServiceManagementBlockFilter implements GatewayFilter {
 
     static final String MANAGEMENT_BASE_PATH = "/nova/management";
+    /** 서비스끼리만 쓰는 API. 서비스에서도 InternalApiInterceptor 가 한 번 더 막는다 */
+    static final String INTERNAL_BASE_PATH = "/internal";
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         String path = exchange.getRequest().getURI().getRawPath();
-        if (isManagementPath(path)) {
-            log.warn("[ServiceManagementBlockFilter] 게이트웨이를 통한 서비스 관리 경로 호출을 막았습니다. path={}", path);
+        if (isBlockedPath(path)) {
+            log.warn("[ServiceManagementBlockFilter] 게이트웨이를 통한 서비스 관리·내부 경로 호출을 막았습니다. path={}", path);
             return NovaGatewayResponseUtils.sendError(exchange, GatewayErrorCode.ROUTE_NOT_FOUND);
         }
         return chain.filter(exchange);
     }
 
     /**
-     * 서비스로 보낼 경로가 관리 경로인지 확인한다 (서비스가 실제로 해석할 경로로 바꿔서 비교).
+     * 서비스로 보낼 경로가 관리 경로나 내부 API 인지 확인한다 (서비스가 실제로 해석할 경로로 바꿔서 비교).
      */
-    static boolean isManagementPath(String rawPath) {
+    static boolean isBlockedPath(String rawPath) {
         String normalized = normalize(rawPath);
-        return normalized.equals(MANAGEMENT_BASE_PATH) || normalized.startsWith(MANAGEMENT_BASE_PATH + "/");
+        return isUnder(normalized, MANAGEMENT_BASE_PATH) || isUnder(normalized, INTERNAL_BASE_PATH);
+    }
+
+    private static boolean isUnder(String path, String base) {
+        return path.equals(base) || path.startsWith(base + "/");
     }
 
     /**

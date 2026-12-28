@@ -57,6 +57,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.security.KeyPairGenerator;
 import java.security.NoSuchAlgorithmException;
+import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
@@ -3425,6 +3426,68 @@ class AuthFlowIntegrationTest {
 
     @Autowired
     org.springframework.context.ApplicationEventPublisher events;
+
+    @Test
+    @DisplayName("내부 계정 API: 다른 서비스가 부르면 정지와 로그아웃이 함께 되고 이벤트가 나간다. 게이트웨이를 거친 요청은 403, 탈퇴하지 않은 회원의 삭제는 409")
+    void internalAccountApi() throws Exception {
+        List<String> sent = new CopyOnWriteArrayList<>();
+        doAnswer(invocation -> sent.add(invocation.getArgument(0, OutboxMessage.class).topic() + invocation.getArgument(0, OutboxMessage.class).payload()))
+                .when(outboxMessageSender).send(any());
+        assertThat(signup("internal@example.com", "01011110997", "ci-internal").status()).isEqualTo(200);
+        Long userId = userIdOf("internal@example.com");
+        String uuid = uuidOf(userId);
+        // 1시간 안에 다시 로그인하면 마지막 로그인이 바뀌지 않아 이벤트도 없다
+        updateAccount("update tb_user set last_login_at = ? where user_id = ?", LocalDateTime.now().minusHours(2), userId);
+        assertThat(login("internal@example.com", "phone").status()).isEqualTo(200);
+        assertThat(redis.hasKey("refresh:" + uuid)).isTrue();
+
+        String suspend = "/" + userId + "/suspend";
+        Map<String, Object> reason = Map.of("reason", "욕설 & 비방", "startedAt", "2026-12-28 10:00:00");
+        assertThat(internal("nova-gateway-server", "POST", suspend, reason, userId, uuid).status()).isEqualTo(403);
+        assertThat(internal(null, "POST", suspend, reason, userId, uuid).status()).isEqualTo(403);
+        assertThat(jdbc.queryForObject("select status_code from tb_user where user_id = ?", String.class, userId)).isEqualTo("NORMAL");
+        assertThat(internal("nova-member-service", "POST", suspend, Map.of("reason", "일시 없음"), userId, uuid).status()).isEqualTo(400);
+
+        assertThat(internal("nova-member-service", "POST", suspend, reason, userId, uuid).status()).isEqualTo(200);
+        assertThat(copyOf(userId, "account_status_code")).isEqualTo("SUSPENDED");
+        assertThat(redis.hasKey("refresh:" + uuid)).as("바로 로그아웃된다").isFalse();
+        assertThat(internal("nova-member-service", "GET", "/" + userId + "/detail", null, userId, uuid).body().path("suspendedReason").asString())
+                .as("서비스끼리는 특수문자를 바꾸지 않는다").isEqualTo("욕설 & 비방");
+        assertThat(internal("nova-member-service", "POST", "/" + userId + "/purge", Map.of("withdrawnBefore", "2099-01-01 00:00:00", "releaseIdentity", true), userId, uuid).status()).isEqualTo(409);
+
+        assertThat(internal("nova-member-service", "POST", "/" + userId + "/resume", null, userId, uuid).status()).isEqualTo(200);
+        assertThat(copyOf(userId, "account_status_code")).isEqualTo("NORMAL");
+        assertThat(internal("nova-member-service", "PUT", "/me/address", Map.of("city", "부산", "district", "해운대구"), userId, uuid).status()).isEqualTo(200);
+        assertThat(internal("nova-member-service", "GET", "/me", null, userId, uuid).body().path("city").asString()).isEqualTo("부산");
+
+        List<String> topics = List.of("nova.account.login.v1", "nova.account.status-change.v1", "nova.account.address-change.v1");
+        for (int i = 0; i < 150 && !topics.stream().allMatch(topic -> sent.stream().anyMatch(message -> isAccountEvent(message, topic, userId))); i++) {
+            Thread.sleep(100); // OutboxRelay 가 1초마다 보낸다
+        }
+        assertThat(topics).allMatch(topic -> sent.stream().anyMatch(message -> isAccountEvent(message, topic, userId)));
+        assertThat(sent).filteredOn(message -> message.startsWith("nova.account.address")).as("주소 원래 값은 보내지 않는다").noneMatch(message -> message.contains("부산"));
+    }
+
+    private static boolean isAccountEvent(String message, String topic, Long userId) {
+        return message.startsWith(topic) && message.contains("\"userId\":" + userId + ",");
+    }
+
+    /** 다른 서비스가 부르는 것처럼 내부 계정 API 를 부른다. 내부 API 는 body 로 감싸지 않는다 */
+    private Result internal(String caller, String method, String path, Object body, Long userId, String userUuid) throws Exception {
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/internal/v1/accounts" + path))
+                .header("Content-Type", "application/json")
+                .header("X-Gateway-Secret", GATEWAY_SECRET)
+                .header("X-User-Id", userId.toString())
+                .header("X-User-Uuid", userUuid)
+                .method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body)));
+        if (caller != null) {
+            request.header("X-Service-Name", caller);
+        }
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            HttpResponse<String> response = client.send(request.build(), HttpResponse.BodyHandlers.ofString());
+            return new Result(response.statusCode(), JSON.readTree(response.body().isBlank() ? "{}" : response.body()));
+        }
+    }
 
     @Test
     @DisplayName("계정 사본: 가입·로그인·주소 변경·정지·해제·기간 만료·신고·탈퇴마다 프로필의 사본이 원본과 같다")
