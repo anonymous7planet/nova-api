@@ -27,6 +27,9 @@ import java.util.Set;
 @Slf4j
 @RequiredArgsConstructor
 public class GatewayIpProvider {
+    /** 게이트웨이의 spring.application.name */
+    public static final String GATEWAY_SERVICE_ID = "nova-gateway-server";
+
     private final DiscoveryClient discoveryClient;
 
     private volatile Set<String> gatewayIps = Set.of();
@@ -37,7 +40,7 @@ public class GatewayIpProvider {
     @Scheduled(fixedDelay = 30000, initialDelay = 0) // initialDelay=0을 추가하여 즉시 실행
     public void refreshGatewayIps() {
         try {
-            List<ServiceInstance> instances = discoveryClient.getInstances("nova-gateway-server");
+            List<ServiceInstance> instances = discoveryClient.getInstances(GATEWAY_SERVICE_ID);
             Set<String> newIps = new HashSet<>();
 
             for (ServiceInstance instance : instances) {

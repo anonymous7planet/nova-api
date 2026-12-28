@@ -108,7 +108,7 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
   - 생년월일·성별의 원본은 계정(`tb_user`)이고, 프로필은 만들 때 복사합니다.
   - 프로필이 없는 회원은 403입니다. 프로필이 필요한 API를 새로 만들면 `ProfileRequiredInterceptor`의 주소 목록에 넣습니다.
   - 회원 조회(소개·목록·통계 등)는 계정 표를 join하지 않고 프로필(`tb_user_profile`)에 있는 **계정 사본**(uuid·상태·마지막 로그인·가입일·탈퇴일·신고 횟수·사는 곳)을 씁니다. 원본은 계정 표입니다.
-    - 회원의 상태·마지막 로그인·사는 곳을 바꾸는 코드는 같은 트랜잭션에서 `AccountEvent`를 올립니다. `MemberAccountCopier`가 받아 사본을 맞춥니다.
+    - 회원의 상태·마지막 로그인·사는 곳을 바꾸는 코드는 같은 트랜잭션에서 `AccountEvent`를 올립니다. `MemberAccountCopier`가 받아 사본을 맞추고, `AccountEventProducer`가 Kafka(`AccountTopic`)로도 알립니다.
     - 회원 코드(`auth.member`)는 계정 표·엔티티·저장소를 직접 쓰지 않습니다. 정지·신고 횟수·관리자 아이디처럼 계정이 필요한 일은 공통의 `MemberAccountService`로만 합니다(`MemberSeparationTest`). 엔티티를 돌려주는 메서드는 만들지 않습니다. 샘플 데이터(`auth.member.sample`)만 예외입니다.
     - 이메일·휴대폰·실명은 복사하지 않습니다.
     - 통합 테스트에서 계정 표를 SQL로 바꿀 때는 `updateAccount`를 씁니다. 테스트마다 원본과 사본이 같은지 검사합니다.
@@ -149,6 +149,9 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
    - 클라이언트 IP는 게이트웨이가 넣은 `X-Client-IP`만 씁니다. `X-Forwarded-For`는 게이트웨이에서만, `nova.gateway.trusted-proxies`에 있는 프록시가 붙인 부분만 믿습니다(`ClientIpResolveFilter`). 게이트웨이·서비스 모두 `server.forward-headers-strategy: none`입니다.
    - 서비스는 JWT를 직접 파싱하지 않습니다.
 4. `NovaFeignInterceptor`가 서비스 간 Feign 호출에도 같은 헤더를 전파합니다.
+   - 서비스끼리만 쓰는 API는 `/internal/v{n}/**`에 만들고 `@Hidden`을 붙입니다. 게이트웨이(`ServiceManagementBlockFilter`, 404)와 서비스(`InternalApiInterceptor`, 403)가 밖에서 온 요청을 막습니다.
+   - 내부 API의 요청·응답 record와 Feign 인터페이스는 `nova-client`에 두고 양쪽이 함께 씁니다(예: `client.account`). 응답의 가장 바깥 타입에는 `InternalPayload`를 붙입니다. 붙이지 않으면 HTML 특수문자가 두 번 바뀝니다. `NovaRequest`로 감싸지 않습니다.
+   - 다른 서비스가 계정을 바꿀 때는 `AccountInternalClient`를 씁니다. 자기 DB 저장을 끝낸 뒤 트랜잭션의 마지막에 부르고, 실패하면 예외를 잡지 않아 함께 취소되게 합니다.
 5. `/v1/admin/**`는 `NovaAdminAccessInterceptor`가 검사합니다.
    - 사용자 정보가 없으면 401입니다.
    - 매니저 이상(SYSTEM·ADMIN·MANAGER)이 아니면 403입니다. 단, 분석가는 통계 조회(`GET /v1/admin/statistics/**`)를 할 수 있습니다. 통계 API는 이 주소 아래에 만들고, 개인을 알 수 있는 값은 넣지 않습니다. 권한은 최고관리자 `SYSTEM` > 관리자 `ADMIN` > 매니저 `MANAGER` > 분석가 `ANALYST` 4단계입니다.
@@ -163,7 +166,7 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
   - 목록이 비면 업무 API는 모두 로그인이 필요합니다. `/**` 앞이 `/api/{서비스}/v{n}/{자원}`보다 짧은 넓은 주소는 시작 실패입니다(`NovaGatewaySecurityProperties`).
   - 서비스에서는 로그인을 확인하지 않고 모든 주소가 같은 출처 검사를 받으므로, 서비스 코드에는 공개 주소를 적지 않습니다.
 - CORS(다른 주소의 프론트 허용)는 게이트웨이에만 둡니다. 서비스는 브라우저가 직접 부르지 않으므로 CORS 설정을 넣지 않습니다.
-  - 허용 주소는 설정 저장소 `nova-gateway-server*.yml`의 `nova.cors.allowed-origins`에 적습니다. 공통은 빈 목록(같은 주소만)이고, local·docker·dev는 프론트 개발 서버 `http://localhost:3000`을 허용합니다.
+  - 허용 주소는 설정 저장소 `nova-gateway-server*.yml`의 `nova.cors.allowed-origins`에 적습니다. 공통은 빈 목록(같은 주소만)이고, local·docker·dev는 프론트 개발 서버 `http://localhost:3000`과 관리자 사이트 `http://localhost:3001`을 허용합니다.
   - 모든 사이트(`*`)는 시작 실패입니다(`NovaCorsProperties`). 쿠키 허용(`nova.cors.allow-credentials`)은 refresh token을 쿠키로 바꿀 때만 켭니다.
 - 관리 엔드포인트는 게이트웨이·서비스 모두 **관리 전용 포트**(`management.server.port`, 일반 포트 + 10000)에서만 열립니다. 이 포트로 온 요청은 검사 없이 허용하므로(`ManagementPortRequestMatcher`, `ManagementPortExchangeMatcher`) 내부망에만 열고 외부에 열지 않습니다. Prometheus는 이 포트의 `/nova/management/prometheus`를 수집합니다.
 - 관리 경로(`/nova/management/**`, 관리 포트를 쓰지 않을 때): 헬스체크만 공개입니다. 게이트웨이 자신의 관리 경로는 최고관리자(SYSTEM)만 호출할 수 있고, 게이트웨이를 거쳐 서비스의 관리 경로로 가는 요청은 `ServiceManagementBlockFilter`가 막습니다. 새 라우트를 추가하면 경로를 바꾼 뒤 이 필터를 붙입니다.

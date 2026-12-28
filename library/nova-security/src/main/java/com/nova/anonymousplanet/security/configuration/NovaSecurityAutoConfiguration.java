@@ -25,6 +25,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import com.nova.anonymousplanet.security.interceptor.InternalApiInterceptor;
 import com.nova.anonymousplanet.security.interceptor.NovaAdminAccessInterceptor;
 
 import java.util.List;
@@ -147,11 +148,14 @@ public class NovaSecurityAutoConfiguration implements WebMvcConfigurer {
     /**
      * 관리자 API 권한 검사 인터셉터 등록
      * /v1/admin/** 경로는 매니저 이상(SYSTEM·ADMIN·MANAGER)만 호출할 수 있다.
+     * /internal/** 경로는 다른 서비스만 호출할 수 있다.
      */
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(new NovaAdminAccessInterceptor())
                 .addPathPatterns(NovaAdminAccessInterceptor.ADMIN_PATH_PATTERN);
+        registry.addInterceptor(new InternalApiInterceptor())
+                .addPathPatterns(InternalApiInterceptor.INTERNAL_PATH_PATTERN);
     }
 
     /**

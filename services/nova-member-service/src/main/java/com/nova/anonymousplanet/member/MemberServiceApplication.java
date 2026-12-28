@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.member;
 
+import com.nova.anonymousplanet.client.account.AccountInternalClient;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
@@ -18,7 +19,7 @@ import org.springframework.cloud.openfeign.EnableFeignClients;
  * 2026-12-27      Jinhong Min      최초 생성
  * ==============================================
  */
-@EnableFeignClients
+@EnableFeignClients(basePackageClasses = {MemberServiceApplication.class, AccountInternalClient.class})
 @EnableDiscoveryClient
 @SpringBootApplication
 public class MemberServiceApplication {

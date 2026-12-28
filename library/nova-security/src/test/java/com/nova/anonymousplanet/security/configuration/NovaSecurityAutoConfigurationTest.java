@@ -154,7 +154,7 @@ class NovaSecurityAutoConfigurationTest {
                     List<HttpMessageConverter<?>> converters = new ArrayList<>(List.of(
                             new StringHttpMessageConverter(), new JacksonJsonHttpMessageConverter(JsonMapper.builder().build())));
 
-                    XssWebMvcAutoConfiguration.replaceJsonConverter(converters, xss);
+                    XssWebMvcAutoConfiguration.replaceJsonConverter(converters, xss, context.getBean("rawObjectMapper", JsonMapper.class));
 
                     assertThat(converters.get(0)).isInstanceOf(StringHttpMessageConverter.class);
                     assertThat(((JacksonJsonHttpMessageConverter) converters.get(1)).getMapper()).isSameAs(xss);

@@ -10,9 +10,22 @@
 | `IdempotentOnlyRetryer` | **조회(GET·HEAD·OPTIONS)만 재시도**합니다. POST 등은 중복 처리 위험이 있어 재시도하지 않습니다. |
 | `NovaErrorDecoder` | 상대 서비스의 Nova 표준 오류 응답을 `RemoteServiceException`으로 바꿔 상태·코드·메시지를 그대로 전달 |
 | `NovaClientProperties` | `nova.client.*` 설정 |
+| `account.AccountInternalClient` | 다른 서비스가 auth의 계정을 다루는 내부 API 호출 ([사용법](#계정-내부-api)) |
 
 > 사용자 헤더(id·role·trace id 등)를 Feign 호출에 붙이는 인터셉터는 `nova-security`의 `NovaFeignInterceptor`가 담당합니다.
 > 분산 추적용 표준 헤더 `traceparent`는 `feign-micrometer`가 붙입니다.
+
+## 계정 내부 API
+
+`AccountInternalClient`로 auth의 `/internal/v1/accounts`를 부릅니다. 앱·관리자 화면은 부를 수 없습니다.
+
+1. 쓰는 서비스의 `@EnableFeignClients`에 `basePackageClasses = {서비스Application.class, AccountInternalClient.class}`를 적습니다.
+2. 계정을 바꾸는 호출은 자기 DB 저장을 모두 끝낸 뒤 **트랜잭션의 마지막**에 부릅니다.
+3. auth가 응답하지 않으면 예외가 납니다. **잡지 않습니다.** 그래야 정지 기록도 함께 취소됩니다.
+
+- 정지·해제·승인·개인정보 삭제는 같은 요청을 다시 보내도 됩니다. 신고 횟수(`increaseReportCount`)는 보낼 때마다 오릅니다.
+- 상태가 맞지 않으면(예: 탈퇴한 회원 정지) 409, 관리자 계정이면 404입니다.
+- 로그인·탈퇴·사는 곳 변경은 부르지 않아도 Kafka로 알려 줍니다([`AccountTopic`](../nova-messaging/README.md)).
 
 ## 자동 등록되는 빈
 
