@@ -34,7 +34,7 @@ Claude Code가 이 저장소에서 작업할 때 따르는 안내서입니다. �
 
 ## 2. 프로젝트 개요
 
-- **Anonymous Planet**(친구 찾기 / 맞선 매칭 서비스)의 백엔드입니다. 기획서는 비공개 저장소 `anonymous7planet/jollyo-rules`의 `project/nova/docs/plans/`에 있습니다(안내: `docs/planning/README.md`).
+- **Anonymous Planet**(친구 찾기 / 맞선 매칭 서비스)의 백엔드입니다. 기획서는 비공개 저장소 `anonymous7planet/jollyo-rules`의 `projects/nova/docs/plans/`에 있습니다(안내: `docs/planning/README.md`).
 - Spring Cloud MSA: Java 25, Spring Boot 4.2.0, Spring Cloud 2026.0.0, Gradle 9.9(Groovy DSL) 멀티 프로젝트.
   - JDK 25가 PC에 없어도 Gradle이 자동으로 내려받습니다(`settings.gradle`의 foojay toolchain 플러그인). IntelliJ에서는 Project SDK를 25로 맞춥니다.
   - JSON은 **Jackson 3**(`tools.jackson.*`)입니다. 매퍼 타입은 `JsonMapper`, 공통 설정은 `JsonMapperBuilderCustomizer`로 넣습니다. 어노테이션(`com.fasterxml.jackson.annotation.*`)만 패키지가 그대로입니다.
