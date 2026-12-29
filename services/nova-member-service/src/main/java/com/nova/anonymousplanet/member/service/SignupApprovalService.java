@@ -3,8 +3,8 @@ package com.nova.anonymousplanet.member.service;
 import com.nova.anonymousplanet.client.account.AccountInternalDto;
 import com.nova.anonymousplanet.client.account.AccountInternalClient;
 import com.nova.anonymousplanet.member.constant.NotificationTypeCode;
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
-import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
+import com.nova.anonymousplanet.member.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.member.constant.SignupApprovalCode;
 import com.nova.anonymousplanet.member.dto.v1.SignupApprovalDto;
 import com.nova.anonymousplanet.member.entity.UserProfileEntity;
@@ -90,7 +90,7 @@ public class SignupApprovalService {
             throw new UserNotFoundException();
         }
         if (account.status() != UserStatusCode.PENDING) {
-            throw new ConflictException(AuthErrorCode.SIGNUP_NOT_WAITING);
+            throw new ConflictException(MemberErrorCode.SIGNUP_NOT_WAITING);
         }
         return profile;
     }

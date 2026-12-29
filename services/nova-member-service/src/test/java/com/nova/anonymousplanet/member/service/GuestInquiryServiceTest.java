@@ -3,9 +3,9 @@ package com.nova.anonymousplanet.member.service;
 import com.nova.anonymousplanet.auth.service.InternalAccountService;
 import com.nova.anonymousplanet.auth.service.LocalAccountInternalClient;
 import com.nova.anonymousplanet.auth.service.MemberAccountService;
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
-import com.nova.anonymousplanet.auth.exception.inquiry.GuestInquiryLookupLimitException;
-import com.nova.anonymousplanet.auth.exception.inquiry.InquiryLimitException;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
+import com.nova.anonymousplanet.member.exception.inquiry.GuestInquiryLookupLimitException;
+import com.nova.anonymousplanet.member.exception.inquiry.InquiryLimitException;
 import com.nova.anonymousplanet.member.constant.GuestInquiryCategoryCode;
 import com.nova.anonymousplanet.member.constant.InquiryStatusCode;
 import com.nova.anonymousplanet.member.dto.v1.GuestInquiryDto;
@@ -127,7 +127,7 @@ class GuestInquiryServiceTest {
         assertThat(numbers).hasSize(50);
 
         doThrow(new InquiryLimitException()).when(limiter).checkDaily("9.9.9.9");
-        assertCode(() -> service.create("9.9.9.9", request()), AuthErrorCode.INQUIRY_LIMIT_EXCEEDED);
+        assertCode(() -> service.create("9.9.9.9", request()), MemberErrorCode.INQUIRY_LIMIT_EXCEEDED);
         verify(inquiries, org.mockito.Mockito.times(50)).save(any());
     }
 
@@ -153,13 +153,13 @@ class GuestInquiryServiceTest {
     @DisplayName("답변 확인: 번호가 없거나 비밀번호가 틀리면 똑같이 404이고, 여러 번 틀려 막히면 맞는 비밀번호도 429")
     void lookupMismatch() {
         saved(NOW);
-        assertCode(() -> service.lookup(new GuestInquiryDto.LookupRequest(NO, "wrong1")), AuthErrorCode.GUEST_INQUIRY_MISMATCH);
-        assertCode(() -> service.lookup(new GuestInquiryDto.LookupRequest("2222-2222-2222", "pass12")), AuthErrorCode.GUEST_INQUIRY_MISMATCH);
-        assertCode(() -> service.lookup(new GuestInquiryDto.LookupRequest("-", "pass12")), AuthErrorCode.GUEST_INQUIRY_MISMATCH);
+        assertCode(() -> service.lookup(new GuestInquiryDto.LookupRequest(NO, "wrong1")), MemberErrorCode.GUEST_INQUIRY_MISMATCH);
+        assertCode(() -> service.lookup(new GuestInquiryDto.LookupRequest("2222-2222-2222", "pass12")), MemberErrorCode.GUEST_INQUIRY_MISMATCH);
+        assertCode(() -> service.lookup(new GuestInquiryDto.LookupRequest("-", "pass12")), MemberErrorCode.GUEST_INQUIRY_MISMATCH);
         verify(limiter, never()).resetLookup(any());
 
         doThrow(new GuestInquiryLookupLimitException()).when(limiter).checkLookup(NO);
-        assertCode(() -> service.lookup(new GuestInquiryDto.LookupRequest(NO, "pass12")), AuthErrorCode.GUEST_INQUIRY_LOOKUP_LIMIT_EXCEEDED);
+        assertCode(() -> service.lookup(new GuestInquiryDto.LookupRequest(NO, "pass12")), MemberErrorCode.GUEST_INQUIRY_LOOKUP_LIMIT_EXCEEDED);
     }
 
     @Test
@@ -172,9 +172,9 @@ class GuestInquiryServiceTest {
         assertThat(detail.email()).isEqualTo("guest@example.com");
         assertThat(detail.overdue()).isFalse();
         assertThat(service.lookup(new GuestInquiryDto.LookupRequest(NO, "pass12")).answer()).isEqualTo("답변");
-        assertCode(() -> service.answer(MANAGER, 7L, "다시"), AuthErrorCode.INQUIRY_ALREADY_ANSWERED);
-        assertCode(() -> service.answer(MANAGER, 8L, "없음"), AuthErrorCode.INQUIRY_NOT_FOUND);
-        assertCode(() -> service.getInquiry(8L), AuthErrorCode.INQUIRY_NOT_FOUND);
+        assertCode(() -> service.answer(MANAGER, 7L, "다시"), MemberErrorCode.INQUIRY_ALREADY_ANSWERED);
+        assertCode(() -> service.answer(MANAGER, 8L, "없음"), MemberErrorCode.INQUIRY_NOT_FOUND);
+        assertCode(() -> service.getInquiry(8L), MemberErrorCode.INQUIRY_NOT_FOUND);
     }
 
     @Test

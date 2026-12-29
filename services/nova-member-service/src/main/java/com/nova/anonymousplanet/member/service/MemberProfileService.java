@@ -1,15 +1,15 @@
 package com.nova.anonymousplanet.member.service;
 
-import com.nova.anonymousplanet.auth.dto.v1.AccountDto;
+import com.nova.anonymousplanet.member.dto.v1.AccountDto;
 import com.nova.anonymousplanet.client.account.AccountInternalDto;
 import com.nova.anonymousplanet.client.account.AccountInternalClient;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.core.exception.category.ConflictException;
 import org.springframework.transaction.annotation.Isolation;
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
-import com.nova.anonymousplanet.auth.exception.token.NotFoundTokenException;
-import com.nova.anonymousplanet.auth.exception.user.DuplicateNicknameException;
-import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
+import com.nova.anonymousplanet.member.exception.token.NotFoundTokenException;
+import com.nova.anonymousplanet.member.exception.user.DuplicateNicknameException;
+import com.nova.anonymousplanet.member.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.member.constant.DatingItemCode;
 import com.nova.anonymousplanet.member.dto.v1.MemberProfileDto;
 import com.nova.anonymousplanet.member.dto.v1.command.MemberCommand;
@@ -82,7 +82,7 @@ public class MemberProfileService {
         }
         AccountInternalDto.ProfileSource account = accountClient.getProfileSource(userId);
         if (userProfileRepository.existsById(userId)) {
-            throw new ConflictException(AuthErrorCode.PROFILE_ALREADY_EXISTS);
+            throw new ConflictException(MemberErrorCode.PROFILE_ALREADY_EXISTS);
         }
         if (userProfileRepository.existsByNickname(request.nickname())) {
             throw new DuplicateNicknameException();
@@ -184,7 +184,7 @@ public class MemberProfileService {
     /** 고치기 전에는 채워져 있던 필수 항목이 비었으면 400 */
     private void requireNotCleared(UserProfileEntity profile, List<DatingItemCode> missingBefore) {
         if (!missingBefore.containsAll(findMissing(profile))) {
-            throw new BadRequestException(AuthErrorCode.DATING_ITEM_CLEARED);
+            throw new BadRequestException(MemberErrorCode.DATING_ITEM_CLEARED);
         }
     }
 

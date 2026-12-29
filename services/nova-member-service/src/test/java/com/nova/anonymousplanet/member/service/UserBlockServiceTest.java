@@ -1,6 +1,6 @@
 package com.nova.anonymousplanet.member.service;
 
-import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
+import com.nova.anonymousplanet.member.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.member.repository.UserBlockRepository;
 import com.nova.anonymousplanet.member.repository.UserProfileRepository;

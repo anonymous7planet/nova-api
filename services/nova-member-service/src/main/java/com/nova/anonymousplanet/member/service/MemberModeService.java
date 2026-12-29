@@ -1,7 +1,7 @@
 package com.nova.anonymousplanet.member.service;
 
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
-import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
+import com.nova.anonymousplanet.member.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.member.constant.MemberModeCode;
 import com.nova.anonymousplanet.member.dto.v1.MemberModeDto;
 import com.nova.anonymousplanet.member.dto.v1.ServiceModeDto;
@@ -52,7 +52,7 @@ public class MemberModeService {
             }
         }
         if (!request.enabled() && !(mode == MemberModeCode.FRIEND ? profile.isDatingEnabled() : profile.isFriendEnabled())) {
-            throw new BadRequestException(AuthErrorCode.MEMBER_MODE_REQUIRED); // 두 모드를 모두 끌 수 없다
+            throw new BadRequestException(MemberErrorCode.MEMBER_MODE_REQUIRED); // 두 모드를 모두 끌 수 없다
         }
         profile.changeMode(mode, request.enabled());
         return toResponse(userId, profile);
@@ -61,7 +61,7 @@ public class MemberModeService {
     /** 소개팅/맞선은 이성만 소개하므로, 성별이 남성·여성이 아니면 켤 수 없다 */
     public static void requireDatable(GenderCode gender) {
         if (!isDatable(gender)) {
-            throw new BadRequestException(AuthErrorCode.DATING_GENDER_REQUIRED);
+            throw new BadRequestException(MemberErrorCode.DATING_GENDER_REQUIRED);
         }
     }
 

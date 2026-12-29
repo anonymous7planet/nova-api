@@ -1,12 +1,12 @@
 package com.nova.anonymousplanet.member.service;
 
-import com.nova.anonymousplanet.auth.configuration.properties.ReportEvidenceProperties;
+import com.nova.anonymousplanet.member.configuration.properties.ReportEvidenceProperties;
 import com.nova.anonymousplanet.member.constant.ReportStatusCode;
 import com.nova.anonymousplanet.member.constant.SanctionTypeCode;
 import com.nova.anonymousplanet.member.entity.UserReportEntity;
 import com.nova.anonymousplanet.member.repository.ReportEvidenceRepository;
 import com.nova.anonymousplanet.member.repository.UserReportRepository;
-import com.nova.anonymousplanet.auth.storage.FileStorage;
+import com.nova.anonymousplanet.member.storage.FileStorage;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

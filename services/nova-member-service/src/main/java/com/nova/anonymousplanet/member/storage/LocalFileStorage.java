@@ -1,4 +1,4 @@
-package com.nova.anonymousplanet.auth.storage;
+package com.nova.anonymousplanet.member.storage;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;

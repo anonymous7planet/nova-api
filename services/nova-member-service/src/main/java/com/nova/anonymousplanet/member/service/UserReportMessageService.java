@@ -1,11 +1,11 @@
 package com.nova.anonymousplanet.member.service;
 
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
 import com.nova.anonymousplanet.member.dto.v1.ReportDto;
 import com.nova.anonymousplanet.member.entity.UserReportEntity;
 import com.nova.anonymousplanet.member.repository.UserReportMessageRepository;
 import com.nova.anonymousplanet.member.repository.UserReportRepository;
-import com.nova.anonymousplanet.auth.storage.FileStorage;
+import com.nova.anonymousplanet.member.storage.FileStorage;
 import com.nova.anonymousplanet.core.exception.category.NotFoundException;
 import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
 import lombok.RequiredArgsConstructor;
@@ -50,7 +50,7 @@ public class UserReportMessageService {
     @Transactional(readOnly = true)
     public List<ReportDto.ChatMessage> getMessages(Long reportId) {
         UserReportEntity report = userReportRepository.findById(reportId)
-                .orElseThrow(() -> new NotFoundException(AuthErrorCode.REPORT_NOT_FOUND).messageArgs(reportId));
+                .orElseThrow(() -> new NotFoundException(MemberErrorCode.REPORT_NOT_FOUND).messageArgs(reportId));
         return messageRepository.findByReportIdOrderByChatMessageIdAsc(reportId).stream()
                 .map(m -> new ReportDto.ChatMessage(m.getChatMessageId(), m.getSenderUserId().equals(report.getReportedUserId()),
                         encryptionProvider.decrypt(m.getContent()),
@@ -65,6 +65,6 @@ public class UserReportMessageService {
         return messageRepository.findByReportIdAndChatMessageId(reportId, messageId)
                 .filter(m -> m.getImageKey() != null)
                 .flatMap(m -> fileStorage.load(m.getImageKey()))
-                .orElseThrow(() -> new NotFoundException(AuthErrorCode.CHAT_IMAGE_NOT_FOUND).messageArgs(messageId));
+                .orElseThrow(() -> new NotFoundException(MemberErrorCode.CHAT_IMAGE_NOT_FOUND).messageArgs(messageId));
     }
 }

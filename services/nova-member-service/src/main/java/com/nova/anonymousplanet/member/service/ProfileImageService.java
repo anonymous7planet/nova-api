@@ -1,18 +1,18 @@
 package com.nova.anonymousplanet.member.service;
 
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
-import com.nova.anonymousplanet.auth.exception.token.NotFoundTokenException;
-import com.nova.anonymousplanet.auth.exception.user.InvalidProfileImageException;
-import com.nova.anonymousplanet.auth.exception.user.ProfileImageCountException;
-import com.nova.anonymousplanet.auth.exception.user.ProfileImageNotFoundException;
-import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
+import com.nova.anonymousplanet.member.exception.token.NotFoundTokenException;
+import com.nova.anonymousplanet.member.exception.user.InvalidProfileImageException;
+import com.nova.anonymousplanet.member.exception.user.ProfileImageCountException;
+import com.nova.anonymousplanet.member.exception.user.ProfileImageNotFoundException;
+import com.nova.anonymousplanet.member.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.member.dto.v1.ProfileImageDto;
 import com.nova.anonymousplanet.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.member.entity.UserProfileImageEntity;
 import com.nova.anonymousplanet.member.image.ProfileImageProcessor;
 import com.nova.anonymousplanet.member.repository.UserProfileImageRepository;
 import com.nova.anonymousplanet.member.repository.UserProfileRepository;
-import com.nova.anonymousplanet.auth.storage.FileStorage;
+import com.nova.anonymousplanet.member.storage.FileStorage;
 import com.nova.anonymousplanet.core.exception.category.BadRequestException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -76,7 +76,7 @@ public class ProfileImageService {
             throw new ProfileImageCountException();
         }
         if (idPhotoOrder == null ? dating : idPhotoOrder < 1 || idPhotoOrder > files.size()) {
-            throw new BadRequestException(AuthErrorCode.ID_PHOTO_REQUIRED);
+            throw new BadRequestException(MemberErrorCode.ID_PHOTO_REQUIRED);
         }
         List<byte[]> jpegs = files.stream().map(this::compress).toList();
 

@@ -21,6 +21,7 @@ import com.nova.anonymousplanet.sample.constant.ReligionCode;
 import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
 import com.nova.anonymousplanet.sample.constant.SiblingOrderCode;
 import jakarta.persistence.*;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -62,12 +63,18 @@ public class UserProfileEntity extends BaseEntity implements Persistable<Long>, 
     @Column(name = "user_id", comment = "회원 ID (계정 번호와 같다)")
     private Long id;
 
-    // --- 계정 사본 (V42). 원본은 tb_user, tb_user_privacy 이고 MemberAccountCopier 가 맞춘다. 조회할 때는 이 값을 쓴다 ---
+    // --- 계정 사본 (V42). 원본은 tb_user, tb_user_privacy 이고 AccountEventConsumer 가 맞춘다. 조회할 때는 이 값을 쓴다 ---
     @Column(name = "user_uuid", nullable = false, unique = true, updatable = false, length = 40, comment = "외부 노출용 고유 식별값 (계정 사본)")
     private String userUuid;
 
     @Column(name = "account_status_code", nullable = false, length = 10, comment = "계정 상태 (계정 사본)")
     private UserStatusCode accountStatus;
+
+    @Column(name = "status_changed_at", comment = "마지막으로 반영한 상태 변경 시각. 옛 메시지를 버릴 때 쓴다")
+    private Instant statusChangedAt;
+
+    @Column(name = "address_changed_at", comment = "마지막으로 반영한 사는 곳 변경 시각. 옛 메시지를 버릴 때 쓴다")
+    private Instant addressChangedAt;
 
     @Column(name = "last_login_at", comment = "마지막 로그인 일시 (계정 사본)")
     private LocalDateTime lastLoginAt;
@@ -248,7 +255,7 @@ public class UserProfileEntity extends BaseEntity implements Persistable<Long>, 
         return profile;
     }
 
-    /** 가입할 때 계정 값을 처음 복사한다. 그 뒤에는 바뀐 값만 MemberAccountCopier 가 맞춘다 */
+    /** 가입할 때 계정 값을 처음 복사한다. 그 뒤에는 바뀐 값만 AccountEventConsumer 가 맞춘다 */
     private void copyAccount(AccountInternalDto.ProfileSource account) {
         this.userUuid = account.userUuid();
         this.accountStatus = account.status();

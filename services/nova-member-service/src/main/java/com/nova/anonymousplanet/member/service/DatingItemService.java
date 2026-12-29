@@ -1,6 +1,6 @@
 package com.nova.anonymousplanet.member.service;
 
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
 import com.nova.anonymousplanet.member.constant.DatingItemCode;
 import com.nova.anonymousplanet.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.member.repository.UserHobbyRepository;
@@ -50,7 +50,7 @@ public class DatingItemService {
     /** 하나라도 모자라면 400. 무엇이 모자란지는 내 모드 조회로 알려 준다 */
     public void requireComplete(UserProfileEntity profile, ServiceModeCode serviceMode) {
         if (!findMissing(profile, serviceMode).isEmpty()) {
-            throw new BadRequestException(AuthErrorCode.DATING_ITEM_REQUIRED);
+            throw new BadRequestException(MemberErrorCode.DATING_ITEM_REQUIRED);
         }
     }
 

@@ -4,7 +4,7 @@ import com.nova.anonymousplanet.member.constant.ChatSignalTypeCode;
 import com.nova.anonymousplanet.member.constant.MemberModeCode;
 import com.nova.anonymousplanet.member.socket.ChatSignal;
 import org.springframework.context.ApplicationEventPublisher;
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
 import com.nova.anonymousplanet.member.dto.v1.ChatDto;
 import com.nova.anonymousplanet.member.dto.v1.RecommendationDto;
 import com.nova.anonymousplanet.member.entity.ChatMessageEntity;
@@ -17,7 +17,7 @@ import com.nova.anonymousplanet.member.repository.ChatMessageRepository;
 import com.nova.anonymousplanet.member.repository.ChatRoomRepository;
 import com.nova.anonymousplanet.member.repository.FriendRequestRepository;
 import com.nova.anonymousplanet.member.repository.UserProfileRepository;
-import com.nova.anonymousplanet.auth.storage.FileStorage;
+import com.nova.anonymousplanet.member.storage.FileStorage;
 import com.nova.anonymousplanet.core.exception.NovaApplicationException;
 import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
@@ -129,14 +129,14 @@ class ChatServiceTest {
         }).toList();
     }
 
-    private static void assertError(ThrowingCallable call, AuthErrorCode expected) {
+    private static void assertError(ThrowingCallable call, MemberErrorCode expected) {
         assertThatThrownBy(call).isInstanceOfSatisfying(NovaApplicationException.class, e -> assertThat(e.getErrorCode()).isEqualTo(expected));
     }
 
     private void assertHidden(Long userId) {
-        assertError(() -> service.getMessages(userId, ROOM, new ChatDto.MessagesRequest(null, null, null)), AuthErrorCode.CHAT_ROOM_NOT_FOUND);
-        assertError(() -> service.send(userId, ROOM, "글"), AuthErrorCode.CHAT_ROOM_NOT_FOUND);
-        assertError(() -> service.read(userId, ROOM, 1), AuthErrorCode.CHAT_ROOM_NOT_FOUND);
+        assertError(() -> service.getMessages(userId, ROOM, new ChatDto.MessagesRequest(null, null, null)), MemberErrorCode.CHAT_ROOM_NOT_FOUND);
+        assertError(() -> service.send(userId, ROOM, "글"), MemberErrorCode.CHAT_ROOM_NOT_FOUND);
+        assertError(() -> service.read(userId, ROOM, 1), MemberErrorCode.CHAT_ROOM_NOT_FOUND);
         verify(messages, never()).save(any());
     }
 
@@ -170,8 +170,8 @@ class ChatServiceTest {
         } finally {
             TransactionSynchronizationManager.clearSynchronization();
         }
-        assertError(() -> service.sendImage(1L, ROOM, new MockMultipartFile("file", "<html>".getBytes())), AuthErrorCode.PROFILE_IMAGE_INVALID);
-        assertError(() -> service.sendImage(1L, ROOM, null), AuthErrorCode.PROFILE_IMAGE_INVALID);
+        assertError(() -> service.sendImage(1L, ROOM, new MockMultipartFile("file", "<html>".getBytes())), MemberErrorCode.PROFILE_IMAGE_INVALID);
+        assertError(() -> service.sendImage(1L, ROOM, null), MemberErrorCode.PROFILE_IMAGE_INVALID);
     }
 
     @Test
@@ -182,10 +182,10 @@ class ChatServiceTest {
         when(messages.findById(7L)).thenReturn(Optional.of(ChatMessageEntity.text(ROOM, 2L, "enc:글", NOW)));
         when(storage.load(anyString())).thenReturn(Optional.of(new byte[]{1}));
         assertThat(service.loadImage(1L, ROOM, 5L)).containsExactly(1);
-        assertError(() -> service.loadImage(1L, ROOM, 6L), AuthErrorCode.CHAT_IMAGE_NOT_FOUND);
-        assertError(() -> service.loadImage(1L, ROOM, 7L), AuthErrorCode.CHAT_IMAGE_NOT_FOUND);
-        assertError(() -> service.loadImage(1L, ROOM, 8L), AuthErrorCode.CHAT_IMAGE_NOT_FOUND);
-        assertError(() -> service.loadImage(3L, ROOM, 5L), AuthErrorCode.CHAT_ROOM_NOT_FOUND);
+        assertError(() -> service.loadImage(1L, ROOM, 6L), MemberErrorCode.CHAT_IMAGE_NOT_FOUND);
+        assertError(() -> service.loadImage(1L, ROOM, 7L), MemberErrorCode.CHAT_IMAGE_NOT_FOUND);
+        assertError(() -> service.loadImage(1L, ROOM, 8L), MemberErrorCode.CHAT_IMAGE_NOT_FOUND);
+        assertError(() -> service.loadImage(3L, ROOM, 5L), MemberErrorCode.CHAT_ROOM_NOT_FOUND);
     }
 
     @Test
@@ -196,7 +196,7 @@ class ChatServiceTest {
         ChatDto.MessagesResponse found = service.getMessages(1L, ROOM, new ChatDto.MessagesRequest(null, null, null));
         assertThat(found.messages()).hasSize(1);
         assertThat(found.sendable()).isFalse();
-        assertError(() -> service.send(1L, ROOM, "글"), AuthErrorCode.CHAT_NOT_FRIEND);
+        assertError(() -> service.send(1L, ROOM, "글"), MemberErrorCode.CHAT_NOT_FRIEND);
         verify(messages, never()).save(any());
     }
 
@@ -279,7 +279,7 @@ class ChatServiceTest {
     void otherModeFriend() {
         ReflectionTestUtils.setField(room, "mode", MemberModeCode.FRIEND);
         assertThatThrownBy(() -> service.send(1L, ROOM, "글"))
-                .isInstanceOfSatisfying(NovaApplicationException.class, e -> assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.CHAT_NOT_FRIEND));
+                .isInstanceOfSatisfying(NovaApplicationException.class, e -> assertThat(e.getErrorCode()).isEqualTo(MemberErrorCode.CHAT_NOT_FRIEND));
     }
 
     @Test

@@ -3,7 +3,7 @@ package com.nova.anonymousplanet.member.service;
 import com.nova.anonymousplanet.sample.constant.IncomeRangeCode;
 import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
-import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
+import com.nova.anonymousplanet.member.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.member.constant.SurveyCategoryCode;
 import com.nova.anonymousplanet.member.dto.v1.SurveyQuestionDto;
 import com.nova.anonymousplanet.member.dto.v1.MatchingWeightDto;

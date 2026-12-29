@@ -1,6 +1,6 @@
 package com.nova.anonymousplanet.member.controller.v1;
 
-import com.nova.anonymousplanet.auth.exception.user.ProfileImageCountException;
+import com.nova.anonymousplanet.member.exception.user.ProfileImageCountException;
 import com.nova.anonymousplanet.auth.handler.RestExceptionHandler;
 import com.nova.anonymousplanet.member.service.ProfileImageService;
 import com.nova.anonymousplanet.core.util.JsonUtils;

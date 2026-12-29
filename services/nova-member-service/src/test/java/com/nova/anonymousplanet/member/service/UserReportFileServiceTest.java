@@ -1,9 +1,9 @@
 package com.nova.anonymousplanet.member.service;
 
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
 import com.nova.anonymousplanet.member.entity.UserReportFileEntity;
 import com.nova.anonymousplanet.member.repository.UserReportFileRepository;
-import com.nova.anonymousplanet.auth.storage.LocalFileStorage;
+import com.nova.anonymousplanet.member.storage.LocalFileStorage;
 import com.nova.anonymousplanet.core.exception.NovaApplicationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -61,7 +61,7 @@ class UserReportFileServiceTest {
         return new MockMultipartFile("files", name, "image/png", content.getBytes(StandardCharsets.ISO_8859_1));
     }
 
-    private void assertError(List<MultipartFile> files, AuthErrorCode expected) {
+    private void assertError(List<MultipartFile> files, MemberErrorCode expected) {
         assertThatThrownBy(() -> service.check(files)).isInstanceOfSatisfying(NovaApplicationException.class,
                 e -> assertThat(e.getErrorCode()).isEqualTo(expected));
     }
@@ -75,9 +75,9 @@ class UserReportFileServiceTest {
     @Test
     @DisplayName("파일은 1~5개")
     void count() {
-        assertError(null, AuthErrorCode.REPORT_FILE_COUNT);
-        assertError(List.of(), AuthErrorCode.REPORT_FILE_COUNT);
-        assertError(Collections.nCopies(6, file("a.txt", "x")), AuthErrorCode.REPORT_FILE_COUNT);
+        assertError(null, MemberErrorCode.REPORT_FILE_COUNT);
+        assertError(List.of(), MemberErrorCode.REPORT_FILE_COUNT);
+        assertError(Collections.nCopies(6, file("a.txt", "x")), MemberErrorCode.REPORT_FILE_COUNT);
         assertThat(service.check(Collections.nCopies(5, file("a.txt", "x")))).hasSize(5);
     }
 
@@ -95,13 +95,13 @@ class UserReportFileServiceTest {
     @ValueSource(strings = {"a.exe", "a.html", "a.svg", "a.zip", "a.png.exe", "png", "", "a.png"})
     @DisplayName("허용하지 않는 확장자와, 이미지가 아닌데 이미지라고 한 파일은 400")
     void rejected(String name) {
-        assertError(List.of(file(name, "<script>alert(1)</script>")), AuthErrorCode.REPORT_FILE_INVALID);
+        assertError(List.of(file(name, "<script>alert(1)</script>")), MemberErrorCode.REPORT_FILE_INVALID);
     }
 
     @Test
     @DisplayName("빈 파일은 400")
     void empty() {
-        assertError(List.of(file("a.mp3", "")), AuthErrorCode.REPORT_FILE_INVALID);
+        assertError(List.of(file("a.mp3", "")), MemberErrorCode.REPORT_FILE_INVALID);
     }
 
     @ParameterizedTest
@@ -151,6 +151,6 @@ class UserReportFileServiceTest {
             assertThat(file.content()).isEqualTo("sound".getBytes(StandardCharsets.UTF_8));
         });
         assertThatThrownBy(() -> service.load(8L, 1L)).isInstanceOfSatisfying(NovaApplicationException.class,
-                e -> assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.REPORT_FILE_NOT_FOUND));
+                e -> assertThat(e.getErrorCode()).isEqualTo(MemberErrorCode.REPORT_FILE_NOT_FOUND));
     }
 }

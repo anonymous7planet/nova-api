@@ -7,7 +7,7 @@ import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.auth.dto.v1.command.UserAuthCommand;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
-import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
+import com.nova.anonymousplanet.member.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.member.dto.v1.AdminMemberDto;
 import com.nova.anonymousplanet.member.entity.UserHobbyEntity;
 import com.nova.anonymousplanet.member.entity.UserProfileEntity;

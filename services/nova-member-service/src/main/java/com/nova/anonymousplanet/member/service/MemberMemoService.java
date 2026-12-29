@@ -6,8 +6,8 @@ import com.nova.anonymousplanet.client.account.AccountInternalClient;
 import java.util.Map;
 import com.nova.anonymousplanet.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.member.entity.UserProfileEntity;
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
-import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
+import com.nova.anonymousplanet.member.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.member.dto.v1.MemberMemoDto;
 import com.nova.anonymousplanet.member.entity.MemberMemoEntity;
 import com.nova.anonymousplanet.member.repository.MemberMemoRepository;
@@ -66,10 +66,10 @@ public class MemberMemoService {
     public MemberMemoDto.MemoResponse create(UserInfo operator, String userUuid, String content) {
         UserProfileEntity member = lock(userUuid); // 동시에 써도 개수 제한을 넘지 않도록 회원을 잠근다
         if (member.isPurged()) { // 개인정보를 이미 지웠으므로 새 메모는 지워지지 않고 남는다
-            throw new ConflictException(AuthErrorCode.MEMBER_MEMO_PURGED);
+            throw new ConflictException(MemberErrorCode.MEMBER_MEMO_PURGED);
         }
         if (memberMemoRepository.countByUserId(member.getId()) >= MAX_MEMOS) {
-            throw new ConflictException(AuthErrorCode.MEMBER_MEMO_LIMIT_EXCEEDED);
+            throw new ConflictException(MemberErrorCode.MEMBER_MEMO_LIMIT_EXCEEDED);
         }
         MemberMemoEntity memo = memberMemoRepository.save(MemberMemoEntity.create(member.getId(), encryptionProvider.encrypt(content),
                 operator.userId(), LocalDateTime.now(clock)));
@@ -81,7 +81,7 @@ public class MemberMemoService {
     public void delete(UserInfo operator, String userUuid, Long memoId) {
         Long userId = lock(userUuid).getId();
         MemberMemoEntity memo = memberMemoRepository.findByIdAndUserId(memoId, userId)
-                .orElseThrow(() -> new NotFoundException(AuthErrorCode.MEMBER_MEMO_NOT_FOUND).messageArgs(memoId));
+                .orElseThrow(() -> new NotFoundException(MemberErrorCode.MEMBER_MEMO_NOT_FOUND).messageArgs(memoId));
         if (!isDeletable(operator, memo)) {
             throw new ForbiddenException(CommonErrorCode.AUTH_FORBIDDEN);
         }

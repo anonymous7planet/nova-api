@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -59,27 +60,25 @@ public interface UserProfileRepository extends JpaRepository<UserProfileEntity, 
             """)
     int moveToDate(@Param("bornAfter") LocalDate bornAfter);
 
-    // --- 계정 사본 맞추기 (MemberAccountCopier). 계정을 먼저 저장(flush)해, 잠그는 순서를 계정 → 프로필로 맞춘다 ---
+    // --- 계정 사본 맞추기 (AccountEventConsumer). 옛 메시지는 조건에 걸려 아무것도 바꾸지 않는다 ---
 
     @Modifying(flushAutomatically = true)
-    @Query("update UserProfileEntity p set p.accountStatus = :status, p.withdrawnAt = :withdrawnAt where p.id = :userId")
-    void copyStatus(@Param("userId") Long userId, @Param("status") UserStatusCode status, @Param("withdrawnAt") LocalDateTime withdrawnAt);
+    @Query("update UserProfileEntity p set p.accountStatus = :status, p.withdrawnAt = :withdrawnAt, p.statusChangedAt = :changedAt where p.id = :userId and (p.statusChangedAt is null or p.statusChangedAt < :changedAt)")
+    void copyStatus(@Param("userId") Long userId, @Param("status") UserStatusCode status, @Param("withdrawnAt") LocalDateTime withdrawnAt,
+                    @Param("changedAt") Instant changedAt);
 
     @Modifying(flushAutomatically = true)
     @Query("update UserProfileEntity p set p.reportCount = p.reportCount + 1 where p.id = :userId")
     void copyReport(@Param("userId") Long userId);
 
     @Modifying(flushAutomatically = true)
-    @Query("update UserProfileEntity p set p.lastLoginAt = :lastLoginAt where p.id = :userId")
+    @Query("update UserProfileEntity p set p.lastLoginAt = :lastLoginAt where p.id = :userId and (p.lastLoginAt is null or p.lastLoginAt < :lastLoginAt)")
     void copyLastLogin(@Param("userId") Long userId, @Param("lastLoginAt") LocalDateTime lastLoginAt);
 
     @Modifying(flushAutomatically = true)
-    @Query("update UserProfileEntity p set p.city = :city, p.cityHash = :cityHash, p.district = :district where p.id = :userId")
-    void copyAddress(@Param("userId") Long userId, @Param("city") String city, @Param("cityHash") String cityHash, @Param("district") String district);
-
-    @Modifying(flushAutomatically = true)
-    @Query("update UserProfileEntity p set p.cityHash = :cityHash where p.id = :userId and p.cityHash is null and p.city = :city")
-    void copyCityHash(@Param("userId") Long userId, @Param("city") String city, @Param("cityHash") String cityHash);
+    @Query("update UserProfileEntity p set p.city = :city, p.cityHash = :cityHash, p.district = :district, p.addressChangedAt = :changedAt where p.id = :userId and (p.addressChangedAt is null or p.addressChangedAt < :changedAt)")
+    void copyAddress(@Param("userId") Long userId, @Param("city") String city, @Param("cityHash") String cityHash, @Param("district") String district,
+                     @Param("changedAt") Instant changedAt);
 
     /** 닉네임 중복 검사 */
     boolean existsByNickname(String nickname);

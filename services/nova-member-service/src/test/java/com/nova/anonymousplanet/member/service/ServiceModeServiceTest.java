@@ -114,7 +114,7 @@ class ServiceModeServiceTest {
     @DisplayName("소개팅/맞선을 켠 회원이 다른 서비스로 바꿀 때만 필수 항목을 검사하고, 모자라면 바뀌지 않는다")
     void changeRequiresItems() {
         UserProfileEntity profile = member(LocalDate.of(2000, 1, 1));
-        org.mockito.Mockito.doThrow(new BadRequestException(com.nova.anonymousplanet.auth.exception.AuthErrorCode.DATING_ITEM_REQUIRED))
+        org.mockito.Mockito.doThrow(new BadRequestException(com.nova.anonymousplanet.member.exception.MemberErrorCode.DATING_ITEM_REQUIRED))
                 .when(items).requireComplete(profile, MATCH);
         profile.changeMode(com.nova.anonymousplanet.member.constant.MemberModeCode.DATING, true);
         assertThatThrownBy(() -> service.change(1L, MATCH)).isInstanceOf(BadRequestException.class);

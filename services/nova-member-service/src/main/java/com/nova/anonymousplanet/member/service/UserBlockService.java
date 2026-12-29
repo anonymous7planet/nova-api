@@ -1,7 +1,7 @@
 package com.nova.anonymousplanet.member.service;
 
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
-import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
+import com.nova.anonymousplanet.member.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.member.dto.v1.BlockDto;
 import com.nova.anonymousplanet.member.entity.UserBlockEntity;
 import com.nova.anonymousplanet.member.entity.UserProfileEntity;
@@ -46,7 +46,7 @@ public class UserBlockService {
     public void block(Long userId, String targetUuid) {
         Long targetId = findMember(targetUuid);
         if (targetId.equals(userId)) {
-            throw new BadRequestException(AuthErrorCode.SELF_BLOCK);
+            throw new BadRequestException(MemberErrorCode.SELF_BLOCK);
         }
         List<Long> locked = userProfileRepository.findAllForUpdate(List.of(userId, targetId)).stream().map(UserProfileEntity::getId).toList();
         if (!locked.contains(userId)) {

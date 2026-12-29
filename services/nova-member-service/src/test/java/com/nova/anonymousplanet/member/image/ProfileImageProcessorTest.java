@@ -1,6 +1,6 @@
 package com.nova.anonymousplanet.member.image;
 
-import com.nova.anonymousplanet.auth.exception.user.InvalidProfileImageException;
+import com.nova.anonymousplanet.member.exception.user.InvalidProfileImageException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

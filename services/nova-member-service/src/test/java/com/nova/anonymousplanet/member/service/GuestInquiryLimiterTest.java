@@ -1,8 +1,8 @@
 package com.nova.anonymousplanet.member.service;
 
-import com.nova.anonymousplanet.auth.configuration.properties.GuestInquiryProperties;
-import com.nova.anonymousplanet.auth.exception.inquiry.GuestInquiryLookupLimitException;
-import com.nova.anonymousplanet.auth.exception.inquiry.InquiryLimitException;
+import com.nova.anonymousplanet.member.configuration.properties.GuestInquiryProperties;
+import com.nova.anonymousplanet.member.exception.inquiry.GuestInquiryLookupLimitException;
+import com.nova.anonymousplanet.member.exception.inquiry.InquiryLimitException;
 import com.nova.anonymousplanet.member.repository.GuestInquiryRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

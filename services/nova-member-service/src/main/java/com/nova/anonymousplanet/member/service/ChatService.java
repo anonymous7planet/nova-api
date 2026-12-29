@@ -1,8 +1,8 @@
 package com.nova.anonymousplanet.member.service;
 
 import com.nova.anonymousplanet.sample.constant.AgeLimits;
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
-import com.nova.anonymousplanet.auth.exception.user.InvalidProfileImageException;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
+import com.nova.anonymousplanet.member.exception.user.InvalidProfileImageException;
 import com.nova.anonymousplanet.member.constant.ChatSignalTypeCode;
 import com.nova.anonymousplanet.member.constant.FriendRequestStatusCode;
 import com.nova.anonymousplanet.member.constant.MemberModeCode;
@@ -17,7 +17,7 @@ import com.nova.anonymousplanet.member.repository.ChatRoomRepository;
 import com.nova.anonymousplanet.member.repository.FriendRequestRepository;
 import com.nova.anonymousplanet.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.member.socket.ChatSignal;
-import com.nova.anonymousplanet.auth.storage.FileStorage;
+import com.nova.anonymousplanet.member.storage.FileStorage;
 import com.nova.anonymousplanet.core.exception.NovaApplicationException;
 import com.nova.anonymousplanet.core.exception.category.ConflictException;
 import com.nova.anonymousplanet.core.exception.category.NotFoundException;
@@ -155,13 +155,13 @@ public class ChatService {
         return chatMessageRepository.findById(messageId)
                 .filter(message -> message.getRoomId().equals(roomId) && message.getImageKey() != null)
                 .flatMap(message -> fileStorage.load(message.getImageKey()))
-                .orElseThrow(() -> new NotFoundException(AuthErrorCode.CHAT_IMAGE_NOT_FOUND).messageArgs(messageId));
+                .orElseThrow(() -> new NotFoundException(MemberErrorCode.CHAT_IMAGE_NOT_FOUND).messageArgs(messageId));
     }
 
     private ChatRoomEntity lockForSending(Long userId, Long roomId) {
         ChatRoomEntity room = requireVisible(userId, roomId, chatRoomRepository.findForUpdate(roomId).orElse(null));
         if (!isFriend(userId, room)) {
-            throw new ConflictException(AuthErrorCode.CHAT_NOT_FRIEND);
+            throw new ConflictException(MemberErrorCode.CHAT_NOT_FRIEND);
         }
         return room;
     }
@@ -234,6 +234,6 @@ public class ChatService {
     }
 
     private static NovaApplicationException notFound(Long roomId) {
-        return new NotFoundException(AuthErrorCode.CHAT_ROOM_NOT_FOUND).messageArgs(roomId);
+        return new NotFoundException(MemberErrorCode.CHAT_ROOM_NOT_FOUND).messageArgs(roomId);
     }
 }

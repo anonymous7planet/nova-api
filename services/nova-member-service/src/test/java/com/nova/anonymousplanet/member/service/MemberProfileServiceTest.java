@@ -11,11 +11,11 @@ import com.nova.anonymousplanet.core.exception.category.ConflictException;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.auth.dto.v1.MemberAccountDto;
 import com.nova.anonymousplanet.auth.service.MemberAccountService;
-import com.nova.anonymousplanet.auth.dto.v1.AccountDto;
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
-import com.nova.anonymousplanet.auth.exception.token.NotFoundTokenException;
-import com.nova.anonymousplanet.auth.exception.user.DuplicateNicknameException;
-import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
+import com.nova.anonymousplanet.member.dto.v1.AccountDto;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
+import com.nova.anonymousplanet.member.exception.token.NotFoundTokenException;
+import com.nova.anonymousplanet.member.exception.user.DuplicateNicknameException;
+import com.nova.anonymousplanet.member.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.member.constant.DatingItemCode;
 import com.nova.anonymousplanet.member.dto.v1.MemberProfileDto;
 import com.nova.anonymousplanet.auth.signup.dto.v1.MemberSignupDto;
@@ -230,7 +230,7 @@ class MemberProfileServiceTest {
         profile.changeMode(MemberModeCode.DATING, true);
         when(datingItems.findMissing(profile, profile.getServiceMode())).thenReturn(List.of(DatingItemCode.PHOTO), List.of(DatingItemCode.PHOTO, DatingItemCode.HOBBY));
         assertThatThrownBy(() -> service.patchProfile(7L, noHobby))
-                .isInstanceOfSatisfying(NovaApplicationException.class, e -> assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.DATING_ITEM_CLEARED));
+                .isInstanceOfSatisfying(NovaApplicationException.class, e -> assertThat(e.getErrorCode()).isEqualTo(MemberErrorCode.DATING_ITEM_CLEARED));
 
         when(datingItems.findMissing(profile, profile.getServiceMode())).thenReturn(List.of(DatingItemCode.PHOTO, DatingItemCode.HOBBY));
         assertThat(service.patchProfile(7L, noHobby)).isNotNull();
@@ -259,7 +259,7 @@ class MemberProfileServiceTest {
         profile.changeMode(MemberModeCode.DATING, true);
         when(datingItems.findMissing(profile, profile.getServiceMode())).thenReturn(List.of(), List.of(DatingItemCode.HEIGHT));
         assertThatThrownBy(() -> service.updateProfile(7L, onlyRequired))
-                .isInstanceOfSatisfying(NovaApplicationException.class, e -> assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.DATING_ITEM_CLEARED));
+                .isInstanceOfSatisfying(NovaApplicationException.class, e -> assertThat(e.getErrorCode()).isEqualTo(MemberErrorCode.DATING_ITEM_CLEARED));
     }
 
     private static final MockMultipartFile PHOTO = new MockMultipartFile("photo", "a.png", "image/png", new byte[]{1});
@@ -322,7 +322,7 @@ class MemberProfileServiceTest {
 
         when(profileRepository.existsById(7L)).thenReturn(true);
         assertThatThrownBy(() -> service.createProfile(7L, createRequest(null))).isInstanceOfSatisfying(ConflictException.class,
-                e -> assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.PROFILE_ALREADY_EXISTS));
+                e -> assertThat(e.getErrorCode()).isEqualTo(MemberErrorCode.PROFILE_ALREADY_EXISTS));
         assertThatThrownBy(() -> service.createProfile(null, createRequest(null))).isInstanceOf(NotFoundTokenException.class);
         verify(profileRepository, never()).save(any());
         verifyNoInteractions(images);

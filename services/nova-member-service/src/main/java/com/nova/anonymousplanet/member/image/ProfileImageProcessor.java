@@ -5,7 +5,7 @@ import com.drew.imaging.ImageProcessingException;
 import com.drew.metadata.Metadata;
 import com.drew.metadata.MetadataException;
 import com.drew.metadata.exif.ExifIFD0Directory;
-import com.nova.anonymousplanet.auth.exception.user.InvalidProfileImageException;
+import com.nova.anonymousplanet.member.exception.user.InvalidProfileImageException;
 
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;

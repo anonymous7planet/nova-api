@@ -1,17 +1,17 @@
 package com.nova.anonymousplanet.member.service;
 
 import com.nova.anonymousplanet.security.activity.AdminActivityContext;
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
 import com.nova.anonymousplanet.core.exception.category.ConflictException;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import java.time.LocalDateTime;
-import com.nova.anonymousplanet.auth.dto.v1.AccountDto;
+import com.nova.anonymousplanet.member.dto.v1.AccountDto;
 import com.nova.anonymousplanet.client.account.AccountInternalDto;
 import lombok.extern.slf4j.Slf4j;
 import com.nova.anonymousplanet.client.account.AccountInternalClient;
 import java.util.Map;
-import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
+import com.nova.anonymousplanet.member.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.member.constant.MemberSortCode;
 import com.nova.anonymousplanet.member.dto.v1.AdminMemberDto;
 import com.nova.anonymousplanet.member.dto.v1.MemberProfileDto;
@@ -122,7 +122,7 @@ public class AdminMemberService {
     public void suspend(UserInfo operator, String userUuid, String reason) {
         AccountInternalDto.State member = findAccount(operator, userUuid);
         if (member.status() == UserStatusCode.PENDING) { // 정지를 풀면 정상이 되므로, 승인을 건너뛰게 된다
-            throw new ConflictException(AuthErrorCode.SIGNUP_WAITING_SUSPEND);
+            throw new ConflictException(MemberErrorCode.SIGNUP_WAITING_SUSPEND);
         }
         AdminActivityContext.change("상태", member.status().getDesc(), UserStatusCode.SUSPENDED.getDesc());
         accountClient.suspend(member.userId(), new AccountInternalDto.SuspendRequest(reason.trim(), LocalDateTime.now(clock), null));

@@ -1,7 +1,5 @@
 package com.nova.anonymousplanet.member.socket;
 
-import com.nova.anonymousplanet.auth.dto.v1.RefreshTokenStoreDto;
-import com.nova.anonymousplanet.auth.service.jwt.JwtRefreshTokenStore;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -48,7 +46,7 @@ public class ChatSocketHandler extends TextWebSocketHandler {
     /** 앱은 아무것도 보내지 않는다. 큰 글을 보내면 연결이 끊긴다 */
     private static final int RECEIVE_LIMIT_BYTES = 1024;
 
-    private final JwtRefreshTokenStore tokenStore;
+    private final LoginSessionChecker sessions;
     private final JsonMapper jsonMapper;
     private final Executor executor;
 
@@ -56,12 +54,12 @@ public class ChatSocketHandler extends TextWebSocketHandler {
     private final Map<Long, Map<String, Connection>> connections = new ConcurrentHashMap<>();
 
     @Autowired
-    public ChatSocketHandler(JwtRefreshTokenStore tokenStore, JsonMapper jsonMapper) {
-        this(tokenStore, jsonMapper, Thread::startVirtualThread); // 느린 연결 하나가 다른 연결을 막지 않게 따로 보낸다
+    public ChatSocketHandler(LoginSessionChecker sessions, JsonMapper jsonMapper) {
+        this(sessions, jsonMapper, Thread::startVirtualThread); // 느린 연결 하나가 다른 연결을 막지 않게 따로 보낸다
     }
 
-    ChatSocketHandler(JwtRefreshTokenStore tokenStore, JsonMapper jsonMapper, Executor executor) {
-        this.tokenStore = tokenStore;
+    ChatSocketHandler(LoginSessionChecker sessions, JsonMapper jsonMapper, Executor executor) {
+        this.sessions = sessions;
         this.jsonMapper = jsonMapper;
         this.executor = executor;
     }
@@ -152,7 +150,7 @@ public class ChatSocketHandler extends TextWebSocketHandler {
 
     private boolean isLoggedIn(Connection connection) {
         try {
-            return tokenStore.get(new RefreshTokenStoreDto.GetRequest(connection.userUuid, connection.deviceId)).isPresent();
+            return sessions.isLoggedIn(connection.userUuid, connection.deviceId);
         } catch (RuntimeException e) {
             log.warn("채팅 신호 연결의 로그인 확인 실패. 다음에 다시 확인합니다. userUuid={}", connection.userUuid, e);
             return true;

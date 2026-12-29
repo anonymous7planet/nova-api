@@ -2,7 +2,7 @@ package com.nova.anonymousplanet.member.service;
 
 import com.nova.anonymousplanet.sample.constant.AgeLimits;
 import com.nova.anonymousplanet.member.dto.v1.MemberProfileDto;
-import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
+import com.nova.anonymousplanet.member.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.member.constant.FriendRequestStatusCode;
 import com.nova.anonymousplanet.member.constant.MemberModeCode;
 import com.nova.anonymousplanet.member.dto.v1.PreferenceDto;

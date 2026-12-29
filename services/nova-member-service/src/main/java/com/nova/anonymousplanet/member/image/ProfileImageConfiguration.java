@@ -1,7 +1,7 @@
 package com.nova.anonymousplanet.member.image;
 
-import com.nova.anonymousplanet.auth.storage.FileStorage;
-import com.nova.anonymousplanet.auth.storage.LocalFileStorage;
+import com.nova.anonymousplanet.member.storage.FileStorage;
+import com.nova.anonymousplanet.member.storage.LocalFileStorage;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;

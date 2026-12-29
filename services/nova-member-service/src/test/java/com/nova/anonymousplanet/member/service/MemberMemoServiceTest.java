@@ -5,8 +5,8 @@ import com.nova.anonymousplanet.auth.service.LocalAccountInternalClient;
 import com.nova.anonymousplanet.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.auth.service.MemberAccountService;
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
-import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
+import com.nova.anonymousplanet.member.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.member.dto.v1.MemberMemoDto;
 import com.nova.anonymousplanet.member.entity.MemberMemoEntity;
 import com.nova.anonymousplanet.member.repository.MemberMemoRepository;
@@ -113,7 +113,7 @@ class MemberMemoServiceTest {
         assertThat(service.create(WRITER, "member", "메모").memoId()).isEqualTo(7L);
 
         when(memos.countByUserId(1L)).thenReturn(100L);
-        assertCode(() -> service.create(WRITER, "member", "메모"), AuthErrorCode.MEMBER_MEMO_LIMIT_EXCEEDED);
+        assertCode(() -> service.create(WRITER, "member", "메모"), MemberErrorCode.MEMBER_MEMO_LIMIT_EXCEEDED);
     }
 
     @Test
@@ -122,7 +122,7 @@ class MemberMemoServiceTest {
         assertThat(service.create(WRITER, "member", "메모").memoId()).isEqualTo(7L);
 
         member(true);
-        assertCode(() -> service.create(WRITER, "member", "메모"), AuthErrorCode.MEMBER_MEMO_PURGED);
+        assertCode(() -> service.create(WRITER, "member", "메모"), MemberErrorCode.MEMBER_MEMO_PURGED);
     }
 
     @Test
@@ -167,6 +167,6 @@ class MemberMemoServiceTest {
     @Test
     @DisplayName("삭제: 이 회원의 메모가 아니거나 없으면 404")
     void deleteUnknown() {
-        assertCode(() -> service.delete(WRITER, "member", 8L), AuthErrorCode.MEMBER_MEMO_NOT_FOUND);
+        assertCode(() -> service.delete(WRITER, "member", 8L), MemberErrorCode.MEMBER_MEMO_NOT_FOUND);
     }
 }

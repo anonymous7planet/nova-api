@@ -5,7 +5,7 @@ import com.nova.anonymousplanet.client.account.AccountInternalDto;
 import com.nova.anonymousplanet.client.account.AccountInternalClient;
 import java.util.Map;
 import com.nova.anonymousplanet.member.constant.NotificationTypeCode;
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
 import com.nova.anonymousplanet.member.constant.SanctionTypeCode;
 import com.nova.anonymousplanet.member.dto.v1.SanctionDto;
 import com.nova.anonymousplanet.member.entity.UserReportEntity;
@@ -125,7 +125,7 @@ public class UserSanctionService {
         AccountInternalDto.State user = lockOwner(sanctionId);
         UserSanctionEntity sanction = find(sanctionId);
         if (sanction.isCancelled()) {
-            throw new ConflictException(AuthErrorCode.SANCTION_NOT_CHANGEABLE);
+            throw new ConflictException(MemberErrorCode.SANCTION_NOT_CHANGEABLE);
         }
         boolean permanent = sanction.getType() == SanctionTypeCode.PERMANENT;
         if (permanent) {
@@ -179,7 +179,7 @@ public class UserSanctionService {
         AccountInternalDto.State user = lockOwner(sanctionId);
         UserSanctionEntity sanction = find(sanctionId);
         if (sanction.isCancelled() || sanction.getType() != SanctionTypeCode.PERMANENT_REVIEW) {
-            throw new ConflictException(AuthErrorCode.SANCTION_NOT_CHANGEABLE);
+            throw new ConflictException(MemberErrorCode.SANCTION_NOT_CHANGEABLE);
         }
         String before = sanction.getType().getDesc();
         if (permanent) {
@@ -228,7 +228,7 @@ public class UserSanctionService {
     }
 
     private static RuntimeException notFound(Long sanctionId) {
-        return new NotFoundException(AuthErrorCode.SANCTION_NOT_FOUND).messageArgs(sanctionId);
+        return new NotFoundException(MemberErrorCode.SANCTION_NOT_FOUND).messageArgs(sanctionId);
     }
 
     /** 번호가 null 이거나 아이디가 없으면 null */

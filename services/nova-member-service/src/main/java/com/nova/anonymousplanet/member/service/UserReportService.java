@@ -6,8 +6,8 @@ import com.nova.anonymousplanet.client.account.AccountInternalClient;
 import java.util.Map;
 import com.nova.anonymousplanet.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.member.entity.UserProfileEntity;
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
-import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
+import com.nova.anonymousplanet.member.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.member.constant.ReportReasonCode;
 import com.nova.anonymousplanet.member.constant.ReportStatusCode;
 import com.nova.anonymousplanet.member.dto.v1.ReportDto;
@@ -72,26 +72,27 @@ public class UserReportService {
                 .filter(member -> member.getAccountStatus() != UserStatusCode.WITHDRAWN && member.getAccountStatus() != UserStatusCode.PENDING) // 승인 전 회원은 아무에게도 보이지 않는다
                 .orElseThrow(UserNotFoundException::new);
         if (reported.getId().equals(reporterUserId)) {
-            throw new BadRequestException(AuthErrorCode.SELF_REPORT);
+            throw new BadRequestException(MemberErrorCode.SELF_REPORT);
         }
         if (request.reasonCode() == ReportReasonCode.OTHER && request.description() == null) {
-            throw new BadRequestException(AuthErrorCode.REPORT_DESCRIPTION_REQUIRED);
+            throw new BadRequestException(MemberErrorCode.REPORT_DESCRIPTION_REQUIRED);
         }
         List<UserReportFileService.CheckedFile> checkedFiles = userReportFileService.check(files);
         if (userReportRepository.existsByOpenKey(UserReportEntity.openKey(reporterUserId, reported.getId()))) {
-            throw new ConflictException(AuthErrorCode.REPORT_ALREADY_RECEIVED);
+            throw new ConflictException(MemberErrorCode.REPORT_ALREADY_RECEIVED);
         }
         UserReportEntity report;
         try {
             report = userReportRepository.saveAndFlush(
                     UserReportEntity.create(reporterUserId, reported.getId(), request.reasonCode(), request.description()));
         } catch (DataIntegrityViolationException e) { // 확인과 저장 사이에 같은 신고가 먼저 저장된 경우
-            throw new ConflictException(AuthErrorCode.REPORT_ALREADY_RECEIVED);
+            throw new ConflictException(MemberErrorCode.REPORT_ALREADY_RECEIVED);
         }
         userReportFileService.save(report.getId(), checkedFiles);
         friendService.separate(reporterUserId, reported.getId());
         // 채팅방을 잠그고 닫은 뒤에 복사해야 방금 보낸 대화까지 들어간다
         userReportMessageService.saveRecent(report.getId(), reporterUserId, reported.getId());
+        userProfileRepository.copyReport(reported.getId()); // 신고 횟수 사본은 직접 올린다
         accountClient.increaseReportCount(reported.getId()); // 계정 변경은 마지막에
     }
 
@@ -116,7 +117,7 @@ public class UserReportService {
     public ReportDto.ReportDetail handle(UserInfo operator, Long reportId, ReportDto.HandleRequest request) {
         UserReportEntity report = userReportRepository.findForHandling(reportId).orElseThrow(() -> notFound(reportId));
         if (report.getStatus() != ReportStatusCode.RECEIVED) {
-            throw new ConflictException(AuthErrorCode.REPORT_ALREADY_HANDLED);
+            throw new ConflictException(MemberErrorCode.REPORT_ALREADY_HANDLED);
         }
         String before = report.getStatus().getDesc();
         LocalDateTime now = LocalDateTime.now(clock);
@@ -132,20 +133,20 @@ public class UserReportService {
     /** 위반 점수를 정한다. 같은 사건으로 묶으면 0점 */
     private int points(UserReportEntity report, ReportDto.HandleRequest request) {
         if (request.violationCode() == null) {
-            throw new BadRequestException(AuthErrorCode.REPORT_VIOLATION_REQUIRED);
+            throw new BadRequestException(MemberErrorCode.REPORT_VIOLATION_REQUIRED);
         }
         if (request.sameIncidentReportId() != null) {
             userReportRepository.findById(request.sameIncidentReportId())
                     .filter(other -> other.getStatus() == ReportStatusCode.ACCEPTED && other.getSameIncidentReportId() == null
                             && other.getReportedUserId().equals(report.getReportedUserId()))
-                    .orElseThrow(() -> new BadRequestException(AuthErrorCode.SAME_INCIDENT_INVALID));
+                    .orElseThrow(() -> new BadRequestException(MemberErrorCode.SAME_INCIDENT_INVALID));
             return 0;
         }
         if (request.violationCode() != ReportReasonCode.OTHER) {
             return request.violationCode().getPoints();
         }
         if (request.points() == null) {
-            throw new BadRequestException(AuthErrorCode.REPORT_POINTS_REQUIRED);
+            throw new BadRequestException(MemberErrorCode.REPORT_POINTS_REQUIRED);
         }
         return request.points();
     }
@@ -156,10 +157,10 @@ public class UserReportService {
         AdminPermissions.requireAdmin(operator);
         UserReportEntity report = userReportRepository.findForHandling(reportId).orElseThrow(() -> notFound(reportId));
         if (report.getStatus() != ReportStatusCode.REVIEWED) {
-            throw new ConflictException(report.isClosed() ? AuthErrorCode.REPORT_ALREADY_HANDLED : AuthErrorCode.REPORT_NOT_REVIEWED);
+            throw new ConflictException(report.isClosed() ? MemberErrorCode.REPORT_ALREADY_HANDLED : MemberErrorCode.REPORT_NOT_REVIEWED);
         }
         if (operator.userId().equals(report.getHandledBy())) {
-            throw new ForbiddenException(AuthErrorCode.REPORT_SAME_REVIEWER);
+            throw new ForbiddenException(MemberErrorCode.REPORT_SAME_REVIEWER);
         }
         String before = report.getStatus().getDesc();
         report.confirm(request.approved(), request.memo().trim(), operator.userId(), LocalDateTime.now(clock));
@@ -176,6 +177,6 @@ public class UserReportService {
     }
 
     private static RuntimeException notFound(Long reportId) {
-        return new NotFoundException(AuthErrorCode.REPORT_NOT_FOUND).messageArgs(reportId);
+        return new NotFoundException(MemberErrorCode.REPORT_NOT_FOUND).messageArgs(reportId);
     }
 }

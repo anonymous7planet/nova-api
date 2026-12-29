@@ -1,6 +1,6 @@
 package com.nova.anonymousplanet.member.service;
 
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
 import com.nova.anonymousplanet.member.dto.v1.SurveyQuestionDto;
 import com.nova.anonymousplanet.member.entity.SurveyQuestionEntity;
 import com.nova.anonymousplanet.member.repository.SurveyAnswerRepository;
@@ -80,7 +80,7 @@ public class SurveyQuestionService {
         requireDistinctChoices(request.choices());
         SurveyQuestionEntity question = surveyQuestionRepository.findForUpdate(questionId).orElseThrow(() -> notFound(questionId));
         if (surveyAnswerRepository.existsByQuestionId(questionId)) {
-            throw new ConflictException(AuthErrorCode.SURVEY_QUESTION_ANSWERED);
+            throw new ConflictException(MemberErrorCode.SURVEY_QUESTION_ANSWERED);
         }
         AdminActivityContext.change("분류", question.getCategory().getDesc(), request.category().getDesc());
         AdminActivityContext.change("질문", question.getQuestion(), request.question());
@@ -121,7 +121,7 @@ public class SurveyQuestionService {
     /** 같은 보기가 둘이면 무엇을 골랐는지 비교할 수 없다 */
     private static void requireDistinctChoices(List<SurveyQuestionDto.Choice> choices) {
         if (hasDuplicate(choices, SurveyQuestionDto.Choice::text) || hasDuplicate(choices, SurveyQuestionDto.Choice::textEn)) {
-            throw new BadRequestException(AuthErrorCode.SURVEY_CHOICE_DUPLICATED);
+            throw new BadRequestException(MemberErrorCode.SURVEY_CHOICE_DUPLICATED);
         }
     }
 
@@ -142,6 +142,6 @@ public class SurveyQuestionService {
     }
 
     private static RuntimeException notFound(Long questionId) {
-        return new NotFoundException(AuthErrorCode.SURVEY_QUESTION_NOT_FOUND).messageArgs(questionId);
+        return new NotFoundException(MemberErrorCode.SURVEY_QUESTION_NOT_FOUND).messageArgs(questionId);
     }
 }

@@ -1,6 +1,5 @@
 package com.nova.anonymousplanet.auth.dto.v1;
 
-import com.nova.anonymousplanet.client.account.AccountInternalDto;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.nova.anonymousplanet.core.constant.LoginProviderCode;
 import com.nova.anonymousplanet.core.constant.YesNoCode;
@@ -110,11 +109,5 @@ public record AccountDto() {
             @Schema(description = "거주 구/군", example = "강남구") String district,
             @Schema(description = "가입 경로", example = "LOCAL") LoginProviderCode loginProvider,
             @Schema(description = "약관 동의 상태") AgreementsResponse agreements
-    ) {
-        public static AccountResponse from(AccountInternalDto.Account account) {
-            return new AccountResponse(account.userUuid(), account.email(), account.name(), account.phoneNumber(), account.city(),
-                    account.district(), account.loginProvider(), new AgreementsResponse(account.isTermsAgreed(), account.isPrivacyAgreed(),
-                    account.isLocationAgreed(), account.isMarketingAgreed()));
-        }
-    }
+    ) {}
 }

@@ -1,6 +1,6 @@
 package com.nova.anonymousplanet.member.service;
 
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
 import com.nova.anonymousplanet.member.constant.DatingItemCode;
 import com.nova.anonymousplanet.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.member.repository.UserHobbyRepository;
@@ -78,6 +78,6 @@ class DatingItemServiceTest {
         when(images.countByUserId(1L)).thenReturn(3L);
         assertThatCode(() -> service.requireComplete(profile, DATE)).doesNotThrowAnyException();
         assertThatThrownBy(() -> service.requireComplete(profile, MATCH))
-                .isInstanceOfSatisfying(NovaApplicationException.class, e -> assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.DATING_ITEM_REQUIRED));
+                .isInstanceOfSatisfying(NovaApplicationException.class, e -> assertThat(e.getErrorCode()).isEqualTo(MemberErrorCode.DATING_ITEM_REQUIRED));
     }
 }

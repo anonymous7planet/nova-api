@@ -1,6 +1,6 @@
 package com.nova.anonymousplanet.member.service;
 
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
 import com.nova.anonymousplanet.member.dto.v1.MatchingWeightDto;
 import com.nova.anonymousplanet.member.entity.MatchingWeightEntity;
 import com.nova.anonymousplanet.member.repository.MatchingWeightRepository;
@@ -43,7 +43,7 @@ public class MatchingWeightService {
     public MatchingWeightDto.WeightResponse updateWeight(UserInfo operator, MatchingWeightDto.UpdateRequest request) {
         AdminPermissions.requireAdmin(operator);
         if (request.total() != TOTAL) {
-            throw new BadRequestException(AuthErrorCode.MATCHING_WEIGHT_TOTAL);
+            throw new BadRequestException(MemberErrorCode.MATCHING_WEIGHT_TOTAL);
         }
         MatchingWeightEntity current = matchingWeightRepository.getCurrent();
         if (current.isSame(request)) { // 같은 비율이 두 번호로 나뉘면 통계에서 비교하기 어렵다

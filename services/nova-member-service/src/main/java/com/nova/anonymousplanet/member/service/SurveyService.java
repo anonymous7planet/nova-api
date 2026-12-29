@@ -1,7 +1,7 @@
 package com.nova.anonymousplanet.member.service;
 
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
-import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
+import com.nova.anonymousplanet.member.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.member.configuration.SurveyProperties;
 import com.nova.anonymousplanet.member.dto.v1.SurveyDto;
 import com.nova.anonymousplanet.member.entity.SurveyAnswerEntity;
@@ -90,13 +90,13 @@ public class SurveyService {
 
         LocalDate surveyDate = surveyDate();
         if (surveyAnswerRepository.existsByUserIdAndSurveyDate(userId, surveyDate)) {
-            throw new ConflictException(AuthErrorCode.SURVEY_ALREADY_SUBMITTED);
+            throw new ConflictException(MemberErrorCode.SURVEY_ALREADY_SUBMITTED);
         }
         List<SurveyQuestionEntity> questions = todayQuestions(userId, surveyDate);
         boolean matches = questions.size() == request.answers().size()
                 && questions.stream().allMatch(question -> choices.getOrDefault(question.getId(), Integer.MAX_VALUE) <= question.getChoices().size());
         if (!matches) {
-            throw new ConflictException(AuthErrorCode.SURVEY_CHANGED);
+            throw new ConflictException(MemberErrorCode.SURVEY_CHANGED);
         }
         // 다시 물은 문항은 예전 답을 새 답으로 바꾼다. 그 문항의 답은 회원마다 하나뿐이다
         Map<Long, SurveyAnswerEntity> previous = surveyAnswerRepository.findByUserIdAndQuestionIdIn(userId, choices.keySet()).stream()
@@ -129,7 +129,7 @@ public class SurveyService {
 
     private void requireMatch(UserProfileEntity profile) {
         if (!profile.isDatingEnabled() || serviceModeService.resolve(profile.getBirthDate(), profile.getSelectedMode()) != ServiceModeCode.MATCH) {
-            throw new ForbiddenException(AuthErrorCode.SURVEY_MATCH_ONLY);
+            throw new ForbiddenException(MemberErrorCode.SURVEY_MATCH_ONLY);
         }
     }
 

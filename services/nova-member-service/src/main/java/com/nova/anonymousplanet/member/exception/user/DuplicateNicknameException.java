@@ -1,6 +1,6 @@
-package com.nova.anonymousplanet.auth.exception.user;
+package com.nova.anonymousplanet.member.exception.user;
 
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
 import com.nova.anonymousplanet.core.exception.category.ConflictException;
 
 /**
@@ -20,6 +20,6 @@ import com.nova.anonymousplanet.core.exception.category.ConflictException;
 public class DuplicateNicknameException extends ConflictException {
 
     public DuplicateNicknameException() {
-        super(AuthErrorCode.NICKNAME_ALREADY_EXISTS);
+        super(MemberErrorCode.NICKNAME_ALREADY_EXISTS);
     }
 }

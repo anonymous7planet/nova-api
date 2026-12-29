@@ -2,8 +2,8 @@ package com.nova.anonymousplanet.member.service;
 
 import java.util.Objects;
 import com.nova.anonymousplanet.client.account.AccountInternalClient;
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
-import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
+import com.nova.anonymousplanet.member.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.member.constant.MemberModeCode;
 import com.nova.anonymousplanet.member.constant.NotificationTypeCode;
 import com.nova.anonymousplanet.member.dto.v1.ManualMatchingDto;
@@ -85,7 +85,7 @@ public class ManualMatchingService {
         UserProfileEntity member = userProfileRepository.findAllForUpdate(List.of(userId, targetId)).stream()
                 .filter(profile -> profile.getId().equals(userId)).findFirst().orElseThrow(UserNotFoundException::new);
         RecommendationService.Candidate target = recommendable(member, targetId).stream().findFirst()
-                .orElseThrow(() -> new ConflictException(AuthErrorCode.MANUAL_MATCHING_NOT_ALLOWED));
+                .orElseThrow(() -> new ConflictException(MemberErrorCode.MANUAL_MATCHING_NOT_ALLOWED));
 
         LocalDateTime now = LocalDateTime.now(clock);
         Set<Long> alreadyKnows = userRecommendationRepository.findBetween(userId, List.of(targetId)).stream()
@@ -115,7 +115,7 @@ public class ManualMatchingService {
 
     private List<RecommendationService.Candidate> recommendable(UserProfileEntity member, Long targetId) {
         if (!recommendationService.isRecommendable(member)) {
-            throw new ConflictException(AuthErrorCode.MANUAL_MATCHING_MEMBER_UNAVAILABLE);
+            throw new ConflictException(MemberErrorCode.MANUAL_MATCHING_MEMBER_UNAVAILABLE);
         }
         return recommendationService.findManualCandidates(member, targetId);
     }

@@ -5,7 +5,7 @@ import com.nova.anonymousplanet.auth.service.LocalAccountInternalClient;
 import com.nova.anonymousplanet.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.auth.service.MemberAccountService;
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
 import com.nova.anonymousplanet.member.constant.InquiryCategoryCode;
 import com.nova.anonymousplanet.member.constant.InquiryStatusCode;
 import com.nova.anonymousplanet.member.constant.NotificationTypeCode;
@@ -14,7 +14,7 @@ import com.nova.anonymousplanet.member.entity.InquiryEntity;
 import com.nova.anonymousplanet.member.entity.InquiryFileEntity;
 import com.nova.anonymousplanet.member.repository.InquiryFileRepository;
 import com.nova.anonymousplanet.member.repository.InquiryRepository;
-import com.nova.anonymousplanet.auth.storage.FileStorage;
+import com.nova.anonymousplanet.member.storage.FileStorage;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.core.constant.error.CommonErrorCode;
@@ -130,8 +130,8 @@ class InquiryServiceTest {
     @Test
     @DisplayName("문의: 파일 4개나 받을 수 없는 형식이면 400, 관리자 계정이면 403이고 아무것도 저장하지 않는다")
     void invalid() {
-        assertCode(() -> service.create(1L, request(List.of(text("a.txt"), text("b.txt"), text("c.txt"), text("d.txt")))), AuthErrorCode.INQUIRY_FILE_COUNT);
-        assertCode(() -> service.create(1L, request(List.of(text("a.html")))), AuthErrorCode.REPORT_FILE_INVALID);
+        assertCode(() -> service.create(1L, request(List.of(text("a.txt"), text("b.txt"), text("c.txt"), text("d.txt")))), MemberErrorCode.INQUIRY_FILE_COUNT);
+        assertCode(() -> service.create(1L, request(List.of(text("a.html")))), MemberErrorCode.REPORT_FILE_INVALID);
         // 관리자 계정(2번)은 프로필이 없다
         assertCode(() -> service.create(2L, request(null)), CommonErrorCode.AUTH_FORBIDDEN);
         verify(inquiries, never()).save(any());
@@ -145,7 +145,7 @@ class InquiryServiceTest {
         when(inquiries.countByUserIdAndInquiredAtGreaterThanEqual(1L, koreanMidnight)).thenReturn(4L, 5L);
 
         assertThat(service.create(1L, request(null))).as("5번째").isNotNull();
-        assertCode(() -> service.create(1L, request(null)), AuthErrorCode.INQUIRY_LIMIT_EXCEEDED);
+        assertCode(() -> service.create(1L, request(null)), MemberErrorCode.INQUIRY_LIMIT_EXCEEDED);
     }
 
     @Test
@@ -161,8 +161,8 @@ class InquiryServiceTest {
     @DisplayName("다른 회원의 문의와 그 첨부 파일은 404")
     void othersInquiry() {
         when(inquiries.findByIdAndUserId(7L, 2L)).thenReturn(Optional.empty());
-        assertCode(() -> service.getMyInquiry(2L, 7L), AuthErrorCode.INQUIRY_NOT_FOUND);
-        assertCode(() -> service.loadMyFile(2L, 7L, 1L), AuthErrorCode.INQUIRY_NOT_FOUND);
+        assertCode(() -> service.getMyInquiry(2L, 7L), MemberErrorCode.INQUIRY_NOT_FOUND);
+        assertCode(() -> service.loadMyFile(2L, 7L, 1L), MemberErrorCode.INQUIRY_NOT_FOUND);
         verifyNoInteractions(files, storage);
     }
 
@@ -184,8 +184,8 @@ class InquiryServiceTest {
         assertThat(detail.answeredBy()).isEqualTo("manager01");
         assertThat(detail.overdue()).as("답변하면 늦음 표시가 사라진다").isFalse();
         verify(notifications).notify(1L, NotificationTypeCode.INQUIRY_ANSWERED, null, null, 7L);
-        assertCode(() -> service.answer(MANAGER, 7L, "다시"), AuthErrorCode.INQUIRY_ALREADY_ANSWERED);
-        assertCode(() -> service.answer(MANAGER, 8L, "없음"), AuthErrorCode.INQUIRY_NOT_FOUND);
+        assertCode(() -> service.answer(MANAGER, 7L, "다시"), MemberErrorCode.INQUIRY_ALREADY_ANSWERED);
+        assertCode(() -> service.answer(MANAGER, 8L, "없음"), MemberErrorCode.INQUIRY_NOT_FOUND);
     }
 
     @Test

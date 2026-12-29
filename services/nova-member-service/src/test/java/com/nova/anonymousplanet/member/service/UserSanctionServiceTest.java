@@ -5,7 +5,7 @@ import com.nova.anonymousplanet.auth.service.InternalAccountService;
 import com.nova.anonymousplanet.auth.service.LocalAccountInternalClient;
 import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
 import com.nova.anonymousplanet.member.constant.ReportReasonCode;
 import com.nova.anonymousplanet.member.constant.SanctionTypeCode;
 import com.nova.anonymousplanet.member.entity.UserReportEntity;
@@ -101,7 +101,7 @@ class UserSanctionServiceTest {
         return saved.getLast();
     }
 
-    private static void assertError(ThrowingCallable call, AuthErrorCode expected) {
+    private static void assertError(ThrowingCallable call, MemberErrorCode expected) {
         assertThatThrownBy(call).isInstanceOfSatisfying(NovaApplicationException.class, e -> assertThat(e.getErrorCode()).isEqualTo(expected));
     }
 
@@ -167,7 +167,7 @@ class UserSanctionServiceTest {
         assertThat(suspension.getType()).isEqualTo(SanctionTypeCode.WARNING);
         assertThat(suspension.getTotalPoints()).isEqualTo(2);
         assertThat(member.getStatus()).isEqualTo(UserStatusCode.NORMAL);
-        assertError(() -> service.cancel(ADMIN, 1L, "다시"), AuthErrorCode.SANCTION_NOT_CHANGEABLE);
+        assertError(() -> service.cancel(ADMIN, 1L, "다시"), MemberErrorCode.SANCTION_NOT_CHANGEABLE);
     }
 
     @Test
@@ -196,7 +196,7 @@ class UserSanctionServiceTest {
     @Test
     @DisplayName("10점이면 30일 정지하고 최고관리자가 결정하며, 영구 정지는 최고관리자만 취소한다")
     void permanent() {
-        assertError(() -> service.decidePermanent(SUPER, 1L, true), AuthErrorCode.SANCTION_NOT_FOUND);
+        assertError(() -> service.decidePermanent(SUPER, 1L, true), MemberErrorCode.SANCTION_NOT_FOUND);
         UserSanctionEntity sanction = apply(ReportReasonCode.OTHER, 10);
         assertThat(sanction.getType()).isEqualTo(SanctionTypeCode.PERMANENT_REVIEW);
         assertThat(member.getSuspendedUntil()).isEqualTo(NOW.plusDays(30));
@@ -205,7 +205,7 @@ class UserSanctionServiceTest {
         service.decidePermanent(SUPER, 1L, true);
         assertThat(sanction.getType()).isEqualTo(SanctionTypeCode.PERMANENT);
         assertThat(member.getSuspendedUntil()).as("기간 없음").isNull();
-        assertError(() -> service.decidePermanent(SUPER, 1L, false), AuthErrorCode.SANCTION_NOT_CHANGEABLE);
+        assertError(() -> service.decidePermanent(SUPER, 1L, false), MemberErrorCode.SANCTION_NOT_CHANGEABLE);
 
         assertThatThrownBy(() -> service.cancel(ADMIN, 1L, "사유")).isInstanceOf(ForbiddenException.class);
         assertThat(member.getStatus()).isEqualTo(UserStatusCode.SUSPENDED);

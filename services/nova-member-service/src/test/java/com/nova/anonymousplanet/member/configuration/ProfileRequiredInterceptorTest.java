@@ -1,6 +1,6 @@
 package com.nova.anonymousplanet.member.configuration;
 
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
 import com.nova.anonymousplanet.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.exception.category.ForbiddenException;
@@ -55,7 +55,7 @@ class ProfileRequiredInterceptorTest {
     @DisplayName("회원에게 프로필이 없으면 403(AUTH-403-11), 있으면 통과")
     void requiresProfile() {
         assertThatThrownBy(() -> call(UserRoleCode.USER, "GET", "/v1/friends")).isInstanceOfSatisfying(ForbiddenException.class,
-                e -> assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.PROFILE_REQUIRED));
+                e -> assertThat(e.getErrorCode()).isEqualTo(MemberErrorCode.PROFILE_REQUIRED));
         assertThatThrownBy(() -> call(UserRoleCode.USER, "PUT", "/v1/members/me/profile")).isInstanceOf(ForbiddenException.class);
 
         when(profiles.existsById(7L)).thenReturn(true);

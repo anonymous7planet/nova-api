@@ -1,11 +1,11 @@
 package com.nova.anonymousplanet.member.service;
 
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
 import com.nova.anonymousplanet.member.dto.v1.InquiryDto;
 import com.nova.anonymousplanet.member.dto.v1.ReportDto;
 import com.nova.anonymousplanet.member.entity.InquiryFileEntity;
 import com.nova.anonymousplanet.member.repository.InquiryFileRepository;
-import com.nova.anonymousplanet.auth.storage.FileStorage;
+import com.nova.anonymousplanet.member.storage.FileStorage;
 import com.nova.anonymousplanet.core.exception.category.BadRequestException;
 import com.nova.anonymousplanet.core.exception.category.NotFoundException;
 import lombok.RequiredArgsConstructor;
@@ -45,7 +45,7 @@ public class InquiryFileService {
             return List.of();
         }
         if (files.size() > MAX_COUNT) {
-            throw new BadRequestException(AuthErrorCode.INQUIRY_FILE_COUNT);
+            throw new BadRequestException(MemberErrorCode.INQUIRY_FILE_COUNT);
         }
         return files.stream().map(UserReportFileService::checkOne).toList();
     }
@@ -78,6 +78,6 @@ public class InquiryFileService {
     }
 
     private static RuntimeException notFound(Long fileId) {
-        return new NotFoundException(AuthErrorCode.REPORT_FILE_NOT_FOUND).messageArgs(fileId);
+        return new NotFoundException(MemberErrorCode.REPORT_FILE_NOT_FOUND).messageArgs(fileId);
     }
 }

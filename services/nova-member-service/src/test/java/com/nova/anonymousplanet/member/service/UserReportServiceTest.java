@@ -5,7 +5,7 @@ import com.nova.anonymousplanet.auth.service.LocalAccountInternalClient;
 import com.nova.anonymousplanet.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.auth.service.MemberAccountService;
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
 import com.nova.anonymousplanet.member.constant.ReportReasonCode;
 import com.nova.anonymousplanet.member.constant.ReportStatusCode;
 import com.nova.anonymousplanet.member.dto.v1.ReportDto;
@@ -122,8 +122,8 @@ class UserReportServiceTest {
     @Test
     @DisplayName("본인 신고와, 기타 사유인데 내용이 없는 신고는 400")
     void invalidReport() {
-        assertError(() -> service.report(1L, request("me", ReportReasonCode.SPAM, null), List.of()), AuthErrorCode.SELF_REPORT);
-        assertError(() -> service.report(1L, request("target", ReportReasonCode.OTHER, " "), List.of()), AuthErrorCode.REPORT_DESCRIPTION_REQUIRED);
+        assertError(() -> service.report(1L, request("me", ReportReasonCode.SPAM, null), List.of()), MemberErrorCode.SELF_REPORT);
+        assertError(() -> service.report(1L, request("target", ReportReasonCode.OTHER, " "), List.of()), MemberErrorCode.REPORT_DESCRIPTION_REQUIRED);
         verify(reports, never()).saveAndFlush(any());
     }
 
@@ -132,15 +132,15 @@ class UserReportServiceTest {
     @DisplayName("탈퇴한 회원, 승인 전 회원, 프로필이 없는 관리자 계정, 없는 회원은 404")
     void targetNotFound(UserStatusCode status) {
         user(3L, "other", status);
-        assertError(() -> service.report(1L, request("other", ReportReasonCode.SPAM, null), List.of()), AuthErrorCode.USER_NOT_FOUND);
-        assertError(() -> service.report(1L, request("none", ReportReasonCode.SPAM, null), List.of()), AuthErrorCode.USER_NOT_FOUND);
+        assertError(() -> service.report(1L, request("other", ReportReasonCode.SPAM, null), List.of()), MemberErrorCode.MEMBER_NOT_FOUND);
+        assertError(() -> service.report(1L, request("none", ReportReasonCode.SPAM, null), List.of()), MemberErrorCode.MEMBER_NOT_FOUND);
     }
 
     @Test
     @DisplayName("첨부 파일이 잘못되면 신고도 저장하지 않는다")
     void invalidFile() {
-        when(files.check(any())).thenThrow(new com.nova.anonymousplanet.core.exception.category.BadRequestException(AuthErrorCode.REPORT_FILE_COUNT));
-        assertError(() -> service.report(1L, request("target", ReportReasonCode.SPAM, null), List.of()), AuthErrorCode.REPORT_FILE_COUNT);
+        when(files.check(any())).thenThrow(new com.nova.anonymousplanet.core.exception.category.BadRequestException(MemberErrorCode.REPORT_FILE_COUNT));
+        assertError(() -> service.report(1L, request("target", ReportReasonCode.SPAM, null), List.of()), MemberErrorCode.REPORT_FILE_COUNT);
         verify(reports, never()).saveAndFlush(any());
     }
 
@@ -155,9 +155,9 @@ class UserReportServiceTest {
     @DisplayName("처리 전 신고가 있거나 동시에 먼저 저장되면 409 이고 횟수를 늘리지 않는다")
     void duplicate() {
         when(reports.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("dup"));
-        assertError(() -> service.report(1L, request("target", ReportReasonCode.SPAM, null), List.of()), AuthErrorCode.REPORT_ALREADY_RECEIVED);
+        assertError(() -> service.report(1L, request("target", ReportReasonCode.SPAM, null), List.of()), MemberErrorCode.REPORT_ALREADY_RECEIVED);
         when(reports.existsByOpenKey("1:2")).thenReturn(true);
-        assertError(() -> service.report(1L, request("target", ReportReasonCode.SPAM, null), List.of()), AuthErrorCode.REPORT_ALREADY_RECEIVED);
+        assertError(() -> service.report(1L, request("target", ReportReasonCode.SPAM, null), List.of()), MemberErrorCode.REPORT_ALREADY_RECEIVED);
         verify(accounts, never()).increaseReportCount(any());
     }
 
@@ -184,8 +184,8 @@ class UserReportServiceTest {
         assertThat(report.getHandledBy()).isEqualTo(9L);
         assertThat(report.getHandledAt()).isEqualTo(LocalDateTime.of(2026, 12, 24, 10, 0));
         assertThat(report.getOpenKey()).isNull();
-        assertError(() -> service.handle(MANAGER, 5L, accept(ReportReasonCode.ABUSE, null, null)), AuthErrorCode.REPORT_ALREADY_HANDLED);
-        assertError(() -> service.confirm(ADMIN, 5L, new ReportDto.ConfirmRequest(true, "확인")), AuthErrorCode.REPORT_ALREADY_HANDLED);
+        assertError(() -> service.handle(MANAGER, 5L, accept(ReportReasonCode.ABUSE, null, null)), MemberErrorCode.REPORT_ALREADY_HANDLED);
+        assertError(() -> service.confirm(ADMIN, 5L, new ReportDto.ConfirmRequest(true, "확인")), MemberErrorCode.REPORT_ALREADY_HANDLED);
         verify(sanctions, never()).apply(any());
     }
 
@@ -200,15 +200,15 @@ class UserReportServiceTest {
         assertThat(report.getViolationPoints()).isEqualTo(expected);
         assertThat(report.getOpenKey()).as("끝날 때까지 다시 신고할 수 없다").isNotNull();
         verify(sanctions, never()).apply(any());
-        assertError(() -> service.handle(MANAGER, 5L, accept(violation, points, null)), AuthErrorCode.REPORT_ALREADY_HANDLED);
+        assertError(() -> service.handle(MANAGER, 5L, accept(violation, points, null)), MemberErrorCode.REPORT_ALREADY_HANDLED);
     }
 
     @Test
     @DisplayName("1차 인정에는 위반 항목이 필요하고, 기타 위반은 점수도 필요하다")
     void reviewRequires() {
         UserReportEntity report = received(ReportReasonCode.SPAM);
-        assertError(() -> service.handle(MANAGER, 5L, accept(null, null, null)), AuthErrorCode.REPORT_VIOLATION_REQUIRED);
-        assertError(() -> service.handle(MANAGER, 5L, accept(ReportReasonCode.OTHER, null, null)), AuthErrorCode.REPORT_POINTS_REQUIRED);
+        assertError(() -> service.handle(MANAGER, 5L, accept(null, null, null)), MemberErrorCode.REPORT_VIOLATION_REQUIRED);
+        assertError(() -> service.handle(MANAGER, 5L, accept(ReportReasonCode.OTHER, null, null)), MemberErrorCode.REPORT_POINTS_REQUIRED);
         assertThat(report.getStatus()).isEqualTo(ReportStatusCode.RECEIVED);
     }
 
@@ -222,7 +222,7 @@ class UserReportServiceTest {
         UserReportEntity valid = confirmed(UserReportEntity.create(3L, 2L, ReportReasonCode.SPAM, null), null);
         for (UserReportEntity invalid : List.of(open, otherMember, linked)) {
             when(reports.findById(4L)).thenReturn(Optional.of(invalid));
-            assertError(() -> service.handle(MANAGER, 5L, accept(ReportReasonCode.SPAM, null, 4L)), AuthErrorCode.SAME_INCIDENT_INVALID);
+            assertError(() -> service.handle(MANAGER, 5L, accept(ReportReasonCode.SPAM, null, 4L)), MemberErrorCode.SAME_INCIDENT_INVALID);
         }
         when(reports.findById(4L)).thenReturn(Optional.of(valid));
         service.handle(MANAGER, 5L, accept(ReportReasonCode.SPAM, null, 4L));
@@ -243,10 +243,10 @@ class UserReportServiceTest {
     void confirm() {
         UserReportEntity report = received(ReportReasonCode.ABUSE);
         ReportDto.ConfirmRequest approve = new ReportDto.ConfirmRequest(true, " 증거 확인 ");
-        assertError(() -> service.confirm(ADMIN, 5L, approve), AuthErrorCode.REPORT_NOT_REVIEWED);
+        assertError(() -> service.confirm(ADMIN, 5L, approve), MemberErrorCode.REPORT_NOT_REVIEWED);
         UserInfo sameAdmin = new UserInfo(9L, "admin2", UserRoleCode.SYSTEM, UserStatusCode.NORMAL, "10.0.0.1");
         service.handle(sameAdmin, 5L, accept(ReportReasonCode.ABUSE, null, null));
-        assertError(() -> service.confirm(sameAdmin, 5L, approve), AuthErrorCode.REPORT_SAME_REVIEWER);
+        assertError(() -> service.confirm(sameAdmin, 5L, approve), MemberErrorCode.REPORT_SAME_REVIEWER);
         assertThatThrownBy(() -> service.confirm(MANAGER, 5L, approve))
                 .isInstanceOf(com.nova.anonymousplanet.core.exception.category.ForbiddenException.class);
         verify(sanctions, never()).apply(any());
@@ -278,7 +278,7 @@ class UserReportServiceTest {
     @Test
     @DisplayName("없는 신고는 404")
     void notFound() {
-        assertError(() -> service.getReport(9L), AuthErrorCode.REPORT_NOT_FOUND);
-        assertError(() -> service.handle(MANAGER, 9L, accept(ReportReasonCode.SPAM, null, null)), AuthErrorCode.REPORT_NOT_FOUND);
+        assertError(() -> service.getReport(9L), MemberErrorCode.REPORT_NOT_FOUND);
+        assertError(() -> service.handle(MANAGER, 9L, accept(ReportReasonCode.SPAM, null, null)), MemberErrorCode.REPORT_NOT_FOUND);
     }
 }

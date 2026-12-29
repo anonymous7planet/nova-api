@@ -1,6 +1,6 @@
 package com.nova.anonymousplanet.member.service;
 
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
 import com.nova.anonymousplanet.member.dto.v1.MatchingWeightDto;
 import com.nova.anonymousplanet.member.entity.MatchingWeightEntity;
 import com.nova.anonymousplanet.member.repository.MatchingWeightRepository;
@@ -72,7 +72,7 @@ class MatchingWeightServiceTest {
     @DisplayName("더해서 100이 아니면 400")
     void invalidTotal(int hobby, int age, int region, int lifestyle) {
         assertThatThrownBy(() -> service.updateWeight(user(UserRoleCode.ADMIN), request(hobby, age, region, lifestyle)))
-                .isInstanceOfSatisfying(NovaApplicationException.class, e -> assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.MATCHING_WEIGHT_TOTAL));
+                .isInstanceOfSatisfying(NovaApplicationException.class, e -> assertThat(e.getErrorCode()).isEqualTo(MemberErrorCode.MATCHING_WEIGHT_TOTAL));
         verify(weights, never()).save(any());
     }
 

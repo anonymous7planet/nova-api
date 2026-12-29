@@ -1,12 +1,12 @@
 package com.nova.anonymousplanet.member.service;
 
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
 import com.nova.anonymousplanet.member.dto.v1.ReportDto;
 import com.nova.anonymousplanet.member.entity.UserReportEntity;
 import com.nova.anonymousplanet.member.entity.UserReportMessageEntity;
 import com.nova.anonymousplanet.member.repository.UserReportMessageRepository;
 import com.nova.anonymousplanet.member.repository.UserReportRepository;
-import com.nova.anonymousplanet.auth.storage.FileStorage;
+import com.nova.anonymousplanet.member.storage.FileStorage;
 import com.nova.anonymousplanet.core.exception.NovaApplicationException;
 import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
 import org.junit.jupiter.api.DisplayName;
@@ -76,7 +76,7 @@ class UserReportMessageServiceTest {
                 new ReportDto.ChatMessage(1L, false, "안녕", null, NOW),
                 new ReportDto.ChatMessage(3L, true, null, "/api/auth/v1/admin/reports/7/messages/3/image", NOW));
         assertThatThrownBy(() -> service.getMessages(8L)).isInstanceOfSatisfying(NovaApplicationException.class,
-                e -> assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.REPORT_NOT_FOUND));
+                e -> assertThat(e.getErrorCode()).isEqualTo(MemberErrorCode.REPORT_NOT_FOUND));
     }
 
     @Test
@@ -90,7 +90,7 @@ class UserReportMessageServiceTest {
         assertThat(service.loadImage(7L, 3L)).containsExactly(1);
         for (long[] wrong : new long[][]{{7, 1}, {8, 3}}) {
             assertThatThrownBy(() -> service.loadImage(wrong[0], wrong[1])).isInstanceOfSatisfying(NovaApplicationException.class,
-                    e -> assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.CHAT_IMAGE_NOT_FOUND));
+                    e -> assertThat(e.getErrorCode()).isEqualTo(MemberErrorCode.CHAT_IMAGE_NOT_FOUND));
         }
     }
 }

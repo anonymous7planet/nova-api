@@ -1,6 +1,6 @@
 package com.nova.anonymousplanet.member.configuration;
 
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.core.exception.category.ForbiddenException;
 import com.nova.anonymousplanet.security.context.UserContext;
@@ -31,7 +31,7 @@ public class SignupApprovalInterceptor implements HandlerInterceptor {
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
         UserInfo user = UserContext.getUserInfo();
         if (user != null && user.userStatus() == UserStatusCode.PENDING) {
-            throw new ForbiddenException(AuthErrorCode.SIGNUP_APPROVAL_REQUIRED);
+            throw new ForbiddenException(MemberErrorCode.SIGNUP_APPROVAL_REQUIRED);
         }
         return true;
     }

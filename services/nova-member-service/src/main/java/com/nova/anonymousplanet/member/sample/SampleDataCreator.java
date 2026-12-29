@@ -59,7 +59,7 @@ import com.nova.anonymousplanet.member.service.UserReportFileService;
 import com.nova.anonymousplanet.member.service.UserReportMessageService;
 import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.auth.service.UserAuthService;
-import com.nova.anonymousplanet.auth.storage.FileStorage;
+import com.nova.anonymousplanet.member.storage.FileStorage;
 import com.nova.anonymousplanet.core.constant.GenderCode;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.YesNoCode;

@@ -1,7 +1,7 @@
 package com.nova.anonymousplanet.member.service;
 
-import com.nova.anonymousplanet.auth.exception.inquiry.GuestInquiryLookupLimitException;
-import com.nova.anonymousplanet.auth.exception.inquiry.InquiryLimitException;
+import com.nova.anonymousplanet.member.exception.inquiry.GuestInquiryLookupLimitException;
+import com.nova.anonymousplanet.member.exception.inquiry.InquiryLimitException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;

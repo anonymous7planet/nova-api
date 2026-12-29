@@ -1,6 +1,6 @@
 package com.nova.anonymousplanet.member.service;
 
-import com.nova.anonymousplanet.auth.configuration.properties.GuestInquiryProperties;
+import com.nova.anonymousplanet.member.configuration.properties.GuestInquiryProperties;
 import com.nova.anonymousplanet.member.repository.GuestInquiryRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

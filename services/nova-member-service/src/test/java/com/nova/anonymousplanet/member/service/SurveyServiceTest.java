@@ -1,6 +1,6 @@
 package com.nova.anonymousplanet.member.service;
 
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
 import com.nova.anonymousplanet.member.configuration.ServiceModeProperties;
 import com.nova.anonymousplanet.member.configuration.SurveyProperties;
 import com.nova.anonymousplanet.member.constant.SurveyCategoryCode;
@@ -84,7 +84,7 @@ class SurveyServiceTest {
                 .mapToObj(i -> new SurveyDto.Answer(questionAndChoice[i * 2], (int) questionAndChoice[i * 2 + 1])).toList());
     }
 
-    private void assertRejected(SurveyDto.SubmitRequest request, AuthErrorCode code) {
+    private void assertRejected(SurveyDto.SubmitRequest request, MemberErrorCode code) {
         assertThatThrownBy(() -> service.submit(USER, request))
                 .isInstanceOfSatisfying(NovaApplicationException.class, e -> assertThat(e.getErrorCode()).isEqualTo(code));
         verify(answers, never()).saveAll(any());
@@ -140,7 +140,7 @@ class SurveyServiceTest {
     @DisplayName("오늘 이미 냈으면 409이고, 조회하면 질문이 나오지 않는다")
     void alreadySubmitted() {
         when(answers.existsByUserIdAndSurveyDate(USER, TODAY)).thenReturn(true);
-        assertRejected(submit(7, 1, 9, 1), AuthErrorCode.SURVEY_ALREADY_SUBMITTED);
+        assertRejected(submit(7, 1, 9, 1), MemberErrorCode.SURVEY_ALREADY_SUBMITTED);
         SurveyDto.TodayResponse response = service.getToday(USER, "ko");
         assertThat(response.submitted()).isTrue();
         assertThat(response.questions()).isEmpty();
@@ -149,11 +149,11 @@ class SurveyServiceTest {
     @Test
     @DisplayName("오늘의 질문과 다르면 409: 일부만 답함, 다른 문항, 같은 문항 두 번, 없는 보기")
     void changed() {
-        assertRejected(submit(7, 1), AuthErrorCode.SURVEY_CHANGED);
-        assertRejected(submit(7, 1, 8, 1), AuthErrorCode.SURVEY_CHANGED);
-        assertRejected(submit(7, 1, 7, 2), AuthErrorCode.SURVEY_CHANGED);
-        assertRejected(submit(7, 1, 9, 1, 8, 1), AuthErrorCode.SURVEY_CHANGED);
-        assertRejected(submit(7, 1, 9, 3), AuthErrorCode.SURVEY_CHANGED);
+        assertRejected(submit(7, 1), MemberErrorCode.SURVEY_CHANGED);
+        assertRejected(submit(7, 1, 8, 1), MemberErrorCode.SURVEY_CHANGED);
+        assertRejected(submit(7, 1, 7, 2), MemberErrorCode.SURVEY_CHANGED);
+        assertRejected(submit(7, 1, 9, 1, 8, 1), MemberErrorCode.SURVEY_CHANGED);
+        assertRejected(submit(7, 1, 9, 3), MemberErrorCode.SURVEY_CHANGED);
     }
 
     @Test
@@ -189,9 +189,9 @@ class SurveyServiceTest {
     @DisplayName("소개팅 회원은 403이고, 맞선을 고르면 쓸 수 있다")
     void matchOnly() {
         when(profile.getBirthDate()).thenReturn(LocalDate.of(2000, 1, 1)); // 둘 다 고를 수 있는 나이
-        assertRejected(submit(7, 1, 9, 1), AuthErrorCode.SURVEY_MATCH_ONLY);
+        assertRejected(submit(7, 1, 9, 1), MemberErrorCode.SURVEY_MATCH_ONLY);
         assertThatThrownBy(() -> service.getToday(USER, "ko"))
-                .isInstanceOfSatisfying(NovaApplicationException.class, e -> assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.SURVEY_MATCH_ONLY));
+                .isInstanceOfSatisfying(NovaApplicationException.class, e -> assertThat(e.getErrorCode()).isEqualTo(MemberErrorCode.SURVEY_MATCH_ONLY));
         when(profile.getSelectedMode()).thenReturn(ServiceModeCode.MATCH);
         assertThat(service.getToday(USER, "ko").questions()).hasSize(2);
     }
@@ -208,6 +208,6 @@ class SurveyServiceTest {
     @DisplayName("소개팅/맞선을 끈 회원은 설문에 답할 수 없다")
     void datingOff() {
         when(profile.isDatingEnabled()).thenReturn(false);
-        assertRejected(submit(7, 1, 9, 2), AuthErrorCode.SURVEY_MATCH_ONLY);
+        assertRejected(submit(7, 1, 9, 2), MemberErrorCode.SURVEY_MATCH_ONLY);
     }
 }

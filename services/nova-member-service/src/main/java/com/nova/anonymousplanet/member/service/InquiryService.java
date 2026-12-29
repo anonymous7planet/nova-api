@@ -2,8 +2,8 @@ package com.nova.anonymousplanet.member.service;
 
 import com.nova.anonymousplanet.client.account.AccountInternalClient;
 import com.nova.anonymousplanet.member.repository.UserProfileRepository;
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
-import com.nova.anonymousplanet.auth.exception.inquiry.InquiryLimitException;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
+import com.nova.anonymousplanet.member.exception.inquiry.InquiryLimitException;
 import com.nova.anonymousplanet.member.constant.InquiryStatusCode;
 import com.nova.anonymousplanet.member.constant.NotificationTypeCode;
 import com.nova.anonymousplanet.member.dto.v1.InquiryDto;
@@ -118,7 +118,7 @@ public class InquiryService {
     public InquiryDto.AdminDetail answer(UserInfo operator, Long inquiryId, String answer) {
         InquiryEntity inquiry = inquiryRepository.findForAnswer(inquiryId).orElseThrow(() -> notFound(inquiryId));
         if (inquiry.getStatus() == InquiryStatusCode.ANSWERED) {
-            throw new ConflictException(AuthErrorCode.INQUIRY_ALREADY_ANSWERED);
+            throw new ConflictException(MemberErrorCode.INQUIRY_ALREADY_ANSWERED);
         }
         inquiry.answer(encryptionProvider.encrypt(answer.trim()), operator.userId(), LocalDateTime.now(clock));
         inquiryRepository.flush(); // 아래 조회에 답변한 관리자가 보이게 한다
@@ -153,7 +153,7 @@ public class InquiryService {
     }
 
     private static RuntimeException notFound(Long inquiryId) {
-        return new NotFoundException(AuthErrorCode.INQUIRY_NOT_FOUND).messageArgs(inquiryId);
+        return new NotFoundException(MemberErrorCode.INQUIRY_NOT_FOUND).messageArgs(inquiryId);
     }
 
     /** 번호가 null 이거나 아이디가 없으면 null */

@@ -5,8 +5,8 @@ import com.nova.anonymousplanet.auth.service.LocalAccountInternalClient;
 import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.member.configuration.ServiceModeProperties;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
-import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
+import com.nova.anonymousplanet.member.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.member.constant.SignupApprovalCode;
 import com.nova.anonymousplanet.member.dto.v1.command.MemberCommand;
 import com.nova.anonymousplanet.member.entity.UserProfileEntity;
@@ -130,7 +130,7 @@ class SignupApprovalServiceTest {
         service.approve(MANAGER, "member");
 
         assertThatThrownBy(() -> service.approve(MANAGER, "member")).isInstanceOfSatisfying(ConflictException.class,
-                e -> assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.SIGNUP_NOT_WAITING));
+                e -> assertThat(e.getErrorCode()).isEqualTo(MemberErrorCode.SIGNUP_NOT_WAITING));
         assertThatThrownBy(() -> service.reject(MANAGER, "member", "사유")).isInstanceOf(ConflictException.class);
         assertThat(service.reapply(1L).approval()).isEqualTo(SignupApprovalCode.APPROVED);
         assertThat(user.getStatus()).isEqualTo(UserStatusCode.NORMAL);

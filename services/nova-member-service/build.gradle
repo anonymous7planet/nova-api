@@ -1,6 +1,9 @@
 // nova-member-service: 프로필, 소개팅·맞선, 친구, 채팅, 신고, 설문 (기능은 auth 에서 옮긴다. #227)
 // 공통 라이브러리·Spring Cloud·Redis는 루트 build.gradle에서 모든 서비스에 적용된다.
 dependencies {
+    implementation project(':library:nova-sample')   // 예시 도메인 코드
+    implementation 'org.springframework.boot:spring-boot-starter-websocket'  // 채팅 신호
+    implementation libs.metadata.extractor   // 프로필 사진 회전 정보(EXIF)
     // DB 변경 이력 관리: 켜질 때 resources/db/migration 의 SQL 중 아직 실행 안 한 것을 순서대로 실행
     implementation 'org.springframework.boot:spring-boot-starter-flyway'
     runtimeOnly 'org.flywaydb:flyway-mysql'
@@ -10,3 +13,6 @@ dependencies {
     testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
     testImplementation 'org.testcontainers:testcontainers-mysql'
 }
+
+// TODO(#227): 샘플 데이터는 auth(계정)·member(프로필)로 나눈 뒤 다시 컴파일한다. 머지 전에 이 줄을 없앤다
+sourceSets.main.java.exclude 'com/nova/anonymousplanet/member/sample/**'

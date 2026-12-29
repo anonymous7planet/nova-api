@@ -1,10 +1,10 @@
 package com.nova.anonymousplanet.member.service;
 
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
-import com.nova.anonymousplanet.auth.exception.token.NotFoundTokenException;
-import com.nova.anonymousplanet.auth.exception.user.InvalidProfileImageException;
-import com.nova.anonymousplanet.auth.exception.user.ProfileImageCountException;
-import com.nova.anonymousplanet.auth.exception.user.ProfileImageNotFoundException;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
+import com.nova.anonymousplanet.member.exception.token.NotFoundTokenException;
+import com.nova.anonymousplanet.member.exception.user.InvalidProfileImageException;
+import com.nova.anonymousplanet.member.exception.user.ProfileImageCountException;
+import com.nova.anonymousplanet.member.exception.user.ProfileImageNotFoundException;
 import com.nova.anonymousplanet.member.dto.v1.ProfileImageDto;
 import com.nova.anonymousplanet.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.member.entity.UserProfileImageEntity;
@@ -12,7 +12,7 @@ import com.nova.anonymousplanet.member.image.ProfileImageProcessor;
 import com.nova.anonymousplanet.member.image.TestImages;
 import com.nova.anonymousplanet.member.repository.UserProfileImageRepository;
 import com.nova.anonymousplanet.member.repository.UserProfileRepository;
-import com.nova.anonymousplanet.auth.storage.LocalFileStorage;
+import com.nova.anonymousplanet.member.storage.LocalFileStorage;
 import com.nova.anonymousplanet.core.constant.YesNoCode;
 import com.nova.anonymousplanet.core.exception.category.BadRequestException;
 import org.junit.jupiter.api.BeforeEach;
@@ -120,7 +120,7 @@ class ProfileImageServiceTest {
     void rejectsWithoutIdPhoto(Integer order) throws Exception {
         dating();
         assertThatThrownBy(() -> service.replace(7L, photos(3), order))
-                .isInstanceOfSatisfying(BadRequestException.class, e -> assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.ID_PHOTO_REQUIRED));
+                .isInstanceOfSatisfying(BadRequestException.class, e -> assertThat(e.getErrorCode()).isEqualTo(MemberErrorCode.ID_PHOTO_REQUIRED));
         assertThat(storedFiles()).isEmpty();
         verify(imageRepository, never()).saveAll(anyList());
     }

@@ -1,6 +1,6 @@
 package com.nova.anonymousplanet.member.service;
 
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
 import com.nova.anonymousplanet.member.constant.FriendRequestDirectionCode;
 import com.nova.anonymousplanet.member.constant.FriendRequestStatusCode;
 import com.nova.anonymousplanet.member.constant.MemberModeCode;
@@ -140,7 +140,7 @@ class FriendServiceTest {
     @Test
     @DisplayName("친구찾기 요청은 모임이 생길 때까지 소개된 회원에게도 보낼 수 없다")
     void friendModeRequest() {
-        assertError(() -> service.request(1L, MemberModeCode.FRIEND, "target"), AuthErrorCode.USER_NOT_FOUND);
+        assertError(() -> service.request(1L, MemberModeCode.FRIEND, "target"), MemberErrorCode.MEMBER_NOT_FOUND);
         verify(requests, never()).save(any());
     }
 
@@ -195,9 +195,9 @@ class FriendServiceTest {
         assertThat(mine.getAcceptedAt()).isNull();
         assertThat(mine.isAnswerable(NOW)).isTrue();
         verify(requests, never()).save(any());
-        assertError(() -> service.request(1L, mode, "target"), AuthErrorCode.FRIEND_REQUEST_ALREADY_SENT);
+        assertError(() -> service.request(1L, mode, "target"), MemberErrorCode.FRIEND_REQUEST_ALREADY_SENT);
         mine.reject(NOW); // 다시 보낸 것도 거절당하면 끝이다
-        assertError(() -> service.request(1L, mode, "target"), AuthErrorCode.FRIEND_REQUEST_ALREADY_SENT);
+        assertError(() -> service.request(1L, mode, "target"), MemberErrorCode.FRIEND_REQUEST_ALREADY_SENT);
 
         // 전에 받은 회원: 새 요청. 전에 내가 보냈다가 끝난 요청이 있어도 삭제하기 전 것이면 막지 않는다
         FriendRequestEntity theirs = deleted(mode, 2, 1);
@@ -227,16 +227,16 @@ class FriendServiceTest {
             FriendRequestEntity again = deleted(MemberModeCode.DATING, way.get(0), way.get(1));
             again.requestAgain(NOW);
             again.accept(NOW);
-            assertError(() -> service.request(1L, MemberModeCode.DATING, "target"), AuthErrorCode.FRIEND_REQUEST_ALREADY_SENT);
+            assertError(() -> service.request(1L, MemberModeCode.DATING, "target"), MemberErrorCode.FRIEND_REQUEST_ALREADY_SENT);
         }
         room.close(NOW);
         deleted(MemberModeCode.DATING, 1, 2);
-        assertError(() -> service.request(1L, MemberModeCode.DATING, "target"), AuthErrorCode.FRIEND_REQUEST_ALREADY_SENT);
+        assertError(() -> service.request(1L, MemberModeCode.DATING, "target"), MemberErrorCode.FRIEND_REQUEST_ALREADY_SENT);
         deleted(MemberModeCode.DATING, 2, 1);
-        assertError(() -> service.request(1L, MemberModeCode.DATING, "target"), AuthErrorCode.FRIEND_REQUEST_ALREADY_SENT);
+        assertError(() -> service.request(1L, MemberModeCode.DATING, "target"), MemberErrorCode.FRIEND_REQUEST_ALREADY_SENT);
     }
 
-    private static void assertError(ThrowingCallable call, AuthErrorCode expected) {
+    private static void assertError(ThrowingCallable call, MemberErrorCode expected) {
         assertThatThrownBy(call).isInstanceOfSatisfying(NovaApplicationException.class, e -> assertThat(e.getErrorCode()).isEqualTo(expected));
     }
 
@@ -250,12 +250,12 @@ class FriendServiceTest {
     @Test
     @DisplayName("없는 회원, 소개되지 않은 회원, 볼 수 없는 회원에게는 404")
     void requestNotFound() {
-        assertError(() -> service.request(1L, MemberModeCode.DATING, "none"), AuthErrorCode.USER_NOT_FOUND);
+        assertError(() -> service.request(1L, MemberModeCode.DATING, "none"), MemberErrorCode.MEMBER_NOT_FOUND);
         when(recommendations.findByUserIdAndTargetUserId(1L, 2L)).thenReturn(Optional.empty());
-        assertError(() -> service.request(1L, MemberModeCode.DATING, "target"), AuthErrorCode.USER_NOT_FOUND);
+        assertError(() -> service.request(1L, MemberModeCode.DATING, "target"), MemberErrorCode.MEMBER_NOT_FOUND);
         existing(2, 1, NOW);
         when(recommendationService.isVisible(1L, 2L)).thenReturn(false);
-        assertError(() -> service.request(1L, MemberModeCode.DATING, "target"), AuthErrorCode.USER_NOT_FOUND);
+        assertError(() -> service.request(1L, MemberModeCode.DATING, "target"), MemberErrorCode.MEMBER_NOT_FOUND);
         verify(requests, never()).save(any());
     }
 
@@ -263,7 +263,7 @@ class FriendServiceTest {
     @DisplayName("한 사람에게 한 번만 보낼 수 있다. 취소했거나 기간이 지났어도 같다")
     void requestOnce() {
         existing(1, 2, NOW.minusDays(30)).cancel(NOW.minusDays(29));
-        assertError(() -> service.request(1L, MemberModeCode.DATING, "target"), AuthErrorCode.FRIEND_REQUEST_ALREADY_SENT);
+        assertError(() -> service.request(1L, MemberModeCode.DATING, "target"), MemberErrorCode.FRIEND_REQUEST_ALREADY_SENT);
     }
 
     @Test
@@ -298,14 +298,14 @@ class FriendServiceTest {
         if (allowed) {
             service.accept(1L, 10L);
         } else {
-            assertError(() -> service.accept(1L, 10L), AuthErrorCode.FRIEND_REQUEST_CLOSED);
-            assertError(() -> service.reject(1L, 10L), AuthErrorCode.FRIEND_REQUEST_CLOSED);
+            assertError(() -> service.accept(1L, 10L), MemberErrorCode.FRIEND_REQUEST_CLOSED);
+            assertError(() -> service.reject(1L, 10L), MemberErrorCode.FRIEND_REQUEST_CLOSED);
         }
         existing(1, 2, requestedAt);
         if (allowed) {
             service.cancel(1L, 10L);
         } else {
-            assertError(() -> service.cancel(1L, 10L), AuthErrorCode.FRIEND_REQUEST_CLOSED);
+            assertError(() -> service.cancel(1L, 10L), MemberErrorCode.FRIEND_REQUEST_CLOSED);
         }
     }
 
@@ -313,21 +313,21 @@ class FriendServiceTest {
     @DisplayName("보낸 사람은 답할 수 없고 받은 사람은 취소할 수 없다. 남의 요청과 없는 요청은 404")
     void owner() {
         existing(1, 2, NOW);
-        assertError(() -> service.accept(1L, 10L), AuthErrorCode.FRIEND_REQUEST_NOT_FOUND);
-        assertError(() -> service.reject(1L, 10L), AuthErrorCode.FRIEND_REQUEST_NOT_FOUND);
-        assertError(() -> service.cancel(2L, 10L), AuthErrorCode.FRIEND_REQUEST_NOT_FOUND);
-        assertError(() -> service.accept(3L, 10L), AuthErrorCode.FRIEND_REQUEST_NOT_FOUND);
-        assertError(() -> service.accept(1L, 99L), AuthErrorCode.FRIEND_REQUEST_NOT_FOUND);
+        assertError(() -> service.accept(1L, 10L), MemberErrorCode.FRIEND_REQUEST_NOT_FOUND);
+        assertError(() -> service.reject(1L, 10L), MemberErrorCode.FRIEND_REQUEST_NOT_FOUND);
+        assertError(() -> service.cancel(2L, 10L), MemberErrorCode.FRIEND_REQUEST_NOT_FOUND);
+        assertError(() -> service.accept(3L, 10L), MemberErrorCode.FRIEND_REQUEST_NOT_FOUND);
+        assertError(() -> service.accept(1L, 99L), MemberErrorCode.FRIEND_REQUEST_NOT_FOUND);
     }
 
     @Test
     @DisplayName("이미 답한 요청에는 다시 답할 수 없고, 볼 수 없게 된 회원의 요청은 수락할 수 없다")
     void answered() {
         existing(2, 1, NOW).reject(NOW);
-        assertError(() -> service.accept(1L, 10L), AuthErrorCode.FRIEND_REQUEST_CLOSED);
+        assertError(() -> service.accept(1L, 10L), MemberErrorCode.FRIEND_REQUEST_CLOSED);
         existing(2, 1, NOW);
         when(recommendationService.isVisible(1L, 2L)).thenReturn(false);
-        assertError(() -> service.accept(1L, 10L), AuthErrorCode.USER_NOT_FOUND);
+        assertError(() -> service.accept(1L, 10L), MemberErrorCode.MEMBER_NOT_FOUND);
     }
 
     @Test
@@ -338,7 +338,7 @@ class FriendServiceTest {
         service.cancel(1L, 10L);
         assertThat(request.getStatus()).isEqualTo(FriendRequestStatusCode.REJECTED);
         assertThat(request.getCancelledAt()).isEqualTo(NOW);
-        assertError(() -> service.cancel(1L, 10L), AuthErrorCode.FRIEND_REQUEST_CLOSED);
+        assertError(() -> service.cancel(1L, 10L), MemberErrorCode.FRIEND_REQUEST_CLOSED);
     }
 
     @Test

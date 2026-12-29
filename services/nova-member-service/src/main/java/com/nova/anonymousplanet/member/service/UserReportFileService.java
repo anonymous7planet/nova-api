@@ -1,10 +1,10 @@
 package com.nova.anonymousplanet.member.service;
 
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
 import com.nova.anonymousplanet.member.dto.v1.ReportDto;
 import com.nova.anonymousplanet.member.entity.UserReportFileEntity;
 import com.nova.anonymousplanet.member.repository.UserReportFileRepository;
-import com.nova.anonymousplanet.auth.storage.FileStorage;
+import com.nova.anonymousplanet.member.storage.FileStorage;
 import com.nova.anonymousplanet.core.exception.category.BadRequestException;
 import com.nova.anonymousplanet.core.exception.category.NotFoundException;
 import lombok.RequiredArgsConstructor;
@@ -59,7 +59,7 @@ public class UserReportFileService {
     /** 개수(1~5개)와 형식을 확인한다. 하나라도 잘못되면 400 */
     public List<CheckedFile> check(List<MultipartFile> files) {
         if (files == null || files.isEmpty() || files.size() > MAX_COUNT) {
-            throw new BadRequestException(AuthErrorCode.REPORT_FILE_COUNT);
+            throw new BadRequestException(MemberErrorCode.REPORT_FILE_COUNT);
         }
         return files.stream().map(UserReportFileService::checkOne).toList();
     }
@@ -110,17 +110,17 @@ public class UserReportFileService {
         try {
             content = file.getBytes();
         } catch (IOException e) {
-            throw new BadRequestException(AuthErrorCode.REPORT_FILE_INVALID);
+            throw new BadRequestException(MemberErrorCode.REPORT_FILE_INVALID);
         }
         if (content.length == 0) {
-            throw new BadRequestException(AuthErrorCode.REPORT_FILE_INVALID);
+            throw new BadRequestException(MemberErrorCode.REPORT_FILE_INVALID);
         }
         if (DOWNLOAD_ONLY.contains(extension)) {
             return new CheckedFile(name, extension, MediaType.APPLICATION_OCTET_STREAM_VALUE, content);
         }
         String imageType = imageType(content);
         if (!IMAGES.contains(extension) || imageType == null) {
-            throw new BadRequestException(AuthErrorCode.REPORT_FILE_INVALID);
+            throw new BadRequestException(MemberErrorCode.REPORT_FILE_INVALID);
         }
         return new CheckedFile(name, extension, imageType, content);
     }
@@ -160,6 +160,6 @@ public class UserReportFileService {
     }
 
     private static RuntimeException notFound(Long fileId) {
-        return new NotFoundException(AuthErrorCode.REPORT_FILE_NOT_FOUND).messageArgs(fileId);
+        return new NotFoundException(MemberErrorCode.REPORT_FILE_NOT_FOUND).messageArgs(fileId);
     }
 }

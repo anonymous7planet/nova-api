@@ -2,7 +2,7 @@ package com.nova.anonymousplanet.member.service;
 
 import java.util.List;
 import com.nova.anonymousplanet.client.account.AccountInternalClient;
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
 import com.nova.anonymousplanet.member.constant.InquiryStatusCode;
 import com.nova.anonymousplanet.member.dto.v1.GuestInquiryDto;
 import com.nova.anonymousplanet.member.entity.GuestInquiryEntity;
@@ -78,7 +78,7 @@ public class GuestInquiryService {
         limiter.checkLookup(inquiryNo);
         GuestInquiryEntity inquiry = guestInquiryRepository.findByInquiryNo(inquiryNo)
                 .filter(found -> passwordEncoder.matches(request.password(), found.getPassword()))
-                .orElseThrow(() -> new NotFoundException(AuthErrorCode.GUEST_INQUIRY_MISMATCH));
+                .orElseThrow(() -> new NotFoundException(MemberErrorCode.GUEST_INQUIRY_MISMATCH));
         limiter.resetLookup(inquiryNo);
         return new GuestInquiryDto.LookupResponse(inquiry.getCategory(), encryptionProvider.decrypt(inquiry.getTitle()),
                 encryptionProvider.decrypt(inquiry.getContent()), inquiry.getStatus(), inquiry.getInquiredAt(),
@@ -110,7 +110,7 @@ public class GuestInquiryService {
     public GuestInquiryDto.AdminDetail answer(UserInfo operator, Long inquiryId, String answer) {
         GuestInquiryEntity inquiry = guestInquiryRepository.findForAnswer(inquiryId).orElseThrow(() -> notFound(inquiryId));
         if (inquiry.getStatus() == InquiryStatusCode.ANSWERED) {
-            throw new ConflictException(AuthErrorCode.INQUIRY_ALREADY_ANSWERED);
+            throw new ConflictException(MemberErrorCode.INQUIRY_ALREADY_ANSWERED);
         }
         inquiry.answer(encryptionProvider.encrypt(answer.trim()), operator.userId(), LocalDateTime.now(clock));
         return toDetail(inquiry);
@@ -148,7 +148,7 @@ public class GuestInquiryService {
     }
 
     private static RuntimeException notFound(Long inquiryId) {
-        return new NotFoundException(AuthErrorCode.INQUIRY_NOT_FOUND).messageArgs(inquiryId);
+        return new NotFoundException(MemberErrorCode.INQUIRY_NOT_FOUND).messageArgs(inquiryId);
     }
 
     /** 번호가 null 이거나 아이디가 없으면 null */

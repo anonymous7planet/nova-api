@@ -22,7 +22,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import org.springframework.web.multipart.MultipartFile;
 import io.swagger.v3.oas.annotations.media.Schema;
-import com.nova.anonymousplanet.auth.dto.v1.AccountDto;
+import com.nova.anonymousplanet.member.dto.v1.AccountDto;
 import com.nova.anonymousplanet.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.core.constant.GenderCode;
 import java.time.LocalDate;

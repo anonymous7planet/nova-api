@@ -2,7 +2,7 @@ package com.nova.anonymousplanet.member.service;
 
 import com.nova.anonymousplanet.client.account.AccountInternalDto;
 import com.nova.anonymousplanet.client.account.AccountInternalClient;
-import com.nova.anonymousplanet.auth.configuration.properties.WithdrawalProperties;
+import com.nova.anonymousplanet.member.configuration.properties.WithdrawalProperties;
 import com.nova.anonymousplanet.member.constant.SanctionTypeCode;
 import com.nova.anonymousplanet.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.member.entity.UserProfileImageEntity;
@@ -11,7 +11,7 @@ import com.nova.anonymousplanet.member.repository.UserIntroductionRepository;
 import com.nova.anonymousplanet.member.repository.UserProfileImageRepository;
 import com.nova.anonymousplanet.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.member.repository.WithdrawnMemberRepository;
-import com.nova.anonymousplanet.auth.storage.FileStorage;
+import com.nova.anonymousplanet.member.storage.FileStorage;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import jakarta.persistence.EntityManager;

@@ -1,7 +1,7 @@
 package com.nova.anonymousplanet.member.service;
 
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
 import com.nova.anonymousplanet.member.configuration.ServiceModeProperties;
 import com.nova.anonymousplanet.member.constant.DatingItemCode;
 import com.nova.anonymousplanet.member.constant.MemberModeCode;
@@ -72,7 +72,7 @@ class MemberModeServiceTest {
         return service.change(1L, mode, new MemberModeDto.ChangeRequest(enabled, null));
     }
 
-    private void assertRejected(MemberModeDto.ChangeRequest request, AuthErrorCode code) {
+    private void assertRejected(MemberModeDto.ChangeRequest request, MemberErrorCode code) {
         assertThatThrownBy(() -> service.change(1L, DATING, request))
                 .isInstanceOfSatisfying(NovaApplicationException.class, e -> assertThat(e.getErrorCode()).isEqualTo(code));
     }
@@ -85,7 +85,7 @@ class MemberModeServiceTest {
 
         assertThat(turn(DATING, true)).isEqualTo(new MemberModeDto.ModesResponse(true, true, true, DATE, List.of(DATE, MATCH), NOTHING_MISSING));
         assertThat(turn(FRIEND, false).datingEnabled()).isTrue();
-        assertRejected(new MemberModeDto.ChangeRequest(false, null), AuthErrorCode.MEMBER_MODE_REQUIRED);
+        assertRejected(new MemberModeDto.ChangeRequest(false, null), MemberErrorCode.MEMBER_MODE_REQUIRED);
         assertThat(profile.isDatingEnabled()).as("마지막 모드는 꺼지지 않는다").isTrue();
         assertThat(turn(FRIEND, true).friendEnabled()).isTrue();
         assertThat(turn(DATING, false).datingEnabled()).isFalse();
@@ -99,7 +99,7 @@ class MemberModeServiceTest {
         assertThat(service.change(1L, DATING, new MemberModeDto.ChangeRequest(true, MATCH)).serviceMode()).isEqualTo(MATCH);
 
         UserProfileEntity young = member(2005, GenderCode.MALE);
-        assertRejected(new MemberModeDto.ChangeRequest(true, MATCH), AuthErrorCode.SERVICE_MODE_NOT_SELECTABLE);
+        assertRejected(new MemberModeDto.ChangeRequest(true, MATCH), MemberErrorCode.SERVICE_MODE_NOT_SELECTABLE);
         assertThat(young.isDatingEnabled()).isFalse();
     }
 
@@ -110,11 +110,11 @@ class MemberModeServiceTest {
     void genderRequired(GenderCode gender) {
         UserProfileEntity profile = member(2000, gender);
         assertThat(service.get(1L).datingAvailable()).isFalse();
-        assertRejected(new MemberModeDto.ChangeRequest(true, null), AuthErrorCode.DATING_GENDER_REQUIRED);
+        assertRejected(new MemberModeDto.ChangeRequest(true, null), MemberErrorCode.DATING_GENDER_REQUIRED);
         assertThat(profile.isDatingEnabled()).isFalse();
         assertThat(turn(DATING, false).datingEnabled()).isFalse();
         assertThatThrownBy(() -> turn(FRIEND, false)).isInstanceOfSatisfying(NovaApplicationException.class,
-                e -> assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.MEMBER_MODE_REQUIRED));
+                e -> assertThat(e.getErrorCode()).isEqualTo(MemberErrorCode.MEMBER_MODE_REQUIRED));
         assertThat(profile.isFriendEnabled()).isTrue();
     }
 
@@ -135,9 +135,9 @@ class MemberModeServiceTest {
     void itemsRequired() {
         UserProfileEntity profile = member(2000, GenderCode.MALE);
         when(items.findMissing(profile, MATCH)).thenReturn(List.of(DatingItemCode.INCOME));
-        doThrow(new BadRequestException(AuthErrorCode.DATING_ITEM_REQUIRED)).when(items).requireComplete(profile, MATCH);
+        doThrow(new BadRequestException(MemberErrorCode.DATING_ITEM_REQUIRED)).when(items).requireComplete(profile, MATCH);
 
-        assertRejected(new MemberModeDto.ChangeRequest(true, MATCH), AuthErrorCode.DATING_ITEM_REQUIRED);
+        assertRejected(new MemberModeDto.ChangeRequest(true, MATCH), MemberErrorCode.DATING_ITEM_REQUIRED);
         assertThat(profile.isDatingEnabled()).isFalse();
         assertThat(service.get(1L).requirements()).containsExactly(
                 new MemberModeDto.RequirementResponse(DATE, List.of()), new MemberModeDto.RequirementResponse(MATCH, List.of(DatingItemCode.INCOME)));

@@ -1,7 +1,7 @@
 package com.nova.anonymousplanet.member.service;
 
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
-import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
+import com.nova.anonymousplanet.member.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.member.configuration.ServiceModeProperties;
 import com.nova.anonymousplanet.member.dto.v1.ServiceModeDto;
 import com.nova.anonymousplanet.member.entity.UserProfileEntity;
@@ -67,7 +67,7 @@ public class ServiceModeService {
     /** 나이에 맞지 않는 서비스를 골랐으면 400. 고르지 않은 것은 괜찮다 */
     public void check(LocalDate birthDate, ServiceModeCode selected) {
         if (selected != null && !selectable(birthDate).contains(selected)) {
-            throw new BadRequestException(AuthErrorCode.SERVICE_MODE_NOT_SELECTABLE);
+            throw new BadRequestException(MemberErrorCode.SERVICE_MODE_NOT_SELECTABLE);
         }
     }
 

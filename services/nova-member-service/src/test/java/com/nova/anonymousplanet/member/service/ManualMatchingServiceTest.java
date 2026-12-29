@@ -3,8 +3,8 @@ package com.nova.anonymousplanet.member.service;
 import com.nova.anonymousplanet.auth.service.InternalAccountService;
 import com.nova.anonymousplanet.auth.service.LocalAccountInternalClient;
 import com.nova.anonymousplanet.auth.service.MemberAccountService;
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
-import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
+import com.nova.anonymousplanet.member.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.member.constant.MemberModeCode;
 import com.nova.anonymousplanet.member.constant.NotificationTypeCode;
 import com.nova.anonymousplanet.member.dto.v1.ManualMatchingDto;
@@ -152,14 +152,14 @@ class ManualMatchingServiceTest {
     @DisplayName("먼저 고른 회원을 소개할 수 없으면 AUTH-409-24")
     void memberUnavailable() {
         when(recommendationService.isRecommendable(me)).thenReturn(false);
-        assertRejected(AuthErrorCode.MANUAL_MATCHING_MEMBER_UNAVAILABLE);
+        assertRejected(MemberErrorCode.MANUAL_MATCHING_MEMBER_UNAVAILABLE);
     }
 
     @Test
     @DisplayName("소개 조건에 맞지 않는 회원이면 AUTH-409-25")
     void notCandidate() {
         when(recommendationService.findManualCandidates(me, 2L)).thenReturn(List.of());
-        assertRejected(AuthErrorCode.MANUAL_MATCHING_NOT_ALLOWED);
+        assertRejected(MemberErrorCode.MANUAL_MATCHING_NOT_ALLOWED);
     }
 
     @Test

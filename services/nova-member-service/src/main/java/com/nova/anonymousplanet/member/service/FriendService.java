@@ -2,8 +2,8 @@ package com.nova.anonymousplanet.member.service;
 
 import com.nova.anonymousplanet.member.constant.MemberModeCode;
 import com.nova.anonymousplanet.member.constant.NotificationTypeCode;
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
-import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
+import com.nova.anonymousplanet.member.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.member.constant.FriendRequestDirectionCode;
 import com.nova.anonymousplanet.member.constant.FriendRequestStatusCode;
 import com.nova.anonymousplanet.member.dto.v1.FriendDto;
@@ -83,7 +83,7 @@ public class FriendService {
         if (requests.stream().anyMatch(r -> r.getStatus() == FriendRequestStatusCode.ACCEPTED)
                 || room != null && room.getClosedAt() != null
                 || mine != null && !sentBeforeDelete) {
-            throw new ConflictException(AuthErrorCode.FRIEND_REQUEST_ALREADY_SENT);
+            throw new ConflictException(MemberErrorCode.FRIEND_REQUEST_ALREADY_SENT);
         }
         FriendRequestEntity theirs = requests.stream()
                 .filter(r -> r.getStatus() != FriendRequestStatusCode.ENDED && r.isAwaited(now)).findFirst().orElse(null);
@@ -137,7 +137,7 @@ public class FriendService {
         FriendRequestEntity request = lockRequest(requestId, FriendRequestRepository.Users::requesterUserId, userId);
         LocalDateTime now = LocalDateTime.now(clock);
         if (!request.isAwaited(now)) {
-            throw new ConflictException(AuthErrorCode.FRIEND_REQUEST_CLOSED);
+            throw new ConflictException(MemberErrorCode.FRIEND_REQUEST_CLOSED);
         }
         request.cancel(now);
         notificationService.withdraw(request.getReceiverUserId(), NotificationTypeCode.FRIEND_REQUEST_RECEIVED, requestId);
@@ -191,7 +191,7 @@ public class FriendService {
     private FriendRequestEntity findReceived(Long userId, Long requestId) {
         FriendRequestEntity request = lockRequest(requestId, FriendRequestRepository.Users::receiverUserId, userId);
         if (!request.isAnswerable(LocalDateTime.now(clock))) {
-            throw new ConflictException(AuthErrorCode.FRIEND_REQUEST_CLOSED);
+            throw new ConflictException(MemberErrorCode.FRIEND_REQUEST_CLOSED);
         }
         return request;
     }
@@ -231,6 +231,6 @@ public class FriendService {
     }
 
     private static NovaApplicationException notFound(Long requestId) {
-        return new NotFoundException(AuthErrorCode.FRIEND_REQUEST_NOT_FOUND).messageArgs(requestId);
+        return new NotFoundException(MemberErrorCode.FRIEND_REQUEST_NOT_FOUND).messageArgs(requestId);
     }
 }

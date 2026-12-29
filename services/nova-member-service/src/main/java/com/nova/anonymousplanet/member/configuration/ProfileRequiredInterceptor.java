@@ -1,6 +1,6 @@
 package com.nova.anonymousplanet.member.configuration;
 
-import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
 import com.nova.anonymousplanet.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.exception.category.ForbiddenException;
@@ -41,7 +41,7 @@ public class ProfileRequiredInterceptor implements HandlerInterceptor {
             return true;
         }
         if (!userProfileRepository.existsById(user.userId())) {
-            throw new ForbiddenException(AuthErrorCode.PROFILE_REQUIRED);
+            throw new ForbiddenException(MemberErrorCode.PROFILE_REQUIRED);
         }
         return true;
     }
