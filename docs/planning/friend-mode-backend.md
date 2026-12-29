@@ -2,7 +2,7 @@
 
 - 작성일: 2026-12-25
 - 상태: **결정 반영본** (API·테이블 설계는 초안)
-- 기획 규칙, 관리자 권한, 알림 목록: 비공개 저장소 `anonymous7planet/jollyo-rules`의 `docs/nova/plans/` (안내: [README.md](README.md))
+- 기획 규칙, 관리자 권한, 알림 목록: 비공개 저장소 `anonymous7planet/jollyo-rules`의 `project/nova/docs/plans/` (안내: [README.md](README.md))
 
 ## 1. 지금 코드와 부딪히는 점 (먼저 볼 것)
 
