@@ -11,7 +11,6 @@ import com.nova.anonymousplanet.auth.exception.user.DuplicateNicknameException;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.auth.member.constant.DatingItemCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.MemberProfileDto;
-import com.nova.anonymousplanet.auth.member.dto.v1.MemberSignupDto;
 import com.nova.anonymousplanet.auth.member.dto.v1.command.MemberCommand;
 import com.nova.anonymousplanet.auth.member.entity.UserHobbyEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserIntroductionEntity;
@@ -65,7 +64,7 @@ public class MemberProfileService {
                 profile,
                 userHobbyRepository.findByUserIdOrderByIdAsc(userId).stream().map(UserHobbyEntity::getHobby).toList(),
                 userIntroductionRepository.findByUserIdOrderByIdAsc(userId).stream()
-                        .map(i -> new MemberSignupDto.IntroductionRequest(i.getTitle(), i.getContent()))
+                        .map(i -> new MemberProfileDto.IntroductionRequest(i.getTitle(), i.getContent()))
                         .toList());
     }
 
@@ -76,7 +75,7 @@ public class MemberProfileService {
      * READ_COMMITTED: 같은 요청이 동시에 오면 뒤에 온 쪽이 계정 잠금을 기다렸다가, 먼저 저장된 프로필을 보고 409 가 되게 한다.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public MemberProfileDto.MyInfoResponse createProfile(Long userId, MemberSignupDto.ProfileCreateRequest request) {
+    public MemberProfileDto.MyInfoResponse createProfile(Long userId, MemberProfileDto.ProfileCreateRequest request) {
         if (userId == null) {
             throw new NotFoundTokenException();
         }
@@ -159,7 +158,7 @@ public class MemberProfileService {
             replaceHobbies(userId, hobbies == null ? List.of() : List.copyOf(new LinkedHashSet<>(hobbies)));
         }
         if (request.introduction() != null) {
-            List<MemberSignupDto.IntroductionRequest> introductions = request.introduction().introductions();
+            List<MemberProfileDto.IntroductionRequest> introductions = request.introduction().introductions();
             replaceIntroductions(userId, introductions == null ? List.of() : introductions.stream()
                     .map(i -> new MemberCommand.UserIntroductionCommand(i.title().trim(), i.content().trim())).toList());
         }

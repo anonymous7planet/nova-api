@@ -1,10 +1,10 @@
 package com.nova.anonymousplanet.auth.member.service;
 
-import com.nova.anonymousplanet.auth.member.configuration.SignupAgeProperties;
+import com.nova.anonymousplanet.sample.constant.AgeLimits;
+import com.nova.anonymousplanet.auth.member.dto.v1.MemberProfileDto;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.auth.member.constant.FriendRequestStatusCode;
 import com.nova.anonymousplanet.auth.member.constant.MemberModeCode;
-import com.nova.anonymousplanet.auth.member.dto.v1.MemberSignupDto;
 import com.nova.anonymousplanet.auth.member.dto.v1.PreferenceDto;
 import com.nova.anonymousplanet.auth.member.dto.v1.ProfileImageDto;
 import com.nova.anonymousplanet.auth.member.dto.v1.RecommendationDto;
@@ -128,7 +128,7 @@ public class RecommendationService {
                 userProfileImageRepository.findByUserIdOrderBySortOrderAsc(targetId).stream().map(ProfileImageDto.ImageResponse::from).toList(),
                 userHobbyRepository.findByUserIdOrderByIdAsc(targetId).stream().map(UserHobbyEntity::getHobby).toList(),
                 userIntroductionRepository.findByUserIdOrderByIdAsc(targetId).stream()
-                        .map(i -> new MemberSignupDto.IntroductionRequest(i.getTitle(), i.getContent())).toList(),
+                        .map(i -> new MemberProfileDto.IntroductionRequest(i.getTitle(), i.getContent())).toList(),
                 target.getEducationLevel(), target.getReligion(), bothMatch ? RecommendationDto.MatchInfoResponse.from(target) : null);
     }
 
@@ -223,7 +223,7 @@ public class RecommendationService {
     }
 
     private LocalDate adultUntil() {
-        return today().minusYears(SignupAgeProperties.ADULT_AGE);
+        return today().minusYears(AgeLimits.ADULT_AGE);
     }
 
     private LocalDate bornAfter(PreferenceDto.Preference wanted) {

@@ -20,11 +20,11 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import org.springframework.web.multipart.MultipartFile;
 import io.swagger.v3.oas.annotations.media.Schema;
 import com.nova.anonymousplanet.auth.dto.v1.AccountDto;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.core.constant.GenderCode;
-import com.nova.anonymousplanet.auth.member.dto.v1.MemberSignupDto.IntroductionRequest;
 import java.time.LocalDate;
 
 /**
@@ -336,7 +336,7 @@ public record MemberProfileDto() {
         /** 자기소개. 앞뒤 공백을 지운다 */
         public List<MemberCommand.UserIntroductionCommand> toIntroductionsCommand() {
             List<MemberCommand.UserIntroductionCommand> result = new ArrayList<>();
-            for (MemberSignupDto.IntroductionRequest introduction : introductions == null ? List.<MemberSignupDto.IntroductionRequest>of() : introductions) {
+            for (MemberProfileDto.IntroductionRequest introduction : introductions == null ? List.<MemberProfileDto.IntroductionRequest>of() : introductions) {
                 result.add(new MemberCommand.UserIntroductionCommand(introduction.title().trim(), introduction.content().trim()));
             }
             return result;
@@ -383,10 +383,10 @@ public record MemberProfileDto() {
             @Schema(description = "희망 결혼 시기 코드") MarriagePlanCode marriagePlan,
             @Schema(description = "형제 관계 코드") SiblingOrderCode siblingOrder,
             @Schema(description = "관심사 코드") List<HobbyCode> hobbies,
-            @Schema(description = "자기소개") List<MemberSignupDto.IntroductionRequest> introductions
+            @Schema(description = "자기소개") List<MemberProfileDto.IntroductionRequest> introductions
     ) {
         public static MyInfoResponse of(AccountDto.AccountResponse account, UserProfileEntity p,
-                                        List<HobbyCode> hobbies, List<MemberSignupDto.IntroductionRequest> introductions) {
+                                        List<HobbyCode> hobbies, List<MemberProfileDto.IntroductionRequest> introductions) {
             return new MyInfoResponse(account, p.getNickname(), p.getBirthDate(), p.getGender(), p.getHeight(), p.getMbti(), p.getBloodType(),
                     p.getEducationLevel(), p.getElementarySchool(), p.getMiddleSchool(), p.getHighSchool(), p.getUniversity(), p.getMajor(),
                     p.getJobCategory(), p.getJobDetail(), p.getReligion(),
@@ -395,4 +395,43 @@ public record MemberProfileDto() {
                     hobbies, introductions);
         }
     }
+
+    @Schema(description = "프로필 만들기 요청")
+    public record ProfileCreateRequest(
+            @NotBlank(message = "{violation.nickname.required}")
+            @Size(min = 2, max = 10, message = "{violation.nickname.size}")
+            @Pattern(regexp = "^[가-힣a-zA-Z0-9]+$", message = "{violation.nickname.format}")
+            @Schema(description = "닉네임. 2~10자, 한글·영문·숫자만. 다른 회원과 같을 수 없다", example = "별빛여행자", requiredMode = Schema.RequiredMode.REQUIRED)
+            String nickname,
+
+            @NotNull(message = "{violation.photo.required}")
+            @Schema(description = "프로필 사진 1장 (JPEG·PNG, 10MB 까지)", requiredMode = Schema.RequiredMode.REQUIRED)
+            MultipartFile photo,
+
+            @Size(max = 5, message = "{violation.hobbies.size}")
+            @Schema(description = "관심사 코드 최대 5개 (선택). 같은 값은 한 번만 저장한다", example = "[\"TRAVEL\", \"MOVIE\"]")
+            List<@NotNull(message = "{violation.hobbies.required}") HobbyCode> hobbies
+    ) {
+
+        /** 관심사. 같은 값은 한 번만 남긴다 (보낸 순서 유지) */
+        public List<HobbyCode> toHobbies() {
+            return hobbies == null ? List.of() : List.copyOf(new LinkedHashSet<>(hobbies));
+        }
+    }
+
+    /**
+     * 자기소개 한 개
+     */
+    @Schema(description = "자기소개 (예시 도메인)")
+    public record IntroductionRequest(
+            @NotBlank(message = "{violation.introductionTitle.required}")
+            @Size(max = 100, message = "{violation.introductionTitle.size}")
+            @Schema(description = "제목 (최대 100자)", example = "주말에는 이렇게 지내요", requiredMode = Schema.RequiredMode.REQUIRED)
+            String title,
+
+            @NotBlank(message = "{violation.introductionContent.required}")
+            @Size(max = 1000, message = "{violation.introductionContent.size}")
+            @Schema(description = "내용 (최대 1000자)", example = "산책하고 카페에서 책을 읽어요.", requiredMode = Schema.RequiredMode.REQUIRED)
+            String content
+    ) {}
 }

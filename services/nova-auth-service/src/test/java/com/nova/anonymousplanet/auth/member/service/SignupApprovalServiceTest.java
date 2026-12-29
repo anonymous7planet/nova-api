@@ -7,9 +7,7 @@ import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.auth.member.constant.SignupApprovalCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.command.MemberCommand;
-import com.nova.anonymousplanet.auth.member.entity.SignupLimitEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
-import com.nova.anonymousplanet.auth.member.repository.SignupLimitRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.auth.service.TokenService;
@@ -18,7 +16,6 @@ import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.core.constant.YesNoCode;
 import com.nova.anonymousplanet.core.exception.category.ConflictException;
-import com.nova.anonymousplanet.core.exception.category.ForbiddenException;
 import com.nova.anonymousplanet.security.context.UserInfo;
 import java.time.Clock;
 import java.time.Instant;
@@ -45,7 +42,7 @@ import static org.mockito.Mockito.when;
  * fileName : SignupApprovalServiceTest
  * author : Jinhong Min
  * date : 2026-12-25
- * description : 가입 승인제 단위 테스트
+ * description : 가입 승인·반려 단위 테스트
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
@@ -58,14 +55,12 @@ class SignupApprovalServiceTest {
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-25T10:00:00Z"), ZoneOffset.UTC);
     private static final UserInfo MANAGER = operator(UserRoleCode.MANAGER);
 
-    private final SignupLimitRepository settings = mock(SignupLimitRepository.class);
     private final UserRepository users = mock(UserRepository.class);
     private final UserProfileRepository profiles = mock(UserProfileRepository.class);
     private final TokenService tokenService = mock(TokenService.class);
     private final NotificationService notifications = mock(NotificationService.class);
-    private final SignupApprovalService service = new SignupApprovalService(settings, new MemberAccountService(users, null, tokenService, null, null, null), profiles,
+    private final SignupApprovalService service = new SignupApprovalService(new MemberAccountService(users, null, tokenService, null, null, null), profiles,
             new ServiceModeService(new ServiceModeProperties(24, 31), profiles, mock(DatingItemService.class), CLOCK), notifications, CLOCK);
-    private final SignupLimitEntity setting = SignupLimitEntity.of(null, null, null);
     private UserEntity user;
     private UserProfileEntity profile;
 
@@ -76,25 +71,9 @@ class SignupApprovalServiceTest {
         user.waitForApproval();
         profile = UserProfileEntity.create(new com.nova.anonymousplanet.auth.dto.v1.MemberAccountDto.Created(1L, "member", UserStatusCode.PENDING, null, null, "enc-city", "hash", "enc-district", null, null), mock(MemberCommand.UserProfileCommand.class));
         profile.waitForApproval();
-        when(settings.findById(SignupLimitEntity.ID)).thenReturn(Optional.of(setting));
-        when(settings.findForUpdate()).thenReturn(Optional.of(setting));
         when(users.findByUuidForUpdate("member")).thenReturn(Optional.of(user));
         when(users.findForUpdate(any())).thenReturn(Optional.of(user));
         when(profiles.findById(any())).thenReturn(Optional.of(profile));
-    }
-
-    @Test
-    @DisplayName("처음에는 꺼져 있고, 관리자 이상만 켜고 끈다")
-    void setting() {
-        assertThat(service.isRequired()).isFalse();
-        assertThatThrownBy(() -> service.changeSetting(MANAGER, true)).isInstanceOf(ForbiddenException.class);
-        assertThatThrownBy(() -> service.changeSetting(null, true)).isInstanceOf(ForbiddenException.class);
-        assertThat(service.isRequired()).isFalse();
-
-        assertThat(service.changeSetting(operator(UserRoleCode.ADMIN), true).required()).isTrue();
-        assertThat(service.isRequired()).isTrue();
-        assertThat(service.changeSetting(operator(UserRoleCode.SYSTEM), false).required()).isFalse();
-        assertThat(service.isRequired()).isFalse();
     }
 
     @Test

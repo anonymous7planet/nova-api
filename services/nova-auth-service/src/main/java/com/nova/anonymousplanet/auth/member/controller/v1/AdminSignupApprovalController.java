@@ -13,10 +13,8 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -27,7 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
  * fileName : AdminSignupApprovalController
  * author : Jinhong Min
  * date : 2026-12-25
- * description : 가입 승인 관리 API (조회·승인·반려는 매니저 이상, 켜기·끄기는 관리자 이상)
+ * description : 가입 승인·반려 API (매니저 이상). 승인제 켜기·끄기는 signup 의 AdminSignupApprovalSettingController
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
@@ -41,21 +39,6 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminSignupApprovalController {
 
     private final SignupApprovalService signupApprovalService;
-
-    @Operation(summary = "가입 승인제 설정 조회", description = "매니저 이상.")
-    @AdminActivity(code = "SIGNUP_APPROVAL_SETTING_VIEW", name = "가입 승인제 설정 조회")
-    @GetMapping("/signup-approval")
-    public ResponseEntity<NovaResponse<SignupApprovalDto.SettingResponse>> getSetting() {
-        return ResponseEntity.ok(NovaResponse.success(new SignupApprovalDto.SettingResponse(signupApprovalService.isRequired())));
-    }
-
-    @Operation(summary = "가입 승인제 켜기·끄기",
-            description = "앞으로 가입할 회원에게만 적용한다. 꺼도 이미 기다리는 회원은 승인·반려해야 한다. 관리자 이상(SYSTEM·ADMIN)만 할 수 있다 (매니저는 403).")
-    @AdminActivity(code = "SIGNUP_APPROVAL_SETTING_CHANGE", name = "가입 승인제 설정 변경")
-    @PutMapping("/signup-approval")
-    public ResponseEntity<NovaResponse<SignupApprovalDto.SettingResponse>> changeSetting(@RequestBody @Valid NovaRequest<SignupApprovalDto.SettingRequest> request) {
-        return ResponseEntity.ok(NovaResponse.success(signupApprovalService.changeSetting(UserContext.getUserInfo(), request.body().required())));
-    }
 
     @Operation(summary = "가입 승인",
             description = "정상 회원이 되고 모든 기기에서 로그아웃된다 (다시 로그인하면 이용할 수 있다). 반려한 회원도 승인할 수 있다. "

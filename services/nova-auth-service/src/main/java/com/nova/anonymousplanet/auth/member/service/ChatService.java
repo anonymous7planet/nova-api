@@ -1,8 +1,8 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.sample.constant.AgeLimits;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.exception.user.InvalidProfileImageException;
-import com.nova.anonymousplanet.auth.member.configuration.SignupAgeProperties;
 import com.nova.anonymousplanet.auth.member.constant.ChatSignalTypeCode;
 import com.nova.anonymousplanet.auth.member.constant.FriendRequestStatusCode;
 import com.nova.anonymousplanet.auth.member.constant.MemberModeCode;
@@ -220,7 +220,7 @@ public class ChatService {
     private Set<Long> findAdults(Long userId, Collection<Long> partnerIds) {
         Set<Long> ids = new HashSet<>(partnerIds);
         ids.add(userId);
-        LocalDate adultUntil = LocalDate.now(clock.withZone(DAY_ZONE)).minusYears(SignupAgeProperties.ADULT_AGE);
+        LocalDate adultUntil = LocalDate.now(clock.withZone(DAY_ZONE)).minusYears(AgeLimits.ADULT_AGE);
         return userProfileRepository.findAllById(ids).stream()
                 .filter(profile -> profile.getBirthDate() != null && !profile.getBirthDate().isAfter(adultUntil))
                 .map(UserProfileEntity::getId).collect(Collectors.toSet());

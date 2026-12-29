@@ -2,12 +2,12 @@ package com.nova.anonymousplanet.auth.integration;
 
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.verification.EmailNotVerifiedException;
-import com.nova.anonymousplanet.auth.member.configuration.MemberSignupProperties;
+import com.nova.anonymousplanet.auth.signup.configuration.MemberSignupProperties;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.auth.member.image.TestImages;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
-import com.nova.anonymousplanet.auth.member.service.SignupEmailService;
-import com.nova.anonymousplanet.auth.member.service.SignupLimitService;
+import com.nova.anonymousplanet.auth.signup.service.SignupEmailService;
+import com.nova.anonymousplanet.auth.signup.service.SignupLimitService;
 import com.nova.anonymousplanet.auth.messaging.AuthEmail;
 import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.auth.service.EmailVerificationService;

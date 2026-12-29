@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.member.dto.v1;
 
+import com.nova.anonymousplanet.auth.member.dto.v1.MemberProfileDto;
 import com.nova.anonymousplanet.auth.member.constant.SurveyCategoryCode;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.core.constant.YesNoCode;
@@ -60,7 +61,7 @@ public record RecommendationDto() {
             @Schema(description = "카드와 같은 기본 정보") CardResponse summary,
             @Schema(description = "사진 (노출 순서)") List<ProfileImageDto.ImageResponse> images,
             @Schema(description = "관심사 코드", example = "[\"TRAVEL\", \"MOVIE\"]") List<HobbyCode> hobbies,
-            @Schema(description = "자기소개") List<MemberSignupDto.IntroductionRequest> introductions,
+            @Schema(description = "자기소개") List<MemberProfileDto.IntroductionRequest> introductions,
             @Schema(description = "최종 학력 코드 (본인 입력). 입력하지 않았으면 null", example = "UNIVERSITY") EducationLevelCode educationLevel,
             @Schema(description = "종교 코드 (본인 입력). 입력하지 않았으면 null", example = "NONE") ReligionCode religion,
             @Schema(description = "소득과 결혼·가족 (본인 입력). 나와 상대가 모두 맞선 회원일 때만 있고, 아니면 null") MatchInfoResponse matchInfo

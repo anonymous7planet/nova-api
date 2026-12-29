@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.member.configuration;
 
+import com.nova.anonymousplanet.sample.constant.AgeLimits;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
@@ -24,8 +25,8 @@ public record ServiceModeProperties(
         @DefaultValue("31") int matchOnlyFrom
 ) {
     public ServiceModeProperties {
-        if (matchFrom < SignupAgeProperties.ADULT_AGE || matchOnlyFrom < matchFrom) {
-            throw new IllegalArgumentException("nova.auth.service-mode 는 " + SignupAgeProperties.ADULT_AGE
+        if (matchFrom < AgeLimits.ADULT_AGE || matchOnlyFrom < matchFrom) {
+            throw new IllegalArgumentException("nova.auth.service-mode 는 " + AgeLimits.ADULT_AGE
                     + " <= match-from <= match-only-from 이어야 합니다: " + matchFrom + ", " + matchOnlyFrom);
         }
     }
