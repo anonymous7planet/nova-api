@@ -19,3 +19,8 @@ dependencies {
     testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
     testImplementation 'org.testcontainers:testcontainers-mysql'
 }
+
+// 진단용(임시): CI 로그에 실패 메시지를 남긴다. 원인 확인 뒤 지운다
+tasks.named('test') {
+    testLogging { exceptionFormat = 'full' }
+}
