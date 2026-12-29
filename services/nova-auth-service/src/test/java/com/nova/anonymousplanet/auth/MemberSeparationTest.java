@@ -77,9 +77,7 @@ class MemberSeparationTest {
 
     /** 회원 코드가 쓸 수 있는 공통 서비스 → 쓸 수 있는 파일 (빈 목록이면 어디서나) */
     private static final Map<String, Set<String>> ALLOWED_SERVICES = Map.of(
-            "MemberAccountService", Set.of(),
             "AccountEvent", Set.of("MemberAccountCopier.java"),
-            "UserSuspensionService", Set.of("AdminMemberController.java"),
             "JwtRefreshTokenStore", Set.of("ChatSocketHandler.java"));
     private static final Pattern ACCOUNT = Pattern.compile(
             "\\bUserEntity\\b|\\bUserPrivacyEntity\\b|\\bUserRepository\\b|\\btb_user\\b|\\btb_user_privacy\\b"
@@ -88,7 +86,7 @@ class MemberSeparationTest {
     private static final Pattern COMMENT = Pattern.compile("/\\*.*?\\*/|//[^\\n]*", Pattern.DOTALL);
 
     @Test
-    @DisplayName("회원 코드는 계정 표·엔티티·저장소를 직접 쓰지 않고 MemberAccountService 로만 다룬다 (샘플 데이터는 뺀다)")
+    @DisplayName("회원 코드는 계정 표·엔티티·저장소를 직접 쓰지 않고 AccountInternalClient 로만 다룬다 (샘플 데이터는 뺀다)")
     void memberDoesNotUseAccountDirectly() throws IOException {
         Path member = sourceRoot().resolve("member");
         List<Path> files;
@@ -116,8 +114,8 @@ class MemberSeparationTest {
         assertThat(accountUses("A.java", "\"select 1 from tb_user u\"")).containsExactly("tb_user");
         assertThat(accountUses("A.java", auth + "service.UserAuthService;")).containsExactly("UserAuthService");
         assertThat(accountUses("A.java", auth + "service.*;")).containsExactly("*");
-        assertThat(accountUses("AdminMemberController.java", auth + "service.UserSuspensionService;")).isEmpty();
-        assertThat(accountUses("A.java", "/** UserEntity */ // tb_user\n" + auth + "service.MemberAccountService; tb_user_profile UserProfileEntity")).isEmpty();
+        assertThat(accountUses("AdminMemberController.java", auth + "service.MemberAccountService;")).isNotEmpty();
+        assertThat(accountUses("A.java", "/** UserEntity */ // tb_user\n" + "import com.nova.anonymousplanet.client.account.AccountInternalClient; tb_user_profile UserProfileEntity")).isEmpty();
     }
 
     private static Set<String> accountUses(String fileName, String source) {

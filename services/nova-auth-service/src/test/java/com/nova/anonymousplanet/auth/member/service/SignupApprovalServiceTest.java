@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.auth.service.InternalAccountService;
+import com.nova.anonymousplanet.auth.service.LocalAccountInternalClient;
 import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.auth.member.configuration.ServiceModeProperties;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
@@ -59,7 +61,7 @@ class SignupApprovalServiceTest {
     private final UserProfileRepository profiles = mock(UserProfileRepository.class);
     private final TokenService tokenService = mock(TokenService.class);
     private final NotificationService notifications = mock(NotificationService.class);
-    private final SignupApprovalService service = new SignupApprovalService(new MemberAccountService(users, null, tokenService, null, null, null), profiles,
+    private final SignupApprovalService service = new SignupApprovalService(client(users, tokenService), profiles,
             new ServiceModeService(new ServiceModeProperties(24, 31), profiles, mock(DatingItemService.class), CLOCK), notifications, CLOCK);
     private UserEntity user;
     private UserProfileEntity profile;
@@ -69,11 +71,13 @@ class SignupApprovalServiceTest {
         user = UserEntity.createUser("member", "e", "p", null, "encoded", LoginProviderCode.LOCAL, UserRoleCode.USER,
                 YesNoCode.YES, YesNoCode.YES, YesNoCode.NO, YesNoCode.NO);
         user.waitForApproval();
-        profile = UserProfileEntity.create(new com.nova.anonymousplanet.auth.dto.v1.MemberAccountDto.Created(1L, "member", UserStatusCode.PENDING, null, null, "enc-city", "hash", "enc-district", null, null), mock(MemberCommand.UserProfileCommand.class));
+        profile = UserProfileEntity.create(new com.nova.anonymousplanet.client.account.AccountInternalDto.ProfileSource(1L, "member", UserStatusCode.PENDING, null, null, "enc-city", "hash", "enc-district", null, null), mock(MemberCommand.UserProfileCommand.class));
         profile.waitForApproval();
         when(users.findByUuidForUpdate("member")).thenReturn(Optional.of(user));
         when(users.findForUpdate(any())).thenReturn(Optional.of(user));
         when(profiles.findById(any())).thenReturn(Optional.of(profile));
+        when(profiles.findForUpdate(any())).thenReturn(Optional.of(profile));
+        when(profiles.findByUserUuidForUpdate("member")).thenReturn(Optional.of(profile));
     }
 
     @Test
@@ -150,5 +154,10 @@ class SignupApprovalServiceTest {
 
     private static UserInfo operator(UserRoleCode role) {
         return new UserInfo(9L, "operator", role, UserStatusCode.NORMAL, "127.0.0.1");
+    }
+
+    private static LocalAccountInternalClient client(UserRepository users, TokenService tokens) {
+        MemberAccountService accounts = new MemberAccountService(users, null, tokens, null, null, null);
+        return new LocalAccountInternalClient(accounts, new InternalAccountService(accounts), CLOCK);
     }
 }

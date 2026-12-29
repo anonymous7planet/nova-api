@@ -47,6 +47,10 @@ public interface AccountInternalClient {
     AccountInternalDto.State getState(@PathVariable("userId") Long userId);
 
     /** 관리자 회원 상세 (이름·이메일·휴대폰은 가린 값) */
+    /** uuid 로 지금 상태를 읽는다. 없는 회원은 404 */
+    @GetMapping("/by-uuid/{userUuid}/state")
+    AccountInternalDto.State getStateByUuid(@PathVariable("userUuid") String userUuid);
+
     @GetMapping("/{userId}/detail")
     AccountInternalDto.Detail getDetail(@PathVariable("userId") Long userId);
 

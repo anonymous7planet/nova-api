@@ -1,9 +1,11 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import java.util.Objects;
+import java.util.List;
+import com.nova.anonymousplanet.client.account.AccountInternalClient;
 import java.util.Map;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
-import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.auth.member.dto.v1.MemberMemoDto;
@@ -47,7 +49,7 @@ public class MemberMemoService {
 
     private final MemberMemoRepository memberMemoRepository;
     private final UserProfileRepository userProfileRepository;
-    private final MemberAccountService memberAccountService;
+    private final AccountInternalClient accountClient;
     private final EncryptionProvider encryptionProvider;
     private final Clock clock;
 
@@ -56,7 +58,7 @@ public class MemberMemoService {
     public NovaPagingResponse<MemberMemoDto.MemoResponse> getMemos(UserInfo operator, String userUuid, int page, int size) {
         Long userId = userProfileRepository.findIdByUserUuid(userUuid).orElseThrow(UserNotFoundException::new);
         var memos = memberMemoRepository.findByUserIdOrderByIdDesc(userId, PageRequest.of(page, size));
-        Map<Long, String> loginIds = memberAccountService.getLoginIds(memos.stream().map(MemberMemoEntity::getWrittenBy).toList());
+        Map<Long, String> loginIds = accountClient.getLoginIds(memos.stream().map(MemberMemoEntity::getWrittenBy).filter(Objects::nonNull).distinct().toList()).names();
         return NovaPagingUtils.from(memos, memo -> toResponse(operator, memo, loginIds.get(memo.getWrittenBy())));
     }
 
@@ -71,7 +73,7 @@ public class MemberMemoService {
         }
         MemberMemoEntity memo = memberMemoRepository.save(MemberMemoEntity.create(member.getId(), encryptionProvider.encrypt(content),
                 operator.userId(), LocalDateTime.now(clock)));
-        return toResponse(operator, memo, memberAccountService.getLoginId(operator.userId()));
+        return toResponse(operator, memo, loginId(operator.userId()));
     }
 
     /** 쓴 사람과 최고관리자만 지운다. 다른 회원의 메모이거나 없으면 404 */
@@ -97,5 +99,10 @@ public class MemberMemoService {
     private MemberMemoDto.MemoResponse toResponse(UserInfo operator, MemberMemoEntity memo, String writerLoginId) {
         return new MemberMemoDto.MemoResponse(memo.getId(), encryptionProvider.decrypt(memo.getContent()), writerLoginId,
                 memo.getWrittenAt(), isDeletable(operator, memo));
+    }
+
+    /** 번호가 null 이거나 아이디가 없으면 null */
+    private String loginId(Long userId) {
+        return userId == null ? null : accountClient.getLoginIds(List.of(userId)).names().get(userId);
     }
 }

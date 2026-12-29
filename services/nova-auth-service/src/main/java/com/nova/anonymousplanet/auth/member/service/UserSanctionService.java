@@ -1,8 +1,9 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
+import com.nova.anonymousplanet.client.account.AccountInternalDto;
+import com.nova.anonymousplanet.client.account.AccountInternalClient;
 import java.util.Map;
-import com.nova.anonymousplanet.auth.service.MemberAccountService;
-import com.nova.anonymousplanet.auth.dto.v1.MemberAccountDto;
 import com.nova.anonymousplanet.auth.member.constant.NotificationTypeCode;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.member.constant.SanctionTypeCode;
@@ -50,7 +51,8 @@ import java.util.Objects;
 public class UserSanctionService {
 
     private final UserSanctionRepository userSanctionRepository;
-    private final MemberAccountService memberAccountService;
+    private final AccountInternalClient accountClient;
+    private final UserProfileRepository userProfileRepository;
     private final NotificationService notificationService;
     private final Clock clock;
 
@@ -60,7 +62,7 @@ public class UserSanctionService {
      */
     @Transactional
     public void apply(UserReportEntity report) {
-        MemberAccountDto.State user = memberAccountService.lock(report.getReportedUserId());
+        AccountInternalDto.State user = lockMember(report.getReportedUserId());
         LocalDateTime now = LocalDateTime.now(clock);
         int total = Math.toIntExact(currentPoints(user.userId()) + report.getViolationPoints());
         SanctionPolicy policy = SanctionPolicy.of(total);
@@ -73,14 +75,14 @@ public class UserSanctionService {
         notificationService.notify(user.userId(), NotificationTypeCode.SANCTIONED, null, null, sanction.getId());
         AdminActivityContext.change("위반 점수", String.valueOf(total - report.getViolationPoints()), String.valueOf(total));
         if (endsAt != null && canExtend(user, endsAt)) {
-            memberAccountService.suspend(user.userId(), report.getViolationCode().getDesc(), now, endsAt);
-            memberAccountService.logoutAll(user.userUuid());
+            userSanctionRepository.flush(); // 계정 변경 전에 제재 저장이 되는지 먼저 확인한다
+            accountClient.suspend(user.userId(), new AccountInternalDto.SuspendRequest(report.getViolationCode().getDesc(), now, endsAt));
         }
         log.info("회원 제재 userUuid={}, reportId={}, type={}, totalPoints={}", user.userUuid(), report.getId(), policy.type(), total);
     }
 
     /** 탈퇴한 회원은 두고, 기간이 없거나 더 긴 정지를 짧게 바꾸지 않는다 */
-    private static boolean canExtend(MemberAccountDto.State user, LocalDateTime endsAt) {
+    private static boolean canExtend(AccountInternalDto.State user, LocalDateTime endsAt) {
         if (user.status() == UserStatusCode.SUSPENDED) {
             return user.suspendedUntil() != null && user.suspendedUntil().isBefore(endsAt);
         }
@@ -96,7 +98,7 @@ public class UserSanctionService {
     @Transactional(readOnly = true)
     public NovaPagingResponse<SanctionDto.SanctionResponse> getSanctions(String userUuid, SanctionTypeCode type, int page, int size) {
         var rows = userSanctionRepository.search(userUuid, type, PageRequest.of(page, size));
-        Map<Long, String> loginIds = memberAccountService.getLoginIds(rows.stream().map(UserSanctionRepository.Row::cancelledBy).toList());
+        Map<Long, String> loginIds = accountClient.getLoginIds(rows.stream().map(UserSanctionRepository.Row::cancelledBy).filter(Objects::nonNull).distinct().toList()).names();
         return NovaPagingUtils.from(rows, row -> SanctionDto.SanctionResponse.from(row, row.cancelledBy() == null ? null : loginIds.get(row.cancelledBy())));
     }
 
@@ -120,7 +122,7 @@ public class UserSanctionService {
     @Transactional(isolation = Isolation.READ_COMMITTED) // 회원을 잠근 뒤에 방금 끝난 다른 변경까지 보이게 한다
     public SanctionDto.SanctionResponse cancel(UserInfo operator, Long sanctionId, String reason) {
         AdminPermissions.requireAdmin(operator);
-        MemberAccountDto.State user = lockOwner(sanctionId);
+        AccountInternalDto.State user = lockOwner(sanctionId);
         UserSanctionEntity sanction = find(sanctionId);
         if (sanction.isCancelled()) {
             throw new ConflictException(AuthErrorCode.SANCTION_NOT_CHANGEABLE);
@@ -141,6 +143,7 @@ public class UserSanctionService {
         // 기간이 없는 정지는 이 영구 정지로 생긴 것만 되돌린다 (관리자가 따로 건 정지는 그대로)
         boolean bySanction = user.suspendedUntil() != null || (permanent && Objects.equals(user.suspendedAt(), sanction.getPermanentAt()));
         if (user.status() == UserStatusCode.SUSPENDED && bySanction) {
+            userSanctionRepository.flush();
             restore(user.userId(), remaining, now);
         }
         return getSanction(sanctionId);
@@ -164,15 +167,16 @@ public class UserSanctionService {
                 .filter(other -> other.getEndsAt() != null && other.getEndsAt().isAfter(now))
                 .max(Comparator.comparing(UserSanctionEntity::getEndsAt))
                 .ifPresentOrElse(
-                        other -> memberAccountService.suspend(userId, other.getViolationCode().getDesc(), other.getStartedAt(), other.getEndsAt()),
-                        () -> memberAccountService.resume(userId));
+                        other -> accountClient.suspend(userId, new AccountInternalDto.SuspendRequest(
+                                other.getViolationCode().getDesc(), other.getStartedAt(), other.getEndsAt())),
+                        () -> accountClient.resume(userId));
     }
 
     /** 영구 정지 검토 중인 제재를 최고관리자가 결정한다 */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public SanctionDto.SanctionResponse decidePermanent(UserInfo operator, Long sanctionId, boolean permanent) {
         AdminPermissions.requireSuperAdmin(operator);
-        MemberAccountDto.State user = lockOwner(sanctionId);
+        AccountInternalDto.State user = lockOwner(sanctionId);
         UserSanctionEntity sanction = find(sanctionId);
         if (sanction.isCancelled() || sanction.getType() != SanctionTypeCode.PERMANENT_REVIEW) {
             throw new ConflictException(AuthErrorCode.SANCTION_NOT_CHANGEABLE);
@@ -182,8 +186,8 @@ public class UserSanctionService {
             LocalDateTime now = LocalDateTime.now(clock);
             sanction.makePermanent(now);
             if (user.status() != UserStatusCode.WITHDRAWN) {
-                memberAccountService.suspend(user.userId(), "영구 정지: " + sanction.getViolationCode().getDesc(), now, null);
-                memberAccountService.logoutAll(user.userUuid());
+                userSanctionRepository.flush();
+                accountClient.suspend(user.userId(), new AccountInternalDto.SuspendRequest("영구 정지: " + sanction.getViolationCode().getDesc(), now, null));
             }
         } else {
             sanction.keepSuspension();
@@ -200,8 +204,14 @@ public class UserSanctionService {
         }
     }
 
-    private MemberAccountDto.State lockOwner(Long sanctionId) {
-        return memberAccountService.lock(userSanctionRepository.findUserId(sanctionId).orElseThrow(() -> notFound(sanctionId)));
+    private AccountInternalDto.State lockOwner(Long sanctionId) {
+        return lockMember(userSanctionRepository.findUserId(sanctionId).orElseThrow(() -> notFound(sanctionId)));
+    }
+
+    /** 같은 회원의 제재를 동시에 처리하지 않도록 프로필 행을 먼저 잠근 뒤 계정 상태를 읽는다 */
+    private AccountInternalDto.State lockMember(Long userId) {
+        userProfileRepository.findForUpdate(userId);
+        return accountClient.getState(userId);
     }
 
     private UserSanctionEntity find(Long sanctionId) {
@@ -214,10 +224,15 @@ public class UserSanctionService {
     }
 
     private SanctionDto.SanctionResponse toResponse(UserSanctionRepository.Row row) {
-        return SanctionDto.SanctionResponse.from(row, memberAccountService.getLoginId(row.cancelledBy()));
+        return SanctionDto.SanctionResponse.from(row, loginId(row.cancelledBy()));
     }
 
     private static RuntimeException notFound(Long sanctionId) {
         return new NotFoundException(AuthErrorCode.SANCTION_NOT_FOUND).messageArgs(sanctionId);
+    }
+
+    /** 번호가 null 이거나 아이디가 없으면 null */
+    private String loginId(Long userId) {
+        return userId == null ? null : accountClient.getLoginIds(List.of(userId)).names().get(userId);
     }
 }

@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.auth.service.InternalAccountService;
+import com.nova.anonymousplanet.auth.service.LocalAccountInternalClient;
 import org.springframework.test.util.ReflectionTestUtils;
 import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.auth.service.MemberAccountService;
@@ -73,7 +75,7 @@ class AdminMemberServiceTest {
     private final EncryptionProvider encryptionProvider = mock(EncryptionProvider.class);
     private final AdminMemberService service = new AdminMemberService(
             profileRepository, hobbyRepository, introductionRepository, imageRepository,
-            new MemberAccountService(users, null, null, encryptionProvider, null, null), encryptionProvider, java.time.Clock.systemUTC());
+            new LocalAccountInternalClient(new MemberAccountService(users, null, null, encryptionProvider, null, null), new InternalAccountService(new MemberAccountService(users, null, null, encryptionProvider, null, null)), java.time.Clock.systemUTC()), encryptionProvider, java.time.Clock.systemUTC());
 
     private static final UserInfo ADMIN = operator(UserRoleCode.ADMIN);
 

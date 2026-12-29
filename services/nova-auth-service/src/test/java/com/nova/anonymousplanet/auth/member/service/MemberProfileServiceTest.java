@@ -1,5 +1,9 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.security.context.UserInfo;
+import com.nova.anonymousplanet.security.context.UserContext;
+import com.nova.anonymousplanet.auth.service.InternalAccountService;
+import com.nova.anonymousplanet.auth.service.LocalAccountInternalClient;
 import org.springframework.mock.web.MockMultipartFile;
 import com.nova.anonymousplanet.auth.member.constant.MemberModeCode;
 import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
@@ -70,20 +74,27 @@ class MemberProfileServiceTest {
     private final DatingItemService datingItems = mock(DatingItemService.class);
     private final ServiceModeService serviceModes = mock(ServiceModeService.class);
     private final ProfileImageService images = mock(ProfileImageService.class);
-    private final MemberProfileService service = new MemberProfileService(accounts, profileRepository, hobbyRepository, introductionRepository, datingItems, serviceModes, images);
+    private final MemberProfileService service = new MemberProfileService(new LocalAccountInternalClient(accounts, new InternalAccountService(accounts), java.time.Clock.systemUTC()), profileRepository, hobbyRepository, introductionRepository, datingItems, serviceModes, images);
 
     private UserProfileEntity profile;
 
+    @org.junit.jupiter.api.AfterEach
+    void clearUser() {
+        UserContext.clear();
+    }
+
     @BeforeEach
     void setUp() {
-        profile = UserProfileEntity.create(new MemberAccountDto.Created(7L, "uuid-7", UserStatusCode.NORMAL, null, null, "enc-city", "hash", "enc-district", null, null), new MemberCommand.UserProfileCommand(
+        UserContext.setUserInfo(new UserInfo(7L, "uuid-7", com.nova.anonymousplanet.core.constant.UserRoleCode.USER, UserStatusCode.NORMAL, "127.0.0.1"));
+        profile = UserProfileEntity.create(new com.nova.anonymousplanet.client.account.AccountInternalDto.ProfileSource(7L, "uuid-7", UserStatusCode.NORMAL, null, null, "enc-city", "hash", "enc-district", null, null), new MemberCommand.UserProfileCommand(
                 "예전닉", GenderCode.values()[0], LocalDate.of(1990, 1, 1), new BigDecimal("175.5"), MbtiCode.values()[0], BloodTypeCode.values()[0],
                 EducationLevelCode.values()[0], null, null, null, null, null, JobCategoryCode.values()[0], "개발자", ReligionCode.values()[0],
                 YesNoCode.NO, 0, null, YesNoCode.NO, 0.0, null,
                 BodyTypeCode.NORMAL, IncomeRangeCode.PRIVATE, MaritalStatusCode.SINGLE, YesNoCode.NO, MarriagePlanCode.UNDECIDED, SiblingOrderCode.ONLY));
         when(profileRepository.findById(7L)).thenReturn(Optional.of(profile));
         when(profileRepository.findForUpdate(7L)).thenReturn(Optional.of(profile));
-        when(accounts.getAccount(7L)).thenReturn(new AccountDto.AccountResponse("uuid-7", "a@b.c", "홍길동", "010", "서울", "강남구", null, null));
+        when(accounts.getAccount(7L)).thenReturn(new AccountDto.AccountResponse("uuid-7", "a@b.c", "홍길동", "010", "서울", "강남구", null,
+                new AccountDto.AgreementsResponse(null, null, null, null)));
     }
 
     private static MemberProfileDto.ProfileUpdateRequest request(String nickname) {

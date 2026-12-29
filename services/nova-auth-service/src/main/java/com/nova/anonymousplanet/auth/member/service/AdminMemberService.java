@@ -1,8 +1,16 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.security.activity.AdminActivityContext;
+import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
+import com.nova.anonymousplanet.core.exception.category.ConflictException;
+import com.nova.anonymousplanet.core.constant.UserRoleCode;
+import com.nova.anonymousplanet.core.constant.UserStatusCode;
+import java.time.LocalDateTime;
+import com.nova.anonymousplanet.auth.dto.v1.AccountDto;
+import com.nova.anonymousplanet.client.account.AccountInternalDto;
+import lombok.extern.slf4j.Slf4j;
+import com.nova.anonymousplanet.client.account.AccountInternalClient;
 import java.util.Map;
-import com.nova.anonymousplanet.auth.dto.v1.MemberAccountDto;
-import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.auth.member.constant.MemberSortCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.AdminMemberDto;
@@ -45,6 +53,7 @@ import java.util.List;
  * 2026-12-24      Jinhong Min      최초 생성
  * ==============================================
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -57,7 +66,7 @@ public class AdminMemberService {
     private final UserHobbyRepository userHobbyRepository;
     private final UserIntroductionRepository userIntroductionRepository;
     private final UserProfileImageRepository userProfileImageRepository;
-    private final MemberAccountService memberAccountService;
+    private final AccountInternalClient accountClient;
     private final EncryptionProvider encryptionProvider;
     private final Clock clock;
 
@@ -78,7 +87,7 @@ public class AdminMemberService {
 
     /** 이메일 또는 휴대폰 번호가 정확히 같은 회원. 일부만으로는 찾을 수 없다 */
     public List<AdminMemberDto.MemberSummary> findByContact(String contact) {
-        List<Long> userIds = memberAccountService.findMemberIdsByContact(contact);
+        List<Long> userIds = accountClient.findByContact(new AccountInternalDto.ContactRequest(contact)).userIds();
         if (userIds.isEmpty()) {
             return List.of();
         }
@@ -92,12 +101,12 @@ public class AdminMemberService {
         UserProfileEntity profile = userProfileRepository.findByUserUuid(userUuid)
                 .orElseThrow(UserNotFoundException::new);
         Long userId = profile.getId();
-        MemberAccountDto.Detail account = memberAccountService.getDetail(userId);
+        AccountInternalDto.Detail account = accountClient.getDetail(userId);
         return new AdminMemberDto.MemberDetail(
                 toSummary(profile, account.account().name()), account.suspendedReason(), account.suspendedAt(), account.suspendedUntil(), profile.getWithdrawnAt(), account.purgedAt(),
                 profile.getRejectedReason(), profile.getRejectedAt(),
                 MemberProfileDto.MyInfoResponse.of(
-                        account.account(),
+                        AccountDto.AccountResponse.from(account.account()),
                         profile,
                         userHobbyRepository.findByUserIdOrderByIdAsc(userId).stream().map(UserHobbyEntity::getHobby).toList(),
                         userIntroductionRepository.findByUserIdOrderByIdAsc(userId).stream()
@@ -108,8 +117,42 @@ public class AdminMemberService {
                         .toList());
     }
 
+    /** 정지: 로그인을 막고 모든 기기를 바로 로그아웃한다. 이미 정지 중이면 사유와 일시를 새로 적는다 */
+    @Transactional
+    public void suspend(UserInfo operator, String userUuid, String reason) {
+        AccountInternalDto.State member = findAccount(operator, userUuid);
+        if (member.status() == UserStatusCode.PENDING) { // 정지를 풀면 정상이 되므로, 승인을 건너뛰게 된다
+            throw new ConflictException(AuthErrorCode.SIGNUP_WAITING_SUSPEND);
+        }
+        AdminActivityContext.change("상태", member.status().getDesc(), UserStatusCode.SUSPENDED.getDesc());
+        accountClient.suspend(member.userId(), new AccountInternalDto.SuspendRequest(reason.trim(), LocalDateTime.now(clock), null));
+        log.info("회원 이용 정지 userUuid={}, operatorUuid={}", userUuid, operator.userUuid());
+    }
+
+    /** 해제: 비밀번호는 쓰던 그대로다. 정지 중이 아니면 아무것도 바꾸지 않는다 */
+    @Transactional
+    public void resume(UserInfo operator, String userUuid) {
+        AccountInternalDto.State member = findAccount(operator, userUuid);
+        if (member.status() != UserStatusCode.SUSPENDED) {
+            return;
+        }
+        AdminActivityContext.change("상태", member.status().getDesc(), UserStatusCode.NORMAL.getDesc());
+        accountClient.resume(member.userId());
+        log.info("회원 이용 정지 해제 userUuid={}, operatorUuid={}", userUuid, operator.userUuid());
+    }
+
+    /** 없거나 탈퇴한 회원, 관리자 계정은 404 */
+    private AccountInternalDto.State findAccount(UserInfo operator, String userUuid) {
+        AdminPermissions.requireAdmin(operator);
+        AccountInternalDto.State member = accountClient.getStateByUuid(userUuid);
+        if (member.role() != UserRoleCode.USER || member.status() == UserStatusCode.WITHDRAWN) {
+            throw new UserNotFoundException();
+        }
+        return member;
+    }
+
     private Map<Long, String> maskedNames(List<UserProfileEntity> profiles) {
-        return memberAccountService.getMaskedNames(profiles.stream().map(UserProfileEntity::getId).toList());
+        return accountClient.getMaskedNames(profiles.stream().map(UserProfileEntity::getId).toList()).names();
     }
 
     private AdminMemberDto.MemberSummary toSummary(UserProfileEntity profile, Map<Long, String> names) {

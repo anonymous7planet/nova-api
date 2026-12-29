@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.auth.service.InternalAccountService;
+import com.nova.anonymousplanet.auth.service.LocalAccountInternalClient;
 import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
@@ -73,7 +75,7 @@ class ManualMatchingServiceTest {
     private final RecommendationService recommendationService = mock(RecommendationService.class);
     private final NotificationService notifications = mock(NotificationService.class);
     private final EncryptionProvider encryption = mock(EncryptionProvider.class);
-    private final ManualMatchingService service = new ManualMatchingService(matchings, recommendations, profiles, accounts,
+    private final ManualMatchingService service = new ManualMatchingService(matchings, recommendations, profiles, new LocalAccountInternalClient(accounts, new InternalAccountService(accounts), CLOCK),
             recommendationService, notifications, encryption, CLOCK);
     private final UserProfileEntity me = profile(1L);
     private final UserProfileEntity target = profile(2L);

@@ -10,7 +10,6 @@ import com.nova.anonymousplanet.auth.member.service.UserSanctionService;
 import com.nova.anonymousplanet.auth.service.AdminActivityService;
 import com.nova.anonymousplanet.auth.service.TokenService;
 import com.nova.anonymousplanet.auth.service.UserAuthService;
-import com.nova.anonymousplanet.auth.service.UserSuspensionService;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.core.model.activity.ActivityChange;
@@ -70,7 +69,6 @@ class AdminActivityRecordingTest {
     private final UserAuthService userAuthService = mock(UserAuthService.class);
     private final TokenService tokenService = mock(TokenService.class);
     private final AdminMemberService memberService = mock(AdminMemberService.class);
-    private final UserSuspensionService suspensionService = mock(UserSuspensionService.class);
     private final UserSanctionService sanctionService = mock(UserSanctionService.class);
     private final AnnotationConfigWebApplicationContext context = new AnnotationConfigWebApplicationContext();
     private MockMvc mockMvc;
@@ -103,7 +101,6 @@ class AdminActivityRecordingTest {
             beans.registerSingleton("userAuthService", userAuthService);
             beans.registerSingleton("tokenService", tokenService);
             beans.registerSingleton("memberService", memberService);
-            beans.registerSingleton("suspensionService", suspensionService);
             beans.registerSingleton("sanctionService", sanctionService);
         });
         context.register(Web.class, AdminAccountActivityAdvice.class, RestExceptionHandler.class,
@@ -141,7 +138,7 @@ class AdminActivityRecordingTest {
             AdminActivityContext.change("상태", "정상 이용 중", "이용 정지");
             AdminActivityContext.change("같은 값", "1", "1");
             return null;
-        }).when(suspensionService).suspend(any(), any(), any());
+        }).when(memberService).suspend(any(), any(), any());
 
         send("/v1/admin/members/member-uuid/suspend", "{\"reason\":\"욕설 신고\"}", 200);
 

@@ -1,6 +1,7 @@
 package com.nova.anonymousplanet.auth.member.service;
 
-import com.nova.anonymousplanet.auth.service.MemberAccountService;
+import java.util.Objects;
+import com.nova.anonymousplanet.client.account.AccountInternalClient;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.auth.member.constant.MemberModeCode;
@@ -56,7 +57,7 @@ public class ManualMatchingService {
     private final ManualMatchingRepository manualMatchingRepository;
     private final UserRecommendationRepository userRecommendationRepository;
     private final UserProfileRepository userProfileRepository;
-    private final MemberAccountService memberAccountService;
+    private final AccountInternalClient accountClient;
     private final RecommendationService recommendationService;
     private final NotificationService notificationService;
     private final EncryptionProvider encryptionProvider;
@@ -152,7 +153,7 @@ public class ManualMatchingService {
                 .findRecommendations(matchings.stream().map(ManualMatchingEntity::getId).toList()).stream()
                 .collect(Collectors.groupingBy(UserRecommendationEntity::getManualMatchingId));
         List<FriendRequestEntity> requests = manualMatchingRepository.findRequests(userIds);
-        Map<Long, String> loginIds = memberAccountService.getLoginIds(matchings.stream().map(ManualMatchingEntity::getMatchedBy).toList());
+        Map<Long, String> loginIds = accountClient.getLoginIds(matchings.stream().map(ManualMatchingEntity::getMatchedBy).filter(Objects::nonNull).distinct().toList()).names();
         return matchings.stream().collect(Collectors.toMap(ManualMatchingEntity::getId, m -> {
             List<UserRecommendationEntity> introduced = recommendations.getOrDefault(m.getId(), List.of());
             List<FriendRequestEntity> between = requests.stream()
