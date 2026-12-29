@@ -66,7 +66,7 @@ nova-api/
 │   └── nova-sample              # 예시 도메인 코드 (새 프로젝트에서는 빼도 됨)
 ├── docker/                      # 로컬 인프라 compose, MySQL 초기화 스크립트
 ├── docker-compose.yml           # 전체 시스템 컨테이너 실행
-├── docs/                        # 기획·화면 명세
+├── docs/                        # 연동 안내·설계 문서 (기획서는 docs/planning/README.md 참고)
 └── nova-naming-convention.md    # 코드 컨벤션
 ```
 
@@ -451,7 +451,7 @@ violation.email.size=Email must be {max} characters or fewer.
 | [docs/api-client-guide.md](docs/api-client-guide.md) | **프론트 연동 안내**: 보내야 하는 헤더, 언어, 요청·응답 형식, 오류 처리 |
 | [docs/request-flow.md](docs/request-flow.md) | **요청 흐름 도식**: 로그인 성공·실패, 데이터 요청이 게이트웨이와 서비스에서 지나는 필터와 헤더 변화, 서비스 직접 접근 현황 |
 | [docs/email-template-guide.md](docs/email-template-guide.md) | **메일 템플릿**: Enum으로 메일 보내기, 파일로 내용 바꾸기, 새 종류 추가 |
-| [docs/](docs/) | 서비스 기획·화면 명세 |
+| [docs/planning/](docs/planning/README.md) | 기획서 위치 안내, 백엔드 전달서 |
 | [docker/local/README.md](docker/local/README.md) | 로컬 개발 환경 |
 
 **Git 규칙**: `main`에 직접 커밋하지 않고 작업마다 새 브랜치 → PR로 진행합니다. 커밋 메시지는 `[Type] 한국어 요약` 형식입니다(`Feat`, `Fix`, `Refactor`, `Chore`, `Docs`, `Test`).
