@@ -1,7 +1,7 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.client.account.AccountInternalClient;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
-import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.exception.inquiry.InquiryLimitException;
 import com.nova.anonymousplanet.auth.member.constant.InquiryStatusCode;
@@ -56,7 +56,7 @@ public class InquiryService {
     private final InquiryRepository inquiryRepository;
     private final InquiryFileService inquiryFileService;
     private final UserProfileRepository userProfileRepository;
-    private final MemberAccountService memberAccountService;
+    private final AccountInternalClient accountClient;
     private final NotificationService notificationService;
     private final EncryptionProvider encryptionProvider;
     private final Clock clock;
@@ -110,7 +110,7 @@ public class InquiryService {
     @Transactional(readOnly = true)
     public InquiryDto.AdminDetail getInquiry(Long inquiryId) {
         InquiryRepository.Row row = inquiryRepository.findRow(inquiryId).orElseThrow(() -> notFound(inquiryId));
-        return new InquiryDto.AdminDetail(toDetail(row.inquiry(), true), toMember(row), isOverdue(row.inquiry()), memberAccountService.getLoginId(row.inquiry().getAnsweredBy()));
+        return new InquiryDto.AdminDetail(toDetail(row.inquiry(), true), toMember(row), isOverdue(row.inquiry()), loginId(row.inquiry().getAnsweredBy()));
     }
 
     /** 답변하고 회원의 알림함에 알린다. 한 번만 할 수 있고 고칠 수 없다. 탈퇴한 회원에게는 알리지 않는다 */
@@ -154,5 +154,10 @@ public class InquiryService {
 
     private static RuntimeException notFound(Long inquiryId) {
         return new NotFoundException(AuthErrorCode.INQUIRY_NOT_FOUND).messageArgs(inquiryId);
+    }
+
+    /** 번호가 null 이거나 아이디가 없으면 null */
+    private String loginId(Long userId) {
+        return userId == null ? null : accountClient.getLoginIds(List.of(userId)).names().get(userId);
     }
 }

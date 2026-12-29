@@ -6,7 +6,6 @@ import com.nova.anonymousplanet.auth.member.constant.MemberTypeCode;
 import com.nova.anonymousplanet.auth.member.constant.SignupApprovalCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.AdminMemberDto;
 import com.nova.anonymousplanet.auth.member.service.AdminMemberService;
-import com.nova.anonymousplanet.auth.service.UserSuspensionService;
 import com.nova.anonymousplanet.core.constant.GenderCode;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
@@ -55,7 +54,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AdminMemberControllerTest {
 
     private final AdminMemberService memberService = mock(AdminMemberService.class);
-    private final UserSuspensionService suspensionService = mock(UserSuspensionService.class);
     private final com.nova.anonymousplanet.auth.member.service.UserSanctionService sanctionService = mock(com.nova.anonymousplanet.auth.member.service.UserSanctionService.class);
     private final UserInfo admin = new UserInfo(1L, "admin", UserRoleCode.ADMIN, UserStatusCode.NORMAL, "127.0.0.1");
     private MockMvc mockMvc;
@@ -64,7 +62,7 @@ class AdminMemberControllerTest {
     void setUp() {
         DefaultFormattingConversionService conversion = new DefaultFormattingConversionService();
         conversion.addConverterFactory(new StringToEnumConverterFactory());
-        mockMvc = MockMvcBuilders.standaloneSetup(new AdminMemberController(memberService, suspensionService, sanctionService))
+        mockMvc = MockMvcBuilders.standaloneSetup(new AdminMemberController(memberService, sanctionService))
                 .setControllerAdvice(new RestExceptionHandler())
                 .setConversionService(conversion)
                 .build();
@@ -119,12 +117,12 @@ class AdminMemberControllerTest {
     void suspendAndResume() throws Exception {
         send("/v1/admin/members/member/suspend", "{\"reason\":\"" + "가".repeat(201) + "\"}", 400);
         send("/v1/admin/members/member/suspend", "{\"reason\":\"\"}", 400);
-        verifyNoInteractions(suspensionService);
+        verifyNoInteractions(memberService);
 
         send("/v1/admin/members/member/suspend", "{\"reason\":\"욕설 신고\"}", 200);
         mockMvc.perform(post("/v1/admin/members/member/resume")).andExpect(status().isOk());
-        verify(suspensionService).suspend(admin, "member", "욕설 신고");
-        verify(suspensionService).resume(admin, "member");
+        verify(memberService).suspend(admin, "member", "욕설 신고");
+        verify(memberService).resume(admin, "member");
     }
 
     private void send(String path, String body, int expected) throws Exception {

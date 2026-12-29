@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.auth.service.InternalAccountService;
+import com.nova.anonymousplanet.auth.service.LocalAccountInternalClient;
 import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.exception.inquiry.GuestInquiryLookupLimitException;
@@ -70,14 +72,14 @@ class GuestInquiryServiceTest {
     private final MemberAccountService accounts = mock(MemberAccountService.class);
     private final EncryptionProvider encryption = mock(EncryptionProvider.class);
     private final PasswordEncoder passwords = new BCryptPasswordEncoder(4);
-    private final GuestInquiryService service = new GuestInquiryService(inquiries, limiter, accounts, encryption, passwords, CLOCK);
+    private final GuestInquiryService service = new GuestInquiryService(inquiries, limiter, new LocalAccountInternalClient(accounts, new InternalAccountService(accounts), CLOCK), encryption, passwords, CLOCK);
 
     @BeforeEach
     void setUp() {
         when(encryption.encrypt(anyString())).thenAnswer(call -> "enc:" + call.getArgument(0));
         when(encryption.decrypt(anyString())).thenAnswer(call -> call.<String>getArgument(0).substring(4));
         when(inquiries.save(any())).thenAnswer(call -> call.getArgument(0));
-        when(accounts.getLoginId(9L)).thenReturn("manager01");
+        when(accounts.getLoginIds(java.util.List.of(9L))).thenReturn(java.util.Map.of(9L, "manager01"));
     }
 
     private static GuestInquiryDto.CreateRequest request() {

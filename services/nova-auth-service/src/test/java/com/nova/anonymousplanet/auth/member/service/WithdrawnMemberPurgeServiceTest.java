@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.auth.service.InternalAccountService;
+import com.nova.anonymousplanet.auth.service.LocalAccountInternalClient;
 import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.auth.configuration.properties.WithdrawalProperties;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
@@ -68,7 +70,7 @@ class WithdrawnMemberPurgeServiceTest {
     private UserEntity user;
 
     private WithdrawnMemberPurgeService service(Period purgeAfter) {
-        return new WithdrawnMemberPurgeService(withdrawn, new MemberAccountService(users, null, null, null, null, entityManager), mock(UserProfileRepository.class), images, mock(UserHobbyRepository.class),
+        return new WithdrawnMemberPurgeService(withdrawn, client(users), mock(UserProfileRepository.class), images, mock(UserHobbyRepository.class),
                 mock(UserIntroductionRepository.class), storage, entityManager, new WithdrawalProperties(null, purgeAfter), CLOCK);
     }
 
@@ -177,5 +179,10 @@ class WithdrawnMemberPurgeServiceTest {
         verify(purges).purge(1L);
         verify(purges).purge(2L);
         verify(purges).purge(3L);
+    }
+
+    private LocalAccountInternalClient client(UserRepository users) {
+        MemberAccountService accounts = new MemberAccountService(users, null, null, null, null, entityManager);
+        return new LocalAccountInternalClient(accounts, new InternalAccountService(accounts), CLOCK);
     }
 }

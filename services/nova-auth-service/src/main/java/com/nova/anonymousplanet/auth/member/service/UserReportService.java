@@ -1,10 +1,11 @@
 package com.nova.anonymousplanet.auth.member.service;
 
-import java.util.Arrays;
+import java.util.stream.Stream;
+import java.util.Objects;
+import com.nova.anonymousplanet.client.account.AccountInternalClient;
 import java.util.Map;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
-import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.auth.member.constant.ReportReasonCode;
@@ -54,7 +55,7 @@ public class UserReportService {
 
     private final UserReportRepository userReportRepository;
     private final UserProfileRepository userProfileRepository;
-    private final MemberAccountService memberAccountService;
+    private final AccountInternalClient accountClient;
     private final UserReportFileService userReportFileService;
     private final UserReportMessageService userReportMessageService;
     private final UserSanctionService userSanctionService;
@@ -88,10 +89,10 @@ public class UserReportService {
             throw new ConflictException(AuthErrorCode.REPORT_ALREADY_RECEIVED);
         }
         userReportFileService.save(report.getId(), checkedFiles);
-        memberAccountService.increaseReportCount(reported.getId());
         friendService.separate(reporterUserId, reported.getId());
         // 채팅방을 잠그고 닫은 뒤에 복사해야 방금 보낸 대화까지 들어간다
         userReportMessageService.saveRecent(report.getId(), reporterUserId, reported.getId());
+        accountClient.increaseReportCount(reported.getId()); // 계정 변경은 마지막에
     }
 
     @Transactional(readOnly = true)
@@ -104,7 +105,7 @@ public class UserReportService {
     @Transactional(readOnly = true)
     public ReportDto.ReportDetail getReport(Long reportId) {
         UserReportRepository.Row row = userReportRepository.findRow(reportId).orElseThrow(() -> notFound(reportId));
-        Map<Long, String> loginIds = memberAccountService.getLoginIds(Arrays.asList(row.handledBy(), row.confirmedBy())); // 아직 없으면 null
+        Map<Long, String> loginIds = accountClient.getLoginIds(Stream.of(row.handledBy(), row.confirmedBy()).filter(Objects::nonNull).distinct().toList()).names();
         return row.toDetail(row.handledBy() == null ? null : loginIds.get(row.handledBy()), row.confirmedBy() == null ? null : loginIds.get(row.confirmedBy()),
                 userReportFileService.getFiles(reportId), userReportMessageService.count(reportId), userSanctionService.currentPoints(row.reportedUserId()),
                 userSanctionService.findByReport(reportId));

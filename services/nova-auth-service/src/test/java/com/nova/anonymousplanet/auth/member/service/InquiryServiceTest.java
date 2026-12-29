@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.auth.service.InternalAccountService;
+import com.nova.anonymousplanet.auth.service.LocalAccountInternalClient;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.auth.service.MemberAccountService;
@@ -76,7 +78,7 @@ class InquiryServiceTest {
     private final MemberAccountService accounts = mock(MemberAccountService.class);
     private final NotificationService notifications = mock(NotificationService.class);
     private final EncryptionProvider encryption = mock(EncryptionProvider.class);
-    private final InquiryService service = new InquiryService(inquiries, new InquiryFileService(files, storage), profiles, accounts, notifications, encryption, CLOCK);
+    private final InquiryService service = new InquiryService(inquiries, new InquiryFileService(files, storage), profiles, new LocalAccountInternalClient(accounts, new InternalAccountService(accounts), CLOCK), notifications, encryption, CLOCK);
 
     @BeforeEach
     void setUp() {
@@ -88,7 +90,7 @@ class InquiryServiceTest {
             return call.getArgument(0);
         });
         when(profiles.findForUpdate(1L)).thenReturn(Optional.of(mock(UserProfileEntity.class)));
-        when(accounts.getLoginId(9L)).thenReturn("manager01");
+        when(accounts.getLoginIds(java.util.List.of(9L))).thenReturn(java.util.Map.of(9L, "manager01"));
     }
 
     @AfterEach

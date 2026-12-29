@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.auth.service.InternalAccountService;
+import com.nova.anonymousplanet.auth.service.LocalAccountInternalClient;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.auth.service.MemberAccountService;
@@ -64,13 +66,15 @@ class UserReportServiceTest {
     private final UserReportMessageService chats = mock(UserReportMessageService.class);
     private final UserSanctionService sanctions = mock(UserSanctionService.class);
     private final FriendService friends = mock(FriendService.class);
-    private final UserReportService service = new UserReportService(reports, profiles, accounts, files, chats, sanctions, friends, CLOCK);
+    private final UserReportService service = new UserReportService(reports, profiles, new LocalAccountInternalClient(accounts, new InternalAccountService(accounts), CLOCK), files, chats, sanctions, friends, CLOCK);
 
     @BeforeEach
     void setUp() {
         when(reports.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
         user(1L, "me", UserStatusCode.NORMAL);
         user(2L, "target", UserStatusCode.NORMAL);
+        when(accounts.lock(2L)).thenReturn(new com.nova.anonymousplanet.auth.dto.v1.MemberAccountDto.State(2L, "target",
+                com.nova.anonymousplanet.core.constant.UserRoleCode.USER, UserStatusCode.NORMAL, null, null, null, null));
     }
 
     private void user(Long id, String uuid, UserStatusCode status) {

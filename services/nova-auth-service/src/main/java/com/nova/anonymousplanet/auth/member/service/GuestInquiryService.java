@@ -1,6 +1,7 @@
 package com.nova.anonymousplanet.auth.member.service;
 
-import com.nova.anonymousplanet.auth.service.MemberAccountService;
+import java.util.List;
+import com.nova.anonymousplanet.client.account.AccountInternalClient;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.member.constant.InquiryStatusCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.GuestInquiryDto;
@@ -46,7 +47,7 @@ public class GuestInquiryService {
 
     private final GuestInquiryRepository guestInquiryRepository;
     private final GuestInquiryLimiter limiter;
-    private final MemberAccountService memberAccountService;
+    private final AccountInternalClient accountClient;
     private final EncryptionProvider encryptionProvider;
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
@@ -120,7 +121,7 @@ public class GuestInquiryService {
                 encryptionProvider.decrypt(inquiry.getTitle()), encryptionProvider.decrypt(inquiry.getName()),
                 inquiry.getStatus(), inquiry.getInquiredAt(), inquiry.getAnsweredAt(), isOverdue(inquiry),
                 encryptionProvider.decrypt(inquiry.getEmail()), encryptionProvider.decrypt(inquiry.getContent()),
-                encryptionProvider.decrypt(inquiry.getAnswer()), memberAccountService.getLoginId(inquiry.getAnsweredBy()));
+                encryptionProvider.decrypt(inquiry.getAnswer()), loginId(inquiry.getAnsweredBy()));
     }
 
     private boolean isOverdue(GuestInquiryEntity inquiry) {
@@ -148,5 +149,10 @@ public class GuestInquiryService {
 
     private static RuntimeException notFound(Long inquiryId) {
         return new NotFoundException(AuthErrorCode.INQUIRY_NOT_FOUND).messageArgs(inquiryId);
+    }
+
+    /** 번호가 null 이거나 아이디가 없으면 null */
+    private String loginId(Long userId) {
+        return userId == null ? null : accountClient.getLoginIds(List.of(userId)).names().get(userId);
     }
 }

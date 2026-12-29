@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.auth.service.InternalAccountService;
+import com.nova.anonymousplanet.auth.service.LocalAccountInternalClient;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.auth.service.MemberAccountService;
@@ -62,7 +64,7 @@ class MemberMemoServiceTest {
     private final UserProfileRepository profiles = mock(UserProfileRepository.class);
     private final MemberAccountService accounts = mock(MemberAccountService.class);
     private final EncryptionProvider encryption = mock(EncryptionProvider.class);
-    private final MemberMemoService service = new MemberMemoService(memos, profiles, accounts, encryption, CLOCK);
+    private final MemberMemoService service = new MemberMemoService(memos, profiles, new LocalAccountInternalClient(accounts, new InternalAccountService(accounts), CLOCK), encryption, CLOCK);
     private final MemberMemoEntity memo = MemberMemoEntity.create(1L, "enc:안내함", 9L, NOW);
 
     @BeforeEach

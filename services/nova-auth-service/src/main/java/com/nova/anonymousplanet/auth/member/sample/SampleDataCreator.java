@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.member.sample;
 
+import com.nova.anonymousplanet.client.account.AccountInternalDto;
 import com.nova.anonymousplanet.auth.dto.v1.MemberAccountDto;
 import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.auth.dto.v1.command.UserAuthCommand;
@@ -242,7 +243,7 @@ public class SampleDataCreator {
                 FAMILY_NAMES[i % FAMILY_NAMES.length] + GIVEN_NAMES[i % GIVEN_NAMES.length], "0100000%04d".formatted(i + 1),
                 "sample-ci-%02d".formatted(i + 1), region[0], region[1], birthDate, genderOf(i),
                 YesNoCode.YES, YesNoCode.YES, YesNoCode.YES, i % 3 == 0 ? YesNoCode.YES : YesNoCode.NO));
-        UserProfileEntity profile = UserProfileEntity.create(MemberAccountDto.Created.from(user), profileOf(i, birthDate));
+        UserProfileEntity profile = UserProfileEntity.create(profileSource(MemberAccountDto.Created.from(user)), profileOf(i, birthDate));
         profile.selectMode(mode, serviceModeService.resolve(birthDate, mode));
         profile.changeMode(MemberModeCode.DATING, true);
         profile.changeMode(MemberModeCode.FRIEND, i % 3 != 2);
@@ -532,5 +533,10 @@ public class SampleDataCreator {
 
     private LocalDate koreanDate(LocalDateTime at) {
         return at.atZone(clock.getZone()).withZoneSameInstant(DAY_ZONE).toLocalDate();
+    }
+
+    private static AccountInternalDto.ProfileSource profileSource(MemberAccountDto.Created source) {
+        return new AccountInternalDto.ProfileSource(source.userId(), source.userUuid(), source.status(), source.createdAt(), source.lastLoginAt(),
+                source.city(), source.cityHash(), source.district(), source.gender(), source.birthDate());
     }
 }

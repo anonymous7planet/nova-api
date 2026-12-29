@@ -3,7 +3,6 @@ package com.nova.anonymousplanet.auth.member.controller.v1;
 import com.nova.anonymousplanet.auth.member.dto.v1.AdminMemberDto;
 import com.nova.anonymousplanet.auth.member.service.AdminMemberService;
 import com.nova.anonymousplanet.auth.member.service.UserSanctionService;
-import com.nova.anonymousplanet.auth.service.UserSuspensionService;
 import com.nova.anonymousplanet.core.model.request.NovaRequest;
 import com.nova.anonymousplanet.core.model.response.NovaPagingResponse;
 import com.nova.anonymousplanet.core.model.response.NovaResponse;
@@ -48,7 +47,6 @@ import java.util.List;
 public class AdminMemberController {
 
     private final AdminMemberService adminMemberService;
-    private final UserSuspensionService userSuspensionService;
     private final UserSanctionService userSanctionService;
 
     @Operation(summary = "회원 목록 조회",
@@ -84,7 +82,7 @@ public class AdminMemberController {
     public ResponseEntity<NovaResponse<Void>> suspend(
             @Parameter(description = "회원 uuid", example = "0f8fad5b-d9cb-469f-a165-70867728950e") @PathVariable @Size(max = 40) String userUuid,
             @RequestBody @Valid NovaRequest<AdminMemberDto.SuspendRequest> request) {
-        userSuspensionService.suspend(UserContext.getUserInfo(), userUuid, request.body().reason());
+        adminMemberService.suspend(UserContext.getUserInfo(), userUuid, request.body().reason());
         return ResponseEntity.ok(NovaResponse.success());
     }
 
@@ -95,7 +93,7 @@ public class AdminMemberController {
     public ResponseEntity<NovaResponse<Void>> resume(
             @Parameter(description = "회원 uuid", example = "0f8fad5b-d9cb-469f-a165-70867728950e") @PathVariable @Size(max = 40) String userUuid) {
         userSanctionService.checkResumable(UserContext.getUserInfo(), userUuid);
-        userSuspensionService.resume(UserContext.getUserInfo(), userUuid);
+        adminMemberService.resume(UserContext.getUserInfo(), userUuid);
         return ResponseEntity.ok(NovaResponse.success());
     }
 }

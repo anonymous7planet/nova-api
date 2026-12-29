@@ -1,7 +1,7 @@
 package com.nova.anonymousplanet.auth.member.service;
 
-import com.nova.anonymousplanet.auth.dto.v1.MemberAccountDto;
-import com.nova.anonymousplanet.auth.service.MemberAccountService;
+import com.nova.anonymousplanet.client.account.AccountInternalDto;
+import com.nova.anonymousplanet.client.account.AccountInternalClient;
 import com.nova.anonymousplanet.auth.configuration.properties.WithdrawalProperties;
 import com.nova.anonymousplanet.auth.member.constant.SanctionTypeCode;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
@@ -44,7 +44,7 @@ import java.util.List;
 public class WithdrawnMemberPurgeService {
 
     private final WithdrawnMemberRepository withdrawnMemberRepository;
-    private final MemberAccountService memberAccountService;
+    private final AccountInternalClient accountClient;
     private final UserProfileRepository userProfileRepository;
     private final UserProfileImageRepository userProfileImageRepository;
     private final UserHobbyRepository userHobbyRepository;
@@ -62,7 +62,7 @@ public class WithdrawnMemberPurgeService {
         }
         LocalDateTime now = LocalDateTime.now(clock);
         List<Long> held = withdrawnMemberRepository.findSanctionedUserIds(UserStatusCode.WITHDRAWN, SanctionTypeCode.PERMANENT, pointsSince(now));
-        return memberAccountService.findPurgeTargets(afterId, now.minus(properties.purgeAfter()), held, size);
+        return accountClient.findPurgeTargets(new AccountInternalDto.PurgeTargetRequest(afterId, now.minus(properties.purgeAfter()), held, size)).userIds();
     }
 
     /**
@@ -73,16 +73,17 @@ public class WithdrawnMemberPurgeService {
     @Transactional
     public void purge(Long userId) {
         LocalDateTime now = LocalDateTime.now(clock);
-        MemberAccountDto.State account = memberAccountService.lock(userId);
+        userProfileRepository.findForUpdate(userId); // 같은 회원을 동시에 처리하지 않는다. 프로필이 없는 계정도 있다
+        AccountInternalDto.State account = accountClient.getState(userId);
         if (properties.purgeAfter() == null || account.role() != UserRoleCode.USER || account.status() != UserStatusCode.WITHDRAWN
                 || account.withdrawnAt() == null || !account.withdrawnAt().isBefore(now.minus(properties.purgeAfter()))) {
             throw new IllegalStateException("개인정보를 지울 수 있는 탈퇴 회원이 아닙니다: " + userId);
         }
         List<String> files = account.purgedAt() == null ? erase(userId, now) : List.of();
         boolean held = withdrawnMemberRepository.hasActiveSanction(userId, SanctionTypeCode.PERMANENT, pointsSince(now));
-        if (!held) {
-            memberAccountService.releaseIdentity(userId);
-        }
+        entityManager.flush();
+        // 계정 변경은 마지막에. 제재가 남아 있지 않으면 재가입을 막던 해시도 지운다
+        accountClient.purge(userId, new AccountInternalDto.PurgeRequest(now.minus(properties.purgeAfter()), !held));
         entityManager.flush();
         // 파일은 되돌릴 수 없으므로 DB 가 모두 성공한 뒤 마지막에 지운다. 이미 없는 파일은 그냥 넘어간다
         files.forEach(fileStorage::delete);
@@ -95,7 +96,6 @@ public class WithdrawnMemberPurgeService {
         List<String> files = new ArrayList<>(images.stream().map(UserProfileImageEntity::getImageUrl).toList());
         userProfileImageRepository.deleteAll(images);
         userProfileRepository.findForUpdate(userId).ifPresent(UserProfileEntity::purge); // 잠가야 그 사이에 관리자가 새 메모를 쓰지 못한다
-        memberAccountService.purge(userId, now);
         userHobbyRepository.deleteAllByUserId(userId);
         userIntroductionRepository.deleteAllByUserId(userId);
         withdrawnMemberRepository.deleteIdeal(userId);

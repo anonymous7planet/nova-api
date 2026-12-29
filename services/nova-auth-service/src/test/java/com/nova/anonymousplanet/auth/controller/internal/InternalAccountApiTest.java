@@ -111,6 +111,7 @@ class InternalAccountApiTest {
         when(accounts.getDetail(1L)).thenReturn(new MemberAccountDto.Detail(account, "욕설 & 비방", TIME, null, null));
         when(accounts.lockForProfile(1L)).thenReturn(new MemberAccountDto.Created(1L, "member", UserStatusCode.PENDING, TIME, null, "enc+/=", "hash", "enc2", GenderCode.MALE, LocalDate.of(1995, 3, 1)));
         when(accounts.lock(1L)).thenReturn(new MemberAccountDto.State(1L, "member", UserRoleCode.USER, UserStatusCode.SUSPENDED, TIME, TIME.plusDays(15), null, null));
+        when(accounts.lockByUuid("member")).thenReturn(java.util.Optional.of(new MemberAccountDto.State(1L, "member", UserRoleCode.USER, UserStatusCode.NORMAL, null, null, null, null)));
         when(accounts.getLoginIds(List.of(8L, 9L))).thenReturn(Map.of(9L, "manager01"));
         when(accounts.getMaskedNames(List.of(1L))).thenReturn(Map.of(1L, "홍*동"));
         when(accounts.findMemberIdsByContact("a&b@example.com")).thenReturn(List.of(1L));
@@ -124,6 +125,9 @@ class InternalAccountApiTest {
             assertThat(client.getDetail(1L)).isEqualTo(new AccountInternalDto.Detail(expected, "욕설 & 비방", TIME, null, null));
             assertThat(client.getProfileSource(1L)).isEqualTo(new AccountInternalDto.ProfileSource(1L, "member", UserStatusCode.PENDING, TIME, null, "enc+/=", "hash", "enc2", GenderCode.MALE, LocalDate.of(1995, 3, 1)));
             assertThat(client.getState(1L)).isEqualTo(new AccountInternalDto.State(1L, "member", UserRoleCode.USER, UserStatusCode.SUSPENDED, TIME, TIME.plusDays(15), null, null));
+            assertThat(client.getStateByUuid("member").userId()).isEqualTo(1L);
+            assertThatThrownBy(() -> client.getStateByUuid("nobody")).isInstanceOfSatisfying(RemoteServiceException.class,
+                    e -> assertThat(e.getErrorCode().getStatus().value()).isEqualTo(404));
             assertThat(client.getLoginIds(List.of(8L, 9L)).names()).isEqualTo(Map.of(9L, "manager01"));
             assertThat(client.getMaskedNames(List.of(1L)).names()).isEqualTo(Map.of(1L, "홍*동"));
             assertThat(client.findByContact(new AccountInternalDto.ContactRequest("a&b@example.com")).userIds()).containsExactly(1L);
@@ -200,7 +204,7 @@ class InternalAccountApiTest {
     @ImportAutoConfiguration({PropertyPlaceholderAutoConfiguration.class, TomcatServletWebServerAutoConfiguration.class, DispatcherServletAutoConfiguration.class, WebMvcAutoConfiguration.class,
             HttpMessageConvertersAutoConfiguration.class, JacksonAutoConfiguration.class, NovaJacksonAutoConfiguration.class,
             XssAutoConfiguration.class, XssWebMvcAutoConfiguration.class, NovaSecurityAutoConfiguration.class})
-    @Import({InternalAccountController.class, RestExceptionHandler.class})
+    @Import({InternalAccountController.class, com.nova.anonymousplanet.auth.service.LocalAccountInternalClient.class, RestExceptionHandler.class})
     static class AuthApp {
 
         @Bean

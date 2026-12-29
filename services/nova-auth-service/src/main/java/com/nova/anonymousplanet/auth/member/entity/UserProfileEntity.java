@@ -1,7 +1,7 @@
 package com.nova.anonymousplanet.auth.member.entity;
 
+import com.nova.anonymousplanet.client.account.AccountInternalDto;
 import org.springframework.data.domain.Persistable;
-import com.nova.anonymousplanet.auth.dto.v1.MemberAccountDto;
 import com.nova.anonymousplanet.auth.member.constant.MemberModeCode;
 import com.nova.anonymousplanet.auth.member.constant.SignupApprovalCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.MemberProfileDto;
@@ -202,7 +202,7 @@ public class UserProfileEntity extends BaseEntity implements Persistable<Long>, 
     /**
      * 정적 팩토리 메서드 (Command 객체를 받아 생성)
      */
-    public static UserProfileEntity create(MemberAccountDto.Created account, MemberCommand.UserProfileCommand command) {
+    public static UserProfileEntity create(AccountInternalDto.ProfileSource account, MemberCommand.UserProfileCommand command) {
         UserProfileEntity profile = new UserProfileEntity();
         profile.id = account.userId();
         profile.copyAccount(account);
@@ -249,7 +249,7 @@ public class UserProfileEntity extends BaseEntity implements Persistable<Long>, 
     }
 
     /** 가입할 때 계정 값을 처음 복사한다. 그 뒤에는 바뀐 값만 MemberAccountCopier 가 맞춘다 */
-    private void copyAccount(MemberAccountDto.Created account) {
+    private void copyAccount(AccountInternalDto.ProfileSource account) {
         this.userUuid = account.userUuid();
         this.accountStatus = account.status();
         this.lastLoginAt = account.lastLoginAt();

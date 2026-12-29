@@ -1,5 +1,8 @@
 package com.nova.anonymousplanet.auth.member.service;
 
+import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
+import com.nova.anonymousplanet.auth.service.InternalAccountService;
+import com.nova.anonymousplanet.auth.service.LocalAccountInternalClient;
 import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
@@ -64,7 +67,7 @@ class UserSanctionServiceTest {
     private final TokenService tokens = mock(TokenService.class);
     private final NotificationService notifications = mock(NotificationService.class);
     private final UserSanctionService service = new UserSanctionService(sanctions,
-            new MemberAccountService(users, null, tokens, null, mock(org.springframework.context.ApplicationEventPublisher.class), null), notifications, Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
+            client(users, tokens), mock(UserProfileRepository.class), notifications, Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
     private final List<UserSanctionEntity> saved = new ArrayList<>();
     private UserEntity member;
 
@@ -237,5 +240,10 @@ class UserSanctionServiceTest {
         assertThat(service.getMySanctions(2L).currentPoints()).isEqualTo(11);
         assertThat(service.getMySanctions(2L).sanctions()).extracting(s -> s.type())
                 .containsExactly(SanctionTypeCode.SUSPENSION, SanctionTypeCode.WARNING);
+    }
+
+    private static LocalAccountInternalClient client(UserRepository users, TokenService tokens) {
+        MemberAccountService accounts = new MemberAccountService(users, null, tokens, null, mock(org.springframework.context.ApplicationEventPublisher.class), null);
+        return new LocalAccountInternalClient(accounts, new InternalAccountService(accounts), java.time.Clock.systemUTC());
     }
 }

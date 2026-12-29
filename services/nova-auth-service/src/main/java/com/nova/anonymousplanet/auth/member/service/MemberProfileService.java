@@ -1,10 +1,11 @@
 package com.nova.anonymousplanet.auth.member.service;
 
-import com.nova.anonymousplanet.auth.dto.v1.MemberAccountDto;
+import com.nova.anonymousplanet.auth.dto.v1.AccountDto;
+import com.nova.anonymousplanet.client.account.AccountInternalDto;
+import com.nova.anonymousplanet.client.account.AccountInternalClient;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.core.exception.category.ConflictException;
 import org.springframework.transaction.annotation.Isolation;
-import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.exception.token.NotFoundTokenException;
 import com.nova.anonymousplanet.auth.exception.user.DuplicateNicknameException;
@@ -45,7 +46,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class MemberProfileService {
 
-    private final MemberAccountService memberAccountService;
+    private final AccountInternalClient accountClient;
     private final UserProfileRepository userProfileRepository;
     private final UserHobbyRepository userHobbyRepository;
     private final UserIntroductionRepository userIntroductionRepository;
@@ -60,7 +61,7 @@ public class MemberProfileService {
     public MemberProfileDto.MyInfoResponse getMyInfo(Long userId) {
         UserProfileEntity profile = findProfile(userId);
         return MemberProfileDto.MyInfoResponse.of(
-                memberAccountService.getAccount(userId),
+                AccountDto.AccountResponse.from(accountClient.getMyAccount()),
                 profile,
                 userHobbyRepository.findByUserIdOrderByIdAsc(userId).stream().map(UserHobbyEntity::getHobby).toList(),
                 userIntroductionRepository.findByUserIdOrderByIdAsc(userId).stream()
@@ -79,7 +80,7 @@ public class MemberProfileService {
         if (userId == null) {
             throw new NotFoundTokenException();
         }
-        MemberAccountDto.Created account = memberAccountService.lockForProfile(userId);
+        AccountInternalDto.ProfileSource account = accountClient.getProfileSource(userId);
         if (userProfileRepository.existsById(userId)) {
             throw new ConflictException(AuthErrorCode.PROFILE_ALREADY_EXISTS);
         }
@@ -113,11 +114,10 @@ public class MemberProfileService {
         }
 
         profile.update(request.toProfileCommand(profile.getGender(), profile.getBirthDate()));
-        memberAccountService.changeAddress(userId, request.city(), request.district());
-
         replaceHobbies(userId, request.toHobbies());
         replaceIntroductions(userId, request.toIntroductionsCommand());
         requireNotCleared(profile, missing);
+        accountClient.changeMyAddress(new AccountInternalDto.AddressRequest(request.city(), request.district())); // 계정 변경은 마지막에
 
         return getMyInfo(userId);
     }
@@ -136,7 +136,6 @@ public class MemberProfileService {
                 throw new DuplicateNicknameException();
             }
             profile.changeNickname(request.basic().nickname());
-            memberAccountService.changeAddress(userId, request.basic().city(), request.basic().district());
         }
         if (request.appearance() != null) {
             profile.changeAppearance(request.appearance());
@@ -164,6 +163,9 @@ public class MemberProfileService {
         }
 
         requireNotCleared(profile, missing);
+        if (request.basic() != null) { // 계정 변경은 마지막에
+            accountClient.changeMyAddress(new AccountInternalDto.AddressRequest(request.basic().city(), request.basic().district()));
+        }
         return getMyInfo(userId);
     }
 
