@@ -1820,11 +1820,8 @@ class AuthFlowIntegrationTest {
         assertThat(modes.path("friendEnabled").asBoolean()).isTrue();
         assertThat(modes.path("datingEnabled").asBoolean()).isFalse();
         assertThat(asUser("GET", "/v1/recommendations", null, friendOnlyId, friendOnly, asMember).body().path("data").size()).as("켜지 않은 회원은 소개받지 않는다").isZero();
-        Result recommended = asUser("GET", "/v1/recommendations", null, meId, uuidOf(meId), asMember);
-        JsonNode cards = recommended.body().path("data");
-        assertThat(cards.toString()).as("진단: status=%s body=%s target=%s profiles=%s", recommended.status(), recommended.body(), targetId,
-                        jdbc.queryForList("select user_id, gender, service_mode_code, dating_enabled_yn, account_status_code, birthDate from tb_user_profile where user_id in (?, ?)", meId, targetId))
-                .contains(uuidOf(targetId)).doesNotContain(friendOnly);
+        JsonNode cards = asUser("GET", "/v1/recommendations", null, meId, uuidOf(meId), asMember).body().path("data");
+        assertThat(cards.toString()).contains(uuidOf(targetId)).doesNotContain(friendOnly);
 
         assertThat(modes.path("requirements").toString()).isEqualTo("[{\"serviceMode\":\"MATCH\",\"missingItems\":[\"PHOTO\",\"ID_PHOTO\",\"PREFERENCE\"]}]");
         assertThat(asUser("PUT", api + "/DATING", Map.of("enabled", true), friendOnlyId, friendOnly, asMember).code()).as("사진과 이상형이 없다").isEqualTo("AUTH-400-25");
