@@ -14,7 +14,7 @@ import com.nova.anonymousplanet.auth.exception.user.DuplicateNicknameException;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.auth.member.constant.DatingItemCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.MemberProfileDto;
-import com.nova.anonymousplanet.auth.member.dto.v1.MemberSignupDto;
+import com.nova.anonymousplanet.auth.signup.dto.v1.MemberSignupDto;
 import com.nova.anonymousplanet.auth.member.dto.v1.command.MemberCommand;
 import com.nova.anonymousplanet.auth.member.entity.UserHobbyEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserIntroductionEntity;
@@ -93,7 +93,7 @@ class MemberProfileServiceTest {
                 YesNoCode.YES, null, "전자담배", YesNoCode.YES, null, "와인",
                 BodyTypeCode.SLIM, IncomeRangeCode.OVER_100M, MaritalStatusCode.DIVORCED, YesNoCode.YES, MarriagePlanCode.WITHIN_1Y, SiblingOrderCode.FIRST,
                 List.of(HobbyCode.WINE, HobbyCode.TRAVEL, HobbyCode.WINE),
-                List.of(new MemberSignupDto.IntroductionRequest("  제목  ", "  내용  ")));
+                List.of(new MemberProfileDto.IntroductionRequest("  제목  ", "  내용  ")));
     }
 
     @Test
@@ -154,7 +154,7 @@ class MemberProfileServiceTest {
         assertThat(info.account().email()).isEqualTo("a@b.c");
         assertThat(info.nickname()).isEqualTo("예전닉");
         assertThat(info.hobbies()).containsExactly(HobbyCode.PET);
-        assertThat(info.introductions()).containsExactly(new MemberSignupDto.IntroductionRequest("제목", "내용"));
+        assertThat(info.introductions()).containsExactly(new MemberProfileDto.IntroductionRequest("제목", "내용"));
     }
 
     @Test
@@ -253,8 +253,8 @@ class MemberProfileServiceTest {
 
     private static final MockMultipartFile PHOTO = new MockMultipartFile("photo", "a.png", "image/png", new byte[]{1});
 
-    private static MemberSignupDto.ProfileCreateRequest createRequest(List<HobbyCode> hobbies) {
-        return new MemberSignupDto.ProfileCreateRequest("별빛여행자", PHOTO, hobbies);
+    private static MemberProfileDto.ProfileCreateRequest createRequest(List<HobbyCode> hobbies) {
+        return new MemberProfileDto.ProfileCreateRequest("별빛여행자", PHOTO, hobbies);
     }
 
     private static final LocalDate ACCOUNT_BIRTH = LocalDate.of(1992, 3, 4);

@@ -3,7 +3,6 @@ package com.nova.anonymousplanet.auth.member.controller.v1;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
-import com.nova.anonymousplanet.auth.member.dto.v1.MemberSignupDto;
 import com.nova.anonymousplanet.auth.member.dto.v1.MemberProfileDto;
 import com.nova.anonymousplanet.auth.member.service.MemberProfileService;
 import com.nova.anonymousplanet.core.model.request.NovaRequest;
@@ -58,7 +57,7 @@ public class MemberProfileController {
     @PostMapping(path = "/me/profile", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<NovaResponse<MemberProfileDto.MyInfoResponse>> createProfile(
             @Parameter(hidden = true) @CurrentUserId Long userId,
-            @ModelAttribute @Valid MemberSignupDto.ProfileCreateRequest request) {
+            @ModelAttribute @Valid MemberProfileDto.ProfileCreateRequest request) {
         return ResponseEntity.ok(NovaResponse.success(memberProfileService.createProfile(userId, request), "프로필 저장 성공"));
     }
 

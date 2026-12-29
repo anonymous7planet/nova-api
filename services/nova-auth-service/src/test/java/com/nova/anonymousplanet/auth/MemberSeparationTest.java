@@ -25,18 +25,20 @@ class MemberSeparationTest {
 
     private static final String BASE = "com.nova.anonymousplanet";
     private static final Pattern EXAMPLE = Pattern.compile(
-            BASE.replace(".", "\\.") + "\\.(?:auth\\.member|sample)\\.[\\w.]*\\w");
+            BASE.replace(".", "\\.") + "\\.(?:auth\\.member|auth\\.signup|sample)\\.[\\w.]*\\w");
 
     @Test
     @DisplayName("공통 인증 코드는 예시 회원 항목을 쓰지 않는다")
     void commonAuthDoesNotUseExample() throws IOException {
         Path source = sourceRoot();
         Path member = source.resolve("member");
+        Path signup = source.resolve("signup");
         assertThat(member).as("예시 회원 패키지").isDirectory();
+        assertThat(signup).as("예시 가입 패키지").isDirectory();
 
         List<Path> common;
         try (Stream<Path> files = Files.walk(source)) {
-            common = files.filter(file -> file.toString().endsWith(".java") && !file.startsWith(member)).toList();
+            common = files.filter(file -> file.toString().endsWith(".java") && !file.startsWith(member) && !file.startsWith(signup)).toList();
         }
         assertThat(common).as("검사할 파일을 찾았는지").hasSizeGreaterThan(20);
 
@@ -54,12 +56,29 @@ class MemberSeparationTest {
         assertThat(violations).as("예시를 쓰는 공통 파일").isEmpty();
     }
 
-    /** 회원 코드가 쓸 수 있는 공통 서비스 → 쓸 수 있는 파일 (빈 목록이면 어디서나). 가입은 회원 서비스를 떼어 낼 때 옮긴다 (#227) */
+    @Test
+    @DisplayName("가입 코드(auth.signup)와 회원 코드(auth.member)는 서로 쓰지 않는다. 회원 코드는 따로 떼어 낸다")
+    void signupAndMemberAreSeparate() throws IOException {
+        assertThat(uses(sourceRoot().resolve("signup"), "auth.member.")).as("회원 코드를 쓰는 가입 파일").isEmpty();
+        assertThat(uses(sourceRoot().resolve("member"), "auth.signup.")).as("가입 코드를 쓰는 회원 파일").isEmpty();
+    }
+
+    private static List<Path> uses(Path directory, String packageName) throws IOException {
+        List<Path> found = new java.util.ArrayList<>();
+        try (Stream<Path> walk = Files.walk(directory)) {
+            for (Path file : walk.filter(path -> path.toString().endsWith(".java")).toList()) {
+                if (Files.readString(file).contains(BASE + "." + packageName)) {
+                    found.add(file);
+                }
+            }
+        }
+        return found;
+    }
+
+    /** 회원 코드가 쓸 수 있는 공통 서비스 → 쓸 수 있는 파일 (빈 목록이면 어디서나) */
     private static final Map<String, Set<String>> ALLOWED_SERVICES = Map.of(
             "MemberAccountService", Set.of(),
             "AccountEvent", Set.of("MemberAccountCopier.java"),
-            "UserAuthService", Set.of("MemberSignupController.java", "SignupEmailService.java"),
-            "EmailVerificationService", Set.of("SignupEmailService.java"),
             "UserSuspensionService", Set.of("AdminMemberController.java"),
             "JwtRefreshTokenStore", Set.of("ChatSocketHandler.java"));
     private static final Pattern ACCOUNT = Pattern.compile(
@@ -97,7 +116,7 @@ class MemberSeparationTest {
         assertThat(accountUses("A.java", "\"select 1 from tb_user u\"")).containsExactly("tb_user");
         assertThat(accountUses("A.java", auth + "service.UserAuthService;")).containsExactly("UserAuthService");
         assertThat(accountUses("A.java", auth + "service.*;")).containsExactly("*");
-        assertThat(accountUses("SignupEmailService.java", auth + "service.UserAuthService;")).isEmpty();
+        assertThat(accountUses("AdminMemberController.java", auth + "service.UserSuspensionService;")).isEmpty();
         assertThat(accountUses("A.java", "/** UserEntity */ // tb_user\n" + auth + "service.MemberAccountService; tb_user_profile UserProfileEntity")).isEmpty();
     }
 

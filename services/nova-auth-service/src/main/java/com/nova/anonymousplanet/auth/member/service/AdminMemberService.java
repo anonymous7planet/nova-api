@@ -7,7 +7,6 @@ import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.auth.member.constant.MemberSortCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.AdminMemberDto;
 import com.nova.anonymousplanet.auth.member.dto.v1.MemberProfileDto;
-import com.nova.anonymousplanet.auth.member.dto.v1.MemberSignupDto;
 import com.nova.anonymousplanet.auth.member.dto.v1.ProfileImageDto;
 import com.nova.anonymousplanet.auth.member.entity.UserHobbyEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
@@ -102,7 +101,7 @@ public class AdminMemberService {
                         profile,
                         userHobbyRepository.findByUserIdOrderByIdAsc(userId).stream().map(UserHobbyEntity::getHobby).toList(),
                         userIntroductionRepository.findByUserIdOrderByIdAsc(userId).stream()
-                                .map(i -> new MemberSignupDto.IntroductionRequest(i.getTitle(), i.getContent()))
+                                .map(i -> new MemberProfileDto.IntroductionRequest(i.getTitle(), i.getContent()))
                                 .toList()),
                 userProfileImageRepository.findByUserIdOrderBySortOrderAsc(userId).stream()
                         .map(ProfileImageDto.ImageResponse::from)

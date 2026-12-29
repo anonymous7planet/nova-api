@@ -7,16 +7,13 @@ import com.nova.anonymousplanet.auth.exception.AuthErrorCode;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.auth.member.constant.SignupApprovalCode;
 import com.nova.anonymousplanet.auth.member.dto.v1.SignupApprovalDto;
-import com.nova.anonymousplanet.auth.member.entity.SignupLimitEntity;
 import com.nova.anonymousplanet.auth.member.entity.UserProfileEntity;
-import com.nova.anonymousplanet.auth.member.repository.SignupLimitRepository;
 import com.nova.anonymousplanet.auth.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.core.exception.category.ConflictException;
 import com.nova.anonymousplanet.security.activity.AdminActivityContext;
 import com.nova.anonymousplanet.security.context.UserInfo;
-import com.nova.anonymousplanet.security.permission.AdminPermissions;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
@@ -42,30 +39,12 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class SignupApprovalService {
 
-    private final SignupLimitRepository signupLimitRepository;
     private final MemberAccountService memberAccountService;
     private final UserProfileRepository userProfileRepository;
     private final ServiceModeService serviceModeService;
     private final NotificationService notificationService;
     private final Clock clock;
 
-    @Transactional(readOnly = true)
-    public boolean isRequired() {
-        return findSetting().isApprovalRequired();
-    }
-
-    /** 켜기·끄기 (관리자 이상). 앞으로 가입할 회원에게만 적용한다. 꺼도 이미 기다리는 회원은 승인·반려해야 한다 */
-    @Transactional
-    public SignupApprovalDto.SettingResponse changeSetting(UserInfo operator, boolean required) {
-        AdminPermissions.requireAdmin(operator);
-        SignupLimitEntity setting = signupLimitRepository.findForUpdate().orElseThrow(SignupApprovalService::missingRow);
-        AdminActivityContext.change("가입 승인제", text(setting.isApprovalRequired()), text(required));
-        setting.changeApprovalRequired(required);
-        log.info("가입 승인제 변경 adminUuid={}, required={}", operator.userUuid(), required);
-        return new SignupApprovalDto.SettingResponse(required);
-    }
-
-    /** 승인 (매니저 이상). 반려한 회원도 승인할 수 있다. 로그인 정보에 옛 상태가 있으므로 다시 로그인하게 한다 */
     @Transactional
     public void approve(UserInfo operator, String userUuid) {
         UserProfileEntity profile = findWaiting(userUuid);
@@ -117,17 +96,5 @@ public class SignupApprovalService {
 
     private UserProfileEntity findProfile(Long userId) {
         return userProfileRepository.findById(userId).orElseThrow(UserNotFoundException::new);
-    }
-
-    private SignupLimitEntity findSetting() {
-        return signupLimitRepository.findById(SignupLimitEntity.ID).orElseThrow(SignupApprovalService::missingRow);
-    }
-
-    private static String text(boolean required) {
-        return required ? "켜짐" : "꺼짐";
-    }
-
-    private static IllegalStateException missingRow() {
-        return new IllegalStateException("tb_signup_limit 에 설정 줄(id = 1)이 없습니다");
     }
 }

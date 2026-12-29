@@ -19,7 +19,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -51,16 +50,6 @@ class SignupApprovalControllerTest {
     @AfterEach
     void clear() {
         UserContext.clear();
-    }
-
-    @Test
-    @DisplayName("켜기·끄기 값이 없으면 400")
-    void setting() throws Exception {
-        send(put("/v1/admin/signup-approval"), "{}", 400);
-        verifyNoInteractions(service);
-
-        send(put("/v1/admin/signup-approval"), "{\"required\":true}", 200);
-        verify(service).changeSetting(manager, true);
     }
 
     @Test

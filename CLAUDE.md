@@ -102,8 +102,8 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
   - `infra/*`, `services/*`: Boot 플러그인, actuator
   - `services/*`: 7개 공통 라이브러리, Config·Eureka·Bus 클라이언트, Redis. 각 서비스 `build.gradle`에는 그 서비스에만 필요한 의존성만 둡니다.
 - 특정 서비스의 도메인 코드(MBTI 같은 코드 Enum, 회원 이벤트·메일)는 공통 라이브러리에 넣지 않고 `nova-sample`에 둡니다. 공통 라이브러리·`infra/*`는 `nova-sample`을 쓰지 않습니다(`SampleDependencyTest`). 쓰는 서비스만 `build.gradle`에 추가합니다.
-- auth는 **공통 인증**(계정·로그인·토큰·세션)과 **예시 회원**(`auth.member`: 가입 API·프로필·가입 이벤트)으로 나뉩니다. `auth.member`가 공통을 쓰고, 공통은 `auth.member`와 `nova-sample`을 쓰지 않습니다(`MemberSeparationTest`).
-  - 가입은 두 단계입니다: 계정 만들기(`MemberSignupService`, 로그인 없이) → 로그인한 상태로 프로필 저장(`MemberProfileService.createProfile`). 나이·정원은 계정을 만들 때 확인합니다.
+- auth는 **공통 인증**(계정·로그인·토큰·세션), **예시 가입**(`auth.signup`: 계정 만들기·정원·이메일 인증·나이 확인·가입 이벤트), **예시 회원**(`auth.member`: 프로필·소개·친구 등)으로 나뉩니다. `auth.signup`과 `auth.member`는 공통을 쓰되 서로는 쓰지 않고, 공통은 두 패키지와 `nova-sample`을 쓰지 않습니다(`MemberSeparationTest`). `auth.member`는 `nova-member-service`로 옮길 코드이고 `auth.signup`은 auth에 남습니다.
+  - 가입은 두 단계입니다: 계정 만들기(`auth.signup`의 `MemberSignupService`, 로그인 없이) → 로그인한 상태로 프로필 저장(`MemberProfileService.createProfile`). 나이·정원은 계정을 만들 때 확인합니다.
   - 프로필을 만들 때는 닉네임·사진 1장·관심사(선택)만 받고 친구찾기만 켭니다. 나머지 항목은 `null`일 수 있으므로, 프로필 값을 쓰는 코드는 비어 있는 경우를 처리합니다.
   - 생년월일·성별의 원본은 계정(`tb_user`)이고, 프로필은 만들 때 복사합니다.
   - 프로필이 없는 회원은 403입니다. 프로필이 필요한 API를 새로 만들면 `ProfileRequiredInterceptor`의 주소 목록에 넣습니다.
@@ -112,7 +112,7 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
     - 회원 코드(`auth.member`)는 계정 표·엔티티·저장소를 직접 쓰지 않습니다. 정지·신고 횟수·관리자 아이디처럼 계정이 필요한 일은 공통의 `MemberAccountService`로만 합니다(`MemberSeparationTest`). 엔티티를 돌려주는 메서드는 만들지 않습니다. 샘플 데이터(`auth.member.sample`)만 예외입니다.
     - 이메일·휴대폰·실명은 복사하지 않습니다.
     - 통합 테스트에서 계정 표를 SQL로 바꿀 때는 `updateAccount`를 씁니다. 테스트마다 원본과 사본이 같은지 검사합니다.
-  - 가입 승인제(`SignupApprovalService`)를 켜면 새 회원은 승인받을 때까지 `PENDING`입니다. 로그인은 되므로, 다른 회원을 보거나 연락하는 API를 새로 만들면 `SignupApprovalInterceptor`의 주소 목록에 넣습니다.
+  - 가입 승인제(켜고 끄기는 `auth.signup`의 `SignupLimitService`, 승인·반려는 `SignupApprovalService`)를 켜면 새 회원은 승인받을 때까지 `PENDING`입니다. 로그인은 되므로, 다른 회원을 보거나 연락하는 API를 새로 만들면 `SignupApprovalInterceptor`의 주소 목록에 넣습니다.
   - 모드는 친구찾기(`MemberModeCode.FRIEND`)와 소개팅/맞선(`DATING`)이고 회원이 따로 켭니다(`MemberModeService`). 소개는 소개팅/맞선을 켜고 필수 항목을 다 채운 회원끼리만 합니다. 필수 항목을 바꾸면 `DatingItemService`와 소개 조회 조건 `UserRecommendationRepository.COMPLETE`를 함께 고칩니다.
   - 친구·채팅방·알림은 모드 칸(`mode_code`)으로 나눕니다. 조회·통계에서 `FriendRequestEntity`를 쓰면 모드 조건을 꼭 넣습니다. 친구 삭제는 그 모드만 끝내고 다시 요청할 수 있으며, 차단·신고(`FriendService.separate`)는 두 모드 모두 끝냅니다. 제재·문의 같은 계정 알림은 모드가 `null`입니다.
   - 소개팅/맞선 안에서 소개팅(`ServiceModeCode.DATE`)·맞선(`MATCH`)은 나이로 나눕니다(`ServiceModeService`). 회원끼리 이어 주는 기능은 같은 서비스끼리만 되게 하고, 만 19세 미만은 누구와도 잇지 않습니다.
