@@ -1,5 +1,9 @@
 package com.nova.anonymousplanet.member.service;
 
+import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
+import com.nova.anonymousplanet.core.exception.category.ConflictException;
+import java.time.LocalDateTime;
+import java.time.Clock;
 import com.nova.anonymousplanet.member.exception.MemberErrorCode;
 import com.nova.anonymousplanet.member.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.member.constant.MemberModeCode;
@@ -33,6 +37,7 @@ public class MemberModeService {
     private final UserProfileRepository userProfileRepository;
     private final ServiceModeService serviceModeService;
     private final DatingItemService datingItemService;
+    private final Clock clock;
 
     @Transactional(readOnly = true)
     public MemberModeDto.ModesResponse get(Long userId) {
@@ -48,11 +53,18 @@ public class MemberModeService {
                 serviceModeService.change(userId, request.serviceMode());
             }
             if (!profile.isDatingEnabled()) {
+                if (serviceModeService.resolve(profile.getBirthDate(), profile.getSelectedMode()) == ServiceModeCode.DATE
+                        && !profile.canUseDating(LocalDateTime.now(clock))) {
+                    throw new ConflictException(MemberErrorCode.DATING_APPLICATION_REQUIRED); // 신청해서 승인받아야 한다
+                }
                 datingItemService.requireComplete(profile, serviceModeService.resolve(profile.getBirthDate(), profile.getSelectedMode()));
             }
         }
         if (!request.enabled() && !(mode == MemberModeCode.FRIEND ? profile.isDatingEnabled() : profile.isFriendEnabled())) {
             throw new BadRequestException(MemberErrorCode.MEMBER_MODE_REQUIRED); // 두 모드를 모두 끌 수 없다
+        }
+        if (mode == MemberModeCode.DATING && !request.enabled() && profile.isDatingEnabled()) {
+            profile.endDating(LocalDateTime.now(clock));
         }
         profile.changeMode(mode, request.enabled());
         return toResponse(userId, profile);

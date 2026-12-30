@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.member.service;
 
+import com.nova.anonymousplanet.core.exception.category.ConflictException;
+import java.time.LocalDateTime;
 import com.nova.anonymousplanet.member.exception.MemberErrorCode;
 import com.nova.anonymousplanet.member.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.member.configuration.ServiceModeProperties;
@@ -84,7 +86,12 @@ public class ServiceModeService {
         if (profile.isDatingEnabled() && profile.getServiceMode() != ServiceModeCode.NONE && profile.getServiceMode() != selected) {
             datingItemService.requireComplete(profile, selected); // 쓰고 있는 서비스를 바꿀 때만. 꺼져 있으면 켤 때 검사한다
         }
-        profile.selectMode(selected, resolve(profile.getBirthDate(), selected));
+        ServiceModeCode resolved = resolve(profile.getBirthDate(), selected);
+        if (profile.isDatingEnabled() && resolved == ServiceModeCode.DATE && profile.getServiceMode() != ServiceModeCode.DATE
+                && !profile.canUseDating(LocalDateTime.now(clock))) {
+            throw new ConflictException(MemberErrorCode.DATING_APPLICATION_REQUIRED); // 맞선으로 켠 뒤 소개팅으로 바꾸는 우회를 막는다
+        }
+        profile.selectMode(selected, resolved);
         return toResponse(profile);
     }
 
