@@ -1,4 +1,4 @@
-package com.nova.anonymousplanet.auth.storage;
+package com.nova.anonymousplanet.member.storage;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -12,7 +12,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * projectName : nova-api
- * packageName : com.nova.anonymousplanet.auth.storage
+ * packageName : com.nova.anonymousplanet.member.storage
  * fileName : LocalFileStorageTest
  * author : Jinhong Min
  * date : 2026-12-22
