@@ -107,16 +107,20 @@
 
 #### 가입 승인
 
-관리자가 승인제를 켰을 때만 해당합니다(처음에는 꺼짐). 새 회원은 승인받을 때까지 로그인·내 정보·프로필 사진만 쓸 수 있습니다.
+**모든 새 회원은 승인을 받아야 합니다.** 승인받을 때까지 로그인·내 정보·프로필 사진만 쓸 수 있습니다.
 
 | 메서드 | 주소 | 내용 |
 |---|---|---|
-| GET | `/api/member/v1/members/me/approval` | 내 승인 상태 `{approval, rejectedReason, rejectedAt}` |
+| GET | `/api/member/v1/members/me/approval` | 내 승인 상태 `{approval, rejectedReason, rejectedAt, rejectType, reapplyAvailableOn, appealStatus}` |
 | POST | `/api/member/v1/members/me/approval` | 반려됐을 때 다시 신청. 본문 없음, 응답은 조회와 같음 |
+| POST | `/api/member/v1/members/me/approval/appeal` | 영구 반려 이의. 본문 `{content}`(1000자) |
 
 1. 프로필까지 저장한 뒤 상태를 조회합니다. 관리자는 프로필을 저장한 회원만 심사합니다. `APPROVED`면 평소대로 진행합니다.
 2. `WAITING`이면 "승인을 기다리는 중" 화면을 보여 줍니다. 프로필과 사진은 이때도 고칠 수 있습니다.
-3. `REJECTED`면 `rejectedReason`을 글자로 보여 주고, 고친 뒤 다시 신청하게 합니다.
+3. `REJECTED`면 `rejectedReason`을 글자로 보여 주고 `rejectType`에 따라 나눕니다.
+   - `RETRY`: 고친 뒤 바로 다시 신청합니다.
+   - `DAYS30`: `reapplyAvailableOn`부터 다시 신청합니다. 그 전에는 409 `MEMBER-409-23`입니다.
+   - `PERMANENT`: 다시 신청할 수 없고, 30일 안에 한 번 이의를 낼 수 있습니다(`appealStatus`: `WAITING`, `ACCEPTED`, `DECLINED`). 낼 수 없으면 409 `MEMBER-409-24`입니다.
 
 - 대기·반려 중에 소개·친구·차단·신고 API를 부르면 403 `MEMBER-403-02`입니다.
 - 승인되면 모든 기기에서 로그아웃됩니다. 다음 요청이 401이면 다시 로그인하게 하세요. 메일·푸시 알림은 보내지 않습니다.
@@ -357,9 +361,11 @@
 | POST | `/api/member/v1/admin/members/{userUuid}/suspend` | 회원 정지 (관리자 이상). 본문 `{reason}` |
 | POST | `/api/member/v1/admin/members/{userUuid}/resume` | 회원 정지 해제 (관리자 이상). 본문 없음 |
 | POST | `/api/member/v1/admin/members/{userUuid}/approve` | 가입 승인 (매니저 이상). 본문 없음 |
-| POST | `/api/member/v1/admin/members/{userUuid}/reject` | 가입 반려 (매니저 이상). 본문 `{reason}`(200자). 사유가 회원에게 보임 |
-| GET | `/api/auth/v1/admin/signup-approval` | 가입 승인제 설정 (매니저 이상) `{required}` |
-| PUT | `/api/auth/v1/admin/signup-approval` | 가입 승인제 켜기·끄기 (관리자 이상) `{required}`. 응답은 조회와 같음 |
+| POST | `/api/member/v1/admin/members/{userUuid}/reject` | 가입 반려 (매니저 이상). 본문 `{reason, type, opinion}`. `type`은 `RETRY`(기본)·`DAYS30`·`PERMANENT`. 매니저가 30일·영구를 고르면 `opinion`(500자)이 필수이고 관리자에게 올라감 |
+| POST | `/api/member/v1/admin/members/{userUuid}/reject/decision` | 올라온 반려 결정 (관리자 이상). 본문 `{decision, type, note}`. `UPHOLD`·`CHANGE`·`APPROVE`·`RETURN`, `UPHOLD`가 아니면 `note` 필수 |
+| POST | `/api/member/v1/admin/members/{userUuid}/application/open` | 가입 심사 열기 `{editable, applications}`. 처음 연 관리자만 30분 동안 처리 |
+| GET | `/api/member/v1/admin/signup-applications` | 신청 목록 `?status=&appealOnly=&page=&size=` → `{counts, totalElements, content}` |
+| POST | `/api/member/v1/admin/members/{userUuid}/appeal` | 영구 반려 이의 처리 (관리자 이상). 본문 `{accept}`. 처음 결정한 사람은 불가(최고관리자는 가능) |
 | GET | `/api/member/v1/admin/todos` | 지금 처리할 일의 개수 (매니저 이상). 처리할 수 없는 일은 항목이 없음 `{receivedReports, reviewedReports, waitingApprovals, permanentReviews, unansweredInquiries, unansweredGuestInquiries}` |
 | GET | `/api/member/v1/admin/reports?status=&reasonCode=&reportedUserUuid=&page=&size=` | 신고 목록 (매니저 이상). 조건은 모두 선택 |
 | GET | `/api/member/v1/admin/reports/{reportId}` | 신고 상세. 내용, 증거 파일, 1차 검토, 2차 확인, 받은 제재, 증거를 지운 일시(`evidencePurgedAt`) (매니저 이상) |
@@ -441,7 +447,7 @@
 - `recentLoginMembers`는 최근 7일 안에 **직접 로그인한** 회원 수입니다. 자동 로그인(토큰 재발급)은 세지 않으므로 실제 이용자보다 적을 수 있습니다. 화면에는 "활성 회원"이 아니라 "최근 로그인 회원"으로 적으세요.
 - 할 일 개수(`/admin/todos`)는 관리자 홈에 씁니다. `reviewedReports`는 관리자 이상, `permanentReviews`는 최고관리자에게만 있습니다. 분석가는 403이므로 부르지 마세요. 부를 때마다 활동 기록이 남으니 몇 초마다 다시 부르지 마세요.
   - `receivedReports`는 1차 검토, `reviewedReports`는 2차 확인(관리자 이상)을 기다리는 신고입니다. 목록은 `/admin/reports?status=RECEIVED`, `REVIEWED`입니다.
-  - `waitingApprovals`는 가입 승인 대기 회원이고 반려한 회원은 뺍니다. 가입 승인제를 꺼도 남은 회원은 셉니다. 목록은 `/admin/members?approval=WAITING`입니다.
+  - `waitingApprovals`는 가입 승인 대기 회원이고 반려한 회원은 뺍니다. 목록은 `/admin/members?approval=WAITING`입니다.
   - `permanentReviews`는 최고관리자의 영구 정지 결정을 기다리는 제재입니다. 취소한 제재는 세지 않으므로 `/admin/sanctions?type=PERMANENT_REVIEW` 목록보다 적을 수 있습니다.
   - `unansweredInquiries`는 답변하지 않은 고객센터 문의입니다. 목록은 `/admin/inquiries?status=RECEIVED`입니다. `unansweredGuestInquiries`는 비회원 문의이고 목록은 `/admin/guest-inquiries?status=RECEIVED`입니다.
 - 신고 증거 보관: 처리가 끝나고 서버 설정 `nova.auth.report-evidence.purge-after`(예: `2y` = 2년, 비우면 지우지 않음)가 지나면 매일 새벽에 신고 내용, 증거 파일, 복사한 대화를 **되돌릴 수 없게 지웁니다**.
@@ -466,13 +472,13 @@
   | 권한 | 코드 | 할 수 있는 일 |
   |---|---|---|
   | 최고관리자 | `ROLE_SYSTEM` | 전부. 관리자 계정·관리자 인원 제한·활동 기록은 최고관리자만 |
-  | 관리자 | `ROLE_ADMIN` | 회원 정지·해제, 신고 2차 확인, 제재 취소, 가입 인원 제한 변경, 소개 점수 비율 변경, 가입 승인제 켜기·끄기, 공통 코드 추가·수정·숨김, 팝업·배너 등록·수정·끄기, 공지사항 등록·수정·숨김·삭제, 매니저가 하는 일 |
-  | 매니저 | `ROLE_MANAGER` | 회원 조회, 가입 승인·반려, 가입 승인제 설정 조회, 회원의 로그인 기기 조회·강제 로그아웃, 수동 매칭, 가입 인원 제한 조회, 소개 점수 비율 조회, 공통 코드 조회, 팝업·배너 조회, 공지사항 조회, 신고 조회·1차 검토, 제재 조회, 고객센터 문의 조회·답변 |
+  | 관리자 | `ROLE_ADMIN` | 회원 정지·해제, 신고 2차 확인, 제재 취소, 가입 인원 제한 변경, 소개 점수 비율 변경, 공통 코드 추가·수정·숨김, 팝업·배너 등록·수정·끄기, 공지사항 등록·수정·숨김·삭제, 매니저가 하는 일 |
+  | 매니저 | `ROLE_MANAGER` | 회원 조회, 가입 승인·반려, 회원의 로그인 기기 조회·강제 로그아웃, 수동 매칭, 가입 인원 제한 조회, 소개 점수 비율 조회, 공통 코드 조회, 팝업·배너 조회, 공지사항 조회, 신고 조회·1차 검토, 제재 조회, 고객센터 문의 조회·답변 |
   | 분석가 | `ROLE_ANALYST` | 통계 조회 |
 
 - 관리자 계정의 로그인 기기 조회·강제 로그아웃은 최고관리자만 할 수 있습니다(403).
 - 가입 승인: 회원 목록 한 줄의 `approval`은 `WAITING`(승인 대기), `REJECTED`(반려), `APPROVED`(승인됨, 승인 없이 가입한 회원 포함)입니다. 대기 목록은 `approval=WAITING`으로 조회합니다.
-  - 켜면 **그 뒤에 가입한 회원만** 승인을 기다립니다. 꺼도 이미 기다리는 회원은 승인·반려해야 합니다. 대기·반려 중인 회원도 가입 정원에 들어갑니다.
+  - 승인 방식이 되기 전에 가입한 회원은 승인된 것으로 봅니다. 대기·반려 중인 회원도 가입 정원에 들어갑니다.
   - 대기 중이 아닌 회원을 승인·반려하면 409 `MEMBER-409-08`, 대기 중인 회원을 정지하면 409 `MEMBER-409-09`입니다. 반려한 회원도 승인할 수 있습니다.
 - 가입 인원 제한은 **통째로 바뀝니다.** 보내지 않거나 `null`인 항목은 제한이 없어지고, `0`이면 가입을 받지 않습니다.
 - 정원은 탈퇴한 회원만 빼고 세고(정지 포함), 하루 가입자 수는 그날 가입하고 탈퇴한 사람도 셉니다. 계정만 만들고 프로필을 저장하지 않은 회원도 들어갑니다. 회원 목록과 회원 통계에는 프로필을 저장한 회원만 나오므로 두 수가 다를 수 있습니다. 지금 인원보다 작게 줄여도 기존 회원은 그대로입니다.
