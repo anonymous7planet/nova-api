@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.member.dto.v1;
 
+import com.nova.anonymousplanet.sample.constant.SpecialtyCode;
 import com.nova.anonymousplanet.member.dto.v1.command.MemberCommand;
 import com.nova.anonymousplanet.core.constant.*;
 import com.nova.anonymousplanet.sample.constant.BloodTypeCode;
@@ -86,7 +87,11 @@ public record MemberProfileDto() {
     public record HobbyGroup(
             @Size(max = 5, message = "{violation.hobbies.size}")
             @Schema(description = "관심사 코드 최대 5개. 같은 값은 한 번만 저장한다", example = "[\"TRAVEL\", \"MOVIE\"]")
-            List<@NotNull(message = "{violation.hobbies.required}") HobbyCode> hobbies
+            List<@NotNull(message = "{violation.hobbies.required}") HobbyCode> hobbies,
+
+            @Size(max = 3, message = "{violation.specialties.size}")
+            @Schema(description = "특기 코드 최대 3개. 보내지 않으면(null) 그대로 둔다", example = "[\"COOKING\"]")
+            List<@NotNull(message = "{violation.specialties.required}") SpecialtyCode> specialties
     ) {
     }
 
@@ -126,7 +131,14 @@ public record MemberProfileDto() {
             String jobDetail,
 
             @Schema(description = "연소득 구간 코드 (밝히지 않으려면 PRIVATE)", example = "FROM_50M_TO_70M")
-            IncomeRangeCode incomeRange
+            IncomeRangeCode incomeRange,
+
+            @Schema(description = "회사명 (선택, 100자)", example = "노바컴퍼니")
+            @Size(max = 100, message = "{violation.companyName.size}")
+            String companyName,
+
+            @Schema(description = "회사명을 다른 회원에게 보여 줄지 (Y/N, 기본 N). 회사명이 없으면 Y 불가", example = "N")
+            YesNoCode companyPublic
     ) {
     }
 
@@ -182,7 +194,22 @@ public record MemberProfileDto() {
 
             @Schema(description = "전공 (선택)", example = "컴퓨터공학")
             @Size(max = 100, message = "{violation.major.size}")
-            String major
+            String major,
+
+            @Schema(description = "출신 유치원 (선택)", example = "해님유치원")
+            @Size(max = 100, message = "{violation.kindergarten.size}")
+            String kindergarten,
+
+            @Schema(description = "출신 대학원 (선택)", example = "서울대학교 대학원")
+            @Size(max = 100, message = "{violation.graduateSchool.size}")
+            String graduateSchool,
+
+            @Schema(description = "대학원 전공 (선택)", example = "컴퓨터공학")
+            @Size(max = 100, message = "{violation.graduateMajor.size}")
+            String graduateMajor,
+
+            @Schema(description = "유치원~고등학교 이름을 다른 회원에게 보여 줄지 (Y/N, 기본 N)", example = "N")
+            YesNoCode schoolPublic
     ) {
     }
 
@@ -319,7 +346,33 @@ public record MemberProfileDto() {
 
             @Size(max = 3, message = "{violation.introductions.size}")
             @Schema(description = "자기소개 최대 3개")
-            List<@NotNull(message = "{violation.introductions.required}") @Valid IntroductionRequest> introductions
+            List<@NotNull(message = "{violation.introductions.required}") @Valid IntroductionRequest> introductions,
+
+            @Schema(description = "회사명 (선택, 100자)", example = "노바컴퍼니")
+            @Size(max = 100, message = "{violation.companyName.size}")
+            String companyName,
+
+            @Schema(description = "회사명을 다른 회원에게 보여 줄지 (Y/N, 기본 N). 회사명이 없으면 Y 불가", example = "N")
+            YesNoCode companyPublic,
+
+            @Schema(description = "출신 유치원 (선택)", example = "해님유치원")
+            @Size(max = 100, message = "{violation.kindergarten.size}")
+            String kindergarten,
+
+            @Schema(description = "출신 대학원 (선택)", example = "서울대학교 대학원")
+            @Size(max = 100, message = "{violation.graduateSchool.size}")
+            String graduateSchool,
+
+            @Schema(description = "대학원 전공 (선택)", example = "컴퓨터공학")
+            @Size(max = 100, message = "{violation.graduateMajor.size}")
+            String graduateMajor,
+
+            @Schema(description = "유치원~고등학교 이름을 다른 회원에게 보여 줄지 (Y/N, 기본 N)", example = "N")
+            YesNoCode schoolPublic,
+
+            @Size(max = 3, message = "{violation.specialties.size}")
+            @Schema(description = "특기 코드 최대 3개. 보내지 않으면(null) 그대로 둔다", example = "[\"COOKING\"]")
+            List<@NotNull(message = "{violation.specialties.required}") SpecialtyCode> specialties
     ) {
         /** 프로필 값. 생년월일·성별은 바꾸지 않으므로 지금 값을 그대로 넣는다 */
         public MemberCommand.UserProfileCommand toProfileCommand(GenderCode gender, LocalDate birthDate) {
@@ -329,7 +382,8 @@ public record MemberProfileDto() {
                     jobCategory, jobDetail, religion,
                     isSmoker, smokingAmount != null ? smokingAmount : 0, smokeType,
                     isDrinker, drinkingAmount != null ? drinkingAmount : 0.0, drinkingType,
-                    bodyType, incomeRange, maritalStatus, hasChildren, marriagePlan, siblingOrder
+                    bodyType, incomeRange, maritalStatus, hasChildren, marriagePlan, siblingOrder,
+                    companyName, companyPublic, kindergarten, graduateSchool, graduateMajor, schoolPublic
             );
         }
 
@@ -383,16 +437,26 @@ public record MemberProfileDto() {
             @Schema(description = "희망 결혼 시기 코드") MarriagePlanCode marriagePlan,
             @Schema(description = "형제 관계 코드") SiblingOrderCode siblingOrder,
             @Schema(description = "관심사 코드") List<HobbyCode> hobbies,
-            @Schema(description = "자기소개") List<MemberProfileDto.IntroductionRequest> introductions
+            @Schema(description = "자기소개") List<MemberProfileDto.IntroductionRequest> introductions,
+            @Schema(description = "회사명") String companyName,
+            @Schema(description = "회사명 공개 (Y/N)") YesNoCode companyPublic,
+            @Schema(description = "출신 유치원") String kindergarten,
+            @Schema(description = "출신 대학원") String graduateSchool,
+            @Schema(description = "대학원 전공") String graduateMajor,
+            @Schema(description = "유치원~고등학교 공개 (Y/N)") YesNoCode schoolPublic,
+            @Schema(description = "특기 코드") List<SpecialtyCode> specialties
     ) {
         public static MyInfoResponse of(AccountDto.AccountResponse account, UserProfileEntity p,
-                                        List<HobbyCode> hobbies, List<MemberProfileDto.IntroductionRequest> introductions) {
+                                        List<HobbyCode> hobbies, List<MemberProfileDto.IntroductionRequest> introductions,
+                                        List<SpecialtyCode> specialties) {
             return new MyInfoResponse(account, p.getNickname(), p.getBirthDate(), p.getGender(), p.getHeight(), p.getMbti(), p.getBloodType(),
                     p.getEducationLevel(), p.getElementarySchool(), p.getMiddleSchool(), p.getHighSchool(), p.getUniversity(), p.getMajor(),
                     p.getJobCategory(), p.getJobDetail(), p.getReligion(),
                     p.getIsSmoker(), p.getSmokingAmount(), p.getSmokeType(), p.getIsDrinker(), p.getDrinkingAmount(), p.getDrinkingType(),
                     p.getBodyType(), p.getIncomeRange(), p.getMaritalStatus(), p.getHasChildren(), p.getMarriagePlan(), p.getSiblingOrder(),
-                    hobbies, introductions);
+                    hobbies, introductions,
+                    p.getCompanyName(), p.getCompanyPublic(), p.getKindergarten(), p.getGraduateSchool(), p.getGraduateMajor(), p.getSchoolPublic(),
+                    specialties);
         }
     }
 
