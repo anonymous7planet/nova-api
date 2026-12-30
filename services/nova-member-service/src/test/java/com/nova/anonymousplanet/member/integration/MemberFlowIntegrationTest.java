@@ -233,7 +233,7 @@ class MemberFlowIntegrationTest {
     }
 
     private HttpResponse<byte[]> getImage(String url, Long userId) throws Exception {
-        HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + url.substring("/api/auth".length())))
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + url.substring("/api/member".length())))
                 .header("X-Gateway-Secret", GATEWAY_SECRET)
                 .header("X-User-Id", userId.toString())
                 .GET()
@@ -893,7 +893,7 @@ class MemberFlowIntegrationTest {
         assertThat(reportFiles.get(0).path("image").asBoolean()).isTrue();
         assertThat(reportFiles.get(1).path("image").asBoolean()).isFalse();
         assertThat(reportFiles.get(1).path("fileName").asString()).isEqualTo("녹음 & 1.mp3");
-        String fileUrl = reportFiles.get(1).path("url").asString().substring("/api/auth".length());
+        String fileUrl = reportFiles.get(1).path("url").asString().substring("/api/member".length());
         assertThat(asUser("GET", fileUrl, null, reporterId, reporterUuid, asMember).status()).as("회원은 파일도 볼 수 없다").isEqualTo(403);
         assertThat(getReportFile(fileUrl).body()).isEqualTo("sound".getBytes(StandardCharsets.UTF_8));
         assertThat(getReportFile(path + "/files/999999").statusCode()).isEqualTo(404);
@@ -1711,7 +1711,7 @@ class MemberFlowIntegrationTest {
         assertThat(detail.path("summary").path("title").asString()).isEqualTo("제목 & 1");
         assertThat(detail.path("content").asString()).as("원래 글자 그대로").isEqualTo("내용 <b>\n둘째 줄");
         assertThat(detail.path("answer").isNull()).isTrue();
-        String fileUrl = detail.path("files").get(0).path("url").asString().replace("/api/auth", "");
+        String fileUrl = detail.path("files").get(0).path("url").asString().replace("/api/member", "");
         assertThat(inquiryFileStatus(fileUrl, meId, me, "ROLE_USER")).isEqualTo(200);
         assertThat(inquiryFileStatus(fileUrl, otherId, uuidOf(otherId), "ROLE_USER")).as("다른 회원의 파일").isEqualTo(404);
         assertThat(asUser("GET", "/v1/inquiries/" + id, null, otherId, uuidOf(otherId), asMember).code()).isEqualTo("MEMBER-404-09");
@@ -1726,7 +1726,7 @@ class MemberFlowIntegrationTest {
         String path = "/v1/admin/inquiries/" + id;
         JsonNode adminDetail = asManager("GET", path, null).body().path("data");
         assertThat(adminDetail.path("member").path("userUuid").asString()).isEqualTo(me);
-        assertThat(inquiryFileStatus(adminDetail.path("inquiry").path("files").get(0).path("url").asString().replace("/api/auth", ""), 9_001L, "test-manager", "ROLE_MANAGER")).isEqualTo(200);
+        assertThat(inquiryFileStatus(adminDetail.path("inquiry").path("files").get(0).path("url").asString().replace("/api/member", ""), 9_001L, "test-manager", "ROLE_MANAGER")).isEqualTo(200);
 
         Result answered = asManager("POST", path + "/answer", Map.of("answer", "답변 <확인>"));
         assertThat(answered.status()).as("답변 응답: %s", answered.body()).isEqualTo(200);
@@ -2232,7 +2232,7 @@ class MemberFlowIntegrationTest {
         assertThat(sent.status()).as("사진 보내기: %s", sent.body()).isEqualTo(200);
         String imageUrl = sent.body().path("data").path("imageUrl").asString();
         assertThat(sent.body().path("data").path("content").isNull()).isTrue();
-        String imagePath = imageUrl.replace("/api/auth", "");
+        String imagePath = imageUrl.replace("/api/member", "");
         assertThat(imageStatus(imagePath, meId, me, "ROLE_USER")).isEqualTo(200);
         assertThat(imageStatus(imagePath, strangerId, uuidOf(strangerId), "ROLE_USER")).isEqualTo(404);
 
@@ -2248,7 +2248,7 @@ class MemberFlowIntegrationTest {
         assertThat(evidence.get(0).path("content").asString()).as("오래된 것부터, 앞의 2개는 빠진다").isEqualTo("글 & 3");
         assertThat(evidence.get(0).path("fromReported").asBoolean()).isFalse();
         assertThat(evidence.get(49).path("fromReported").asBoolean()).isTrue();
-        assertThat(imageStatus(evidence.get(49).path("imageUrl").asString().replace("/api/auth", ""), 999L, "manager-uuid", "ROLE_MANAGER")).isEqualTo(200);
+        assertThat(imageStatus(evidence.get(49).path("imageUrl").asString().replace("/api/member", ""), 999L, "manager-uuid", "ROLE_MANAGER")).isEqualTo(200);
         assertThat(asUser("GET", admin + "/messages", null, meId, me, asMember).status()).as("회원은 볼 수 없다").isEqualTo(403);
 
         // 대화한 적이 없는 신고

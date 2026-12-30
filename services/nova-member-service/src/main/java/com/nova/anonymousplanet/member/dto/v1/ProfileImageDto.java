@@ -32,7 +32,7 @@ public record ProfileImageDto() {
     }
 
     /** 사진 보기 주소의 앞부분 (게이트웨이 주소 기준) */
-    public static final String VIEW_PATH_PREFIX = "/api/auth/v1/members/";
+    public static final String VIEW_PATH_PREFIX = "/api/member/v1/members/";
 
     @Schema(description = "프로필 사진")
     public record ImageResponse(
@@ -46,7 +46,7 @@ public record ProfileImageDto() {
             @Schema(description = "증명사진 여부 (최대 1장)", example = "N")
             YesNoCode isIdPhoto,
             @Schema(description = "사진 보기 주소. 로그인 토큰을 함께 보내야 한다 (img 태그 대신 fetch 로 받아 표시)",
-                    example = "/api/auth/v1/members/0f8c.../profile-images/5b1e....jpg")
+                    example = "/api/member/v1/members/0f8c.../profile-images/5b1e....jpg")
             String url
     ) {
         /** 저장 키(회원uuid/파일이름.jpg) → 보기 주소 */

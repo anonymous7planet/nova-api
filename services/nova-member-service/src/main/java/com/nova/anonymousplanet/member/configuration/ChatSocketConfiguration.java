@@ -26,7 +26,7 @@ import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry
 @RequiredArgsConstructor
 public class ChatSocketConfiguration implements WebSocketConfigurer {
 
-    /** 게이트웨이 주소는 /api/auth/v1/chat-socket. 게이트웨이의 GatewayRouteConfiguration.CHAT_SOCKET_PATH 와 짝이다 */
+    /** 게이트웨이 주소는 /api/member/v1/chat-socket. 게이트웨이의 GatewayRouteConfiguration.CHAT_SOCKET_PATH 와 짝이다 */
     public static final String PATH = "/v1/chat-socket";
 
     private final ChatSocketHandler chatSocketHandler;

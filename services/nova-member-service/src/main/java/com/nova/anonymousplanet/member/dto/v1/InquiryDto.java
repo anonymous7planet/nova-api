@@ -163,12 +163,12 @@ public record InquiryDto() {
             @Schema(description = "화면에 이미지로 보여 줄 수 있는지. false 면 내려받기만 한다", example = "true") boolean image,
             @Schema(description = "파일 크기 (바이트)", example = "204800") Long size,
             @Schema(description = "파일 주소. 로그인 토큰을 함께 보내야 한다 (img 태그 대신 fetch 로 받아 표시)",
-                    example = "/api/auth/v1/inquiries/1/files/1") String url
+                    example = "/api/member/v1/inquiries/1/files/1") String url
     ) {
         /** @param admin 관리자 화면에 줄 주소인지 */
         public static FileResponse from(InquiryFileEntity file, boolean admin) {
             return new FileResponse(file.getId(), file.getOriginalName(), file.isImage(), file.getFileSize(),
-                    "/api/auth/v1/" + (admin ? "admin/" : "") + "inquiries/" + file.getInquiryId() + "/files/" + file.getId());
+                    "/api/member/v1/" + (admin ? "admin/" : "") + "inquiries/" + file.getInquiryId() + "/files/" + file.getId());
         }
     }
 }

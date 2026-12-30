@@ -79,7 +79,7 @@ public record ChatDto() {
             @Schema(description = "내용. 바꾸지 않은 원래 글자이므로 HTML 로 넣지 않는다. 사진이면 null", example = "안녕하세요!")
             @JsonSerialize(using = PlainTextSerializer.class)
             String content,
-            @Schema(description = "사진 주소. 글이면 null. 로그인 토큰을 함께 보내야 한다", example = "/api/auth/v1/chat-rooms/1/messages/150/image") String imageUrl,
+            @Schema(description = "사진 주소. 글이면 null. 로그인 토큰을 함께 보내야 한다", example = "/api/member/v1/chat-rooms/1/messages/150/image") String imageUrl,
             @Schema(description = "보낸 일시", example = "2026-12-25 10:00:00") LocalDateTime sentAt
     ) {
         /** 대화 내용이 로그에 남지 않게 한다 */

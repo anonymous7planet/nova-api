@@ -168,7 +168,7 @@ class ProfileImageServiceTest {
         assertThat(result).extracting(ProfileImageDto.ImageResponse::sortOrder).containsExactly(1, 2, 3);
         assertThat(result).extracting(ProfileImageDto.ImageResponse::isMain).containsExactly(YesNoCode.YES, YesNoCode.NO, YesNoCode.NO);
         assertThat(result).allSatisfy(image ->
-                assertThat(image.url()).matches("/api/auth/v1/members/" + UUID + "/profile-images/[0-9a-f-]{36}\\.jpg"));
+                assertThat(image.url()).matches("/api/member/v1/members/" + UUID + "/profile-images/[0-9a-f-]{36}\\.jpg"));
         assertThat(storedFiles()).hasSize(3).allSatisfy(file -> {
             assertThat(file.getFileName().toString()).endsWith(".jpg");
             assertThat(Files.size(file)).isLessThan(400 * 1024);

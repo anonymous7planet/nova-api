@@ -170,11 +170,11 @@ public record ReportDto() {
             @Schema(description = "화면에 이미지로 보여 줄 수 있는지. false 면 내려받기만 한다", example = "true") boolean image,
             @Schema(description = "파일 크기 (바이트)", example = "204800") Long size,
             @Schema(description = "파일 주소. 로그인 토큰을 함께 보내야 한다 (img 태그 대신 fetch 로 받아 표시)",
-                    example = "/api/auth/v1/admin/reports/1/files/1") String url
+                    example = "/api/member/v1/admin/reports/1/files/1") String url
     ) {
         public static FileResponse from(UserReportFileEntity file) {
             return new FileResponse(file.getId(), file.getOriginalName(), file.isImage(), file.getFileSize(),
-                    "/api/auth/v1/admin/reports/" + file.getReportId() + "/files/" + file.getId());
+                    "/api/member/v1/admin/reports/" + file.getReportId() + "/files/" + file.getId());
         }
     }
 
@@ -184,7 +184,7 @@ public record ReportDto() {
             @Schema(description = "신고당한 회원이 보냈는지. false 면 신고한 회원", example = "true") boolean fromReported,
             @JsonSerialize(using = PlainTextSerializer.class)
             @Schema(description = "내용. 글자로만 보여 준다. 사진이면 null", example = "안녕하세요!") String content,
-            @Schema(description = "사진 주소. 글이면 null. 로그인 토큰을 함께 보내야 한다", example = "/api/auth/v1/admin/reports/1/messages/150/image") String imageUrl,
+            @Schema(description = "사진 주소. 글이면 null. 로그인 토큰을 함께 보내야 한다", example = "/api/member/v1/admin/reports/1/messages/150/image") String imageUrl,
             @Schema(description = "보낸 일시", example = "2026-12-25 10:00:00") LocalDateTime sentAt
     ) {
         /** 대화 내용이 로그에 남지 않게 한다 */

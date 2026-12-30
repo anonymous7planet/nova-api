@@ -54,7 +54,7 @@ public class UserReportMessageService {
         return messageRepository.findByReportIdOrderByChatMessageIdAsc(reportId).stream()
                 .map(m -> new ReportDto.ChatMessage(m.getChatMessageId(), m.getSenderUserId().equals(report.getReportedUserId()),
                         encryptionProvider.decrypt(m.getContent()),
-                        m.getImageKey() == null ? null : "/api/auth/v1/admin/reports/" + reportId + "/messages/" + m.getChatMessageId() + "/image",
+                        m.getImageKey() == null ? null : "/api/member/v1/admin/reports/" + reportId + "/messages/" + m.getChatMessageId() + "/image",
                         m.getSentAt()))
                 .toList();
     }

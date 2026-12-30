@@ -89,7 +89,7 @@ class ChatSocketRouteIntegrationTest {
 
     @DynamicPropertySource
     static void services(DynamicPropertyRegistry properties) {
-        properties.add("spring.cloud.discovery.client.simple.instances.[NOVA-AUTH-SERVICE][0].uri", () -> "http://127.0.0.1:" + SERVICE.port());
+        properties.add("spring.cloud.discovery.client.simple.instances.[NOVA-MEMBER-SERVICE][0].uri", () -> "http://127.0.0.1:" + SERVICE.port());
     }
 
     @AfterAll

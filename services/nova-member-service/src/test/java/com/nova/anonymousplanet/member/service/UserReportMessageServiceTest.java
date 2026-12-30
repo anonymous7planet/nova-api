@@ -74,7 +74,7 @@ class UserReportMessageServiceTest {
 
         assertThat(service.getMessages(7L)).containsExactly(
                 new ReportDto.ChatMessage(1L, false, "안녕", null, NOW),
-                new ReportDto.ChatMessage(3L, true, null, "/api/auth/v1/admin/reports/7/messages/3/image", NOW));
+                new ReportDto.ChatMessage(3L, true, null, "/api/member/v1/admin/reports/7/messages/3/image", NOW));
         assertThatThrownBy(() -> service.getMessages(8L)).isInstanceOfSatisfying(NovaApplicationException.class,
                 e -> assertThat(e.getErrorCode()).isEqualTo(MemberErrorCode.REPORT_NOT_FOUND));
     }

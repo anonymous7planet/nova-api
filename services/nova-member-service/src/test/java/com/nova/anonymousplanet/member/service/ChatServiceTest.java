@@ -156,7 +156,7 @@ class ChatServiceTest {
         TransactionSynchronizationManager.initSynchronization();
         try {
             ChatDto.MessageResponse sent = service.sendImage(1L, ROOM, new MockMultipartFile("file", TestImages.png(20, 10)));
-            assertThat(sent).isEqualTo(new ChatDto.MessageResponse(100L, true, null, "/api/auth/v1/chat-rooms/10/messages/100/image", NOW));
+            assertThat(sent).isEqualTo(new ChatDto.MessageResponse(100L, true, null, "/api/member/v1/chat-rooms/10/messages/100/image", NOW));
             assertThat(room.getLastMessageId()).isEqualTo(100);
             ArgumentCaptor<String> key = ArgumentCaptor.forClass(String.class);
             ArgumentCaptor<byte[]> jpeg = ArgumentCaptor.forClass(byte[].class);

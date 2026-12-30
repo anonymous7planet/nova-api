@@ -229,7 +229,7 @@ public class ChatService {
     private ChatDto.MessageResponse toResponse(Long userId, ChatMessageEntity message) {
         return new ChatDto.MessageResponse(message.getId(), message.getSenderUserId().equals(userId),
                 encryptionProvider.decrypt(message.getContent()),
-                message.getImageKey() == null ? null : "/api/auth/v1/chat-rooms/" + message.getRoomId() + "/messages/" + message.getId() + "/image",
+                message.getImageKey() == null ? null : "/api/member/v1/chat-rooms/" + message.getRoomId() + "/messages/" + message.getId() + "/image",
                 message.getSentAt());
     }
 

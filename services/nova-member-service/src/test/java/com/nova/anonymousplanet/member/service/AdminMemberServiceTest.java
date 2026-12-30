@@ -172,7 +172,7 @@ class AdminMemberServiceTest {
         assertThat(detail.suspendedReason()).isEqualTo("욕설 신고");
         assertThat(detail.info().hobbies()).containsExactly(HobbyCode.TRAVEL);
         assertThat(detail.images()).singleElement().satisfies(image ->
-                assertThat(image.url()).isEqualTo("/api/auth/v1/members/member/profile-images/a.jpg"));
+                assertThat(image.url()).isEqualTo("/api/member/v1/members/member/profile-images/a.jpg"));
     }
 
     @Test
