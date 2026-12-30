@@ -1,5 +1,8 @@
 package com.nova.anonymousplanet.member.sample;
 
+import java.time.Duration;
+import com.nova.anonymousplanet.core.exception.category.ServerException;
+import com.nova.anonymousplanet.core.constant.error.CommonErrorCode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -13,6 +16,9 @@ import org.springframework.core.env.SystemEnvironmentPropertySource;
 
 import java.util.Map;
 
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.doThrow;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -88,5 +94,20 @@ class SampleDataInitializerTest {
         runner("local", Map.of("NOVA_SAMPLEDATA_ENABLED", "true", "NOVA_SAMPLEDATA_PASSWORD", "weakpass")).run(context ->
                 assertThat(context).getFailure().rootCause().hasMessageContaining("NOVA_SAMPLEDATA_PASSWORD").hasMessageNotContaining("weakpass"));
         assertThat(new SampleDataProperties(true, PASSWORD).toString()).doesNotContain(PASSWORD);
+    }
+
+    @Test
+    @DisplayName("auth 를 아직 못 부르면 다시 시도하고, 끝내 안 돼도 서버를 멈추지 않는다")
+    void retries() {
+        runner("local", Map.of("NOVA_SAMPLEDATA_ENABLED", "true", "NOVA_SAMPLEDATA_PASSWORD", PASSWORD)).run(context -> {
+            SampleDataInitializer initializer = context.getBean(SampleDataInitializer.class);
+            initializer.retryDelay = Duration.ZERO;
+            SampleDataCreator creator = context.getBean(SampleDataCreator.class);
+            doThrow(new ServerException(CommonErrorCode.BAD_GATEWAY)).when(creator).create(PASSWORD);
+
+            assertThatCode(() -> initializer.run(null)).doesNotThrowAnyException();
+
+            verify(creator, times(12)).create(PASSWORD);
+        });
     }
 }
