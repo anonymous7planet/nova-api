@@ -1305,12 +1305,14 @@ class MemberFlowIntegrationTest {
         Result saved = asUser("PATCH", "/v1/members/me/profile", Map.of("hobby", Map.of("hobbies", List.of("TRAVEL"), "specialties", List.of("COOKING", "IT"))),
                 targetId, uuidOf(targetId), targetMember);
         assertThat(saved.status()).as("특기 저장: %s", saved.body()).isEqualTo(200);
-        jdbc.update("update tb_user_profile set company_name = '노바', kindergarten = '해님유치원', university = '노바대학교', graduate_school = '노바대학원' where user_id = ?", targetId);
+        jdbc.update("update tb_user_profile set company_name = '노바', kindergarten = '해님유치원', university = '노바대학교', graduate_school = '노바대학원', major = '컴퓨터공학', graduate_major = '인공지능' where user_id = ?", targetId);
         JsonNode hidden = asUser("GET", path, null, meId, uuidOf(meId), asMember).body().path("data");
         assertThat(hidden.path("companyName").isNull()).isTrue();
         assertThat(hidden.path("kindergarten").isNull()).isTrue();
         assertThat(hidden.path("university").isNull()).isTrue();
         assertThat(hidden.path("graduateSchool").isNull()).isTrue();
+        assertThat(hidden.path("major").isNull()).isTrue();
+        assertThat(hidden.path("graduateMajor").isNull()).isTrue();
         assertThat(hidden.path("specialties").toString()).isEqualTo("[\"COOKING\",\"IT\"]");
         jdbc.update("update tb_user_profile set company_public_yn = 'Y', school_public_yn = 'Y' where user_id = ?", targetId);
         JsonNode shown = asUser("GET", path, null, meId, uuidOf(meId), asMember).body().path("data");
@@ -1318,6 +1320,8 @@ class MemberFlowIntegrationTest {
         assertThat(shown.path("kindergarten").asString()).isEqualTo("해님유치원");
         assertThat(shown.path("university").asString()).isEqualTo("노바대학교");
         assertThat(shown.path("graduateSchool").asString()).isEqualTo("노바대학원");
+        assertThat(shown.path("major").asString()).isEqualTo("컴퓨터공학");
+        assertThat(shown.path("graduateMajor").asString()).isEqualTo("인공지능");
         for (Long dateId : List.of(meId, targetId)) {
             jdbc.update("update tb_user_profile set service_mode_code = 'DATE' where user_id = ?", dateId);
             JsonNode profile = asUser("GET", path, null, meId, uuidOf(meId), asMember).body().path("data");

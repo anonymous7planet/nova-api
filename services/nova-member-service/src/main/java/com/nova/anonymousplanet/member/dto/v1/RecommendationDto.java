@@ -73,7 +73,9 @@ public record RecommendationDto() {
             @Schema(description = "출신 중학교. 본인이 학교를 공개했을 때만") String middleSchool,
             @Schema(description = "출신 고등학교. 본인이 학교를 공개했을 때만") String highSchool,
             @Schema(description = "출신 대학교. 본인이 학교를 공개했을 때만") String university,
-            @Schema(description = "출신 대학원. 본인이 학교를 공개했을 때만") String graduateSchool
+            @Schema(description = "출신 대학원. 본인이 학교를 공개했을 때만") String graduateSchool,
+            @Schema(description = "대학교 전공. 본인이 학교를 공개했을 때만") String major,
+            @Schema(description = "대학원 전공. 본인이 학교를 공개했을 때만") String graduateMajor
     ) {
     }
 }

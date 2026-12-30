@@ -131,7 +131,7 @@
 - 학력 묶음(`education`)에 `kindergarten`, `graduateSchool`, `graduateMajor`, `schoolPublic`(Y/N, 기본 N)이 있습니다.
 - 묶음을 저장할 때는 그 묶음의 값을 모두 보냅니다. 빠진 값은 지워집니다.
 - 관심사 묶음(`hobby`)의 `specialties`는 최대 3개이고, 보내지 않으면 그대로입니다. 코드(임시): `COOKING, LANGUAGE, INSTRUMENT, SPORTS, PHOTO, DRAWING, SINGING, DANCE, WRITING, IT`
-- 다른 회원의 프로필에는 `specialties`가 보이고, `companyName`과 유치원~대학원 이름은 본인이 공개했을 때만 값이 있습니다(아니면 `null`). 전공은 다른 회원에게 보이지 않습니다.
+- 다른 회원의 프로필에는 `specialties`가 보이고, `companyName`과 유치원~대학원 이름은 본인이 공개했을 때만 값이 있습니다(아니면 `null`). 전공(`major`, `graduateMajor`)도 학교 공개 설정을 따릅니다.
 
 #### 소개팅 신청
 
