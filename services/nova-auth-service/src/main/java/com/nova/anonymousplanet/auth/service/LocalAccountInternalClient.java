@@ -93,6 +93,16 @@ public class LocalAccountInternalClient implements AccountInternalClient {
     }
 
     @Override
+    public void blockSignup(Long userId) {
+        internalAccountService.changeSignupBlock(userId, true);
+    }
+
+    @Override
+    public void unblockSignup(Long userId) {
+        internalAccountService.changeSignupBlock(userId, false);
+    }
+
+    @Override
     public void increaseReportCount(Long userId) {
         internalAccountService.increaseReportCount(userId);
     }

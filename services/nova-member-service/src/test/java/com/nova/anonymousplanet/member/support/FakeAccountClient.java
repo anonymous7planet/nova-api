@@ -81,6 +81,19 @@ public class FakeAccountClient implements AccountInternalClient {
         loggedOut.add(account.getUuid());
     }
 
+    public final java.util.Set<Long> signupBlocked = new java.util.HashSet<>();
+
+    @Override
+    public void blockSignup(Long userId) {
+        find(userId);
+        signupBlocked.add(userId);
+    }
+
+    @Override
+    public void unblockSignup(Long userId) {
+        signupBlocked.remove(userId);
+    }
+
     @Override
     public void increaseReportCount(Long userId) {
         find(userId);

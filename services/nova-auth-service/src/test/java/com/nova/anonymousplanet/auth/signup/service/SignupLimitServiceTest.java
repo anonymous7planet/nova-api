@@ -168,20 +168,4 @@ class SignupLimitServiceTest {
 
         assertThatThrownBy(() -> service().checkAfterRegister(MALE)).isInstanceOf(IllegalStateException.class);
     }
-
-    @Test
-    @DisplayName("처음에는 꺼져 있고, 관리자 이상만 켜고 끈다")
-    void approvalSetting() {
-        limit(null, null, null);
-        SignupLimitService service = service();
-        assertThat(service.isApprovalRequired()).isFalse();
-        assertThatThrownBy(() -> service.changeApprovalRequired(operator(UserRoleCode.MANAGER), true)).isInstanceOf(ForbiddenException.class);
-        assertThatThrownBy(() -> service.changeApprovalRequired(null, true)).isInstanceOf(ForbiddenException.class);
-        assertThat(service.isApprovalRequired()).isFalse();
-
-        assertThat(service.changeApprovalRequired(operator(UserRoleCode.ADMIN), true).required()).isTrue();
-        assertThat(service.isApprovalRequired()).isTrue();
-        assertThat(service.changeApprovalRequired(operator(UserRoleCode.SYSTEM), false).required()).isFalse();
-        assertThat(service.isApprovalRequired()).isFalse();
-    }
 }

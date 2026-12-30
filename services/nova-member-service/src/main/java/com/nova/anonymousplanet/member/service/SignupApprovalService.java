@@ -102,6 +102,7 @@ public class SignupApprovalService {
         } else {
             application.reject(type, reason, operator.userId(), now());
             reject(profile, reason);
+            blockIfPermanent(profile, type);
         }
         log.info("가입 반려 userUuid={}, type={}, operatorUuid={}", userUuid, type, operator.userUuid());
     }
@@ -133,6 +134,7 @@ public class SignupApprovalService {
                 RejectTypeCode type = request.decision() == SignupApprovalDto.Decision.CHANGE ? request.type() : application.getRejectType();
                 application.reject(type, application.getReason(), operator.userId(), now());
                 reject(profile, application.getReason());
+                blockIfPermanent(profile, type);
             }
         }
     }
@@ -214,6 +216,7 @@ public class SignupApprovalService {
         if (accept) {
             profile.approve(serviceModeService.resolve(profile.getBirthDate(), profile.getSelectedMode()));
             notificationService.notify(profile.getId(), NotificationTypeCode.SIGNUP_APPROVED, null, null, null);
+            accountClient.unblockSignup(profile.getId());
             accountClient.approve(profile.getId());
         } else {
             notificationService.notify(profile.getId(), NotificationTypeCode.SIGNUP_REJECTED, null, null, null);
@@ -235,6 +238,12 @@ public class SignupApprovalService {
     private void reject(UserProfileEntity profile, String reason) {
         profile.reject(reason, now());
         notificationService.notify(profile.getId(), NotificationTypeCode.SIGNUP_REJECTED, null, null, null);
+    }
+
+    private void blockIfPermanent(UserProfileEntity profile, RejectTypeCode type) {
+        if (type == RejectTypeCode.PERMANENT) {
+            accountClient.blockSignup(profile.getId()); // 계정 변경은 마지막에
+        }
     }
 
     private static void requireAdminIfEscalated(UserInfo operator, MemberApplicationEntity application) {

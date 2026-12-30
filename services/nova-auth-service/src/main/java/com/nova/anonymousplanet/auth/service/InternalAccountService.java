@@ -57,6 +57,12 @@ public class InternalAccountService {
     }
 
     @Transactional
+    public void changeSignupBlock(Long userId, boolean blocked) {
+        lockMember(userId);
+        memberAccountService.changeSignupBlock(userId, blocked);
+    }
+
+    @Transactional
     public void increaseReportCount(Long userId) {
         lockMember(userId);
         memberAccountService.increaseReportCount(userId);

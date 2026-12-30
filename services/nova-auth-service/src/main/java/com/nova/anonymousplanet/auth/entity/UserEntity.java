@@ -114,6 +114,10 @@ public class UserEntity extends BaseEntity implements Serializable {
     @Column(name = "withdrawn_at", comment = "탈퇴 일시")
     private LocalDateTime withdrawnAt; // 탈퇴 후 데이터 유지 기간 산정용
 
+    @Builder.Default
+    @Column(name = "signup_blocked_yn", nullable = false, length = 1, comment = "가입이 영구 반려되어 다시 가입할 수 없음")
+    private YesNoCode signupBlocked = YesNoCode.NO;
+
     @Column(name = "purged_at", comment = "탈퇴 회원의 개인정보를 지운 일시")
     private LocalDateTime purgedAt;
 
@@ -353,6 +357,9 @@ public class UserEntity extends BaseEntity implements Serializable {
      * 중복 금지 칸이라 회원마다 다른 값(released:{uuid})으로 바꾸고, CI는 비운다. 신고 횟수 같은 나머지 기록은 남는다.
      */
     public void releaseIdentity() {
+        if (isSignupBlocked()) {
+            return; // 영구 반려자는 해시를 남겨야 다시 가입하는 것을 막을 수 있다
+        }
         String released = releasedValue();
         this.emailHash = released;
         this.phoneNumberHash = released;
@@ -371,6 +378,14 @@ public class UserEntity extends BaseEntity implements Serializable {
         this.birthDate = null;
         this.privacy = null;
         this.purgedAt = now;
+    }
+
+    public void changeSignupBlock(boolean blocked) {
+        this.signupBlocked = blocked ? YesNoCode.YES : YesNoCode.NO;
+    }
+
+    public boolean isSignupBlocked() {
+        return this.signupBlocked == YesNoCode.YES;
     }
 
     private String releasedValue() {

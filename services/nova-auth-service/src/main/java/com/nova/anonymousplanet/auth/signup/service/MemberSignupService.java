@@ -47,7 +47,7 @@ public class MemberSignupService {
 
     /**
      * 회원가입: 계정만 만든다. 가입하면 바로 로그인할 수 있고, 프로필은 로그인한 뒤 저장한다 (MemberProfileService.createProfile).
-     * 승인제를 켰으면 대기(PENDING), 아니면 정상(NORMAL) 상태다. 상태를 여기서 정해야 가입 직후 받는 토큰부터 대기 상태가 들어간다.
+     * 승인을 기다리는 대기(PENDING) 상태다. 상태를 여기서 정해야 가입 직후 받는 토큰부터 대기 상태가 들어간다.
      * READ_COMMITTED: 가입 인원을 셀 때 방금 끝난 다른 사람의 가입까지 보이게 한다 (SignupLimitService 참고).
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -62,9 +62,8 @@ public class MemberSignupService {
         MemberAccountDto.Created account = memberAccountService.register(request.toRegisterCommand());
         signupLimitService.checkAfterRegister(request.gender());
 
-        if (signupLimitService.isApprovalRequired()) {
-            memberAccountService.waitForApproval(account.userId());
-        }
+        // 모든 새 회원은 승인받을 때까지 대기한다 (F-01)
+        memberAccountService.waitForApproval(account.userId());
 
         // 가입 완료 알림. 축하 메일은 이 이벤트를 받은 알림 서비스가 보낸다.
         // UserEventProducer가 회원과 같은 트랜잭션으로 Outbox에 저장하고, 저장이 확정된 뒤 Kafka로 보내진다.

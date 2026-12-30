@@ -174,10 +174,12 @@ class SignupApprovalServiceTest {
             assertThat(my.rejectType()).isEqualTo(RejectTypeCode.PERMANENT);
         });
         assertThatThrownBy(() -> service.reapply(1L)).isInstanceOf(ConflictException.class);
+        assertThat(accounts.signupBlocked).containsExactly(1L);
 
         service.appeal(1L, "본인 사진입니다");
         assertThatThrownBy(() -> service.decideAppeal(admin, "member", true)).isInstanceOf(ConflictException.class);
         service.decideAppeal(operator(UserRoleCode.SYSTEM), "member", true);
+        assertThat(accounts.signupBlocked).isEmpty();
         assertThat(user.getStatus()).isEqualTo(UserStatusCode.NORMAL);
     }
 

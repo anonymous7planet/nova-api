@@ -228,7 +228,7 @@ class AuthFlowIntegrationTest {
                 + " drop column user_uuid, drop column account_status_code, drop column last_login_at, drop column joined_at, drop column withdrawn_at," // V42 가 추가하는 칸 (인덱스도 함께 지워진다)
                 + " drop column report_count, drop column city, drop column city_hash, drop column district");
         existingJdbc.execute("alter table tb_user drop index uk_user_login_id, drop column login_id, drop column password_change_required_yn,"
-                + " drop column suspended_reason, drop column suspended_at, drop column suspended_until, drop column purged_at, drop column birth_date, drop column gender, drop index idx_user_created_at, drop index idx_user_report_count"); // V6·V7·V8·V17·V27·V29 가 추가하는 칸, V13 이 추가하는 인덱스
+                + " drop column suspended_reason, drop column suspended_at, drop column suspended_until, drop column purged_at, drop column birth_date, drop column gender, drop column signup_blocked_yn, drop index idx_user_created_at, drop index idx_user_report_count"); // V6·V7·V8·V17·V27·V29 가 추가하는 칸, V13 이 추가하는 인덱스
         existingJdbc.update("insert into tb_user (email_hash, phone_number_hash, user_uuid, active_yn, location_agreed_yn, marketing_agreed_yn,"
                 + " privacy_agreed_yn, terms_agreed_yn, login_provider, report_count, role_code, status_code)"
                 + " values ('old-email', 'old-phone', 'old-uuid', 'Y', 'Y', 'N', 'Y', 'Y', 'LOCAL', 0, 'USER', 'NORMAL')");
@@ -373,6 +373,8 @@ class AuthFlowIntegrationTest {
     private void signupAndActivate(String email, String phone, String ci) throws Exception {
         Result result = signup(email, phone, ci);
         assertThat(result.status()).as("가입 응답: %s", result.body()).isEqualTo(200);
+        // 새 계정은 승인 대기다. 승인한 것으로 만든다
+        jdbc.update("update tb_user set status_code = 'NORMAL' where email_hash = ?", encryptionProvider.hashForSearch(email));
     }
 
     private Result login(String email, String device) throws Exception {
@@ -774,7 +776,7 @@ class AuthFlowIntegrationTest {
         Result rejoin = signup("again@example.com", "01011110056", "ci-again");
 
         assertThat(rejoin.status()).as("재가입 응답: %s", rejoin.body()).isEqualTo(200);
-        assertThat(jdbc.queryForObject("select count(*) from tb_user where user_id <> ? and status_code = 'NORMAL' and user_id > ?",
+        assertThat(jdbc.queryForObject("select count(*) from tb_user where user_id <> ? and status_code = 'PENDING' and user_id > ?",
                 Integer.class, oldId, oldId)).isEqualTo(1);
         assertThat(jdbc.queryForObject("select email_hash from tb_user where user_id = ?", String.class, oldId)).isEqualTo("released:" + oldUuid);
         assertThat(jdbc.queryForObject("select ci_hash from tb_user where user_id = ?", String.class, oldId)).isNull();
@@ -1105,7 +1107,7 @@ class AuthFlowIntegrationTest {
     @Test
     @DisplayName("내부 계정 API: 다른 서비스가 부르면 정지와 로그아웃이 함께 되고 이벤트가 나간다. 게이트웨이를 거친 요청은 403, 탈퇴하지 않은 회원의 삭제는 409")
     void internalAccountApi() throws Exception {
-        assertThat(signup("internal@example.com", "01011110997", "ci-internal").status()).isEqualTo(200);
+        signupAndActivate("internal@example.com", "01011110997", "ci-internal");
         Long userId = userIdOf("internal@example.com");
         String uuid = uuidOf(userId);
         // 1시간 안에 다시 로그인하면 마지막 로그인이 바뀌지 않아 이벤트도 없다
