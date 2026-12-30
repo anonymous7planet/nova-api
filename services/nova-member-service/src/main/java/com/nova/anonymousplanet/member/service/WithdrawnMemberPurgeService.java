@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.member.service;
 
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import com.nova.anonymousplanet.client.account.AccountInternalDto;
 import com.nova.anonymousplanet.client.account.AccountInternalClient;
 import com.nova.anonymousplanet.member.configuration.properties.WithdrawalProperties;
@@ -39,6 +40,7 @@ import java.util.List;
  * ==============================================
  */
 @Slf4j
+@EnableConfigurationProperties(WithdrawalProperties.class)
 @Service
 @RequiredArgsConstructor
 public class WithdrawnMemberPurgeService {
