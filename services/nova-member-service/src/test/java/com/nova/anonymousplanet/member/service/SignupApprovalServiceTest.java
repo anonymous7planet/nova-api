@@ -1,5 +1,13 @@
 package com.nova.anonymousplanet.member.service;
 
+import java.util.List;
+import java.util.ArrayList;
+import com.nova.anonymousplanet.core.exception.category.ForbiddenException;
+import com.nova.anonymousplanet.core.exception.category.BadRequestException;
+import com.nova.anonymousplanet.member.constant.RejectTypeCode;
+import com.nova.anonymousplanet.member.dto.v1.SignupApprovalDto;
+import com.nova.anonymousplanet.member.repository.MemberApplicationRepository;
+import com.nova.anonymousplanet.member.entity.MemberApplicationEntity;
 import com.nova.anonymousplanet.member.support.FakeAccountClient;
 import com.nova.anonymousplanet.member.support.FakeAccount;
 import com.nova.anonymousplanet.member.configuration.ServiceModeProperties;
@@ -52,13 +60,20 @@ class SignupApprovalServiceTest {
 
     private final UserProfileRepository profiles = mock(UserProfileRepository.class);
     private final NotificationService notifications = mock(NotificationService.class);
+    private final List<MemberApplicationEntity> saved = new ArrayList<>();
+    private final MemberApplicationRepository applications = mock(MemberApplicationRepository.class);
     private final SignupApprovalService service = new SignupApprovalService(accounts, profiles,
-            new ServiceModeService(new ServiceModeProperties(24, 31), profiles, mock(DatingItemService.class), CLOCK), notifications, CLOCK);
+            new ServiceModeService(new ServiceModeProperties(24, 31), profiles, mock(DatingItemService.class), CLOCK), notifications, CLOCK, applications);
     private FakeAccount user;
     private UserProfileEntity profile;
 
     @BeforeEach
     void setUp() {
+        when(applications.save(any())).thenAnswer(call -> {
+            saved.add(call.getArgument(0));
+            return call.getArgument(0);
+        });
+        when(applications.findFirstByUserIdAndStageOrderByIdDesc(any(), any())).thenAnswer(call -> saved.isEmpty() ? Optional.empty() : Optional.of(saved.getLast()));
         user = accounts.add(new FakeAccount(1L, "member"));
         user.waitForApproval();
         profile = UserProfileEntity.create(new com.nova.anonymousplanet.client.account.AccountInternalDto.ProfileSource(1L, "member", UserStatusCode.PENDING, null, null, "enc-city", "hash", "enc-district", null, null), mock(MemberCommand.UserProfileCommand.class));
@@ -84,7 +99,7 @@ class SignupApprovalServiceTest {
     @Test
     @DisplayName("반려하면 사유가 남고 대기 상태는 그대로다. 다시 신청하면 사유가 지워진다")
     void rejectAndReapply() {
-        service.reject(MANAGER, "member", "  사진을 바꿔 주세요 ");
+        service.reject(MANAGER, "member", retry("  사진을 바꿔 주세요 "));
 
         assertThat(user.getStatus()).isEqualTo(UserStatusCode.PENDING);
         assertThat(service.getMyApproval(1L)).satisfies(my -> {
@@ -104,7 +119,7 @@ class SignupApprovalServiceTest {
     @Test
     @DisplayName("반려한 회원도 승인할 수 있고, 승인하면 반려 사유를 지운다")
     void approveRejected() {
-        service.reject(MANAGER, "member", "사유");
+        service.reject(MANAGER, "member", retry("사유"));
         service.approve(MANAGER, "member");
 
         assertThat(user.getStatus()).isEqualTo(UserStatusCode.NORMAL);
@@ -119,7 +134,7 @@ class SignupApprovalServiceTest {
 
         assertThatThrownBy(() -> service.approve(MANAGER, "member")).isInstanceOfSatisfying(ConflictException.class,
                 e -> assertThat(e.getErrorCode()).isEqualTo(MemberErrorCode.SIGNUP_NOT_WAITING));
-        assertThatThrownBy(() -> service.reject(MANAGER, "member", "사유")).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> service.reject(MANAGER, "member", retry("사유"))).isInstanceOf(ConflictException.class);
         assertThat(service.reapply(1L).approval()).isEqualTo(SignupApprovalCode.APPROVED);
         assertThat(user.getStatus()).isEqualTo(UserStatusCode.NORMAL);
     }
@@ -136,6 +151,36 @@ class SignupApprovalServiceTest {
         user.withdraw(NOW);
         assertThatThrownBy(() -> service.approve(MANAGER, "member")).isInstanceOf(UserNotFoundException.class);
         assertThat(user.getStatus()).isEqualTo(UserStatusCode.WITHDRAWN);
+    }
+
+    private static SignupApprovalDto.RejectRequest retry(String reason) {
+        return new SignupApprovalDto.RejectRequest(reason, null, null);
+    }
+
+    @Test
+    @DisplayName("매니저의 영구 반려는 관리자에게 올라가 회원에게는 심사 중이고, 관리자가 결정하면 적용된다")
+    void escalateAndDecide() {
+        UserInfo admin = operator(UserRoleCode.ADMIN);
+        assertThatThrownBy(() -> service.reject(MANAGER, "member", new SignupApprovalDto.RejectRequest("도용", RejectTypeCode.PERMANENT, " ")))
+                .isInstanceOf(BadRequestException.class);
+
+        service.reject(MANAGER, "member", new SignupApprovalDto.RejectRequest("도용", RejectTypeCode.PERMANENT, "확인해 주세요"));
+        assertThat(service.getMyApproval(1L).approval()).isEqualTo(SignupApprovalCode.WAITING);
+        assertThatThrownBy(() -> service.approve(MANAGER, "member")).isInstanceOf(ForbiddenException.class);
+
+        service.decide(admin, "member", new SignupApprovalDto.DecisionRequest(SignupApprovalDto.Decision.UPHOLD, null, null));
+        assertThat(service.getMyApproval(1L)).satisfies(my -> {
+            assertThat(my.approval()).isEqualTo(SignupApprovalCode.REJECTED);
+            assertThat(my.rejectType()).isEqualTo(RejectTypeCode.PERMANENT);
+        });
+        assertThatThrownBy(() -> service.reapply(1L)).isInstanceOf(ConflictException.class);
+        assertThat(accounts.signupBlocked).containsExactly(1L);
+
+        service.appeal(1L, "본인 사진입니다");
+        assertThatThrownBy(() -> service.decideAppeal(admin, "member", true)).isInstanceOf(ConflictException.class);
+        service.decideAppeal(operator(UserRoleCode.SYSTEM), "member", true);
+        assertThat(accounts.signupBlocked).isEmpty();
+        assertThat(user.getStatus()).isEqualTo(UserStatusCode.NORMAL);
     }
 
     private static UserInfo operator(UserRoleCode role) {

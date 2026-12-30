@@ -98,6 +98,14 @@ public class JdbcAccountClient implements AccountInternalClient {
     }
 
     @Override
+    public void blockSignup(Long userId) {
+    }
+
+    @Override
+    public void unblockSignup(Long userId) {
+    }
+
+    @Override
     public void increaseReportCount(Long userId) {
         jdbc.update("update tb_user set report_count = report_count + 1 where user_id = ?", userId);
     }

@@ -2,6 +2,7 @@ package com.nova.anonymousplanet.client.account;
 
 import java.util.Collection;
 import org.springframework.cloud.openfeign.FeignClient;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -74,6 +75,14 @@ public interface AccountInternalClient {
     /** 가입을 승인하고, 옛 상태가 담긴 로그인을 끊는다 */
     @PostMapping("/{userId}/approve")
     void approve(@PathVariable("userId") Long userId);
+
+    /** 가입 영구 반려: 탈퇴한 뒤에도 같은 정보로 다시 가입할 수 없게 한다 */
+    @PostMapping("/{userId}/signup-block")
+    void blockSignup(@PathVariable("userId") Long userId);
+
+    /** 영구 반려 이의를 받아들여 차단을 푼다 */
+    @DeleteMapping("/{userId}/signup-block")
+    void unblockSignup(@PathVariable("userId") Long userId);
 
     /** 신고 횟수를 1 올린다. 두 번 부르면 두 번 오른다 */
     @PostMapping("/{userId}/report-count")

@@ -209,6 +209,12 @@ public class MemberAccountService {
         }
     }
 
+    /** 영구 반려면 재가입을 막고, 이의를 받아들이면 푼다 */
+    @Transactional
+    public void changeSignupBlock(Long userId, boolean blocked) {
+        find(userId).changeSignupBlock(blocked);
+    }
+
     /** 이메일·휴대폰·CI 해시를 지워 같은 정보로 다시 가입할 수 있게 한다 */
     @Transactional
     public void releaseIdentity(Long userId) {

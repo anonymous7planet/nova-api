@@ -6,6 +6,7 @@ import com.nova.anonymousplanet.client.account.AccountInternalDto;
 import io.swagger.v3.oas.annotations.Hidden;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -95,6 +96,16 @@ public class InternalAccountController {
     @PostMapping("/{userId}/approve")
     public void approve(@PathVariable Long userId) {
         accountClient.approve(userId);
+    }
+
+    @PostMapping("/{userId}/signup-block")
+    public void blockSignup(@PathVariable Long userId) {
+        accountClient.blockSignup(userId);
+    }
+
+    @DeleteMapping("/{userId}/signup-block")
+    public void unblockSignup(@PathVariable Long userId) {
+        accountClient.unblockSignup(userId);
     }
 
     @PostMapping("/{userId}/report-count")

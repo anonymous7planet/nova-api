@@ -3,7 +3,6 @@ package com.nova.anonymousplanet.auth.signup.service;
 import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.auth.exception.user.SignupDailyLimitException;
 import com.nova.anonymousplanet.auth.exception.user.SignupQuotaFullException;
-import com.nova.anonymousplanet.auth.signup.dto.v1.SignupApprovalSettingDto;
 import com.nova.anonymousplanet.auth.signup.dto.v1.SignupLimitDto;
 import com.nova.anonymousplanet.auth.signup.entity.SignupLimitEntity;
 import com.nova.anonymousplanet.auth.signup.repository.SignupLimitRepository;
@@ -110,25 +109,6 @@ public class SignupLimitService {
         log.info("가입 인원 제한 변경 adminUuid={}, male={}, female={}, daily={}",
                 operator.userUuid(), request.maxMale(), request.maxFemale(), request.maxDaily());
         return toResponse(limit);
-    }
-
-    @Transactional(readOnly = true)
-    public boolean isApprovalRequired() {
-        return find().isApprovalRequired();
-    }
-
-    @Transactional
-    public SignupApprovalSettingDto.SettingResponse changeApprovalRequired(UserInfo operator, boolean required) {
-        AdminPermissions.requireAdmin(operator);
-        SignupLimitEntity limit = signupLimitRepository.findForUpdate().orElseThrow(SignupLimitService::missingRow);
-        AdminActivityContext.change("가입 승인제", onOff(limit.isApprovalRequired()), onOff(required));
-        limit.changeApprovalRequired(required);
-        log.info("가입 승인제 변경 adminUuid={}, required={}", operator.userUuid(), required);
-        return new SignupApprovalSettingDto.SettingResponse(required);
-    }
-
-    private static String onOff(boolean required) {
-        return required ? "켜짐" : "꺼짐";
     }
 
     private SignupLimitDto.LimitResponse toResponse(SignupLimitEntity limit) {

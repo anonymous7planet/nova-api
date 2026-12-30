@@ -36,7 +36,7 @@ public class RejoinPolicy {
      * 기간을 정하지 않았거나(기본), 탈퇴 일시가 없거나, 아직 기간이 지나지 않았으면 막는다.
      */
     public void checkCanRejoin(UserEntity withdrawn) {
-        if (properties.rejoinAfter() == null || withdrawn.getWithdrawnAt() == null) {
+        if (withdrawn.isSignupBlocked() || properties.rejoinAfter() == null || withdrawn.getWithdrawnAt() == null) {
             throw new RejoinRestrictedException();
         }
         if (LocalDateTime.now(clock).isBefore(withdrawn.getWithdrawnAt().plus(properties.rejoinAfter()))) {

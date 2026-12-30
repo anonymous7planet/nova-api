@@ -71,6 +71,18 @@ class RejoinPolicyTest {
     }
 
     @Test
+    @DisplayName("가입 영구 반려 계정은 기간이 지나도 막고, 해시를 풀지 않는다")
+    void signupBlocked() {
+        RejoinPolicy policy = new RejoinPolicy(new WithdrawalProperties(Duration.ofDays(30), null), NOW);
+        UserEntity user = withdrawnAt(LocalDateTime.of(2000, 1, 1, 0, 0));
+        user.changeSignupBlock(true);
+
+        assertThatThrownBy(() -> policy.checkCanRejoin(user)).isInstanceOf(RejoinRestrictedException.class);
+        user.releaseIdentity();
+        assertThat(user.isIdentityReleased()).isFalse();
+    }
+
+    @Test
     @DisplayName("탈퇴 일시가 없으면 막는다")
     void noWithdrawnAt() {
         RejoinPolicy policy = new RejoinPolicy(new WithdrawalProperties(Duration.ofDays(1), null), NOW);

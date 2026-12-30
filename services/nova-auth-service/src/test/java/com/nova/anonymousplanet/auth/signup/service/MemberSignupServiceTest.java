@@ -83,15 +83,12 @@ class MemberSignupServiceTest {
     }
 
     @Test
-    @DisplayName("승인제를 켰으면 계정을 만들 때 바로 승인 대기로 바꾸고, 꺼져 있으면 상태를 바꾸지 않는다")
+    @DisplayName("새 계정은 항상 승인 대기로 만든다")
     void waitsForApproval() {
         when(memberAccountService.register(any())).thenReturn(ACCOUNT);
 
         memberSignupService.signup(request());
-        verify(memberAccountService, never()).waitForApproval(any());
 
-        when(signupLimitService.isApprovalRequired()).thenReturn(true);
-        memberSignupService.signup(request());
         verify(memberAccountService).waitForApproval(7L);
     }
 

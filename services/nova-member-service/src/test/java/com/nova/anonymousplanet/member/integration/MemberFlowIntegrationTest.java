@@ -2431,7 +2431,6 @@ class MemberFlowIntegrationTest {
     @Test
     @DisplayName("가입 승인제: 대기 회원은 로그인만 되고 소개·친구·신고가 막히며, 반려 → 다시 신청 → 승인을 거쳐 정상이 된다")
     void signupApproval() throws Exception {
-        String setting = "/v1/admin/signup-approval";
         Map<String, String> managerRole = Map.of("X-User-Role", "ROLE_MANAGER");
         approvalRequired = true;
         try {
@@ -2468,7 +2467,19 @@ class MemberFlowIntegrationTest {
             assertThat(asUser("POST", "/v1/members/me/approval", null, userId, uuid, waiting).body().path("data").path("approval").asString()).isEqualTo("WAITING");
             assertThat(membersBy("WAITING")).contains(uuid);
 
-            assertThat(asUser("POST", member + "/approve", null, 9_005L, "test-manager", managerRole).status()).isEqualTo(200);
+            // 심사 열기 → 매니저가 영구 반려를 올림 → 관리자 결정 → 이의
+            assertThat(asUser("POST", member + "/application/open", null, 9_005L, "test-manager", managerRole).body().path("data").path("editable").asBoolean()).isTrue();
+            assertThat(asAdmin("POST", member + "/application/open", null).body().path("data").path("editable").asBoolean()).as("남이 연 심사").isFalse();
+            assertThat(asUser("POST", member + "/reject", Map.of("reason", "도용", "type", "PERMANENT", "opinion", "확인 요청"), 9_005L, "test-manager", managerRole).status()).isEqualTo(200);
+            JsonNode list = asAdmin("GET", "/v1/admin/signup-applications?status=ESCALATED", null).body().path("data");
+            assertThat(list.path("content").get(0).path("userUuid").asString()).isEqualTo(uuid);
+            assertThat(list.path("counts").path("ESCALATED").asInt()).isEqualTo(1);
+            assertThat(asAdmin("POST", member + "/reject/decision", Map.of("decision", "UPHOLD")).status()).isEqualTo(200);
+            assertThat(asUser("POST", "/v1/members/me/approval", null, userId, uuid, waiting).code()).isEqualTo("MEMBER-409-23");
+            assertThat(asUser("POST", "/v1/members/me/approval/appeal", Map.of("content", "본인 사진입니다"), userId, uuid, waiting).status()).isEqualTo(200);
+            assertThat(asAdmin("GET", "/v1/admin/signup-applications?appealOnly=true", null).body().path("data").path("content").size()).isEqualTo(1);
+            assertThat(asAdmin("POST", member + "/appeal", Map.of("accept", true)).code()).isEqualTo("MEMBER-409-25");
+            assertThat(asSuper("POST", member + "/appeal", Map.of("accept", true)).status()).isEqualTo(200);
             assertThat(statusOf(userId)).isEqualTo("NORMAL");
             assertThat(serviceMode(userId)).isEqualTo("MATCH");
             assertThat(asAdmin("POST", member + "/approve", null).code()).isEqualTo("MEMBER-409-08");
