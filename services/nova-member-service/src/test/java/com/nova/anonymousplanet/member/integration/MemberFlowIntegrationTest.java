@@ -2579,4 +2579,14 @@ class MemberFlowIntegrationTest {
 
     @Autowired
     org.springframework.context.ApplicationEventPublisher events;
+
+    @Test
+    @DisplayName("프로필 코드는 DB에 Enum 이름이나 순번이 아니라 코드 값으로 저장한다")
+    void storesProfileCodeValues() throws Exception {
+        signupAndActivate("code@example.com", "01011110009", "ci-code");
+
+        assertThat(jdbc.queryForMap("select * from tb_user_profile order by user_id desc limit 1"))
+                .containsEntry("gender", "M").containsEntry("mbti", "ISTJ").containsEntry("bloodType", "A+")
+                .containsEntry("educationLevel", "UNIVERSITY").containsEntry("jobCategory", "OFFICE").containsEntry("religion", "NONE");
+    }
 }

@@ -206,11 +206,15 @@ class AuthFlowIntegrationTest {
                 MYSQL.getJdbcUrl().replace("/" + MYSQL.getDatabaseName(), "/existing_db") + "?createDatabaseIfNotExist=true",
                 "root", MYSQL.getPassword());
         JdbcTemplate existingJdbc = new JdbcTemplate(existing);
+        DriverManagerDataSource shape = new DriverManagerDataSource(
+                MYSQL.getJdbcUrl().replace("/" + MYSQL.getDatabaseName(), "/shape_db") + "?createDatabaseIfNotExist=true",
+                "root", MYSQL.getPassword());
+        Flyway.configure().dataSource(shape).target("44").load().migrate();
         existingJdbc.execute("create table tb_user like " + MYSQL.getDatabaseName() + ".tb_user");
         existingJdbc.execute("create table tb_user_privacy like " + MYSQL.getDatabaseName() + ".tb_user_privacy"); // V2 가 고치는 테이블
         existingJdbc.execute("alter table tb_user_privacy drop index idx_user_privacy_city_hash, drop column city_hash"); // V29 가 추가하는 칸
-        existingJdbc.execute("create table tb_user_profile like " + MYSQL.getDatabaseName() + ".tb_user_profile"); // V3 가 고치는 테이블
-        existingJdbc.execute("create table tb_profile_image like " + MYSQL.getDatabaseName() + ".tb_profile_image"); // V41 이 고치는 테이블
+        existingJdbc.execute("create table tb_user_profile like shape_db.tb_user_profile"); // V3 가 고치는 테이블
+        existingJdbc.execute("create table tb_profile_image like shape_db.tb_profile_image"); // V41 이 고치는 테이블
         existingJdbc.execute("alter table tb_profile_image drop column id_photo_yn");
         existingJdbc.update("insert into tb_profile_image (user_id, imageUrl, isMain, sortOrder) values (101, 'old.jpg', 'Y', 1)");
         // V3 가 추가하는 칸·제약을 지워 V3 이전 모양으로 만든다 (LIKE 는 지금 모양을 복사하므로)
@@ -252,7 +256,7 @@ class AuthFlowIntegrationTest {
                 + " (103, 'e3', 'p3', 'uuid-103', 'Y', 'Y', 'N', 'Y', 'Y', 'LOCAL', 0, 'ROLE_USER', 'NORMAL', '2026-12-02 10:00:00', null, null)");
         existingJdbc.update("insert into tb_user_privacy (user_id, email, phoneNumber, name, city, city_hash, district)"
                 + " values (101, 'e1', 'p1', 'n', 'enc-city', 'hash', 'enc-district'), (103, 'e3', 'p3', 'n', 'enc-city3', null, 'enc-district3')");
-        Flyway.configure().dataSource(existing).load().migrate();
+        Flyway.configure().dataSource(existing).target("44").load().migrate();
 
         assertThat(existingJdbc.queryForList("select concat_ws(' ', user_uuid, account_status_code, ifnull(date(last_login_at), '-'), date(joined_at), ifnull(date(withdrawn_at), '-'), report_count,"
                 + " ifnull(city, '-'), ifnull(city_hash, '-'), ifnull(district, '-')) from tb_user_profile order by user_id", String.class)).as("지금 있는 회원의 계정 값이 옮겨진다").containsExactly(
@@ -282,6 +286,10 @@ class AuthFlowIntegrationTest {
                 .as("개인정보를 지우며 넣어 둔 키 0 은 비운다").containsExactly("101 170.00", "102 -", "103 165.00");
         assertThat(existingJdbc.queryForObject("select type from flyway_schema_history where version = '1'", String.class)).isEqualTo("BASELINE");
         assertThat(existingJdbc.queryForObject("select count(*) from tb_user", Integer.class)).isEqualTo(5);
+
+        Flyway.configure().dataSource(existing).load().migrate(); // V45: 회원 표는 member 로 옮겼으므로 지운다
+        assertThat(existingJdbc.queryForList("select table_name from information_schema.tables where table_schema = 'existing_db' and table_name in"
+                + " ('tb_user_profile', 'tb_friend_request', 'tb_chat_room')", String.class)).isEmpty();
     }
 
     private void updateAccount(String sql, Object... args) {
@@ -415,9 +423,6 @@ class AuthFlowIntegrationTest {
     void storesCodeValues() throws Exception {
         signupAndActivate("code@example.com", "01011110009", "ci-code");
 
-        Map<String, Object> profile = jdbc.queryForMap("select * from tb_user_profile order by user_id desc limit 1");
-        assertThat(profile).containsEntry("gender", "M").containsEntry("mbti", "ISTJ").containsEntry("bloodType", "A+")
-                .containsEntry("educationLevel", "UNIVERSITY").containsEntry("jobCategory", "OFFICE").containsEntry("religion", "NONE");
         assertThat(jdbc.queryForMap("select * from tb_user order by user_id desc limit 1").values())
                 .as("프론트가 loginProvider로 무엇을 보내도(DANBY) 이메일 가입은 LOCAL").contains("LOCAL", "NORMAL").doesNotContain("DANBY");
     }
@@ -658,7 +663,7 @@ class AuthFlowIntegrationTest {
             assertThat(availability.body().path("data").path("maleAvailable").asBoolean(true)).isFalse();
             assertThat(availability.body().path("data").path("femaleAvailable").asBoolean(false)).isTrue();
 
-            updateAccount("update tb_user set status_code = 'WITHDRAWN' where user_id = (select user_id from tb_user_profile order by user_id desc limit 1)");
+            updateAccount("update tb_user set status_code = 'WITHDRAWN' where user_id = (select user_id from (select max(user_id) as user_id from tb_user where login_id is null) latest)");
             signupAndActivate("quota-next@example.com", "01011110079", "ci-quota-next");
         } finally {
             jdbc.update("update tb_signup_limit set max_male = null, max_female = null, max_daily = null");
@@ -675,7 +680,7 @@ class AuthFlowIntegrationTest {
             jdbc.update("update tb_signup_limit set max_daily = ?", today);
             assertThat(signup("daily2@example.com", "01011110082", "ci-daily-2").code()).isEqualTo("AUTH-409-06");
 
-            updateAccount("update tb_user set status_code = 'WITHDRAWN' where user_id = (select user_id from tb_user_profile order by user_id desc limit 1)");
+            updateAccount("update tb_user set status_code = 'WITHDRAWN' where user_id = (select user_id from (select max(user_id) as user_id from tb_user where login_id is null) latest)");
             assertThat(signup("daily2@example.com", "01011110082", "ci-daily-2").code()).as("탈퇴해도 자리가 나지 않음").isEqualTo("AUTH-409-06");
         } finally {
             jdbc.update("update tb_signup_limit set max_daily = null");
@@ -687,11 +692,11 @@ class AuthFlowIntegrationTest {
     void resetPasswordDoesNotRevealAccount() throws Exception {
         assertThat(post("/v1/password/reset/code", Map.of("email", "nobody@example.com"), Map.of()).status()).isEqualTo(200);
         signupAndActivate("manager@example.com", "01011110059", "ci-manager");
-        updateAccount("update tb_user set role_code = 'ROLE_MANAGER' where user_id = (select user_id from tb_user_profile order by user_id desc limit 1)");
+        updateAccount("update tb_user set role_code = 'ROLE_MANAGER' where user_id = (select user_id from (select max(user_id) as user_id from tb_user where login_id is null) latest)");
         assertThat(post("/v1/password/reset/code", Map.of("email", "manager@example.com"), Map.of()).status()).isEqualTo(200);
 
         verify(emailEventProducer, never()).send(any(), any(), any());
-        updateAccount("update tb_user set role_code = 'ROLE_USER' where role_code = 'ROLE_MANAGER' and user_id in (select user_id from tb_user_profile)"); // 관리자는 프로필이 없다
+        updateAccount("update tb_user set role_code = 'ROLE_USER' where role_code = 'ROLE_MANAGER' and login_id is null"); // 관리자 계정은 아이디가 있다
     }
 
     private Result resetPassword(String email, String code, String newPassword) throws Exception {
@@ -741,7 +746,6 @@ class AuthFlowIntegrationTest {
         assertThat(jdbc.queryForObject("select status_code from tb_user where user_id = ?", String.class, userId)).isEqualTo("WITHDRAWN");
         assertThat(jdbc.queryForObject("select withdrawn_at is not null from tb_user where user_id = ?", Boolean.class, userId)).isTrue();
         assertThat(jdbc.queryForObject("select count(*) from tb_user_privacy where user_id = ?", Integer.class, userId)).as("데이터 유지").isEqualTo(1);
-        assertThat(jdbc.queryForObject("select count(*) from tb_user_profile where user_id = ?", Integer.class, userId)).isEqualTo(1);
         assertThat(refresh(tabletRefresh).status()).as("모든 기기 로그아웃").isEqualTo(401);
 
         Result relogin = login("bye@example.com", "phone");
@@ -1165,6 +1169,7 @@ class AuthFlowIntegrationTest {
 
         memberAccountService.suspend(meId, "검사", java.time.LocalDateTime.now(), null);
         memberAccountService.resume(meId);
+        updateAccount("update tb_user set last_login_at = ? where user_id = ?", LocalDateTime.now().minusHours(2), meId); // 1시간 안의 로그인은 알리지 않는다
         assertThat(login("copy-me@example.com", "phone").status()).isEqualTo(200);
         assertAccountEvents(meId, List.of(AccountTopic.STATUS_CHANGED.getTopic(), AccountTopic.LOGGED_IN.getTopic()));
 
@@ -1174,6 +1179,6 @@ class AuthFlowIntegrationTest {
             tx.setRollbackOnly();
         });
         assertThatThrownBy(() -> events.publishEvent(new com.nova.anonymousplanet.auth.service.AccountEvent.LoggedIn(meId, null)))
-                .isInstanceOf(org.springframework.transaction.IllegalTransactionStateException.class);
+                .isInstanceOf(IllegalStateException.class);
     }
 }
