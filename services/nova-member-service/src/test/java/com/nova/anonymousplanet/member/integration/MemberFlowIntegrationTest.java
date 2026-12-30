@@ -2589,4 +2589,53 @@ class MemberFlowIntegrationTest {
                 .containsEntry("gender", "M").containsEntry("mbti", "ISTJ").containsEntry("bloodType", "A+")
                 .containsEntry("educationLevel", "UNIVERSITY").containsEntry("jobCategory", "OFFICE").containsEntry("religion", "NONE");
     }
+
+    @Test
+    @DisplayName("샘플 데이터: auth 의 샘플 계정에 한 번만 붙이고, 만든 값을 서비스가 읽을 수 있으며, 실패하면 사진이 남지 않는다")
+    void sampleData() throws IOException {
+        var creator = beanFactory.createBean(com.nova.anonymousplanet.member.sample.SampleDataCreator.class);
+        long profiles = count("SELECT COUNT(*) FROM tb_user_profile");
+        long files = fileCount();
+
+        // 다른 테스트에 섞이지 않게 확인한 뒤 되돌린다
+        new org.springframework.transaction.support.TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            status.setRollbackOnly();
+            creator.create(PASSWORD); // 샘플 계정이 없으면 건너뛴다
+            assertThat(count("SELECT COUNT(*) FROM tb_user_profile")).isEqualTo(profiles);
+            createSampleAccounts();
+            creator.create(PASSWORD);
+            creator.create(PASSWORD); // 이미 있으므로 다시 만들지 않는다
+            assertThat(count("SELECT COUNT(*) FROM tb_user_profile")).isEqualTo(profiles + 60);
+            assertThat(count("SELECT COUNT(*) FROM tb_chat_message WHERE sent_at > ?", java.time.LocalDateTime.now())).as("앞날에 보낸 대화").isZero();
+            assertThat(count("SELECT COUNT(*) FROM tb_user_recommendation WHERE total_score > 100")).as("100점이 넘는 소개").isZero();
+
+            for (int i = 1; i <= 4; i++) { // 직접 로그인해 볼 회원
+                Long userId = userIdOf("member0" + i + "@example.com");
+                var rooms = chatService.getRooms(userId, com.nova.anonymousplanet.member.constant.MemberModeCode.DATING);
+                assertThat(rooms).hasSize(1);
+                assertThat(rooms.getFirst().unreadCount()).isEqualTo(1);
+                assertThat(rooms.getFirst().lastMessage().content()).isEqualTo("다음에 같이 가실래요?");
+                assertThat(recommendationService.getToday(userId)).as("오늘 소개").isNotEmpty();
+            }
+        });
+
+        assertThat(count("SELECT COUNT(*) FROM tb_user_profile")).isEqualTo(profiles);
+        assertThat(fileCount()).as("되돌리면 파일도 지운다").isEqualTo(files);
+    }
+
+    /** auth 의 SampleAccountCreator 가 만드는 계정을 흉내 낸다 (관리자가 회원보다 먼저다) */
+    private void createSampleAccounts() {
+        for (String loginId : List.of("samplesuper", "sampleadmin", "samplemanager", "sampleanalyst")) {
+            jdbc.update("insert into tb_user (user_uuid, login_id, email_hash, phone_number_hash, active_yn, location_agreed_yn, marketing_agreed_yn, privacy_agreed_yn,"
+                    + " terms_agreed_yn, login_provider, report_count, role_code, status_code, created_at) values (?,?,?,?,'Y','N','N','Y','Y','LOCAL',0,'ROLE_MANAGER','NORMAL',now())",
+                    java.util.UUID.randomUUID().toString(), loginId, loginId + "-email", loginId + "-phone");
+        }
+        for (int i = 0; i < 60; i++) {
+            Map<String, Object> body = signupBody("member%02d@example.com".formatted(i + 1), "0100000%04d".formatted(i + 1), "sample-ci-%02d".formatted(i + 1));
+            body.put("gender", i % 2 == 0 ? "M" : "F");
+            body.put("birthDate", java.time.LocalDate.now().minusYears(i % 4 >= 2 ? 30 : 24).minusDays(40).toString());
+            createAccount(body);
+            jdbc.update("update tb_user set created_at = ? where user_id = ?", java.time.LocalDateTime.now().minusDays(20), userIdOf("member%02d@example.com".formatted(i + 1)));
+        }
+    }
 }

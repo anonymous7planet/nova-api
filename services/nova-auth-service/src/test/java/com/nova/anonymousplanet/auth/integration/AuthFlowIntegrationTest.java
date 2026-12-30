@@ -118,6 +118,9 @@ class AuthFlowIntegrationTest {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
+    @Autowired
+    org.springframework.beans.factory.config.AutowireCapableBeanFactory beanFactory;
+
     @LocalServerPort
     int port;
 
@@ -1180,5 +1183,33 @@ class AuthFlowIntegrationTest {
         });
         assertThatThrownBy(() -> events.publishEvent(new com.nova.anonymousplanet.auth.service.AccountEvent.LoggedIn(meId, null)))
                 .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    @DisplayName("샘플 계정: 한 번만 만들고, 상태를 나눠 둔다")
+    void sampleAccounts() {
+        var creator = beanFactory.createBean(com.nova.anonymousplanet.auth.signup.sample.SampleAccountCreator.class);
+        String count = "SELECT COUNT(*) FROM tb_user";
+        long users = jdbc.queryForObject(count, Long.class);
+
+        // 다른 테스트에 섞이지 않게 확인한 뒤 되돌린다
+        new org.springframework.transaction.support.TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            status.setRollbackOnly();
+            creator.create(PASSWORD);
+            userRepository.flush();
+            creator.create(PASSWORD); // 이미 있으므로 다시 만들지 않는다
+            assertThat(jdbc.queryForObject(count, Long.class)).isEqualTo(users + 64);
+            for (var expected : Map.of("PENDING", 7, "SUSPENDED", 3, "WITHDRAWN", 2).entrySet()) {
+                assertThat(jdbc.queryForObject(count + " where status_code = ? and email_hash in (" + sampleEmailHashes() + ")", Integer.class, expected.getKey()))
+                        .as(expected.getKey()).isEqualTo(expected.getValue());
+            }
+        });
+        assertThat(jdbc.queryForObject(count, Long.class)).isEqualTo(users);
+    }
+
+    private String sampleEmailHashes() {
+        return java.util.stream.IntStream.rangeClosed(1, 60)
+                .mapToObj(i -> "'" + encryptionProvider.hashForSearch("member%02d@example.com".formatted(i)) + "'")
+                .collect(java.util.stream.Collectors.joining(","));
     }
 }

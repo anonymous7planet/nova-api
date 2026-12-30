@@ -1,10 +1,7 @@
 package com.nova.anonymousplanet.member.sample;
 
+import com.nova.anonymousplanet.client.account.AccountInternalClient;
 import com.nova.anonymousplanet.client.account.AccountInternalDto;
-import com.nova.anonymousplanet.auth.dto.v1.MemberAccountDto;
-import com.nova.anonymousplanet.auth.service.MemberAccountService;
-import com.nova.anonymousplanet.auth.dto.v1.command.UserAuthCommand;
-import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.member.constant.GuestInquiryCategoryCode;
 import com.nova.anonymousplanet.member.constant.InquiryCategoryCode;
 import com.nova.anonymousplanet.member.constant.MemberModeCode;
@@ -57,11 +54,8 @@ import com.nova.anonymousplanet.member.service.ServiceModeService;
 import com.nova.anonymousplanet.member.service.SurveyMatch;
 import com.nova.anonymousplanet.member.service.UserReportFileService;
 import com.nova.anonymousplanet.member.service.UserReportMessageService;
-import com.nova.anonymousplanet.auth.repository.UserRepository;
-import com.nova.anonymousplanet.auth.service.UserAuthService;
 import com.nova.anonymousplanet.member.storage.FileStorage;
 import com.nova.anonymousplanet.core.constant.GenderCode;
-import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.YesNoCode;
 import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
 import com.nova.anonymousplanet.sample.constant.BloodTypeCode;
@@ -90,8 +84,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
-import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.util.List;
+import java.util.stream.LongStream;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.IntStream;
@@ -127,9 +122,6 @@ public class SampleDataCreator {
 
     private static final String[] NICKNAME_HEADS = {"포근한", "맑은", "느긋한", "씩씩한", "다정한", "반짝이는", "용감한", "조용한", "즐거운", "푸른"};
     private static final String[] NICKNAME_TAILS = {"고래", "여우", "참새", "나무", "구름", "토끼"};
-    private static final String[] FAMILY_NAMES = {"김", "이", "박", "최", "정", "강", "조", "윤", "장", "임", "한"};
-    private static final String[] GIVEN_NAMES = {"하늘", "가람", "다온", "라온", "마루", "바다", "새벽", "아람", "이든", "초롱", "한결", "해솔", "보람"};
-    private static final String[][] REGIONS = {{"서울", "강남구"}, {"서울", "마포구"}, {"경기", "성남시"}, {"서울", "송파구"}, {"인천", "연수구"}, {"부산", "해운대구"}, {"경기", "수원시"}};
     private static final String[][] JOBS = {{"OFFICE", "마케팅"}, {"PROFESSIONAL", "간호사"}, {"PUBLIC", "공무원"}, {"OFFICE", "백엔드 개발자"}, {"BUSINESS", "카페 운영"}, {"FREELANCER", "일러스트레이터"}, {"PROFESSIONAL", "약사"}};
     private static final String[][] INTRODUCTIONS = {
             {"쉬는 날에는 이렇게 보내요", "동네 카페에서 책을 읽거나 한강을 산책해요. 맛있는 빵집을 찾아다니는 것도 좋아합니다."},
@@ -142,13 +134,11 @@ public class SampleDataCreator {
             "와 저도 가 보고 싶었는데! 초보도 갈 만한가요?", "네 천천히 가면 괜찮아요. 내려와서 파전도 먹었답니다", "파전 이야기하니까 배고프네요 ㅋㅋ", "다음에 같이 가실래요?"};
     private static final String[] GUEST_INQUIRY_NUMBERS = {"SAMP-2222-AAAA", "SAMP-3333-BBBB", "SAMP-4444-CCCC"};
 
-    private final UserAuthService userAuthService;
+    private final AccountInternalClient accountClient;
     private final ServiceModeService serviceModeService;
     private final FriendService friendService;
     private final UserReportFileService reportFileService;
     private final UserReportMessageService reportMessageService;
-    private final UserRepository userRepository;
-    private final MemberAccountService memberAccountService;
     private final UserProfileRepository profileRepository;
     private final UserIntroductionRepository introductionRepository;
     private final UserHobbyRepository hobbyRepository;
@@ -174,24 +164,29 @@ public class SampleDataCreator {
     private final JdbcTemplate jdbcTemplate;
     private final Clock clock;
 
-    private record Member(UserEntity user, UserProfileEntity profile, LocalDateTime joinedAt) {
-        Long id() {
-            return user.getId();
-        }
+    private record Member(Long id, String uuid, UserProfileEntity profile, LocalDateTime joinedAt) {
     }
 
-    /** 이미 만들었으면 아무것도 하지 않는다. 중간에 실패하면 모두 취소된다 */
+    /**
+     * auth 가 만든 샘플 계정에 프로필과 활동을 붙인다. 이미 만들었거나 샘플 계정이 없으면 아무것도 하지 않는다.
+     * 중간에 실패하면 member DB 는 모두 취소된다(auth 의 신고 횟수는 남을 수 있다).
+     */
     @Transactional
     public void create(String password) {
-        if (userRepository.existsByEmailHash(encryptionProvider.hashForSearch(email(0)))) {
+        Long firstId = findMemberId(0);
+        if (firstId == null) {
+            log.warn("auth 의 샘플 계정이 없어 건너뜀: auth 를 샘플 데이터를 켜고 먼저 실행한 뒤 member 를 다시 실행하세요");
+            return;
+        }
+        if (profileRepository.existsById(firstId)) {
             log.info("샘플 데이터가 이미 있어 건너뜀");
             return;
         }
         LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
-        List<UserEntity> admins = createAdmins(passwordEncoder.encode(password));
-        Long managerId = admins.get(2).getId();
-        Long adminId = admins.get(1).getId();
-        List<Member> members = IntStream.range(0, MEMBER_COUNT).mapToObj(i -> createMember(i, password, now)).toList();
+        Map<String, Long> admins = findAdmins(firstId);
+        Long managerId = admins.get("samplemanager");
+        Long adminId = admins.get("sampleadmin");
+        List<Member> members = IntStream.range(0, MEMBER_COUNT).mapToObj(i -> createMember(i, now)).toList();
 
         createSurveys(members, now);
         for (int mode = 0; mode < 2; mode++) {
@@ -200,8 +195,20 @@ public class SampleDataCreator {
         createInquiries(members, managerId, passwordEncoder.encode(password), now);
         createMemos(members, managerId, now);
         createReports(members, managerId, adminId, now);
-        members.forEach(member -> backdate(member, now));
-        log.info("샘플 데이터를 만들었습니다: 회원 {}명, 관리자 {}명", members.size(), admins.size());
+        log.info("샘플 데이터를 만들었습니다: 회원 {}명", members.size());
+    }
+
+    private Long findMemberId(int index) {
+        List<Long> ids = accountClient.findByContact(new AccountInternalDto.ContactRequest(email(index))).userIds();
+        return ids.isEmpty() ? null : ids.getFirst();
+    }
+
+    /** 샘플 관리자는 샘플 회원보다 먼저 만들어져 번호가 더 작다 */
+    private Map<String, Long> findAdmins(Long firstMemberId) {
+        List<Long> earlier = LongStream.range(1, firstMemberId).boxed().toList();
+        Map<String, Long> admins = new HashMap<>();
+        accountClient.getLoginIds(earlier).names().forEach((id, loginId) -> admins.put(loginId, id));
+        return admins;
     }
 
     static String email(int index) {
@@ -213,77 +220,47 @@ public class SampleDataCreator {
         return IntStream.range(0, GROUP_SIZE).mapToObj(i -> members.get(i * 4 + group)).toList();
     }
 
-    // ---------------------------------------------------------------- 관리자와 회원
+    // ---------------------------------------------------------------- 회원
 
-    private List<UserEntity> createAdmins(String encodedPassword) {
-        Map<UserRoleCode, String> loginIds = new LinkedHashMap<>();
-        loginIds.put(UserRoleCode.SYSTEM, "samplesuper");
-        loginIds.put(UserRoleCode.ADMIN, "sampleadmin");
-        loginIds.put(UserRoleCode.MANAGER, "samplemanager");
-        loginIds.put(UserRoleCode.ANALYST, "sampleanalyst");
-        return loginIds.entrySet().stream().map(entry -> {
-            String uuid = UUID.randomUUID().toString();
-            String noContact = encryptionProvider.encrypt(UserEntity.noContact(uuid));
-            UserEntity admin = UserEntity.createAdminUser(uuid, entry.getValue(), encodedPassword, entry.getKey());
-            admin.registerPrivacy(new UserAuthCommand.UserPrivacyCommand(noContact, noContact, null,
-                    encryptionProvider.encrypt("샘플 " + entry.getKey().getDesc()), encryptionProvider.encrypt("-"),
-                    encryptionProvider.hashForSearch("-"), encryptionProvider.encrypt("-")));
-            return userRepository.save(admin);
-        }).toList();
-    }
-
-    private Member createMember(int i, String password, LocalDateTime now) {
-        boolean match = i % 4 >= 2;
-        String[] region = REGIONS[i % REGIONS.length];
-        LocalDateTime joinedAt = joinedAt(i, now);
-        LocalDate birthDate = now.toLocalDate().minusYears(match ? 27 + i * 7 % 16 : 20 + i * 5 % 10).minusDays(30 + i * 11L % 300);
-        ServiceModeCode mode = match ? ServiceModeCode.MATCH : ServiceModeCode.DATE;
-        // 가입 API 를 거치지 않으므로 가입 이벤트와 환영 메일은 나가지 않는다
-        UserEntity user = userAuthService.register(new UserAuthCommand.RegisterCommand(email(i), password,
-                FAMILY_NAMES[i % FAMILY_NAMES.length] + GIVEN_NAMES[i % GIVEN_NAMES.length], "0100000%04d".formatted(i + 1),
-                "sample-ci-%02d".formatted(i + 1), region[0], region[1], birthDate, genderOf(i),
-                YesNoCode.YES, YesNoCode.YES, YesNoCode.YES, i % 3 == 0 ? YesNoCode.YES : YesNoCode.NO));
-        UserProfileEntity profile = UserProfileEntity.create(profileSource(MemberAccountDto.Created.from(user)), profileOf(i, birthDate));
+    private Member createMember(int i, LocalDateTime now) {
+        Long userId = findMemberId(i);
+        AccountInternalDto.ProfileSource account = accountClient.getProfileSource(userId);
+        LocalDateTime joinedAt = account.createdAt();
+        LocalDate birthDate = account.birthDate();
+        ServiceModeCode mode = i % 4 >= 2 ? ServiceModeCode.MATCH : ServiceModeCode.DATE;
+        UserProfileEntity profile = UserProfileEntity.create(account, profileOf(i, birthDate));
         profile.selectMode(mode, serviceModeService.resolve(birthDate, mode));
         profile.changeMode(MemberModeCode.DATING, true);
         profile.changeMode(MemberModeCode.FRIEND, i % 3 != 2);
         if (i >= NORMAL_COUNT && i < SANCTIONED_FROM) {
-            user.waitForApproval();
             profile.waitForApproval();
         }
         if (i >= REJECTED_FROM && i < SANCTIONED_FROM) {
             LocalDateTime rejectedAt = joinedAt.plusHours(6);
             profile.reject("얼굴을 알아볼 수 있는 사진으로 바꿔 주세요.", rejectedAt);
-            notify(user.getId(), NotificationTypeCode.SIGNUP_REJECTED, null, null, rejectedAt);
+            notify(userId, NotificationTypeCode.SIGNUP_REJECTED, null, null, rejectedAt);
         }
         profileRepository.save(profile);
+        if (i >= WITHDRAWN_FROM) { // 탈퇴 일시는 계정에서 옮긴다
+            profileRepository.flush();
+            jdbcTemplate.update("UPDATE tb_user_profile SET withdrawn_at = ? WHERE user_id = ?", accountClient.getState(userId).withdrawnAt(), userId);
+        }
 
         for (int n = 0; n < 2; n++) {
             String[] introduction = INTRODUCTIONS[(i + n) % INTRODUCTIONS.length];
-            introductionRepository.save(UserIntroductionEntity.create(user.getId(), introduction[0], introduction[1]));
+            introductionRepository.save(UserIntroductionEntity.create(userId, introduction[0], introduction[1]));
         }
         HobbyCode[] hobbies = HobbyCode.values();
         for (int n = 0; n < 3; n++) {
-            hobbyRepository.save(UserHobbyEntity.create(user.getId(), hobbies[(i / 4 + n * 4) % hobbies.length]));
+            hobbyRepository.save(UserHobbyEntity.create(userId, hobbies[(i / 4 + n * 4) % hobbies.length]));
         }
-        idealRepository.save(UserIdealEntity.create(user.getId(), PreferenceDto.Preference.NONE));
+        idealRepository.save(UserIdealEntity.create(userId, PreferenceDto.Preference.NONE));
         for (int n = 1; n <= ProfileImageService.DATING_MIN_COUNT; n++) {
-            String key = user.getUuid() + "/" + UUID.randomUUID() + ".jpg";
+            String key = account.userUuid() + "/" + UUID.randomUUID() + ".jpg";
             saveFile(key, SampleImages.jpeg(i * 3 + n));
-            imageRepository.save(UserProfileImageEntity.create(user.getId(), key, n, n == ProfileImageService.DATING_MIN_COUNT));
+            imageRepository.save(UserProfileImageEntity.create(userId, key, n, n == ProfileImageService.DATING_MIN_COUNT));
         }
-        if (i >= WITHDRAWN_FROM) {
-            user.withdraw(now.minusDays(3L * (i - WITHDRAWN_FROM + 1)));
-        }
-        return new Member(user, profile, joinedAt);
-    }
-
-    /** 최근 30일에 나눠 가입한다. 직접 로그인해 볼 앞의 4명은 가장 먼저, 승인 대기 회원은 최근에 가입한다 */
-    private static LocalDateTime joinedAt(int i, LocalDateTime now) {
-        if (i < 4 || i >= SANCTIONED_FROM) {
-            return now.minusDays(29).plusHours(i % 4);
-        }
-        return i < NORMAL_COUNT ? now.minusDays(3 + i * i % 26).minusHours(i % 10) : now.minusHours(8L + (i - NORMAL_COUNT) * 9L);
+        return new Member(userId, account.userUuid(), profile, joinedAt);
     }
 
     private static GenderCode genderOf(int i) {
@@ -432,7 +409,8 @@ public class SampleDataCreator {
         UserReportEntity report = reportRepository.save(UserReportEntity.create(reporter.id(), reported.id(), reason, description));
         byte[] image = SampleImages.jpeg(600 + report.getId().intValue() % 100);
         reportFileService.save(report.getId(), List.of(new UserReportFileService.CheckedFile("대화 화면.jpg", "jpg", "image/jpeg", image)));
-        memberAccountService.increaseReportCount(reported.id());
+        profileRepository.copyReport(reported.id()); // 신고 횟수 사본
+        accountClient.increaseReportCount(reported.id());
         friendService.separate(reporter.id(), reported.id());
         reportMessageService.saveRecent(report.getId(), reporter.id(), reported.id());
         jdbcTemplate.update("UPDATE tb_user_report SET created_at = ? WHERE report_id = ?", at, report.getId());
@@ -450,9 +428,6 @@ public class SampleDataCreator {
                 .userId(reported.id()).reportId(report.getId()).violationCode(reason).points(reason.getPoints())
                 .totalPoints(pointsBefore + reason.getPoints()).type(type).startedAt(at).endsAt(endsAt).build());
         notify(reported.id(), NotificationTypeCode.SANCTIONED, null, sanction.getId(), at);
-        if (endsAt != null) {
-            reported.user().suspendUntil(reason.getDesc(), at, endsAt);
-        }
     }
 
     // ---------------------------------------------------------------- 문의와 메모
@@ -521,22 +496,7 @@ public class SampleDataCreator {
         fileStorage.save(key, content);
     }
 
-    /** 가입 일시는 저장할 때 자동으로 들어가므로 저장한 뒤에 고친다 */
-    private void backdate(Member member, LocalDateTime now) {
-        LocalDateTime recent = now.minusHours(member.id() % 60);
-        LocalDateTime lastLoginAt = recent.isBefore(member.joinedAt()) ? member.joinedAt() : recent;
-        jdbcTemplate.update("UPDATE tb_user SET created_at = ?, last_login_at = ? WHERE user_id = ?", member.joinedAt(), lastLoginAt, member.id());
-        // 프로필에 있는 계정 사본도 맞춘다. 정지·탈퇴 상태는 이벤트를 올리지 않고 바꿨으므로 여기서 함께 옮긴다
-        jdbcTemplate.update("UPDATE tb_user_profile SET joined_at = ?, last_login_at = ?, account_status_code = ?, withdrawn_at = ? WHERE user_id = ?",
-                member.joinedAt(), lastLoginAt, member.user().getStatus().getCode(), member.user().getWithdrawnAt(), member.id());
-    }
-
     private LocalDate koreanDate(LocalDateTime at) {
         return at.atZone(clock.getZone()).withZoneSameInstant(DAY_ZONE).toLocalDate();
-    }
-
-    private static AccountInternalDto.ProfileSource profileSource(MemberAccountDto.Created source) {
-        return new AccountInternalDto.ProfileSource(source.userId(), source.userUuid(), source.status(), source.createdAt(), source.lastLoginAt(),
-                source.city(), source.cityHash(), source.district(), source.gender(), source.birthDate());
     }
 }
