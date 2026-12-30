@@ -114,6 +114,7 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
     - 이메일·휴대폰·실명은 복사하지 않습니다.
     - member 테스트의 계정은 가짜 클라이언트(`support/FakeAccountClient`, `JdbcAccountClient`와 테스트 전용 계정 표)를 씁니다.
   - 새 회원은 항상 승인받을 때까지 `PENDING`입니다(`MemberSignupService`). 신청·반려·이의 기록은 `tb_member_application`이고, 규칙은 `MemberApplicationEntity`, 흐름은 `SignupApprovalService`에 있습니다. 영구 반려는 auth의 `signup_blocked_yn`으로 재가입을 막습니다. 로그인은 되므로, 다른 회원을 보거나 연락하는 API를 새로 만들면 `SignupApprovalInterceptor`의 주소 목록에 넣습니다.
+  - 소개팅(`DATE`)은 신청해서 승인받아야 켭니다(`DatingApplicationService`, 공통 심사 흐름은 `ApplicationReviewService`). 승인 여부는 프로필의 `dating_approved_at`·`dating_ended_at`(끈 지 6개월 안이면 다시 켬)입니다. 맞선 심사는 아직 없습니다.
   - 모드는 친구찾기(`MemberModeCode.FRIEND`)와 소개팅/맞선(`DATING`)이고 회원이 따로 켭니다(`MemberModeService`). 소개는 소개팅/맞선을 켜고 필수 항목을 다 채운 회원끼리만 합니다. 필수 항목을 바꾸면 `DatingItemService`와 소개 조회 조건 `UserRecommendationRepository.COMPLETE`를 함께 고칩니다.
   - 친구·채팅방·알림은 모드 칸(`mode_code`)으로 나눕니다. 조회·통계에서 `FriendRequestEntity`를 쓰면 모드 조건을 꼭 넣습니다. 친구 삭제는 그 모드만 끝내고 다시 요청할 수 있으며, 차단·신고(`FriendService.separate`)는 두 모드 모두 끝냅니다. 제재·문의 같은 계정 알림은 모드가 `null`입니다.
   - 소개팅/맞선 안에서 소개팅(`ServiceModeCode.DATE`)·맞선(`MATCH`)은 나이로 나눕니다(`ServiceModeService`). 회원끼리 이어 주는 기능은 같은 서비스끼리만 되게 하고, 만 19세 미만은 누구와도 잇지 않습니다.

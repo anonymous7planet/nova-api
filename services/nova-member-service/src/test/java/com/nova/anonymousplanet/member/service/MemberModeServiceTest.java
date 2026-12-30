@@ -54,7 +54,8 @@ class MemberModeServiceTest {
     private final UserProfileRepository profiles = mock(UserProfileRepository.class);
     private final DatingItemService items = mock(DatingItemService.class);
     private final MemberModeService service = new MemberModeService(profiles, new ServiceModeService(new ServiceModeProperties(24, 31), profiles, items,
-            Clock.fixed(Instant.parse("2026-12-26T00:00:00Z"), ZoneOffset.UTC)), items);
+            Clock.fixed(Instant.parse("2026-12-26T00:00:00Z"), ZoneOffset.UTC)), items,
+            Clock.fixed(Instant.parse("2026-12-26T00:00:00Z"), ZoneOffset.UTC));
     private static final List<MemberModeDto.RequirementResponse> NOTHING_MISSING = List.of(
             new MemberModeDto.RequirementResponse(DATE, List.of()), new MemberModeDto.RequirementResponse(MATCH, List.of()));
 
@@ -65,11 +66,27 @@ class MemberModeServiceTest {
         UserProfileEntity profile = UserProfileEntity.create(new com.nova.anonymousplanet.client.account.AccountInternalDto.ProfileSource(1L, "member", UserStatusCode.NORMAL, null, null, "enc-city", "hash", "enc-district", null, null), command);
         when(profiles.findById(1L)).thenReturn(Optional.of(profile));
         when(profiles.findForUpdate(1L)).thenReturn(Optional.of(profile));
+        // 소개팅 승인을 받고 꺼 둔 회원
+        profile.approveDating(java.time.LocalDateTime.of(2026, 12, 1, 0, 0));
+        profile.changeMode(MemberModeCode.DATING, false);
         return profile;
     }
 
     private MemberModeDto.ModesResponse turn(MemberModeCode mode, boolean enabled) {
         return service.change(1L, mode, new MemberModeDto.ChangeRequest(enabled, null));
+    }
+
+    @Test
+    @DisplayName("소개팅 나이는 승인받지 않았거나 끈 지 6개월이 지나면 신청해야 켤 수 있다")
+    void datingNeedsApproval() {
+        UserProfileEntity profile = member(2000, GenderCode.MALE);
+        profile.endDating(java.time.LocalDateTime.of(2026, 6, 25, 0, 0));
+
+        assertRejected(new MemberModeDto.ChangeRequest(true, null), MemberErrorCode.DATING_APPLICATION_REQUIRED);
+
+        profile.endDating(java.time.LocalDateTime.of(2026, 6, 27, 0, 0));
+        turn(MemberModeCode.DATING, true);
+        assertThat(profile.isDatingEnabled()).isTrue();
     }
 
     private void assertRejected(MemberModeDto.ChangeRequest request, MemberErrorCode code) {

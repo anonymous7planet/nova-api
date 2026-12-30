@@ -191,6 +191,13 @@ public class UserProfileEntity extends BaseEntity implements Persistable<Long>, 
     @Column(name = "selected_mode", length = 20, comment = "회원이 고른 서비스 (고르지 않았으면 NULL)")
     private ServiceModeCode selectedMode;
 
+    // --- 소개팅 승인 (V4) ---
+    @Column(name = "dating_approved_at", comment = "소개팅 승인 일시. 승인받지 않았으면 null")
+    private LocalDateTime datingApprovedAt;
+
+    @Column(name = "dating_ended_at", comment = "소개팅을 끈 일시. 켜져 있으면 null")
+    private LocalDateTime datingEndedAt;
+
     // --- 모드 (V38) ---
     @Column(name = "friend_enabled_yn", nullable = false, length = 1, comment = "친구찾기 모드 사용 여부")
     private YesNoCode friendEnabled;
@@ -376,7 +383,29 @@ public class UserProfileEntity extends BaseEntity implements Persistable<Long>, 
     }
 
     /** 모드 켜기·끄기. 쓰는 서비스(소개팅·맞선)와 승인 상태는 그대로다 */
+    /** 종료 뒤 이 기간 안에는 심사 없이 다시 켠다 (F-05) */
+    private static final int DATING_RESUME_MONTHS = 6;
+
+    /** 심사 없이 소개팅을 켤 수 있는지 */
+    public boolean canUseDating(LocalDateTime now) {
+        return datingApprovedAt != null && (datingEndedAt == null || datingEndedAt.plusMonths(DATING_RESUME_MONTHS).isAfter(now));
+    }
+
+    /** 소개팅 신청 승인: 소개팅을 고른 상태로 모드를 켠다 */
+    public void approveDating(LocalDateTime now) {
+        this.datingApprovedAt = now;
+        selectMode(ServiceModeCode.DATE, ServiceModeCode.DATE);
+        changeMode(MemberModeCode.DATING, true);
+    }
+
+    public void endDating(LocalDateTime now) {
+        this.datingEndedAt = now;
+    }
+
     public void changeMode(MemberModeCode mode, boolean enabled) {
+        if (mode == MemberModeCode.DATING && enabled) {
+            this.datingEndedAt = null;
+        }
         YesNoCode value = enabled ? YesNoCode.YES : YesNoCode.NO;
         switch (mode) {
             case FRIEND -> this.friendEnabled = value;
@@ -444,6 +473,8 @@ public class UserProfileEntity extends BaseEntity implements Persistable<Long>, 
         this.marriagePlan = null;
         this.siblingOrder = null;
         this.selectedMode = null;
+        this.datingApprovedAt = null;
+        this.datingEndedAt = null;
         this.rejectedReason = null;
         this.rejectedAt = null;
         this.city = null;

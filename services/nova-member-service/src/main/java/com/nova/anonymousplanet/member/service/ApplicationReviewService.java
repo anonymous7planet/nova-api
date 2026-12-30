@@ -1,0 +1,245 @@
+package com.nova.anonymousplanet.member.service;
+
+import java.util.stream.Collectors;
+import java.util.function.Function;
+import java.util.Map;
+import java.util.EnumMap;
+import java.time.LocalDate;
+import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Page;
+import com.nova.anonymousplanet.security.permission.AdminPermissions;
+import com.nova.anonymousplanet.core.exception.category.BadRequestException;
+import com.nova.anonymousplanet.member.repository.MemberApplicationRepository;
+import com.nova.anonymousplanet.member.entity.MemberApplicationEntity;
+import com.nova.anonymousplanet.member.constant.RejectTypeCode;
+import com.nova.anonymousplanet.member.constant.ApplicationStatusCode;
+import com.nova.anonymousplanet.member.constant.ApplicationStageCode;
+import com.nova.anonymousplanet.member.constant.AppealStatusCode;
+import com.nova.anonymousplanet.client.account.AccountInternalDto;
+import com.nova.anonymousplanet.client.account.AccountInternalClient;
+import com.nova.anonymousplanet.member.constant.NotificationTypeCode;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
+import com.nova.anonymousplanet.member.exception.user.UserNotFoundException;
+import com.nova.anonymousplanet.member.constant.SignupApprovalCode;
+import com.nova.anonymousplanet.member.dto.v1.SignupApprovalDto;
+import com.nova.anonymousplanet.member.entity.UserProfileEntity;
+import com.nova.anonymousplanet.member.repository.UserProfileRepository;
+import com.nova.anonymousplanet.core.constant.UserRoleCode;
+import com.nova.anonymousplanet.core.constant.UserStatusCode;
+import com.nova.anonymousplanet.core.exception.category.ConflictException;
+import com.nova.anonymousplanet.security.activity.AdminActivityContext;
+import com.nova.anonymousplanet.security.context.UserInfo;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * 승인 신청 심사의 공통 흐름 (F-03). 승인·반려·올리기·결정·심사 잠금·목록·이의 처리는 단계가 달라도 같다.
+ * 단계마다 다른 것(누구를 심사할 수 있는지, 승인·반려하면 무엇이 바뀌는지)은 자식이 정한다
+ */
+@Slf4j
+public abstract class ApplicationReviewService {
+
+    protected final UserProfileRepository userProfileRepository;
+    protected final MemberApplicationRepository applicationRepository;
+    protected final NotificationService notificationService;
+    protected final Clock clock;
+
+    protected ApplicationReviewService(UserProfileRepository userProfileRepository, MemberApplicationRepository applicationRepository,
+                                       NotificationService notificationService, Clock clock) {
+        this.userProfileRepository = userProfileRepository;
+        this.applicationRepository = applicationRepository;
+        this.notificationService = notificationService;
+        this.clock = clock;
+    }
+
+    protected abstract ApplicationStageCode stage();
+
+    /** 지금 승인·반려할 수 있는 회원인지. 아니면 예외 */
+    protected abstract void requireReviewable(UserProfileEntity profile);
+
+    /** 심사 화면에서 처리 버튼을 보여 줄 신청이 있는지 */
+    protected abstract boolean isUnderReview(UserProfileEntity profile);
+
+    protected abstract MemberApplicationEntity current(UserProfileEntity profile);
+
+    protected abstract void onApprove(UserProfileEntity profile);
+
+    protected abstract void onReject(UserProfileEntity profile, String reason);
+
+    /** 영구 반려에 따르는 추가 처리. 계정을 바꾸므로 마지막에 부른다 */
+    protected void onPermanentReject(UserProfileEntity profile) {
+    }
+
+    protected void onAppealAccepted(UserProfileEntity profile) {
+        onApprove(profile);
+    }
+
+    protected abstract void onAppealDeclined(UserProfileEntity profile);
+
+    @Transactional
+    public void approve(UserInfo operator, String userUuid) {
+        UserProfileEntity profile = findForReview(userUuid);
+        MemberApplicationEntity application = current(profile);
+        requireAdminIfEscalated(operator, application);
+        approve(operator, profile, application);
+    }
+
+    /** 반려. 매니저가 30일·영구를 고르면 관리자에게 올리고 회원에게는 아무것도 보이지 않는다 */
+    @Transactional
+    public void reject(UserInfo operator, String userUuid, SignupApprovalDto.RejectRequest request) {
+        UserProfileEntity profile = findForReview(userUuid);
+        MemberApplicationEntity application = current(profile);
+        requireAdminIfEscalated(operator, application);
+        RejectTypeCode type = request.type() == null ? RejectTypeCode.RETRY : request.type();
+        String reason = request.reason().trim();
+        AdminActivityContext.change(stageName() + " 승인", "심사 중", type.getDesc());
+        if (type != RejectTypeCode.RETRY && !operator.isAdminOrAbove()) {
+            if (request.opinion() == null || request.opinion().isBlank()) {
+                throw new BadRequestException(MemberErrorCode.APPLICATION_NOTE_REQUIRED);
+            }
+            application.escalate(type, reason, request.opinion().trim(), operator.userId(), now());
+        } else if (!application.isOpen()) {
+            application.rewriteReason(reason, operator.userId(), now());
+            onReject(profile, reason);
+        } else {
+            application.reject(type, reason, operator.userId(), now());
+            onReject(profile, reason);
+            if (type == RejectTypeCode.PERMANENT) {
+                onPermanentReject(profile);
+            }
+        }
+        log.info("{} 반려 userUuid={}, type={}, operatorUuid={}", stageName(), userUuid, type, operator.userUuid());
+    }
+
+    /** 매니저가 올린 반려를 관리자가 결정한다 */
+    @Transactional
+    public void decide(UserInfo operator, String userUuid, SignupApprovalDto.DecisionRequest request) {
+        AdminPermissions.requireAdmin(operator);
+        UserProfileEntity profile = findForReview(userUuid);
+        MemberApplicationEntity application = current(profile);
+        if (application.getStatus() != ApplicationStatusCode.ESCALATED) {
+            throw new ConflictException(MemberErrorCode.APPLICATION_CLOSED);
+        }
+        boolean noNote = request.note() == null || request.note().isBlank();
+        if (request.decision() != SignupApprovalDto.Decision.UPHOLD && noNote
+                || request.decision() == SignupApprovalDto.Decision.CHANGE && request.type() == null) {
+            throw new BadRequestException(MemberErrorCode.APPLICATION_NOTE_REQUIRED);
+        }
+        String note = noNote ? null : request.note().trim();
+        AdminActivityContext.change("올라온 반려", application.getRejectType().getDesc(), request.decision().name());
+        switch (request.decision()) {
+            case APPROVE -> {
+                application.keepNote(note);
+                approve(operator, profile, application);
+            }
+            case RETURN -> application.returnToManager(note, operator.userId(), now());
+            case UPHOLD, CHANGE -> {
+                application.keepNote(note);
+                RejectTypeCode type = request.decision() == SignupApprovalDto.Decision.CHANGE ? request.type() : application.getRejectType();
+                application.reject(type, application.getReason(), operator.userId(), now());
+                onReject(profile, application.getReason());
+                if (type == RejectTypeCode.PERMANENT) {
+                onPermanentReject(profile);
+            }
+            }
+        }
+    }
+
+    /** 심사 상세를 연다. 처음 연 관리자만 처리할 수 있고, 다른 관리자는 보기만 한다 */
+    @Transactional
+    public SignupApprovalDto.ReviewResponse review(UserInfo operator, String userUuid) {
+        UserProfileEntity profile = userProfileRepository.findByUserUuidForUpdate(userUuid).orElseThrow(UserNotFoundException::new);
+        boolean editable = false;
+        if (isUnderReview(profile)) {
+            MemberApplicationEntity application = current(profile);
+            editable = application.isOpen() && application.assign(operator.userId(), now());
+        }
+        return new SignupApprovalDto.ReviewResponse(editable, applicationRepository
+                .findByUserIdAndStageOrderByIdDesc(profile.getId(), stage()).stream()
+                .map(SignupApprovalDto.ApplicationResponse::from).toList());
+    }
+
+    @Transactional(readOnly = true)
+    public SignupApprovalDto.ListResponse list(UserInfo operator, SignupApprovalDto.SearchRequest request) {
+        if (request.appealOnly()) {
+            AdminPermissions.requireAdmin(operator);
+        }
+        Pageable pageable = PageRequest.of(request.page(), request.size(), Sort.by("id"));
+        Page<MemberApplicationEntity> page = request.appealOnly()
+                ? applicationRepository.findByStageAndAppealStatus(stage(), AppealStatusCode.WAITING, pageable)
+                : applicationRepository.findByStageAndStatus(stage(), request.status(), pageable);
+        Map<ApplicationStatusCode, Long> counts = new EnumMap<>(ApplicationStatusCode.class);
+        for (ApplicationStatusCode status : ApplicationStatusCode.values()) {
+            counts.put(status, applicationRepository.countByStageAndStatus(stage(), status));
+        }
+        Map<Long, UserProfileEntity> profiles = userProfileRepository.findAllById(page.map(MemberApplicationEntity::getUserId).toList()).stream()
+                .collect(Collectors.toMap(UserProfileEntity::getId, Function.identity()));
+        return new SignupApprovalDto.ListResponse(counts, page.getTotalElements(), page.stream()
+                .filter(a -> profiles.containsKey(a.getUserId()))
+                .map(a -> new SignupApprovalDto.Item(profiles.get(a.getUserId()).getUserUuid(), profiles.get(a.getUserId()).getNickname(),
+                        a.getAttemptNo(), a.getStatus(), a.getRejectType(), a.getAppealStatus(), a.getCreatedAt()))
+                .toList());
+    }
+
+    @Transactional
+    public void decideAppeal(UserInfo operator, String userUuid, boolean accept) {
+        AdminPermissions.requireAdmin(operator);
+        UserProfileEntity profile = findForReview(userUuid);
+        MemberApplicationEntity application = current(profile);
+        AdminActivityContext.change("반려 이의", "확인 대기", accept ? "받아들임" : "받아들이지 않음");
+        // 다른 관리자가 있는지는 member 가 알 수 없어, 자기 결정을 다시 보는 것은 최고관리자만 허용한다
+        application.decideAppeal(accept, operator.userId(), operator.userRole() != UserRoleCode.SYSTEM, now());
+        if (accept) {
+            onAppealAccepted(profile);
+        } else {
+            onAppealDeclined(profile);
+        }
+    }
+
+    private void approve(UserInfo operator, UserProfileEntity profile, MemberApplicationEntity application) {
+        if (!application.isOpen()) { // 바로 재신청 반려를 관리자가 뒤집는 경우
+            application = apply(profile.getId(), application);
+        }
+        application.approve(operator.userId(), now());
+        AdminActivityContext.change(stageName() + " 승인", "심사 중", "승인");
+        onApprove(profile);
+        log.info("{} 승인 userUuid={}, operatorUuid={}", stageName(), profile.getUserUuid(), operator.userUuid());
+    }
+
+    private static void requireAdminIfEscalated(UserInfo operator, MemberApplicationEntity application) {
+        if (application.getStatus() == ApplicationStatusCode.ESCALATED) {
+            AdminPermissions.requireAdmin(operator);
+        }
+    }
+
+    protected MemberApplicationEntity latest(Long userId) {
+        return applicationRepository.findFirstByUserIdAndStageOrderByIdDesc(userId, stage()).orElse(null);
+    }
+
+    protected MemberApplicationEntity apply(Long userId, MemberApplicationEntity previous) {
+        return applicationRepository.save(MemberApplicationEntity.apply(userId, stage(), previous, LocalDate.now(clock)));
+    }
+
+    protected LocalDateTime now() {
+        return LocalDateTime.now(clock);
+    }
+
+    private String stageName() {
+        return stage() == ApplicationStageCode.SIGNUP ? "가입" : "소개팅";
+    }
+
+    /** 프로필 행을 먼저 잠가, 두 관리자가 동시에 눌러도 하나씩 처리한다 */
+    private UserProfileEntity findForReview(String userUuid) {
+        UserProfileEntity profile = userProfileRepository.findByUserUuidForUpdate(userUuid).orElseThrow(UserNotFoundException::new);
+        requireReviewable(profile);
+        return profile;
+    }
+}
