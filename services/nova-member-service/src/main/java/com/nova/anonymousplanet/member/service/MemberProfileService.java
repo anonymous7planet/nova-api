@@ -5,6 +5,7 @@ import com.nova.anonymousplanet.client.account.AccountInternalDto;
 import com.nova.anonymousplanet.client.account.AccountInternalClient;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.core.exception.category.ConflictException;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.annotation.Isolation;
 import com.nova.anonymousplanet.member.exception.MemberErrorCode;
@@ -48,6 +49,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class MemberProfileService {
 
     private final AccountInternalClient accountClient;
+    private final ApplicationEventPublisher eventPublisher;
     private final UserProfileRepository userProfileRepository;
     private final UserHobbyRepository userHobbyRepository;
     private final UserIntroductionRepository userIntroductionRepository;
@@ -99,6 +101,7 @@ public class MemberProfileService {
         saveHobbies(userId, request.toHobbies());
         // 같은 트랜잭션이라 사진이 잘못됐으면 프로필도 저장되지 않고, 저장이 취소되면 사진 파일도 지워진다
         profileImageService.replace(userId, List.of(request.photo()), null);
+        eventPublisher.publishEvent(new NewProfileAccountSync.ProfileCreated(userId));
         return getMyInfo(userId);
     }
 

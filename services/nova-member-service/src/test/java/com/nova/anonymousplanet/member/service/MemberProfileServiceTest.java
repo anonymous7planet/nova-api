@@ -70,7 +70,7 @@ class MemberProfileServiceTest {
     private final DatingItemService datingItems = mock(DatingItemService.class);
     private final ServiceModeService serviceModes = mock(ServiceModeService.class);
     private final ProfileImageService images = mock(ProfileImageService.class);
-    private final MemberProfileService service = new MemberProfileService(accounts, profileRepository, hobbyRepository, introductionRepository, datingItems, serviceModes, images);
+    private final MemberProfileService service = new MemberProfileService(accounts, mock(org.springframework.context.ApplicationEventPublisher.class), profileRepository, hobbyRepository, introductionRepository, datingItems, serviceModes, images);
 
     private UserProfileEntity profile;
 
