@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.member.service;
 
+import com.nova.anonymousplanet.member.repository.UserSpecialtyRepository;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import com.nova.anonymousplanet.client.account.AccountInternalDto;
 import com.nova.anonymousplanet.client.account.AccountInternalClient;
@@ -50,6 +51,7 @@ public class WithdrawnMemberPurgeService {
     private final UserProfileRepository userProfileRepository;
     private final UserProfileImageRepository userProfileImageRepository;
     private final UserHobbyRepository userHobbyRepository;
+    private final UserSpecialtyRepository userSpecialtyRepository;
     private final UserIntroductionRepository userIntroductionRepository;
     private final FileStorage fileStorage;
     private final EntityManager entityManager;
@@ -99,6 +101,7 @@ public class WithdrawnMemberPurgeService {
         userProfileImageRepository.deleteAll(images);
         userProfileRepository.findForUpdate(userId).ifPresent(UserProfileEntity::purge); // 잠가야 그 사이에 관리자가 새 메모를 쓰지 못한다
         userHobbyRepository.deleteAllByUserId(userId);
+        userSpecialtyRepository.deleteAllByUserId(userId);
         userIntroductionRepository.deleteAllByUserId(userId);
         withdrawnMemberRepository.deleteIdeal(userId);
         withdrawnMemberRepository.deleteSurveyAnswers(userId);

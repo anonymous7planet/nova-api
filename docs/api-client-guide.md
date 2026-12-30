@@ -125,6 +125,14 @@
 - 대기·반려 중에 소개·친구·차단·신고 API를 부르면 403 `MEMBER-403-02`입니다.
 - 승인되면 모든 기기에서 로그아웃됩니다. 다음 요청이 401이면 다시 로그인하게 하세요. 메일·푸시 알림은 보내지 않습니다.
 
+#### 회사명·학교 공개·특기
+
+- 직업 묶음(`job`)에 `companyName`(100자), `companyPublic`(Y/N, 기본 N)이 있습니다. 회사명 없이 `Y`면 400 `MEMBER-400-21`입니다.
+- 학력 묶음(`education`)에 `kindergarten`, `graduateSchool`, `graduateMajor`, `schoolPublic`(Y/N, 기본 N)이 있습니다.
+- 묶음을 저장할 때는 그 묶음의 값을 모두 보냅니다. 빠진 값은 지워집니다.
+- 관심사 묶음(`hobby`)의 `specialties`는 최대 3개이고, 보내지 않으면 그대로입니다. 코드(임시): `COOKING, LANGUAGE, INSTRUMENT, SPORTS, PHOTO, DRAWING, SINGING, DANCE, WRITING, IT`
+- 다른 회원의 프로필에는 `specialties`가 보이고, `companyName`과 유치원~고등학교 이름은 본인이 공개했을 때만 값이 있습니다(아니면 `null`). 대학교·대학원 이름은 아직 보이지 않습니다.
+
 #### 소개팅 신청
 
 만 30세까지의 회원이 소개팅을 켜려면 신청해서 승인받아야 합니다. 맞선(만 31세 이상, 또는 맞선을 고른 회원)은 지금처럼 모드를 바로 켭니다.

@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.member.dto.v1;
 
+import com.nova.anonymousplanet.sample.constant.SpecialtyCode;
 import com.nova.anonymousplanet.member.dto.v1.MemberProfileDto;
 import com.nova.anonymousplanet.member.constant.SurveyCategoryCode;
 import com.nova.anonymousplanet.member.entity.UserProfileEntity;
@@ -64,7 +65,13 @@ public record RecommendationDto() {
             @Schema(description = "자기소개") List<MemberProfileDto.IntroductionRequest> introductions,
             @Schema(description = "최종 학력 코드 (본인 입력). 입력하지 않았으면 null", example = "UNIVERSITY") EducationLevelCode educationLevel,
             @Schema(description = "종교 코드 (본인 입력). 입력하지 않았으면 null", example = "NONE") ReligionCode religion,
-            @Schema(description = "소득과 결혼·가족 (본인 입력). 나와 상대가 모두 맞선 회원일 때만 있고, 아니면 null") MatchInfoResponse matchInfo
+            @Schema(description = "소득과 결혼·가족 (본인 입력). 나와 상대가 모두 맞선 회원일 때만 있고, 아니면 null") MatchInfoResponse matchInfo,
+            @Schema(description = "특기 코드") List<SpecialtyCode> specialties,
+            @Schema(description = "회사명. 본인이 공개했을 때만", example = "노바컴퍼니") String companyName,
+            @Schema(description = "출신 유치원. 본인이 학교를 공개했을 때만") String kindergarten,
+            @Schema(description = "출신 초등학교. 본인이 학교를 공개했을 때만") String elementarySchool,
+            @Schema(description = "출신 중학교. 본인이 학교를 공개했을 때만") String middleSchool,
+            @Schema(description = "출신 고등학교. 본인이 학교를 공개했을 때만") String highSchool
     ) {
     }
 }

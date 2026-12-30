@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.member.service;
 
+import com.nova.anonymousplanet.core.constant.YesNoCode;
 import com.nova.anonymousplanet.member.support.FakeAccountClient;
 import com.nova.anonymousplanet.member.support.FakeAccount;
 import com.nova.anonymousplanet.member.configuration.properties.WithdrawalProperties;
@@ -65,7 +66,7 @@ class WithdrawnMemberPurgeServiceTest {
     private FakeAccount user;
 
     private WithdrawnMemberPurgeService service(Period purgeAfter) {
-        return new WithdrawnMemberPurgeService(withdrawn, accounts, mock(UserProfileRepository.class), images, mock(UserHobbyRepository.class),
+        return new WithdrawnMemberPurgeService(withdrawn, accounts, mock(UserProfileRepository.class), images, mock(UserHobbyRepository.class), mock(com.nova.anonymousplanet.member.repository.UserSpecialtyRepository.class),
                 mock(UserIntroductionRepository.class), storage, entityManager, new WithdrawalProperties(null, purgeAfter), CLOCK);
     }
 
@@ -140,7 +141,8 @@ class WithdrawnMemberPurgeServiceTest {
         UserProfileEntity profile = BeanUtils.instantiateClass(UserProfileEntity.class.getDeclaredConstructor());
         Set<String> kept = Set.of("id", "serviceMode", "friendEnabled", "datingEnabled", "gender",
                 "userUuid", "accountStatus", "lastLoginAt", "joinedAt", "withdrawnAt", "reportCount", // 계정 표에도 남는 기록
-                "statusChangedAt", "addressChangedAt"); // 메시지 순서를 가리는 값 (개인정보 아님)
+                "statusChangedAt", "addressChangedAt", // 메시지 순서를 가리는 값 (개인정보 아님)
+                "companyPublic", "schoolPublic"); // 비울 수 없는 칸이라 비공개(N)로 되돌린다
         for (Field field : UserProfileEntity.class.getDeclaredFields()) {
             if (!Modifier.isStatic(field.getModifiers()) && !kept.contains(field.getName())) {
                 Class<?> type = field.getType();
@@ -150,6 +152,8 @@ class WithdrawnMemberPurgeServiceTest {
             }
         }
         profile.purge();
+        assertThat(profile.getCompanyPublic()).isEqualTo(YesNoCode.NO);
+        assertThat(profile.getSchoolPublic()).isEqualTo(YesNoCode.NO);
         for (Field field : UserProfileEntity.class.getDeclaredFields()) {
             if (!Modifier.isStatic(field.getModifiers()) && !kept.contains(field.getName())) {
                 assertThat(ReflectionTestUtils.getField(profile, field.getName())).as(field.getName()).isNull();

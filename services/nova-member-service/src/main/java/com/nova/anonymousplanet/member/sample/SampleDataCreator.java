@@ -282,7 +282,8 @@ public class SampleDataCreator {
                 drinker ? YesNoCode.YES : YesNoCode.NO, drinker ? 0.5 : 0.0, drinker ? "맥주" : null,
                 BodyTypeCode.values()[i % BodyTypeCode.values().length], IncomeRangeCode.values()[i % IncomeRangeCode.values().length],
                 i % 11 == 10 ? MaritalStatusCode.DIVORCED : MaritalStatusCode.SINGLE, YesNoCode.NO,
-                MarriagePlanCode.values()[i % MarriagePlanCode.values().length], SiblingOrderCode.values()[i % SiblingOrderCode.values().length]);
+                MarriagePlanCode.values()[i % MarriagePlanCode.values().length], SiblingOrderCode.values()[i % SiblingOrderCode.values().length],
+                null, null, null, null, null, null);
     }
 
     // ---------------------------------------------------------------- 설문

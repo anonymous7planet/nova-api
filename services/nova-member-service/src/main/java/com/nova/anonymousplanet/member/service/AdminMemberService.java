@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.member.service;
 
+import com.nova.anonymousplanet.member.repository.UserSpecialtyRepository;
+import com.nova.anonymousplanet.member.entity.UserSpecialtyEntity;
 import com.nova.anonymousplanet.security.activity.AdminActivityContext;
 import com.nova.anonymousplanet.member.exception.MemberErrorCode;
 import com.nova.anonymousplanet.core.exception.category.ConflictException;
@@ -64,6 +66,7 @@ public class AdminMemberService {
 
     private final UserProfileRepository userProfileRepository;
     private final UserHobbyRepository userHobbyRepository;
+    private final UserSpecialtyRepository userSpecialtyRepository;
     private final UserIntroductionRepository userIntroductionRepository;
     private final UserProfileImageRepository userProfileImageRepository;
     private final AccountInternalClient accountClient;
@@ -111,7 +114,8 @@ public class AdminMemberService {
                         userHobbyRepository.findByUserIdOrderByIdAsc(userId).stream().map(UserHobbyEntity::getHobby).toList(),
                         userIntroductionRepository.findByUserIdOrderByIdAsc(userId).stream()
                                 .map(i -> new MemberProfileDto.IntroductionRequest(i.getTitle(), i.getContent()))
-                                .toList()),
+                                .toList(),
+                        userSpecialtyRepository.findByUserIdOrderByIdAsc(userId).stream().map(UserSpecialtyEntity::getSpecialty).toList()),
                 userProfileImageRepository.findByUserIdOrderBySortOrderAsc(userId).stream()
                         .map(ProfileImageDto.ImageResponse::from)
                         .toList());

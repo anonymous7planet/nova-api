@@ -17,7 +17,7 @@ class SampleCodeEnumTest {
     @ParameterizedTest
     @ValueSource(classes = {BloodTypeCode.class, EducationLevelCode.class, JobCategoryCode.class,
             MbtiCode.class, ReligionCode.class, ServiceModeCode.class,
-            BodyTypeCode.class, HobbyCode.class, IncomeRangeCode.class, MaritalStatusCode.class,
+            BodyTypeCode.class, HobbyCode.class, SpecialtyCode.class, IncomeRangeCode.class, MaritalStatusCode.class,
             MarriagePlanCode.class, SiblingOrderCode.class})
     @DisplayName("예시 코드 Enum은 형식 규칙(코드·설명·중복·fromCode)을 지킨다")
     @SuppressWarnings({"unchecked", "rawtypes"})
