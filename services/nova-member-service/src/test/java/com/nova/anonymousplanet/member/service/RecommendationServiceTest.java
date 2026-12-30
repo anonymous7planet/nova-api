@@ -164,6 +164,19 @@ class RecommendationServiceTest {
         assertThat(saved).extracting(UserRecommendationEntity::getTargetUserId).containsExactly(4L, 5L, 1L);
     }
 
+    @Test
+    @DisplayName("후보 조회에 같은 회원이 겹쳐 나와도 한 번만 소개한다")
+    void duplicatedCandidates() {
+        candidates(GenderCode.MALE, GenderCode.FEMALE, 2);
+        List<UserProfileEntity> targets = recommendations.findCandidates(0L, ServiceModeCode.DATE, GenderCode.FEMALE, null, null, null, Limit.of(1));
+        List<UserProfileEntity> doubled = List.of(targets.get(0), targets.get(1), targets.get(0), targets.get(1), targets.get(0), targets.get(1));
+        when(recommendations.findCandidates(eq(0L), any(), any(), any(), any(), any(), any(Limit.class))).thenReturn(doubled);
+
+        service.getToday(0L);
+
+        assertThat(saved).extracting(UserRecommendationEntity::getTargetUserId).containsExactlyInAnyOrder(1L, 2L);
+    }
+
     private void ideal(Integer minAge, Integer maxAge, String... cities) {
         PreferenceDto.Preference wanted = new PreferenceDto.Preference(minAge, maxAge, null, null, List.of(cities),
                 null, null, null, null, null, null, null, null, null, null, null, null, null, null);

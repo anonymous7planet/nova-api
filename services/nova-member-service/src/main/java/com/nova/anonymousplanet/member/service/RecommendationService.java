@@ -29,6 +29,7 @@ import com.nova.anonymousplanet.core.constant.YesNoCode;
 import com.nova.anonymousplanet.sample.constant.HobbyCode;
 import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
 import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
+import lombok.extern.slf4j.Slf4j;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
@@ -64,6 +65,7 @@ import java.util.stream.Collectors;
  * 2026-12-24      Jinhong Min      최초 생성
  * ==============================================
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class RecommendationService {
@@ -143,6 +145,12 @@ public class RecommendationService {
         PreferenceDto.Preference wanted = userIdealRepository.findById(me.getId()).map(UserIdealEntity::getPreference).orElse(PreferenceDto.Preference.NONE);
         List<UserProfileEntity> profiles = recommendationRepository.findCandidates(me.getId(), me.getServiceMode(), opposite(me.getGender()),
                 UserStatusCode.NORMAL, bornAfter(wanted), bornUntil(wanted), Limit.of(CANDIDATE_LIMIT));
+        // 드물게 조회 결과에 같은 회원이 두 번 들어와 소개 저장이 500 으로 실패했다. 한 번만 남긴다
+        int found = profiles.size();
+        profiles = profiles.stream().distinct().toList();
+        if (profiles.size() < found) {
+            log.warn("소개 후보 조회에 같은 회원이 겹쳐 나옴 userId={}, 조회={}, 실제={}", me.getId(), found, profiles.size());
+        }
         if (profiles.isEmpty()) {
             return List.of();
         }
