@@ -3,6 +3,8 @@
 앱·웹이 API를 부를 때 **보내야 하는 헤더**, **요청 본문 형식**, **응답을 읽는 방법**을 정리한 문서입니다.
 모든 요청은 **게이트웨이(8080)** 로 보냅니다. 서비스(9000~)를 직접 부르지 않습니다.
 
+> ⚠️ **주소 변경:** 회원 기능(프로필·소개·친구·채팅·알림·신고·문의·설문, 회원 관리자 API)이 `/api/auth/v1/...`에서 `/api/member/v1/...`로 옮겨졌습니다. 예전 주소도 당분간 받지만 곧 지웁니다. 가입·로그인·토큰·비밀번호·약관 동의·탈퇴·관리자 계정은 `/api/auth` 그대로입니다. 회원 기능의 오류 코드는 `MEMBER-xxx`로 바뀌었습니다.
+
 ---
 
 ## 1. 보내야 하는 헤더
@@ -81,14 +83,14 @@
 | 단계 | 주소 | 보내는 것 |
 |---|---|---|
 | 1. 계정 | `POST /api/auth/v1/signup` (로그인 없이) | 이메일, 비밀번호, 이름, 휴대폰, CI, 사는 곳, 생년월일, 성별, 약관 |
-| 2. 프로필 | `POST /api/auth/v1/members/me/profile` (로그인 필요) | 닉네임, 사진 1장, 관심사(선택). **multipart/form-data** |
+| 2. 프로필 | `POST /api/member/v1/members/me/profile` (로그인 필요) | 닉네임, 사진 1장, 관심사(선택). **multipart/form-data** |
 
 1. 계정을 만듭니다. 헤더 `X-Device-Id`가 필요합니다. 응답 `data`는 **로그인 응답과 같습니다**(이메일, 이름, 성별, `tokenInfo`). 저장해 두고 로그인한 것처럼 씁니다.
 2. 그 토큰으로 프로필을 저장합니다. 응답 `data`는 `GET /members/me`와 같습니다.
 3. 가입이 끝납니다. **친구찾기만 켜져 있고** 키·직업·MBTI·자기소개 같은 나머지 항목은 비어 있습니다(`null`). `PATCH /members/me/profile`로 채운 뒤 `PUT /members/me/modes/DATING`으로 소개팅/맞선을 켭니다.
 
 - **프로필을 저장하기 전에는** 내 정보·소개·친구·채팅·신고 같은 회원 기능이 403 `AUTH-403-11`입니다. 비밀번호 변경·탈퇴·약관·알림함은 쓸 수 있습니다.
-- **중간에 나간 회원:** 로그인한 뒤 `GET /api/auth/v1/members/me`를 불러 403 `AUTH-403-11`이면 2단계 화면을 여세요.
+- **중간에 나간 회원:** 로그인한 뒤 `GET /api/member/v1/members/me`를 불러 403 `AUTH-403-11`이면 2단계 화면을 여세요.
 - 성별은 `M`(남성)·`F`(여성)만 받습니다. 기타(`O`)는 400입니다. 전에 기타로 가입한 회원은 친구찾기만 쓸 수 있습니다.
 - 생년월일·성별은 1단계에서 정하고 바꿀 수 없습니다. 2단계에 보내도 무시합니다. 가입할 수 없는 나이면 1단계에서 403 `AUTH-403-09`입니다.
 - 이미 프로필이 있으면 2단계는 409 `AUTH-409-26`입니다. 고칠 때는 `PUT`·`PATCH /members/me/profile`을 씁니다.
@@ -109,8 +111,8 @@
 
 | 메서드 | 주소 | 내용 |
 |---|---|---|
-| GET | `/api/auth/v1/members/me/approval` | 내 승인 상태 `{approval, rejectedReason, rejectedAt}` |
-| POST | `/api/auth/v1/members/me/approval` | 반려됐을 때 다시 신청. 본문 없음, 응답은 조회와 같음 |
+| GET | `/api/member/v1/members/me/approval` | 내 승인 상태 `{approval, rejectedReason, rejectedAt}` |
+| POST | `/api/member/v1/members/me/approval` | 반려됐을 때 다시 신청. 본문 없음, 응답은 조회와 같음 |
 
 1. 프로필까지 저장한 뒤 상태를 조회합니다. 관리자는 프로필을 저장한 회원만 심사합니다. `APPROVED`면 평소대로 진행합니다.
 2. `WAITING`이면 "승인을 기다리는 중" 화면을 보여 줍니다. 프로필과 사진은 이때도 고칠 수 있습니다.
@@ -163,24 +165,24 @@
 
 | 메서드 | 주소 | 내용 |
 |---|---|---|
-| GET | `/api/auth/v1/members/me` | 내 정보: `account`(이메일·이름·휴대폰·사는 곳·약관 동의) + 프로필 + 관심사 + 자기소개. 수정 화면을 채울 때 씁니다 |
-| PUT | `/api/auth/v1/members/me/profile` | 프로필 **전체 교체**. `nickname`, `city`, `district`만 필수이고, 보내지 않은 항목은 비워집니다. 소개팅/맞선을 켠 회원이 채워 둔 필수 항목을 비우면 400 `AUTH-400-27`입니다. 바뀐 내 정보를 돌려줍니다 |
-| PATCH | `/api/auth/v1/members/me/profile` | 프로필 **묶음별 수정**. 보낸 묶음만 바뀜. 모양은 아래 "프로필 묶음". 응답은 바뀐 내 정보 |
+| GET | `/api/member/v1/members/me` | 내 정보: `account`(이메일·이름·휴대폰·사는 곳·약관 동의) + 프로필 + 관심사 + 자기소개. 수정 화면을 채울 때 씁니다 |
+| PUT | `/api/member/v1/members/me/profile` | 프로필 **전체 교체**. `nickname`, `city`, `district`만 필수이고, 보내지 않은 항목은 비워집니다. 소개팅/맞선을 켠 회원이 채워 둔 필수 항목을 비우면 400 `AUTH-400-27`입니다. 바뀐 내 정보를 돌려줍니다 |
+| PATCH | `/api/member/v1/members/me/profile` | 프로필 **묶음별 수정**. 보낸 묶음만 바뀜. 모양은 아래 "프로필 묶음". 응답은 바뀐 내 정보 |
 | PUT | `/api/auth/v1/members/me/password` | `{currentPassword, newPassword, newPasswordConfirm}` + `X-Device-Id` 헤더 |
 | PUT | `/api/auth/v1/members/me/agreements` | `{isLocationAgreed, isMarketingAgreed}` (선택 약관만) |
 | POST | `/api/auth/v1/members/me/withdraw` | 탈퇴. `{password, reason(선택, 200자)}` |
-| POST | `/api/auth/v1/reports` | 다른 회원 신고. **`multipart/form-data`**로 `reportedUserUuid`, `reasonCode`, `description`(선택, 1000자), `files`(증거 파일 1~5개) |
-| GET | `/api/auth/v1/members/me/preference` | 내 이상형. 모양은 아래 "이상형 조건" |
-| PUT | `/api/auth/v1/members/me/preference` | 내 이상형 변경. 보낸 값으로 모두 바꾸고, 비운 항목은 상관없다는 뜻입니다 |
-| PATCH | `/api/auth/v1/members/me/preference` | 내 이상형 **묶음별 변경**. 보낸 묶음만 바뀜. 모양은 아래 "이상형 묶음". 응답은 이상형 전체 |
-| GET | `/api/auth/v1/members/me/service-mode` | 내 이용 서비스 `{serviceMode, selectable}` |
-| PUT | `/api/auth/v1/members/me/service-mode` | 내 이용 서비스 변경 `{serviceMode}` (`DATE` 소개팅, `MATCH` 맞선). 응답은 조회와 같음. 모드를 켜거나 끄지는 않음. 소개팅/맞선을 켠 회원이 바꿀 때 필수 항목이 모자라면 400 `AUTH-400-25` |
-| GET | `/api/auth/v1/members/me/modes` | 내 모드 `{friendEnabled, datingEnabled, datingAvailable, serviceMode, selectable, requirements}`. `datingAvailable`이 `false`면 성별 때문에 소개팅/맞선을 켤 수 없음. `requirements`는 고를 수 있는 서비스마다 더 채워야 하는 항목 `[{serviceMode, missingItems}]`(아래 "소개팅/맞선 필수 항목") |
-| PUT | `/api/auth/v1/members/me/modes/{mode}` | 모드 켜기·끄기. `mode`는 `FRIEND`(친구찾기), `DATING`(소개팅/맞선). 요청 `{enabled, serviceMode}`이고 `serviceMode`는 소개팅/맞선을 켤 때만 쓰는 선택 값. 응답은 조회와 같음. 필수 항목이 모자라면 400 `AUTH-400-25`이고 켜지지 않음. 끄면 새 소개만 멈추고 친구·채팅은 남음. 둘 중 하나는 켜 두어야 하므로 마지막 모드를 끄면 400 `AUTH-400-26` |
-| GET | `/api/auth/v1/surveys/today` | 오늘의 맞선 설문 `{submitted, nextOpensAt, questions}` |
-| POST | `/api/auth/v1/surveys/today` | 오늘의 설문 제출 `{answers: [{questionId, choiceNo}]}`. 응답은 조회와 같음 |
-| GET | `/api/auth/v1/surveys/answers?page=&size=` | 내 설문 답변 (최근 순). 한 줄은 `{question, choiceNo, surveyDate}` |
-| GET | `/api/auth/v1/members/me/sanctions` | 내가 받은 경고·정지 `{currentPoints, sanctions}` |
+| POST | `/api/member/v1/reports` | 다른 회원 신고. **`multipart/form-data`**로 `reportedUserUuid`, `reasonCode`, `description`(선택, 1000자), `files`(증거 파일 1~5개) |
+| GET | `/api/member/v1/members/me/preference` | 내 이상형. 모양은 아래 "이상형 조건" |
+| PUT | `/api/member/v1/members/me/preference` | 내 이상형 변경. 보낸 값으로 모두 바꾸고, 비운 항목은 상관없다는 뜻입니다 |
+| PATCH | `/api/member/v1/members/me/preference` | 내 이상형 **묶음별 변경**. 보낸 묶음만 바뀜. 모양은 아래 "이상형 묶음". 응답은 이상형 전체 |
+| GET | `/api/member/v1/members/me/service-mode` | 내 이용 서비스 `{serviceMode, selectable}` |
+| PUT | `/api/member/v1/members/me/service-mode` | 내 이용 서비스 변경 `{serviceMode}` (`DATE` 소개팅, `MATCH` 맞선). 응답은 조회와 같음. 모드를 켜거나 끄지는 않음. 소개팅/맞선을 켠 회원이 바꿀 때 필수 항목이 모자라면 400 `AUTH-400-25` |
+| GET | `/api/member/v1/members/me/modes` | 내 모드 `{friendEnabled, datingEnabled, datingAvailable, serviceMode, selectable, requirements}`. `datingAvailable`이 `false`면 성별 때문에 소개팅/맞선을 켤 수 없음. `requirements`는 고를 수 있는 서비스마다 더 채워야 하는 항목 `[{serviceMode, missingItems}]`(아래 "소개팅/맞선 필수 항목") |
+| PUT | `/api/member/v1/members/me/modes/{mode}` | 모드 켜기·끄기. `mode`는 `FRIEND`(친구찾기), `DATING`(소개팅/맞선). 요청 `{enabled, serviceMode}`이고 `serviceMode`는 소개팅/맞선을 켤 때만 쓰는 선택 값. 응답은 조회와 같음. 필수 항목이 모자라면 400 `AUTH-400-25`이고 켜지지 않음. 끄면 새 소개만 멈추고 친구·채팅은 남음. 둘 중 하나는 켜 두어야 하므로 마지막 모드를 끄면 400 `AUTH-400-26` |
+| GET | `/api/member/v1/surveys/today` | 오늘의 맞선 설문 `{submitted, nextOpensAt, questions}` |
+| POST | `/api/member/v1/surveys/today` | 오늘의 설문 제출 `{answers: [{questionId, choiceNo}]}`. 응답은 조회와 같음 |
+| GET | `/api/member/v1/surveys/answers?page=&size=` | 내 설문 답변 (최근 순). 한 줄은 `{question, choiceNo, surveyDate}` |
+| GET | `/api/member/v1/members/me/sanctions` | 내가 받은 경고·정지 `{currentPoints, sanctions}` |
 
 - 프로필 묶음: `{"job": {"jobCategory": "…", "jobDetail": "…", "incomeRange": "…"}}`처럼 바꿀 묶음만 보냅니다. **묶음 안의 항목은 모두 보내야 합니다.** 뺀 항목은 비워집니다. 묶음이 하나도 없으면 400입니다.
   - `basic`: `nickname`, `city`, `district`(모두 필수)
@@ -209,31 +211,31 @@
 
 | 메서드 | 주소 | 내용 |
 |---|---|---|
-| GET | `/api/auth/v1/recommendations` | 오늘 소개된 회원. 보통 3명이고 더 많을 수 있음 `[{userUuid, nickname, age, city, mainImage, commonHobbies, score, similarCategories}]` |
-| GET | `/api/auth/v1/recommendations/{userUuid}` | 소개된 회원의 프로필 `{summary, images, hobbies, introductions, educationLevel, religion, matchInfo}` |
-| POST | `/api/auth/v1/friend-requests` | 친구 요청 보내기. `{userUuid, mode}` → `{requestId, status}` |
-| GET | `/api/auth/v1/friend-requests?direction=&mode=` | 친구 요청 목록. `RECEIVED`(받은 것) 또는 `SENT`(보낸 것) `[{requestId, mode, member, status, requestedAt, expiresAt}]` |
-| POST | `/api/auth/v1/friend-requests/{requestId}/accept` | 수락 (받은 사람) |
-| POST | `/api/auth/v1/friend-requests/{requestId}/reject` | 거절 (받은 사람) |
-| DELETE | `/api/auth/v1/friend-requests/{requestId}` | 요청 취소 (보낸 사람) |
-| GET | `/api/auth/v1/friends?mode=` | 친구 목록 `[{mode, member, friendsSince}]` |
-| DELETE | `/api/auth/v1/friends/{userUuid}?mode=` | 친구 삭제 (이 모드만) |
-| GET | `/api/auth/v1/chat-rooms?mode=` | 채팅방 목록 `[{roomId, mode, member, lastMessage, lastActiveAt, unreadCount, sendable}]` |
-| GET | `/api/auth/v1/chat-rooms/{roomId}/messages?before=&after=&size=` | 대화 보기와 새 대화 확인 `{messages, hasMore, partnerReadMessageId, sendable}` |
-| POST | `/api/auth/v1/chat-rooms/{roomId}/messages` | 보내기. `{content}` → `{messageId, mine, content, imageUrl, sentAt}` |
-| POST | `/api/auth/v1/chat-rooms/{roomId}/images` | 사진 보내기. **`multipart/form-data`**로 `file` 한 장. 응답은 보내기와 같음 |
-| GET | `/api/auth/v1/chat-rooms/{roomId}/messages/{messageId}/image` | 대화의 사진 보기. 응답 본문이 JPEG 파일 |
-| POST | `/api/auth/v1/chat-rooms/{roomId}/read` | 읽음 처리. `{messageId}` |
-| 웹소켓 | `/api/auth/v1/chat-socket` | 채팅 신호 받기. 새 대화와 읽음이 생기면 `{type, roomId}`를 보냄 |
-| GET | `/api/auth/v1/notifications?before=&size=&mode=` | 알림함 `{notifications: [{notificationId, type, mode, member, referenceId, read, notifiedAt}], unreadCount, nextBefore}` |
-| POST | `/api/auth/v1/notifications/read` | 알림 읽음 처리. `{notificationId, mode}`의 번호까지 모두 읽음 |
-| POST | `/api/auth/v1/inquiries` | 고객센터에 문의하기. **`multipart/form-data`**로 `category`, `title`(100자), `content`(2000자), `files`(선택, 3개까지) |
-| GET | `/api/auth/v1/inquiries?page=&size=` | 내 문의 목록 (최근 순). 한 줄은 `{inquiryId, category, title, status, inquiredAt, answeredAt}` |
-| GET | `/api/auth/v1/inquiries/{inquiryId}` | 내 문의 상세 `{summary, content, files, answer}` |
-| GET | `/api/auth/v1/inquiries/{inquiryId}/files/{fileId}` | 내 문의의 첨부 파일. 응답 본문이 파일 |
-| GET | `/api/auth/v1/blocks` | 내가 차단한 회원 `[{userUuid, nickname, blockedAt}]` |
-| POST | `/api/auth/v1/blocks` | 회원 차단. `{userUuid}` |
-| DELETE | `/api/auth/v1/blocks/{userUuid}` | 차단 해제 |
+| GET | `/api/member/v1/recommendations` | 오늘 소개된 회원. 보통 3명이고 더 많을 수 있음 `[{userUuid, nickname, age, city, mainImage, commonHobbies, score, similarCategories}]` |
+| GET | `/api/member/v1/recommendations/{userUuid}` | 소개된 회원의 프로필 `{summary, images, hobbies, introductions, educationLevel, religion, matchInfo}` |
+| POST | `/api/member/v1/friend-requests` | 친구 요청 보내기. `{userUuid, mode}` → `{requestId, status}` |
+| GET | `/api/member/v1/friend-requests?direction=&mode=` | 친구 요청 목록. `RECEIVED`(받은 것) 또는 `SENT`(보낸 것) `[{requestId, mode, member, status, requestedAt, expiresAt}]` |
+| POST | `/api/member/v1/friend-requests/{requestId}/accept` | 수락 (받은 사람) |
+| POST | `/api/member/v1/friend-requests/{requestId}/reject` | 거절 (받은 사람) |
+| DELETE | `/api/member/v1/friend-requests/{requestId}` | 요청 취소 (보낸 사람) |
+| GET | `/api/member/v1/friends?mode=` | 친구 목록 `[{mode, member, friendsSince}]` |
+| DELETE | `/api/member/v1/friends/{userUuid}?mode=` | 친구 삭제 (이 모드만) |
+| GET | `/api/member/v1/chat-rooms?mode=` | 채팅방 목록 `[{roomId, mode, member, lastMessage, lastActiveAt, unreadCount, sendable}]` |
+| GET | `/api/member/v1/chat-rooms/{roomId}/messages?before=&after=&size=` | 대화 보기와 새 대화 확인 `{messages, hasMore, partnerReadMessageId, sendable}` |
+| POST | `/api/member/v1/chat-rooms/{roomId}/messages` | 보내기. `{content}` → `{messageId, mine, content, imageUrl, sentAt}` |
+| POST | `/api/member/v1/chat-rooms/{roomId}/images` | 사진 보내기. **`multipart/form-data`**로 `file` 한 장. 응답은 보내기와 같음 |
+| GET | `/api/member/v1/chat-rooms/{roomId}/messages/{messageId}/image` | 대화의 사진 보기. 응답 본문이 JPEG 파일 |
+| POST | `/api/member/v1/chat-rooms/{roomId}/read` | 읽음 처리. `{messageId}` |
+| 웹소켓 | `/api/member/v1/chat-socket` | 채팅 신호 받기. 새 대화와 읽음이 생기면 `{type, roomId}`를 보냄 |
+| GET | `/api/member/v1/notifications?before=&size=&mode=` | 알림함 `{notifications: [{notificationId, type, mode, member, referenceId, read, notifiedAt}], unreadCount, nextBefore}` |
+| POST | `/api/member/v1/notifications/read` | 알림 읽음 처리. `{notificationId, mode}`의 번호까지 모두 읽음 |
+| POST | `/api/member/v1/inquiries` | 고객센터에 문의하기. **`multipart/form-data`**로 `category`, `title`(100자), `content`(2000자), `files`(선택, 3개까지) |
+| GET | `/api/member/v1/inquiries?page=&size=` | 내 문의 목록 (최근 순). 한 줄은 `{inquiryId, category, title, status, inquiredAt, answeredAt}` |
+| GET | `/api/member/v1/inquiries/{inquiryId}` | 내 문의 상세 `{summary, content, files, answer}` |
+| GET | `/api/member/v1/inquiries/{inquiryId}/files/{fileId}` | 내 문의의 첨부 파일. 응답 본문이 파일 |
+| GET | `/api/member/v1/blocks` | 내가 차단한 회원 `[{userUuid, nickname, blockedAt}]` |
+| POST | `/api/member/v1/blocks` | 회원 차단. `{userUuid}` |
+| DELETE | `/api/member/v1/blocks/{userUuid}` | 차단 해제 |
 
 - 소개된 회원의 프로필: `educationLevel`(최종 학력)과 `religion`(종교)은 소개팅·맞선 모두 옵니다. `matchInfo`(`{incomeRange, maritalStatus, hasChildren, marriagePlan, siblingOrder}`)는 **나와 상대가 모두 맞선 회원일 때만** 오고 아니면 `null`입니다. 아직 서류 확인이 없으므로 모두 "본인 입력"으로 표시해 주세요.
 - 이성 회원만 소개합니다. 한국 시간으로 날짜가 바뀌기 전에는 같은 회원이 나오고, 한 번 소개한 회원은 다시 소개하지 않습니다.
@@ -301,7 +303,7 @@
   - 사진은 한 장이 대화 하나입니다. JPEG·PNG, 10MB까지이고 아니면 400 `AUTH-400-09`입니다. 사진 대화는 `content`가 `null`이고 `imageUrl`이 있으므로, 목록의 `lastMessage`에는 "사진"이라고 보여 주세요. `imageUrl`은 토큰을 함께 보내 받고, 없으면 404 `AUTH-404-08`입니다.
   - 친구를 삭제하면 `sendable`이 `false`입니다. 지난 대화는 볼 수 있지만 보내면 409 `AUTH-409-17`입니다. 다시 친구가 되면 `true`로 돌아옵니다.
   - 차단하거나 신고하면 양쪽 모두에게서 사라지고, 차단을 풀어도 돌아오지 않습니다. 내 채팅방이 아니거나 사라졌으면 404 `AUTH-404-07`입니다.
-- 채팅 신호: 앱이 화면에 있는 동안 웹소켓 연결을 하나 유지합니다. 주소는 `wss://{게이트웨이}/api/auth/v1/chat-socket`(로컬은 `ws://`)입니다.
+- 채팅 신호: 앱이 화면에 있는 동안 웹소켓 연결을 하나 유지합니다. 주소는 `wss://{게이트웨이}/api/member/v1/chat-socket`(로컬은 `ws://`)입니다.
   - 연결할 때 다른 API처럼 `Authorization: Bearer {accessToken}`과 `X-Nova-Secret` 헤더를 보냅니다. 토큰을 주소에 넣지 마세요. 브라우저는 웹소켓에 헤더를 붙일 수 없으므로 앱의 웹 버전은 3초마다 확인하는 방식을 그대로 씁니다.
   - 받는 내용은 `{"type":"NEW_MESSAGE","roomId":12}`(새 대화)와 `{"type":"READ","roomId":12}`(읽음)입니다. **대화 내용은 오지 않습니다.** 그 방을 보고 있으면 대화 보기를 `after`로, 아니면 채팅방 목록을 다시 조회합니다. `READ`면 응답의 `partnerReadMessageId`로 읽음 표시를 바꿉니다.
   - 내가 보내거나 읽은 것도 나의 모든 기기에 옵니다. 같은 `messageId`를 두 번 그리지 않게 합니다. 모르는 `type`은 무시합니다.
@@ -319,8 +321,8 @@
 
 | 메서드 | 주소 | 내용 |
 |---|---|---|
-| POST | `/api/auth/v1/guest-inquiries` | 문의하기. `{category, name, email, title, content, password, privacyAgreedYn}`. 응답 `{inquiryNo, inquiredAt}` |
-| POST | `/api/auth/v1/guest-inquiries/lookup` | 답변 확인. `{inquiryNo, password}`. 응답 `{category, title, content, status, inquiredAt, answer, answeredAt}` |
+| POST | `/api/member/v1/guest-inquiries` | 문의하기. `{category, name, email, title, content, password, privacyAgreedYn}`. 응답 `{inquiryNo, inquiredAt}` |
+| POST | `/api/member/v1/guest-inquiries/lookup` | 답변 확인. `{inquiryNo, password}`. 응답 `{category, title, content, status, inquiredAt, answer, answeredAt}` |
 
 - `category`: `SERVICE`(서비스 이용), `SIGNUP`(가입), `PARTNERSHIP`(제휴·광고), `OTHER`(기타). 이름 50자, 이메일 100자, 제목 100자, 내용 2,000자, 조회 비밀번호 6~20자이고 `privacyAgreedYn`은 `"Y"`만 받습니다.
 - **답변을 메일로 보내지 않습니다.** 접수 번호(`7KQ2-M9XD-R4TA` 모양)와 조회 비밀번호로만 볼 수 있고 다시 찾을 수 없으니, 접수 화면에서 번호를 크게 보여 주고 보관하라고 안내하세요. 확인할 때는 소문자이거나 `-`가 없어도 됩니다.
@@ -343,46 +345,46 @@
 | PUT | `/api/auth/v1/admin/accounts/{loginId}/role` | 다른 관리자 권한 변경 (최고관리자만). 본문 `{role}` |
 | DELETE | `/api/auth/v1/admin/accounts/{loginId}` | 다른 관리자 삭제 (최고관리자만). 본문 없음 |
 | POST | `/api/auth/v1/admin/me/withdraw` | 관리자 본인 탈퇴 (관리자 토큰 필요). `{password, reason(선택)}` |
-| GET | `/api/auth/v1/admin/members` | 회원 목록. 조건(모두 선택) `nickname, status, gender, serviceMode, memberType, approval, joinedFrom, joinedTo, minAge, maxAge, city, reported, lastLoginFrom, lastLoginTo, sort, page(0부터), size(기본 20, 최대 100)` |
-| POST | `/api/auth/v1/admin/members/search` | 이메일·휴대폰으로 회원 찾기. 본문 `{contact}`, 응답은 목록 한 줄의 배열 |
-| GET | `/api/auth/v1/admin/members/{userUuid}` | 회원 상세 `{summary, suspendedReason, suspendedAt, suspendedUntil, withdrawnAt, purgedAt, rejectedReason, rejectedAt, info, images}`. `purgedAt`이 있으면 개인정보를 지운 탈퇴 회원 |
-| GET | `/api/auth/v1/admin/members/{userUuid}/memos?page=&size=` | 회원 메모 목록 (매니저 이상, 최근 순). 한 줄은 `{memoId, content, writtenBy, writtenAt, deletable}` |
-| POST | `/api/auth/v1/admin/members/{userUuid}/memos` | 회원 메모 쓰기 (매니저 이상). `{content}`(500자). 응답은 목록의 한 줄과 같음 |
-| DELETE | `/api/auth/v1/admin/members/{userUuid}/memos/{memoId}` | 회원 메모 삭제 (쓴 사람과 최고관리자만) |
-| GET | `/api/auth/v1/admin/members/{userUuid}/matching-candidates?page=&size=` | 수동 매칭 후보 (관리자 이상, 점수가 높은 순서). 한 줄은 `{userUuid, nickname, age, city, score: {total, hobby, age, region, lifestyle, survey, surveyCount}, introduced}` |
-| POST | `/api/auth/v1/admin/manual-matchings` | 두 회원 소개 (관리자 이상). `{userUuid, targetUserUuid, reason}`(이유 500자). 응답은 기록의 한 줄과 같음 |
-| GET | `/api/auth/v1/admin/manual-matchings?page=&size=` | 수동 매칭 기록 (관리자 이상, 최근 순). 한 줄은 `{manualMatchingId, members: [{userUuid, nickname, introduced, viewed, requested}], score, reason, friends, matchedBy, matchedAt}` |
-| POST | `/api/auth/v1/admin/members/{userUuid}/suspend` | 회원 정지 (관리자 이상). 본문 `{reason}` |
-| POST | `/api/auth/v1/admin/members/{userUuid}/resume` | 회원 정지 해제 (관리자 이상). 본문 없음 |
-| POST | `/api/auth/v1/admin/members/{userUuid}/approve` | 가입 승인 (매니저 이상). 본문 없음 |
-| POST | `/api/auth/v1/admin/members/{userUuid}/reject` | 가입 반려 (매니저 이상). 본문 `{reason}`(200자). 사유가 회원에게 보임 |
+| GET | `/api/member/v1/admin/members` | 회원 목록. 조건(모두 선택) `nickname, status, gender, serviceMode, memberType, approval, joinedFrom, joinedTo, minAge, maxAge, city, reported, lastLoginFrom, lastLoginTo, sort, page(0부터), size(기본 20, 최대 100)` |
+| POST | `/api/member/v1/admin/members/search` | 이메일·휴대폰으로 회원 찾기. 본문 `{contact}`, 응답은 목록 한 줄의 배열 |
+| GET | `/api/member/v1/admin/members/{userUuid}` | 회원 상세 `{summary, suspendedReason, suspendedAt, suspendedUntil, withdrawnAt, purgedAt, rejectedReason, rejectedAt, info, images}`. `purgedAt`이 있으면 개인정보를 지운 탈퇴 회원 |
+| GET | `/api/member/v1/admin/members/{userUuid}/memos?page=&size=` | 회원 메모 목록 (매니저 이상, 최근 순). 한 줄은 `{memoId, content, writtenBy, writtenAt, deletable}` |
+| POST | `/api/member/v1/admin/members/{userUuid}/memos` | 회원 메모 쓰기 (매니저 이상). `{content}`(500자). 응답은 목록의 한 줄과 같음 |
+| DELETE | `/api/member/v1/admin/members/{userUuid}/memos/{memoId}` | 회원 메모 삭제 (쓴 사람과 최고관리자만) |
+| GET | `/api/member/v1/admin/members/{userUuid}/matching-candidates?page=&size=` | 수동 매칭 후보 (관리자 이상, 점수가 높은 순서). 한 줄은 `{userUuid, nickname, age, city, score: {total, hobby, age, region, lifestyle, survey, surveyCount}, introduced}` |
+| POST | `/api/member/v1/admin/manual-matchings` | 두 회원 소개 (관리자 이상). `{userUuid, targetUserUuid, reason}`(이유 500자). 응답은 기록의 한 줄과 같음 |
+| GET | `/api/member/v1/admin/manual-matchings?page=&size=` | 수동 매칭 기록 (관리자 이상, 최근 순). 한 줄은 `{manualMatchingId, members: [{userUuid, nickname, introduced, viewed, requested}], score, reason, friends, matchedBy, matchedAt}` |
+| POST | `/api/member/v1/admin/members/{userUuid}/suspend` | 회원 정지 (관리자 이상). 본문 `{reason}` |
+| POST | `/api/member/v1/admin/members/{userUuid}/resume` | 회원 정지 해제 (관리자 이상). 본문 없음 |
+| POST | `/api/member/v1/admin/members/{userUuid}/approve` | 가입 승인 (매니저 이상). 본문 없음 |
+| POST | `/api/member/v1/admin/members/{userUuid}/reject` | 가입 반려 (매니저 이상). 본문 `{reason}`(200자). 사유가 회원에게 보임 |
 | GET | `/api/auth/v1/admin/signup-approval` | 가입 승인제 설정 (매니저 이상) `{required}` |
 | PUT | `/api/auth/v1/admin/signup-approval` | 가입 승인제 켜기·끄기 (관리자 이상) `{required}`. 응답은 조회와 같음 |
-| GET | `/api/auth/v1/admin/todos` | 지금 처리할 일의 개수 (매니저 이상). 처리할 수 없는 일은 항목이 없음 `{receivedReports, reviewedReports, waitingApprovals, permanentReviews, unansweredInquiries, unansweredGuestInquiries}` |
-| GET | `/api/auth/v1/admin/reports?status=&reasonCode=&reportedUserUuid=&page=&size=` | 신고 목록 (매니저 이상). 조건은 모두 선택 |
-| GET | `/api/auth/v1/admin/reports/{reportId}` | 신고 상세. 내용, 증거 파일, 1차 검토, 2차 확인, 받은 제재, 증거를 지운 일시(`evidencePurgedAt`) (매니저 이상) |
-| GET | `/api/auth/v1/admin/reports/{reportId}/files/{fileId}` | 신고 증거 파일 (매니저 이상). 응답 본문이 파일 |
-| GET | `/api/auth/v1/admin/reports/{reportId}/messages` | 신고된 대화 (매니저 이상) `[{messageId, fromReported, content, imageUrl, sentAt}]` |
-| GET | `/api/auth/v1/admin/reports/{reportId}/messages/{messageId}/image` | 신고된 대화의 사진 (매니저 이상). 응답 본문이 JPEG 파일 |
-| POST | `/api/auth/v1/admin/reports/{reportId}/handle` | 신고 1차 검토 (매니저 이상). `{accepted, memo, violationCode, points, sameIncidentReportId}` |
-| POST | `/api/auth/v1/admin/reports/{reportId}/confirm` | 신고 2차 확인 (관리자 이상, 1차 검토한 사람은 안 됨). `{approved, memo}` |
-| GET | `/api/auth/v1/admin/sanctions?userUuid=&type=&page=&size=` | 제재 목록 (매니저 이상). 조건은 모두 선택 |
-| POST | `/api/auth/v1/admin/sanctions/{sanctionId}/cancel` | 제재 취소 (관리자 이상, 영구 정지는 최고관리자만). `{reason}` |
-| POST | `/api/auth/v1/admin/sanctions/{sanctionId}/permanent` | 영구 정지 결정 (최고관리자만). `{permanent, reason}` |
-| GET | `/api/auth/v1/admin/inquiries?status=&category=&from=&to=&page=&size=` | 고객센터 문의 목록 (매니저 이상). 조건은 모두 선택. 한 줄은 `{inquiry, member, overdue}` |
-| GET | `/api/auth/v1/admin/inquiries/{inquiryId}` | 문의 상세 (매니저 이상) `{inquiry, member, overdue, answeredBy}` |
-| GET | `/api/auth/v1/admin/inquiries/{inquiryId}/files/{fileId}` | 문의 첨부 파일 (매니저 이상). 응답 본문이 파일 |
-| POST | `/api/auth/v1/admin/inquiries/{inquiryId}/answer` | 문의 답변 (매니저 이상). `{answer}`(2000자). 응답은 상세와 같음 |
-| GET | `/api/auth/v1/admin/guest-inquiries?status=&category=&from=&to=&page=&size=` | 비회원 문의 목록 (매니저 이상). 조건은 모두 선택. 한 줄은 `{inquiryId, inquiryNo, category, title, name, status, inquiredAt, answeredAt, overdue}` |
-| GET | `/api/auth/v1/admin/guest-inquiries/{inquiryId}` | 비회원 문의 상세 (매니저 이상). 목록의 한 줄에 `email, content, answer, answeredBy` 추가 |
-| POST | `/api/auth/v1/admin/guest-inquiries/{inquiryId}/answer` | 비회원 문의 답변 (매니저 이상). `{answer}`(2000자). 응답은 상세와 같음 |
-| GET | `/api/auth/v1/admin/survey-questions?category=&visible=&page=&size=` | 맞선 설문 문항 목록 (숨긴 것 포함, 매니저 이상). 조건은 모두 선택, 회원에게 묻는 순서 |
-| GET | `/api/auth/v1/admin/survey-questions/{questionId}` | 설문 문항 상세 (매니저 이상) |
-| POST | `/api/auth/v1/admin/survey-questions` | 설문 문항 등록 (관리자 이상). **숨긴 상태로 맨 뒤에** 등록 |
-| PUT | `/api/auth/v1/admin/survey-questions/{questionId}` | 설문 문항 수정 (관리자 이상). 순서, 공개 여부, 매칭 설정만 빼고 통째로 바뀜 |
-| PUT | `/api/auth/v1/admin/survey-questions/{questionId}/order` | 설문 문항 순서 변경 (관리자 이상). `{sortOrder}` |
-| PUT | `/api/auth/v1/admin/survey-questions/{questionId}/matching` | 설문 문항 매칭 설정 변경 (관리자 이상). `{importance, compare}` |
-| PUT | `/api/auth/v1/admin/survey-questions/{questionId}/visibility` | 설문 문항 숨김·공개 (관리자 이상). `{visible}` |
+| GET | `/api/member/v1/admin/todos` | 지금 처리할 일의 개수 (매니저 이상). 처리할 수 없는 일은 항목이 없음 `{receivedReports, reviewedReports, waitingApprovals, permanentReviews, unansweredInquiries, unansweredGuestInquiries}` |
+| GET | `/api/member/v1/admin/reports?status=&reasonCode=&reportedUserUuid=&page=&size=` | 신고 목록 (매니저 이상). 조건은 모두 선택 |
+| GET | `/api/member/v1/admin/reports/{reportId}` | 신고 상세. 내용, 증거 파일, 1차 검토, 2차 확인, 받은 제재, 증거를 지운 일시(`evidencePurgedAt`) (매니저 이상) |
+| GET | `/api/member/v1/admin/reports/{reportId}/files/{fileId}` | 신고 증거 파일 (매니저 이상). 응답 본문이 파일 |
+| GET | `/api/member/v1/admin/reports/{reportId}/messages` | 신고된 대화 (매니저 이상) `[{messageId, fromReported, content, imageUrl, sentAt}]` |
+| GET | `/api/member/v1/admin/reports/{reportId}/messages/{messageId}/image` | 신고된 대화의 사진 (매니저 이상). 응답 본문이 JPEG 파일 |
+| POST | `/api/member/v1/admin/reports/{reportId}/handle` | 신고 1차 검토 (매니저 이상). `{accepted, memo, violationCode, points, sameIncidentReportId}` |
+| POST | `/api/member/v1/admin/reports/{reportId}/confirm` | 신고 2차 확인 (관리자 이상, 1차 검토한 사람은 안 됨). `{approved, memo}` |
+| GET | `/api/member/v1/admin/sanctions?userUuid=&type=&page=&size=` | 제재 목록 (매니저 이상). 조건은 모두 선택 |
+| POST | `/api/member/v1/admin/sanctions/{sanctionId}/cancel` | 제재 취소 (관리자 이상, 영구 정지는 최고관리자만). `{reason}` |
+| POST | `/api/member/v1/admin/sanctions/{sanctionId}/permanent` | 영구 정지 결정 (최고관리자만). `{permanent, reason}` |
+| GET | `/api/member/v1/admin/inquiries?status=&category=&from=&to=&page=&size=` | 고객센터 문의 목록 (매니저 이상). 조건은 모두 선택. 한 줄은 `{inquiry, member, overdue}` |
+| GET | `/api/member/v1/admin/inquiries/{inquiryId}` | 문의 상세 (매니저 이상) `{inquiry, member, overdue, answeredBy}` |
+| GET | `/api/member/v1/admin/inquiries/{inquiryId}/files/{fileId}` | 문의 첨부 파일 (매니저 이상). 응답 본문이 파일 |
+| POST | `/api/member/v1/admin/inquiries/{inquiryId}/answer` | 문의 답변 (매니저 이상). `{answer}`(2000자). 응답은 상세와 같음 |
+| GET | `/api/member/v1/admin/guest-inquiries?status=&category=&from=&to=&page=&size=` | 비회원 문의 목록 (매니저 이상). 조건은 모두 선택. 한 줄은 `{inquiryId, inquiryNo, category, title, name, status, inquiredAt, answeredAt, overdue}` |
+| GET | `/api/member/v1/admin/guest-inquiries/{inquiryId}` | 비회원 문의 상세 (매니저 이상). 목록의 한 줄에 `email, content, answer, answeredBy` 추가 |
+| POST | `/api/member/v1/admin/guest-inquiries/{inquiryId}/answer` | 비회원 문의 답변 (매니저 이상). `{answer}`(2000자). 응답은 상세와 같음 |
+| GET | `/api/member/v1/admin/survey-questions?category=&visible=&page=&size=` | 맞선 설문 문항 목록 (숨긴 것 포함, 매니저 이상). 조건은 모두 선택, 회원에게 묻는 순서 |
+| GET | `/api/member/v1/admin/survey-questions/{questionId}` | 설문 문항 상세 (매니저 이상) |
+| POST | `/api/member/v1/admin/survey-questions` | 설문 문항 등록 (관리자 이상). **숨긴 상태로 맨 뒤에** 등록 |
+| PUT | `/api/member/v1/admin/survey-questions/{questionId}` | 설문 문항 수정 (관리자 이상). 순서, 공개 여부, 매칭 설정만 빼고 통째로 바뀜 |
+| PUT | `/api/member/v1/admin/survey-questions/{questionId}/order` | 설문 문항 순서 변경 (관리자 이상). `{sortOrder}` |
+| PUT | `/api/member/v1/admin/survey-questions/{questionId}/matching` | 설문 문항 매칭 설정 변경 (관리자 이상). `{importance, compare}` |
+| PUT | `/api/member/v1/admin/survey-questions/{questionId}/visibility` | 설문 문항 숨김·공개 (관리자 이상). `{visible}` |
 | GET | `/api/auth/v1/admin/account-limit` | 관리자 인원 제한과 지금 인원 (최고관리자만) `{maxSystem, maxAdmin, maxManager, maxAnalyst, currentSystem, currentAdmin, currentManager, currentAnalyst}` |
 | PUT | `/api/auth/v1/admin/account-limit` | 관리자 인원 제한 변경 (최고관리자만) `{maxSystem, maxAdmin, maxManager, maxAnalyst}`. 응답은 조회와 같음 |
 | GET | `/api/system/v1/admin/codes?groupCode=` | DB 공통 코드 조회 (숨긴 것 포함, 매니저 이상). `groupCode`를 비우면 모든 그룹 |
@@ -408,16 +410,16 @@
 | DELETE | `/api/system/v1/admin/faqs/{faqId}` | FAQ 삭제 (관리자 이상). 공개 중이어도 바로 지워지고 되돌릴 수 없음 |
 | GET | `/api/auth/v1/admin/activity-logs` | 관리자 활동 기록 (최고관리자만). 조건(모두 선택) `loginId, action, target, from, to, page(0부터), size(기본 20, 최대 100)` |
 | GET | `/api/auth/v1/admin/activity-logs/export` | 활동 기록 CSV 파일 (최고관리자만). 조건은 조회와 같고 `page`·`size`는 없음 |
-| GET | `/api/auth/v1/admin/statistics/members` | 회원 현황 (분석가 포함 모든 관리자) `{todaySignups, yesterdaySignups, totalMembers, suspendedMembers, recentLoginMembers, genders, ageGroups, serviceModes}` |
-| GET | `/api/auth/v1/admin/statistics/signups?days=30` | 일별 가입 추이 (분석가 포함 모든 관리자). `days`는 `7, 30, 90` 중 하나(기본 30). `[{date, count}]`, 오래된 날부터 |
-| GET | `/api/auth/v1/admin/statistics/matching?days=30` | 매칭 현황 (분석가 포함 모든 관리자). `{recommendations, manualRecommendations, friendRequests, scores}` |
-| GET | `/api/auth/v1/admin/statistics/matching/daily?days=30` | 일별 매칭 추이 (분석가 포함 모든 관리자). `[{date, recommendations, requests, friends}]`, 오래된 날부터 |
-| GET | `/api/auth/v1/admin/statistics/matching/weights?days=30` | 점수 비율별 매칭 결과 (분석가 포함 모든 관리자). `[{weight, recommendations, viewed, requests, friends, viewRate, requestRate, friendRate}]`, 최근 비율부터 |
-| GET | `/api/auth/v1/admin/statistics/surveys?category=&visible=&page=&size=` | 설문 문항별 통계 (분석가 포함 모든 관리자). 조건은 모두 선택, 회원에게 묻는 순서 |
+| GET | `/api/member/v1/admin/statistics/members` | 회원 현황 (분석가 포함 모든 관리자) `{todaySignups, yesterdaySignups, totalMembers, suspendedMembers, recentLoginMembers, genders, ageGroups, serviceModes}` |
+| GET | `/api/member/v1/admin/statistics/signups?days=30` | 일별 가입 추이 (분석가 포함 모든 관리자). `days`는 `7, 30, 90` 중 하나(기본 30). `[{date, count}]`, 오래된 날부터 |
+| GET | `/api/member/v1/admin/statistics/matching?days=30` | 매칭 현황 (분석가 포함 모든 관리자). `{recommendations, manualRecommendations, friendRequests, scores}` |
+| GET | `/api/member/v1/admin/statistics/matching/daily?days=30` | 일별 매칭 추이 (분석가 포함 모든 관리자). `[{date, recommendations, requests, friends}]`, 오래된 날부터 |
+| GET | `/api/member/v1/admin/statistics/matching/weights?days=30` | 점수 비율별 매칭 결과 (분석가 포함 모든 관리자). `[{weight, recommendations, viewed, requests, friends, viewRate, requestRate, friendRate}]`, 최근 비율부터 |
+| GET | `/api/member/v1/admin/statistics/surveys?category=&visible=&page=&size=` | 설문 문항별 통계 (분석가 포함 모든 관리자). 조건은 모두 선택, 회원에게 묻는 순서 |
 | GET | `/api/auth/v1/admin/signup-limit` | 가입 인원 제한과 지금 인원 `{maxMale, maxFemale, maxDaily, currentMale, currentFemale, todayCount}` |
 | PUT | `/api/auth/v1/admin/signup-limit` | 가입 인원 제한 변경 (관리자 이상) `{maxMale, maxFemale, maxDaily}`. 응답은 조회와 같음 |
-| GET | `/api/auth/v1/admin/matching-weights` | 소개 점수 비율 (매니저 이상) `{weightId, hobby, age, region, lifestyle, startedAt}` |
-| PUT | `/api/auth/v1/admin/matching-weights` | 소개 점수 비율 변경 (관리자 이상) `{hobby, age, region, lifestyle}`. 응답은 조회와 같음 |
+| GET | `/api/member/v1/admin/matching-weights` | 소개 점수 비율 (매니저 이상) `{weightId, hobby, age, region, lifestyle, startedAt}` |
+| PUT | `/api/member/v1/admin/matching-weights` | 소개 점수 비율 변경 (관리자 이상) `{hobby, age, region, lifestyle}`. 응답은 조회와 같음 |
 
 - 회원 통계는 일반 회원만 셉니다. 가입자 수는 가입하고 탈퇴한 사람도 세고, 나머지 숫자는 탈퇴한 회원을 뺍니다. 하루는 한국 시간 0시부터입니다.
 - 매칭 통계는 탈퇴한 회원의 기록도 셉니다. `days`는 오늘을 포함해 `7, 30, 90` 중 하나(기본 30)입니다.
@@ -558,9 +560,9 @@
 
 | 메서드 | 주소 | 내용 |
 |---|---|---|
-| PUT | `/api/auth/v1/members/me/profile-images` | `multipart/form-data`의 `files`로 1~5장(소개팅/맞선을 켰으면 3~5장)을 보내 **전체 교체**. 보낸 순서가 노출 순서, 첫 장이 대표. `idPhotoOrder`로 증명사진이 몇 번째인지(1부터) 보냄 |
-| PUT | `/api/auth/v1/members/me/profile-images/{imageId}/id-photo` | 이미 올린 사진 중 한 장을 증명사진으로 정하기. 전에 정한 사진은 풀림. 응답은 내 사진 목록 |
-| GET | `/api/auth/v1/members/me/profile-images` | 내 사진 목록 `[{imageId, sortOrder, isMain, isIdPhoto, url}]` |
+| PUT | `/api/member/v1/members/me/profile-images` | `multipart/form-data`의 `files`로 1~5장(소개팅/맞선을 켰으면 3~5장)을 보내 **전체 교체**. 보낸 순서가 노출 순서, 첫 장이 대표. `idPhotoOrder`로 증명사진이 몇 번째인지(1부터) 보냄 |
+| PUT | `/api/member/v1/members/me/profile-images/{imageId}/id-photo` | 이미 올린 사진 중 한 장을 증명사진으로 정하기. 전에 정한 사진은 풀림. 응답은 내 사진 목록 |
+| GET | `/api/member/v1/members/me/profile-images` | 내 사진 목록 `[{imageId, sortOrder, isMain, isIdPhoto, url}]` |
 | GET | 목록의 `url` | 사진 파일(JPEG) |
 
 - JPEG·PNG만, 장당 10MB까지 받습니다. 서버가 긴 변 1280px JPEG로 줄이고, 휴대폰 회전 정보대로 세우며, 위치 정보 같은 메타데이터는 지웁니다.
@@ -571,7 +573,7 @@
 ```javascript
 const form = new FormData();
 photos.forEach(file => form.append('files', file));        // 순서대로, 첫 장이 대표
-await api.put('/api/auth/v1/members/me/profile-images', form); // Content-Type 은 직접 정하지 않는다 (boundary 자동)
+await api.put('/api/member/v1/members/me/profile-images', form); // Content-Type 은 직접 정하지 않는다 (boundary 자동)
 ```
 
 ---
