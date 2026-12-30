@@ -66,12 +66,21 @@ public record MemberCommand() {
             MaritalStatusCode maritalStatus,
             YesNoCode hasChildren,
             MarriagePlanCode marriagePlan,
-            SiblingOrderCode siblingOrder
+            SiblingOrderCode siblingOrder,
+
+            // 공개를 고르는 항목
+            String companyName,
+            YesNoCode companyPublic,
+            String kindergarten,
+            String graduateSchool,
+            String graduateMajor,
+            YesNoCode schoolPublic
     ) {
         /** 가입할 때 받는 값만 있는 프로필. 나머지는 회원이 나중에 채운다 */
         public static UserProfileCommand basic(String nickname, GenderCode gender, LocalDate birthDate) {
             return new UserProfileCommand(nickname, gender, birthDate, null, null, null, null, null, null, null, null, null,
-                    null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+                    null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+                    null, null, null, null, null, null);
         }
     }
 

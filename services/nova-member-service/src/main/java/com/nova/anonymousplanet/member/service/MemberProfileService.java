@@ -1,5 +1,8 @@
 package com.nova.anonymousplanet.member.service;
 
+import com.nova.anonymousplanet.sample.constant.SpecialtyCode;
+import com.nova.anonymousplanet.member.repository.UserSpecialtyRepository;
+import com.nova.anonymousplanet.member.entity.UserSpecialtyEntity;
 import com.nova.anonymousplanet.member.dto.v1.AccountDto;
 import com.nova.anonymousplanet.client.account.AccountInternalDto;
 import com.nova.anonymousplanet.client.account.AccountInternalClient;
@@ -52,6 +55,7 @@ public class MemberProfileService {
     private final ApplicationEventPublisher eventPublisher;
     private final UserProfileRepository userProfileRepository;
     private final UserHobbyRepository userHobbyRepository;
+    private final UserSpecialtyRepository userSpecialtyRepository;
     private final UserIntroductionRepository userIntroductionRepository;
     private final DatingItemService datingItemService;
     private final ServiceModeService serviceModeService;
@@ -69,7 +73,8 @@ public class MemberProfileService {
                 userHobbyRepository.findByUserIdOrderByIdAsc(userId).stream().map(UserHobbyEntity::getHobby).toList(),
                 userIntroductionRepository.findByUserIdOrderByIdAsc(userId).stream()
                         .map(i -> new MemberProfileDto.IntroductionRequest(i.getTitle(), i.getContent()))
-                        .toList());
+                        .toList(),
+                userSpecialtyRepository.findByUserIdOrderByIdAsc(userId).stream().map(UserSpecialtyEntity::getSpecialty).toList());
     }
 
     /**
@@ -132,6 +137,7 @@ public class MemberProfileService {
 
         profile.update(request.toProfileCommand(profile.getGender(), profile.getBirthDate()));
         replaceHobbies(userId, request.toHobbies());
+        replaceSpecialties(userId, request.specialties());
         replaceIntroductions(userId, request.toIntroductionsCommand());
         requireNotCleared(profile, missing);
         accountClient.changeMyAddress(new AccountInternalDto.AddressRequest(request.city(), request.district())); // 계정 변경은 마지막에
@@ -172,6 +178,7 @@ public class MemberProfileService {
         if (request.hobby() != null) {
             List<HobbyCode> hobbies = request.hobby().hobbies();
             replaceHobbies(userId, hobbies == null ? List.of() : List.copyOf(new LinkedHashSet<>(hobbies)));
+            replaceSpecialties(userId, request.hobby().specialties());
         }
         if (request.introduction() != null) {
             List<MemberProfileDto.IntroductionRequest> introductions = request.introduction().introductions();
@@ -212,6 +219,15 @@ public class MemberProfileService {
 
     private void saveHobbies(Long userId, List<HobbyCode> hobbies) {
         userHobbyRepository.saveAll(hobbies.stream().map(hobby -> UserHobbyEntity.create(userId, hobby)).toList());
+    }
+
+    /** null 이면 그대로 둔다 (특기를 모르는 예전 화면이 지우지 않게) */
+    private void replaceSpecialties(Long userId, List<SpecialtyCode> specialties) {
+        if (specialties == null) {
+            return;
+        }
+        userSpecialtyRepository.deleteAllByUserId(userId);
+        userSpecialtyRepository.saveAll(new LinkedHashSet<>(specialties).stream().map(s -> UserSpecialtyEntity.create(userId, s)).toList());
     }
 
     private void replaceIntroductions(Long userId, List<MemberCommand.UserIntroductionCommand> introductions) {

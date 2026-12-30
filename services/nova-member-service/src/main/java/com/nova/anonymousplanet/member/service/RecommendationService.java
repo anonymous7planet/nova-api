@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.member.service;
 
+import com.nova.anonymousplanet.member.repository.UserSpecialtyRepository;
+import com.nova.anonymousplanet.member.entity.UserSpecialtyEntity;
 import com.nova.anonymousplanet.sample.constant.AgeLimits;
 import com.nova.anonymousplanet.member.dto.v1.MemberProfileDto;
 import com.nova.anonymousplanet.member.exception.user.UserNotFoundException;
@@ -84,6 +86,7 @@ public class RecommendationService {
     private final FriendRequestRepository friendRequestRepository;
     private final UserIdealRepository userIdealRepository;
     private final UserHobbyRepository userHobbyRepository;
+    private final UserSpecialtyRepository userSpecialtyRepository;
     private final UserIntroductionRepository userIntroductionRepository;
     private final UserProfileImageRepository userProfileImageRepository;
     private final SurveyAnswerRepository surveyAnswerRepository;
@@ -126,12 +129,17 @@ public class RecommendationService {
         boolean bothMatch = target.getServiceMode() == ServiceModeCode.MATCH
                 && userProfileRepository.findById(userId).filter(me -> me.getServiceMode() == ServiceModeCode.MATCH).isPresent();
 
+        boolean schools = target.getSchoolPublic() == YesNoCode.YES;
         return new RecommendationDto.ProfileResponse(card,
                 userProfileImageRepository.findByUserIdOrderBySortOrderAsc(targetId).stream().map(ProfileImageDto.ImageResponse::from).toList(),
                 userHobbyRepository.findByUserIdOrderByIdAsc(targetId).stream().map(UserHobbyEntity::getHobby).toList(),
                 userIntroductionRepository.findByUserIdOrderByIdAsc(targetId).stream()
                         .map(i -> new MemberProfileDto.IntroductionRequest(i.getTitle(), i.getContent())).toList(),
-                target.getEducationLevel(), target.getReligion(), bothMatch ? RecommendationDto.MatchInfoResponse.from(target) : null);
+                target.getEducationLevel(), target.getReligion(), bothMatch ? RecommendationDto.MatchInfoResponse.from(target) : null,
+                userSpecialtyRepository.findByUserIdOrderByIdAsc(targetId).stream().map(UserSpecialtyEntity::getSpecialty).toList(),
+                target.getCompanyPublic() == YesNoCode.YES ? target.getCompanyName() : null,
+                schools ? target.getKindergarten() : null, schools ? target.getElementarySchool() : null,
+                schools ? target.getMiddleSchool() : null, schools ? target.getHighSchool() : null);
     }
 
     /**

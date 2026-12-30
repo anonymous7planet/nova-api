@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.member.entity;
 
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
+import com.nova.anonymousplanet.core.exception.category.BadRequestException;
 import com.nova.anonymousplanet.client.account.AccountInternalDto;
 import org.springframework.data.domain.Persistable;
 import com.nova.anonymousplanet.member.constant.MemberModeCode;
@@ -141,6 +143,25 @@ public class UserProfileEntity extends BaseEntity implements Persistable<Long>, 
 
 
 
+    // --- 공개를 고르는 항목 (V5) ---
+    @Column(name = "company_name", length = 100, comment = "회사명")
+    private String companyName;
+
+    @Column(name = "company_public_yn", nullable = false, length = 1, comment = "회사명 공개 여부")
+    private YesNoCode companyPublic;
+
+    @Column(name = "kindergarten", length = 100, comment = "출신 유치원")
+    private String kindergarten;
+
+    @Column(name = "graduate_school", length = 100, comment = "출신 대학원")
+    private String graduateSchool;
+
+    @Column(name = "graduate_major", length = 100, comment = "대학원 전공")
+    private String graduateMajor;
+
+    @Column(name = "school_public_yn", nullable = false, length = 1, comment = "유치원~고등학교 공개 여부")
+    private YesNoCode schoolPublic;
+
     // --- 직업 및 종교 ---
     @Column(comment = "직업군")
     private JobCategoryCode jobCategory;
@@ -223,6 +244,8 @@ public class UserProfileEntity extends BaseEntity implements Persistable<Long>, 
         profile.serviceMode = ServiceModeCode.DATE; // 가입 처리에서 selectMode() 로 나이에 맞게, 승인제를 켰으면 waitForApproval() 로 바꾼다
         profile.friendEnabled = YesNoCode.YES; // 가입하면 바로 친구찾기를 쓴다. 소개팅/맞선은 회원이 켠다
         profile.datingEnabled = YesNoCode.NO;
+        profile.changeCompany(command.companyName(), command.companyPublic());
+        profile.changeSchoolExtras(command.kindergarten(), command.graduateSchool(), command.graduateMajor(), command.schoolPublic());
         profile.nickname = command.nickname();
         profile.gender = command.gender();
         profile.birthDate = command.birthDate();
@@ -318,6 +341,24 @@ public class UserProfileEntity extends BaseEntity implements Persistable<Long>, 
         this.hasChildren = command.hasChildren();
         this.marriagePlan = command.marriagePlan();
         this.siblingOrder = command.siblingOrder();
+        changeCompany(command.companyName(), command.companyPublic());
+        changeSchoolExtras(command.kindergarten(), command.graduateSchool(), command.graduateMajor(), command.schoolPublic());
+    }
+
+    /** 회사명이 없으면 공개할 수 없다 */
+    private void changeCompany(String name, YesNoCode isPublic) {
+        this.companyName = name == null || name.isBlank() ? null : name.trim();
+        if (isPublic == YesNoCode.YES && this.companyName == null) {
+            throw new BadRequestException(MemberErrorCode.COMPANY_NAME_REQUIRED);
+        }
+        this.companyPublic = isPublic == YesNoCode.YES ? YesNoCode.YES : YesNoCode.NO;
+    }
+
+    private void changeSchoolExtras(String kindergarten, String graduateSchool, String graduateMajor, YesNoCode isPublic) {
+        this.kindergarten = kindergarten;
+        this.graduateSchool = graduateSchool;
+        this.graduateMajor = graduateMajor;
+        this.schoolPublic = isPublic == YesNoCode.YES ? YesNoCode.YES : YesNoCode.NO;
     }
 
     public void changeNickname(String nickname) {
@@ -336,6 +377,7 @@ public class UserProfileEntity extends BaseEntity implements Persistable<Long>, 
     public void changeJob(MemberProfileDto.JobGroup group) {
         this.jobCategory = group.jobCategory();
         this.jobDetail = group.jobDetail();
+        changeCompany(group.companyName(), group.companyPublic());
         this.incomeRange = group.incomeRange();
     }
 
@@ -358,6 +400,7 @@ public class UserProfileEntity extends BaseEntity implements Persistable<Long>, 
         this.highSchool = group.highSchool();
         this.university = group.university();
         this.major = group.major();
+        changeSchoolExtras(group.kindergarten(), group.graduateSchool(), group.graduateMajor(), group.schoolPublic());
     }
 
     /** 결혼·가족 묶음 수정 */
@@ -457,6 +500,12 @@ public class UserProfileEntity extends BaseEntity implements Persistable<Long>, 
         this.highSchool = null;
         this.university = null;
         this.major = null;
+        this.companyName = null;
+        this.companyPublic = YesNoCode.NO;
+        this.kindergarten = null;
+        this.graduateSchool = null;
+        this.graduateMajor = null;
+        this.schoolPublic = YesNoCode.NO;
         this.jobCategory = null;
         this.jobDetail = null;
         this.religion = null;

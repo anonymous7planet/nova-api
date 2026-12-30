@@ -70,7 +70,7 @@ class MemberProfileServiceTest {
     private final DatingItemService datingItems = mock(DatingItemService.class);
     private final ServiceModeService serviceModes = mock(ServiceModeService.class);
     private final ProfileImageService images = mock(ProfileImageService.class);
-    private final MemberProfileService service = new MemberProfileService(accounts, mock(org.springframework.context.ApplicationEventPublisher.class), profileRepository, hobbyRepository, introductionRepository, datingItems, serviceModes, images);
+    private final MemberProfileService service = new MemberProfileService(accounts, mock(org.springframework.context.ApplicationEventPublisher.class), profileRepository, hobbyRepository, mock(com.nova.anonymousplanet.member.repository.UserSpecialtyRepository.class), introductionRepository, datingItems, serviceModes, images);
 
     private UserProfileEntity profile;
 
@@ -86,7 +86,7 @@ class MemberProfileServiceTest {
                 "예전닉", GenderCode.values()[0], LocalDate.of(1990, 1, 1), new BigDecimal("175.5"), MbtiCode.values()[0], BloodTypeCode.values()[0],
                 EducationLevelCode.values()[0], null, null, null, null, null, JobCategoryCode.values()[0], "개발자", ReligionCode.values()[0],
                 YesNoCode.NO, 0, null, YesNoCode.NO, 0.0, null,
-                BodyTypeCode.NORMAL, IncomeRangeCode.PRIVATE, MaritalStatusCode.SINGLE, YesNoCode.NO, MarriagePlanCode.UNDECIDED, SiblingOrderCode.ONLY));
+                BodyTypeCode.NORMAL, IncomeRangeCode.PRIVATE, MaritalStatusCode.SINGLE, YesNoCode.NO, MarriagePlanCode.UNDECIDED, SiblingOrderCode.ONLY, null, null, null, null, null, null));
         when(profileRepository.findById(7L)).thenReturn(Optional.of(profile));
         when(profileRepository.findForUpdate(7L)).thenReturn(Optional.of(profile));
         when(accounts.getMyAccount()).thenReturn(new AccountInternalDto.Account("uuid-7", "a@b.c", "홍길동", "010", "서울", "강남구", null,
@@ -100,7 +100,7 @@ class MemberProfileServiceTest {
                 YesNoCode.YES, null, "전자담배", YesNoCode.YES, null, "와인",
                 BodyTypeCode.SLIM, IncomeRangeCode.OVER_100M, MaritalStatusCode.DIVORCED, YesNoCode.YES, MarriagePlanCode.WITHIN_1Y, SiblingOrderCode.FIRST,
                 List.of(HobbyCode.WINE, HobbyCode.TRAVEL, HobbyCode.WINE),
-                List.of(new MemberProfileDto.IntroductionRequest("  제목  ", "  내용  ")));
+                List.of(new MemberProfileDto.IntroductionRequest("  제목  ", "  내용  ")), null, null, null, null, null, null, null);
     }
 
     @Test
@@ -178,7 +178,7 @@ class MemberProfileServiceTest {
     @Test
     @DisplayName("묶음별 수정: 보낸 묶음만 바뀌고, 묶음 안에서 뺀 항목은 비워지며, 나머지는 그대로다")
     void patchOnlySentGroup() {
-        service.patchProfile(7L, patch(new MemberProfileDto.JobGroup(JobCategoryCode.values()[1], null, IncomeRangeCode.OVER_100M), null));
+        service.patchProfile(7L, patch(new MemberProfileDto.JobGroup(JobCategoryCode.values()[1], null, IncomeRangeCode.OVER_100M, null, null), null));
 
         assertThat(profile.getJobCategory()).isEqualTo(JobCategoryCode.values()[1]);
         assertThat(profile.getJobDetail()).isNull();
@@ -197,7 +197,7 @@ class MemberProfileServiceTest {
         service.patchProfile(7L, new MemberProfileDto.ProfilePatchRequest(new MemberProfileDto.BasicGroup("새닉", "부산", "해운대구"), null, null,
                 new MemberProfileDto.AppearanceGroup(new BigDecimal("180.0"), null, MbtiCode.values()[1], null), null,
                 new MemberProfileDto.LifestyleGroup(YesNoCode.YES, null, "전자담배", YesNoCode.YES, null, "와인", null),
-                new MemberProfileDto.EducationGroup(EducationLevelCode.values()[1], null, null, null, "부산대", "경영"),
+                new MemberProfileDto.EducationGroup(EducationLevelCode.values()[1], null, null, null, "부산대", "경영", null, null, null, null),
                 new MemberProfileDto.FamilyGroup(MaritalStatusCode.DIVORCED, YesNoCode.YES, MarriagePlanCode.WITHIN_1Y, SiblingOrderCode.FIRST)));
 
         assertThat(profile.getNickname()).isEqualTo("새닉");
@@ -219,7 +219,7 @@ class MemberProfileServiceTest {
     @Test
     @DisplayName("묶음별 수정: 소개팅/맞선을 켠 회원이 채워 둔 필수 항목을 비우면 400, 전부터 비어 있던 항목은 괜찮다")
     void patchCannotClearRequired() {
-        MemberProfileDto.ProfilePatchRequest noHobby = patch(null, new MemberProfileDto.HobbyGroup(null));
+        MemberProfileDto.ProfilePatchRequest noHobby = patch(null, new MemberProfileDto.HobbyGroup(null, null));
         service.patchProfile(7L, noHobby); // 모드가 꺼져 있으면 비울 수 있다
         org.mockito.Mockito.verifyNoInteractions(datingItems);
 
@@ -248,7 +248,7 @@ class MemberProfileServiceTest {
     @DisplayName("전체 수정: 닉네임과 사는 곳만 보내도 되고 나머지는 비워진다. 소개팅/맞선을 켠 회원이 채워 둔 필수 항목을 비우면 400")
     void updateCanClear() {
         MemberProfileDto.ProfileUpdateRequest onlyRequired = new MemberProfileDto.ProfileUpdateRequest("부산", "해운대구", "새닉",
-                null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
         service.updateProfile(7L, onlyRequired);
         assertThat(profile).extracting("nickname", "height", "mbti", "bloodType", "jobDetail", "isSmoker", "bodyType").containsExactly("새닉", null, null, null, null, null, null);
 

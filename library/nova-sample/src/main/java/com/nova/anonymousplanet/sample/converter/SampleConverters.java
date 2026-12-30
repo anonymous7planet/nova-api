@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.sample.converter;
 
+import com.nova.anonymousplanet.sample.constant.SpecialtyCode;
 import com.nova.anonymousplanet.persistence.converter.BaseEnumConverter;
 import com.nova.anonymousplanet.sample.constant.BloodTypeCode;
 import com.nova.anonymousplanet.sample.constant.BodyTypeCode;
@@ -113,6 +114,13 @@ public class SampleConverters {
     public static class HobbyCodeConverter extends BaseEnumConverter<HobbyCode, String> {
         public HobbyCodeConverter() {
             super(HobbyCode.class);
+        }
+    }
+
+    @Converter(autoApply = true)
+    public static class SpecialtyCodeConverter extends BaseEnumConverter<SpecialtyCode, String> {
+        public SpecialtyCodeConverter() {
+            super(SpecialtyCode.class);
         }
     }
 }

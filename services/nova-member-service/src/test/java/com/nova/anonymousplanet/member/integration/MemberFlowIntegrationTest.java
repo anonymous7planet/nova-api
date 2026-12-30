@@ -1299,6 +1299,21 @@ class MemberFlowIntegrationTest {
         assertThat(both.path("educationLevel").asString()).isEqualTo("UNIVERSITY");
         assertThat(both.path("religion").asString()).isNotEmpty();
         assertThat(both.path("matchInfo").path("incomeRange").asString()).isNotEmpty();
+        // 회사명·학교는 본인이 공개했을 때만 보인다. 특기는 본인이 저장한다
+        assertThat(both.path("companyName").isNull()).isTrue();
+        Map<String, String> targetMember = Map.of("X-User-Role", "ROLE_USER");
+        Result saved = asUser("PATCH", "/v1/members/me/profile", Map.of("hobby", Map.of("hobbies", List.of("TRAVEL"), "specialties", List.of("COOKING", "IT"))),
+                targetId, uuidOf(targetId), targetMember);
+        assertThat(saved.status()).as("특기 저장: %s", saved.body()).isEqualTo(200);
+        jdbc.update("update tb_user_profile set company_name = '노바', kindergarten = '해님유치원' where user_id = ?", targetId);
+        JsonNode hidden = asUser("GET", path, null, meId, uuidOf(meId), asMember).body().path("data");
+        assertThat(hidden.path("companyName").isNull()).isTrue();
+        assertThat(hidden.path("kindergarten").isNull()).isTrue();
+        assertThat(hidden.path("specialties").toString()).isEqualTo("[\"COOKING\",\"IT\"]");
+        jdbc.update("update tb_user_profile set company_public_yn = 'Y', school_public_yn = 'Y' where user_id = ?", targetId);
+        JsonNode shown = asUser("GET", path, null, meId, uuidOf(meId), asMember).body().path("data");
+        assertThat(shown.path("companyName").asString()).isEqualTo("노바");
+        assertThat(shown.path("kindergarten").asString()).isEqualTo("해님유치원");
         for (Long dateId : List.of(meId, targetId)) {
             jdbc.update("update tb_user_profile set service_mode_code = 'DATE' where user_id = ?", dateId);
             JsonNode profile = asUser("GET", path, null, meId, uuidOf(meId), asMember).body().path("data");
