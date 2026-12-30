@@ -1,10 +1,8 @@
 package com.nova.anonymousplanet.member.service;
 
-import com.nova.anonymousplanet.auth.service.InternalAccountService;
-import com.nova.anonymousplanet.auth.service.LocalAccountInternalClient;
+import com.nova.anonymousplanet.client.account.AccountInternalClient;
 import com.nova.anonymousplanet.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.member.entity.UserProfileEntity;
-import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.member.exception.MemberErrorCode;
 import com.nova.anonymousplanet.member.constant.ReportReasonCode;
 import com.nova.anonymousplanet.member.constant.ReportStatusCode;
@@ -61,20 +59,19 @@ class UserReportServiceTest {
 
     private final UserReportRepository reports = mock(UserReportRepository.class);
     private final UserProfileRepository profiles = mock(UserProfileRepository.class);
-    private final MemberAccountService accounts = mock(MemberAccountService.class);
+    private final AccountInternalClient accounts = mock(AccountInternalClient.class);
     private final UserReportFileService files = mock(UserReportFileService.class);
     private final UserReportMessageService chats = mock(UserReportMessageService.class);
     private final UserSanctionService sanctions = mock(UserSanctionService.class);
     private final FriendService friends = mock(FriendService.class);
-    private final UserReportService service = new UserReportService(reports, profiles, new LocalAccountInternalClient(accounts, new InternalAccountService(accounts), CLOCK), files, chats, sanctions, friends, CLOCK);
+    private final UserReportService service = new UserReportService(reports, profiles, accounts, files, chats, sanctions, friends, CLOCK);
 
     @BeforeEach
     void setUp() {
+        when(accounts.getLoginIds(any())).thenReturn(new com.nova.anonymousplanet.client.account.AccountInternalDto.Names(java.util.Map.of()));
         when(reports.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
         user(1L, "me", UserStatusCode.NORMAL);
         user(2L, "target", UserStatusCode.NORMAL);
-        when(accounts.lock(2L)).thenReturn(new com.nova.anonymousplanet.auth.dto.v1.MemberAccountDto.State(2L, "target",
-                com.nova.anonymousplanet.core.constant.UserRoleCode.USER, UserStatusCode.NORMAL, null, null, null, null));
     }
 
     private void user(Long id, String uuid, UserStatusCode status) {

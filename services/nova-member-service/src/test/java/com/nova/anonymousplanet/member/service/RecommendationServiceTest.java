@@ -2,7 +2,6 @@ package com.nova.anonymousplanet.member.service;
 
 import com.nova.anonymousplanet.sample.constant.IncomeRangeCode;
 import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
-import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.member.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.member.constant.SurveyCategoryCode;
 import com.nova.anonymousplanet.member.dto.v1.SurveyQuestionDto;
@@ -345,8 +344,6 @@ class RecommendationServiceTest {
     @Test
     @DisplayName("프로필: 소개되지 않은 회원, 없는 회원, 프로필이 없는 계정은 404")
     void notFound() {
-        UserEntity stranger = mock(UserEntity.class);
-        when(stranger.getId()).thenReturn(7L);
         when(profiles.findIdByUserUuid("stranger")).thenReturn(Optional.of(9L));
         assertThatThrownBy(() -> service.getProfile(0L, "stranger")).isInstanceOf(UserNotFoundException.class);
         assertThatThrownBy(() -> service.getProfile(0L, "none")).isInstanceOf(UserNotFoundException.class);

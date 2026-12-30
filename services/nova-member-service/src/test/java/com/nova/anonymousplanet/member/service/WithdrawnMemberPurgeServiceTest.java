@@ -1,10 +1,8 @@
 package com.nova.anonymousplanet.member.service;
 
-import com.nova.anonymousplanet.auth.service.InternalAccountService;
-import com.nova.anonymousplanet.auth.service.LocalAccountInternalClient;
-import com.nova.anonymousplanet.auth.service.MemberAccountService;
+import com.nova.anonymousplanet.member.support.FakeAccountClient;
+import com.nova.anonymousplanet.member.support.FakeAccount;
 import com.nova.anonymousplanet.member.configuration.properties.WithdrawalProperties;
-import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.member.entity.UserProfileImageEntity;
 import com.nova.anonymousplanet.member.repository.UserHobbyRepository;
@@ -12,10 +10,8 @@ import com.nova.anonymousplanet.member.repository.UserIntroductionRepository;
 import com.nova.anonymousplanet.member.repository.UserProfileImageRepository;
 import com.nova.anonymousplanet.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.member.repository.WithdrawnMemberRepository;
-import com.nova.anonymousplanet.auth.repository.UserRepository;
 import com.nova.anonymousplanet.member.storage.FileStorage;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
-import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -31,7 +27,6 @@ import java.time.LocalDateTime;
 import java.time.Period;
 import java.time.ZoneOffset;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -59,18 +54,18 @@ import static org.mockito.Mockito.when;
  */
 class WithdrawnMemberPurgeServiceTest {
 
+    private final FakeAccountClient accounts = new FakeAccountClient(CLOCK);
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 25, 5, 0);
     private static final Clock CLOCK = Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
 
     private final WithdrawnMemberRepository withdrawn = mock(WithdrawnMemberRepository.class);
-    private final UserRepository users = mock(UserRepository.class);
     private final UserProfileImageRepository images = mock(UserProfileImageRepository.class);
     private final FileStorage storage = mock(FileStorage.class);
     private final EntityManager entityManager = mock(EntityManager.class);
-    private UserEntity user;
+    private FakeAccount user;
 
     private WithdrawnMemberPurgeService service(Period purgeAfter) {
-        return new WithdrawnMemberPurgeService(withdrawn, client(users), mock(UserProfileRepository.class), images, mock(UserHobbyRepository.class),
+        return new WithdrawnMemberPurgeService(withdrawn, accounts, mock(UserProfileRepository.class), images, mock(UserHobbyRepository.class),
                 mock(UserIntroductionRepository.class), storage, entityManager, new WithdrawalProperties(null, purgeAfter), CLOCK);
     }
 
@@ -78,9 +73,7 @@ class WithdrawnMemberPurgeServiceTest {
 
     @BeforeEach
     void setUp() {
-        user = UserEntity.builder().id(1L).uuid("member").role(UserRoleCode.USER).status(UserStatusCode.NORMAL)
-                .emailHash("email").phoneNumberHash("phone").ciHash("ci").password("encoded").build();
-        when(users.findForUpdate(1L)).thenReturn(Optional.of(user));
+        user = accounts.add(new FakeAccount(1L, "member"));
         when(images.findByUserIdOrderBySortOrderAsc(1L)).thenReturn(List.of(UserProfileImageEntity.create(1L, "member/a.jpg", 1, false)));
         when(withdrawn.findRoomIds(1L)).thenReturn(List.of(5L));
         when(withdrawn.findChatImageKeys(List.of(5L))).thenReturn(List.of("chats/5/b.jpg"));
@@ -114,9 +107,7 @@ class WithdrawnMemberPurgeServiceTest {
         user.withdraw(NOW.minusMonths(6).minusSeconds(1));
         service.purge(1L);
         assertThat(user.getPurgedAt()).isEqualTo(NOW);
-        assertThat(user.getPassword()).isNull();
         assertThat(user.isIdentityReleased()).isTrue();
-        assertThat(user.getCiHash()).isNull();
         verify(storage).delete("member/a.jpg");
         verify(storage).delete("chats/5/b.jpg");
         verify(withdrawn).deleteMemos(1L);
@@ -129,8 +120,6 @@ class WithdrawnMemberPurgeServiceTest {
         user.withdraw(NOW.minusYears(1));
         when(withdrawn.hasActiveSanction(anyLong(), any(), any())).thenReturn(true, false);
         service.purge(1L);
-        assertThat(user.getEmailHash()).isEqualTo("email");
-        assertThat(user.getCiHash()).isEqualTo("ci");
         service.purge(1L);
         assertThat(user.isIdentityReleased()).isTrue();
         verify(withdrawn).deleteRooms(any()); // 이미 지운 것은 다시 지우지 않는다
@@ -150,7 +139,8 @@ class WithdrawnMemberPurgeServiceTest {
     void purgeProfile() throws Exception {
         UserProfileEntity profile = BeanUtils.instantiateClass(UserProfileEntity.class.getDeclaredConstructor());
         Set<String> kept = Set.of("id", "serviceMode", "friendEnabled", "datingEnabled", "gender",
-                "userUuid", "accountStatus", "lastLoginAt", "joinedAt", "withdrawnAt", "reportCount"); // 계정 표에도 남는 기록
+                "userUuid", "accountStatus", "lastLoginAt", "joinedAt", "withdrawnAt", "reportCount", // 계정 표에도 남는 기록
+                "statusChangedAt", "addressChangedAt"); // 메시지 순서를 가리는 값 (개인정보 아님)
         for (Field field : UserProfileEntity.class.getDeclaredFields()) {
             if (!Modifier.isStatic(field.getModifiers()) && !kept.contains(field.getName())) {
                 Class<?> type = field.getType();
@@ -179,10 +169,5 @@ class WithdrawnMemberPurgeServiceTest {
         verify(purges).purge(1L);
         verify(purges).purge(2L);
         verify(purges).purge(3L);
-    }
-
-    private LocalAccountInternalClient client(UserRepository users) {
-        MemberAccountService accounts = new MemberAccountService(users, null, null, null, null, entityManager);
-        return new LocalAccountInternalClient(accounts, new InternalAccountService(accounts), CLOCK);
     }
 }

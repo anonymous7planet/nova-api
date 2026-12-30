@@ -1,22 +1,16 @@
 package com.nova.anonymousplanet.member.service;
 
-import com.nova.anonymousplanet.auth.service.InternalAccountService;
-import com.nova.anonymousplanet.auth.service.LocalAccountInternalClient;
-import com.nova.anonymousplanet.auth.service.MemberAccountService;
+import com.nova.anonymousplanet.member.support.FakeAccountClient;
+import com.nova.anonymousplanet.member.support.FakeAccount;
 import com.nova.anonymousplanet.member.configuration.ServiceModeProperties;
-import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.member.exception.MemberErrorCode;
 import com.nova.anonymousplanet.member.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.member.constant.SignupApprovalCode;
 import com.nova.anonymousplanet.member.dto.v1.command.MemberCommand;
 import com.nova.anonymousplanet.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.member.repository.UserProfileRepository;
-import com.nova.anonymousplanet.auth.repository.UserRepository;
-import com.nova.anonymousplanet.auth.service.TokenService;
-import com.nova.anonymousplanet.core.constant.LoginProviderCode;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
-import com.nova.anonymousplanet.core.constant.YesNoCode;
 import com.nova.anonymousplanet.core.exception.category.ConflictException;
 import com.nova.anonymousplanet.security.context.UserInfo;
 import java.time.Clock;
@@ -34,8 +28,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -53,28 +45,24 @@ import static org.mockito.Mockito.when;
  */
 class SignupApprovalServiceTest {
 
+    private final FakeAccountClient accounts = new FakeAccountClient(java.time.Clock.systemUTC());
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 25, 10, 0);
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-25T10:00:00Z"), ZoneOffset.UTC);
     private static final UserInfo MANAGER = operator(UserRoleCode.MANAGER);
 
-    private final UserRepository users = mock(UserRepository.class);
     private final UserProfileRepository profiles = mock(UserProfileRepository.class);
-    private final TokenService tokenService = mock(TokenService.class);
     private final NotificationService notifications = mock(NotificationService.class);
-    private final SignupApprovalService service = new SignupApprovalService(client(users, tokenService), profiles,
+    private final SignupApprovalService service = new SignupApprovalService(accounts, profiles,
             new ServiceModeService(new ServiceModeProperties(24, 31), profiles, mock(DatingItemService.class), CLOCK), notifications, CLOCK);
-    private UserEntity user;
+    private FakeAccount user;
     private UserProfileEntity profile;
 
     @BeforeEach
     void setUp() {
-        user = UserEntity.createUser("member", "e", "p", null, "encoded", LoginProviderCode.LOCAL, UserRoleCode.USER,
-                YesNoCode.YES, YesNoCode.YES, YesNoCode.NO, YesNoCode.NO);
+        user = accounts.add(new FakeAccount(1L, "member"));
         user.waitForApproval();
         profile = UserProfileEntity.create(new com.nova.anonymousplanet.client.account.AccountInternalDto.ProfileSource(1L, "member", UserStatusCode.PENDING, null, null, "enc-city", "hash", "enc-district", null, null), mock(MemberCommand.UserProfileCommand.class));
         profile.waitForApproval();
-        when(users.findByUuidForUpdate("member")).thenReturn(Optional.of(user));
-        when(users.findForUpdate(any())).thenReturn(Optional.of(user));
         when(profiles.findById(any())).thenReturn(Optional.of(profile));
         when(profiles.findForUpdate(any())).thenReturn(Optional.of(profile));
         when(profiles.findByUserUuidForUpdate("member")).thenReturn(Optional.of(profile));
@@ -90,7 +78,7 @@ class SignupApprovalServiceTest {
         assertThat(user.getStatus()).isEqualTo(UserStatusCode.NORMAL);
         assertThat(profile.getServiceMode().getCode()).isEqualTo("DATE");
         assertThat(service.getMyApproval(1L).approval()).isEqualTo(SignupApprovalCode.APPROVED);
-        verify(tokenService).logoutAll("member");
+        assertThat(accounts.loggedOut).contains("member");
     }
 
     @Test
@@ -104,7 +92,7 @@ class SignupApprovalServiceTest {
             assertThat(my.rejectedReason()).isEqualTo("사진을 바꿔 주세요");
             assertThat(my.rejectedAt()).isEqualTo(NOW);
         });
-        verify(tokenService, never()).logoutAll(any());
+        assertThat(accounts.loggedOut).isEmpty();
 
         assertThat(service.reapply(1L)).satisfies(my -> {
             assertThat(my.approval()).isEqualTo(SignupApprovalCode.WAITING);
@@ -140,10 +128,8 @@ class SignupApprovalServiceTest {
     @EnumSource(value = UserRoleCode.class, names = "USER", mode = EnumSource.Mode.EXCLUDE)
     @DisplayName("관리자 계정, 없거나 탈퇴한 회원은 404")
     void notFound(UserRoleCode role) {
-        UserEntity admin = mock(UserEntity.class);
-        when(admin.getRole()).thenReturn(role);
-        when(admin.getStatus()).thenReturn(UserStatusCode.PENDING);
-        when(users.findByUuidForUpdate("admin")).thenReturn(Optional.of(admin));
+        FakeAccount admin = accounts.add(new FakeAccount(2L, "admin"));
+        admin.changeRole(UserRoleCode.ADMIN);
         assertThatThrownBy(() -> service.approve(MANAGER, "admin")).isInstanceOf(UserNotFoundException.class);
         assertThatThrownBy(() -> service.approve(MANAGER, "none")).isInstanceOf(UserNotFoundException.class);
 
@@ -154,10 +140,5 @@ class SignupApprovalServiceTest {
 
     private static UserInfo operator(UserRoleCode role) {
         return new UserInfo(9L, "operator", role, UserStatusCode.NORMAL, "127.0.0.1");
-    }
-
-    private static LocalAccountInternalClient client(UserRepository users, TokenService tokens) {
-        MemberAccountService accounts = new MemberAccountService(users, null, tokens, null, null, null);
-        return new LocalAccountInternalClient(accounts, new InternalAccountService(accounts), CLOCK);
     }
 }

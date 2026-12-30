@@ -16,3 +16,4 @@ dependencies {
 
 // TODO(#227): 샘플 데이터는 auth(계정)·member(프로필)로 나눈 뒤 다시 컴파일한다. 머지 전에 이 줄을 없앤다
 sourceSets.main.java.exclude 'com/nova/anonymousplanet/member/sample/**'
+sourceSets.test.java.exclude 'com/nova/anonymousplanet/member/sample/**'

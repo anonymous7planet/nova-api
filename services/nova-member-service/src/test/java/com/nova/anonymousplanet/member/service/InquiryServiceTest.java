@@ -1,10 +1,9 @@
 package com.nova.anonymousplanet.member.service;
 
-import com.nova.anonymousplanet.auth.service.InternalAccountService;
-import com.nova.anonymousplanet.auth.service.LocalAccountInternalClient;
+import com.nova.anonymousplanet.client.account.AccountInternalClient;
+import com.nova.anonymousplanet.client.account.AccountInternalDto;
 import com.nova.anonymousplanet.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.member.entity.UserProfileEntity;
-import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.member.exception.MemberErrorCode;
 import com.nova.anonymousplanet.member.constant.InquiryCategoryCode;
 import com.nova.anonymousplanet.member.constant.InquiryStatusCode;
@@ -75,10 +74,10 @@ class InquiryServiceTest {
     private final InquiryFileRepository files = mock(InquiryFileRepository.class);
     private final FileStorage storage = mock(FileStorage.class);
     private final UserProfileRepository profiles = mock(UserProfileRepository.class);
-    private final MemberAccountService accounts = mock(MemberAccountService.class);
+    private final AccountInternalClient accounts = mock(AccountInternalClient.class);
     private final NotificationService notifications = mock(NotificationService.class);
     private final EncryptionProvider encryption = mock(EncryptionProvider.class);
-    private final InquiryService service = new InquiryService(inquiries, new InquiryFileService(files, storage), profiles, new LocalAccountInternalClient(accounts, new InternalAccountService(accounts), CLOCK), notifications, encryption, CLOCK);
+    private final InquiryService service = new InquiryService(inquiries, new InquiryFileService(files, storage), profiles, accounts, notifications, encryption, CLOCK);
 
     @BeforeEach
     void setUp() {
@@ -90,7 +89,7 @@ class InquiryServiceTest {
             return call.getArgument(0);
         });
         when(profiles.findForUpdate(1L)).thenReturn(Optional.of(mock(UserProfileEntity.class)));
-        when(accounts.getLoginIds(java.util.List.of(9L))).thenReturn(java.util.Map.of(9L, "manager01"));
+        when(accounts.getLoginIds(java.util.List.of(9L))).thenReturn(new AccountInternalDto.Names(java.util.Map.of(9L, "manager01")));
     }
 
     @AfterEach

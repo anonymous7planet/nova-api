@@ -7,7 +7,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.nova.anonymousplanet.auth.handler.RestExceptionHandler;
+import com.nova.anonymousplanet.member.handler.RestExceptionHandler;
 import com.nova.anonymousplanet.core.util.JsonUtils;
 import com.nova.anonymousplanet.security.context.UserContext;
 import com.nova.anonymousplanet.security.context.UserInfo;

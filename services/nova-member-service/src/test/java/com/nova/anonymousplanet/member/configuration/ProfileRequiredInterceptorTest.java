@@ -52,7 +52,7 @@ class ProfileRequiredInterceptorTest {
     }
 
     @Test
-    @DisplayName("회원에게 프로필이 없으면 403(AUTH-403-11), 있으면 통과")
+    @DisplayName("회원에게 프로필이 없으면 403(MEMBER-403-04), 있으면 통과")
     void requiresProfile() {
         assertThatThrownBy(() -> call(UserRoleCode.USER, "GET", "/v1/friends")).isInstanceOfSatisfying(ForbiddenException.class,
                 e -> assertThat(e.getErrorCode()).isEqualTo(MemberErrorCode.PROFILE_REQUIRED));

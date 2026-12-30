@@ -1,6 +1,6 @@
 package com.nova.anonymousplanet.member.controller.v1;
 
-import com.nova.anonymousplanet.auth.handler.RestExceptionHandler;
+import com.nova.anonymousplanet.member.handler.RestExceptionHandler;
 import com.nova.anonymousplanet.member.constant.ReportReasonCode;
 import com.nova.anonymousplanet.member.constant.ReportStatusCode;
 import com.nova.anonymousplanet.member.dto.v1.ReportDto;

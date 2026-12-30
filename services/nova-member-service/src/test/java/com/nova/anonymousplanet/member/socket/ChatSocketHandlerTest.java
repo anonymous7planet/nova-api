@@ -1,8 +1,6 @@
 package com.nova.anonymousplanet.member.socket;
 
-import com.nova.anonymousplanet.auth.dto.v1.RefreshTokenStoreDto;
 import com.nova.anonymousplanet.member.constant.ChatSignalTypeCode;
-import com.nova.anonymousplanet.auth.service.jwt.JwtRefreshTokenStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -16,7 +14,6 @@ import tools.jackson.databind.json.JsonMapper;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
@@ -43,12 +40,12 @@ class ChatSocketHandlerTest {
 
     private static final TextMessage SIGNAL = new TextMessage("{\"type\":\"NEW_MESSAGE\",\"roomId\":12}");
 
-    private final JwtRefreshTokenStore tokenStore = mock(JwtRefreshTokenStore.class);
-    private final ChatSocketHandler handler = new ChatSocketHandler(tokenStore, JsonMapper.builder().build(), Runnable::run);
+    private final LoginSessionChecker sessions = mock(LoginSessionChecker.class);
+    private final ChatSocketHandler handler = new ChatSocketHandler(sessions, JsonMapper.builder().build(), Runnable::run);
 
     @BeforeEach
     void loggedIn() {
-        when(tokenStore.get(any())).thenReturn(Optional.of(mock(RefreshTokenStoreDto.GetResponse.class)));
+        when(sessions.isLoggedIn(any(), any())).thenReturn(true);
     }
 
     private WebSocketSession connect(long userId, String deviceId, String sessionId) {
@@ -121,7 +118,7 @@ class ChatSocketHandlerTest {
     void loggedOut() throws IOException {
         WebSocketSession phone = connect(1, "phone", "a");
         WebSocketSession tablet = connect(1, "tablet", "b");
-        when(tokenStore.get(new RefreshTokenStoreDto.GetRequest("uuid-1", "phone"))).thenReturn(Optional.empty());
+        when(sessions.isLoggedIn("uuid-1", "phone")).thenReturn(false);
 
         handler.checkConnections();
 
@@ -149,7 +146,7 @@ class ChatSocketHandlerTest {
     @DisplayName("Redis 가 잠깐 멈춰 로그인을 확인하지 못하면 끊지 않는다")
     void redisDown() throws IOException {
         WebSocketSession session = connect(1, "phone", "a");
-        when(tokenStore.get(any())).thenThrow(new IllegalStateException("Redis 연결 실패"));
+        when(sessions.isLoggedIn(any(), any())).thenThrow(new IllegalStateException("Redis 연결 실패"));
 
         handler.checkConnections();
 

@@ -1,18 +1,14 @@
 package com.nova.anonymousplanet.member.service;
 
+import com.nova.anonymousplanet.member.support.FakeAccountClient;
+import com.nova.anonymousplanet.member.support.FakeAccount;
 import com.nova.anonymousplanet.member.repository.UserProfileRepository;
-import com.nova.anonymousplanet.auth.service.InternalAccountService;
-import com.nova.anonymousplanet.auth.service.LocalAccountInternalClient;
-import com.nova.anonymousplanet.auth.service.MemberAccountService;
-import com.nova.anonymousplanet.auth.entity.UserEntity;
 import com.nova.anonymousplanet.member.exception.MemberErrorCode;
 import com.nova.anonymousplanet.member.constant.ReportReasonCode;
 import com.nova.anonymousplanet.member.constant.SanctionTypeCode;
 import com.nova.anonymousplanet.member.entity.UserReportEntity;
 import com.nova.anonymousplanet.member.entity.UserSanctionEntity;
 import com.nova.anonymousplanet.member.repository.UserSanctionRepository;
-import com.nova.anonymousplanet.auth.repository.UserRepository;
-import com.nova.anonymousplanet.auth.service.TokenService;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.core.exception.NovaApplicationException;
@@ -39,8 +35,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -58,23 +52,21 @@ import static org.mockito.Mockito.when;
  */
 class UserSanctionServiceTest {
 
+    private final FakeAccountClient accounts = new FakeAccountClient(Clock.systemUTC());
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 25, 10, 0);
     private static final UserInfo ADMIN = operator(UserRoleCode.ADMIN);
     private static final UserInfo SUPER = operator(UserRoleCode.SYSTEM);
 
     private final UserSanctionRepository sanctions = mock(UserSanctionRepository.class);
-    private final UserRepository users = mock(UserRepository.class);
-    private final TokenService tokens = mock(TokenService.class);
     private final NotificationService notifications = mock(NotificationService.class);
     private final UserSanctionService service = new UserSanctionService(sanctions,
-            client(users, tokens), mock(UserProfileRepository.class), notifications, Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
+            accounts, mock(UserProfileRepository.class), notifications, Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
     private final List<UserSanctionEntity> saved = new ArrayList<>();
-    private UserEntity member;
+    private FakeAccount member;
 
     @BeforeEach
     void setUp() {
-        member = UserEntity.builder().id(2L).uuid("member").role(UserRoleCode.USER).status(UserStatusCode.NORMAL).build();
-        when(users.findForUpdate(2L)).thenReturn(Optional.of(member));
+        member = accounts.add(new FakeAccount(2L, "member"));
         when(sanctions.save(any())).thenAnswer(call -> {
             UserSanctionEntity sanction = call.getArgument(0);
             ReflectionTestUtils.setField(sanction, "id", saved.size() + 1L);
@@ -118,13 +110,13 @@ class UserSanctionServiceTest {
         assertThat(apply(ReportReasonCode.ABUSE, 1).getType()).isEqualTo(SanctionTypeCode.WARNING);
         assertThat(apply(ReportReasonCode.SPAM, 1).getEndsAt()).isNull();
         assertThat(member.getStatus()).isEqualTo(UserStatusCode.NORMAL);
-        verify(tokens, never()).logoutAll(any());
+        assertThat(accounts.loggedOut).isEmpty();
 
         assertThat(apply(ReportReasonCode.ABUSE, 1).getTotalPoints()).isEqualTo(3);
         assertThat(member.getStatus()).isEqualTo(UserStatusCode.SUSPENDED);
         assertThat(member.getSuspendedUntil()).isEqualTo(NOW.plusDays(15));
         assertThat(member.getSuspendedReason()).isEqualTo("욕설·비속어");
-        verify(tokens).logoutAll("member");
+        assertThat(accounts.loggedOut).contains("member");
     }
 
     @Test
@@ -151,7 +143,7 @@ class UserSanctionServiceTest {
         member.withdraw(NOW);
         apply(ReportReasonCode.THREAT, 3);
         assertThat(member.getStatus()).isEqualTo(UserStatusCode.WITHDRAWN);
-        verify(tokens, never()).logoutAll(any());
+        assertThat(accounts.loggedOut).isEmpty();
     }
 
     @Test
@@ -240,10 +232,5 @@ class UserSanctionServiceTest {
         assertThat(service.getMySanctions(2L).currentPoints()).isEqualTo(11);
         assertThat(service.getMySanctions(2L).sanctions()).extracting(s -> s.type())
                 .containsExactly(SanctionTypeCode.SUSPENSION, SanctionTypeCode.WARNING);
-    }
-
-    private static LocalAccountInternalClient client(UserRepository users, TokenService tokens) {
-        MemberAccountService accounts = new MemberAccountService(users, null, tokens, null, mock(org.springframework.context.ApplicationEventPublisher.class), null);
-        return new LocalAccountInternalClient(accounts, new InternalAccountService(accounts), java.time.Clock.systemUTC());
     }
 }

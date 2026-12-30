@@ -1,7 +1,7 @@
 package com.nova.anonymousplanet.member.controller.v1;
 
 import com.nova.anonymousplanet.member.service.MatchingStatisticsService;
-import com.nova.anonymousplanet.auth.handler.RestExceptionHandler;
+import com.nova.anonymousplanet.member.handler.RestExceptionHandler;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

@@ -1,8 +1,7 @@
 package com.nova.anonymousplanet.member.service;
 
-import com.nova.anonymousplanet.auth.service.InternalAccountService;
-import com.nova.anonymousplanet.auth.service.LocalAccountInternalClient;
-import com.nova.anonymousplanet.auth.service.MemberAccountService;
+import com.nova.anonymousplanet.client.account.AccountInternalClient;
+import com.nova.anonymousplanet.client.account.AccountInternalDto;
 import com.nova.anonymousplanet.member.exception.MemberErrorCode;
 import com.nova.anonymousplanet.member.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.member.constant.MemberModeCode;
@@ -71,11 +70,11 @@ class ManualMatchingServiceTest {
     private final ManualMatchingRepository matchings = mock(ManualMatchingRepository.class);
     private final UserRecommendationRepository recommendations = mock(UserRecommendationRepository.class);
     private final UserProfileRepository profiles = mock(UserProfileRepository.class);
-    private final MemberAccountService accounts = mock(MemberAccountService.class);
+    private final AccountInternalClient accounts = mock(AccountInternalClient.class);
     private final RecommendationService recommendationService = mock(RecommendationService.class);
     private final NotificationService notifications = mock(NotificationService.class);
     private final EncryptionProvider encryption = mock(EncryptionProvider.class);
-    private final ManualMatchingService service = new ManualMatchingService(matchings, recommendations, profiles, new LocalAccountInternalClient(accounts, new InternalAccountService(accounts), CLOCK),
+    private final ManualMatchingService service = new ManualMatchingService(matchings, recommendations, profiles, accounts,
             recommendationService, notifications, encryption, CLOCK);
     private final UserProfileEntity me = profile(1L);
     private final UserProfileEntity target = profile(2L);
@@ -100,7 +99,7 @@ class ManualMatchingServiceTest {
             ReflectionTestUtils.setField(call.<Object>getArgument(0), "id", 5L);
             return call.getArgument(0);
         });
-        when(accounts.getLoginIds(List.of(9L))).thenReturn(java.util.Map.of(9L, "manager01"));
+        when(accounts.getLoginIds(List.of(9L))).thenReturn(new AccountInternalDto.Names(java.util.Map.of(9L, "manager01")));
         when(matchings.findMembers(any())).thenReturn(List.of(
                 new ManualMatchingRepository.Member(1L, "user-1", "하나"), new ManualMatchingRepository.Member(2L, "user-2", "둘")));
     }
@@ -149,14 +148,14 @@ class ManualMatchingServiceTest {
     }
 
     @Test
-    @DisplayName("먼저 고른 회원을 소개할 수 없으면 AUTH-409-24")
+    @DisplayName("먼저 고른 회원을 소개할 수 없으면 MEMBER-409-16")
     void memberUnavailable() {
         when(recommendationService.isRecommendable(me)).thenReturn(false);
         assertRejected(MemberErrorCode.MANUAL_MATCHING_MEMBER_UNAVAILABLE);
     }
 
     @Test
-    @DisplayName("소개 조건에 맞지 않는 회원이면 AUTH-409-25")
+    @DisplayName("소개 조건에 맞지 않는 회원이면 MEMBER-409-17")
     void notCandidate() {
         when(recommendationService.findManualCandidates(me, 2L)).thenReturn(List.of());
         assertRejected(MemberErrorCode.MANUAL_MATCHING_NOT_ALLOWED);

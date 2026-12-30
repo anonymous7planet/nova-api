@@ -1,10 +1,9 @@
 package com.nova.anonymousplanet.member.service;
 
-import com.nova.anonymousplanet.auth.service.InternalAccountService;
-import com.nova.anonymousplanet.auth.service.LocalAccountInternalClient;
+import com.nova.anonymousplanet.client.account.AccountInternalClient;
+import com.nova.anonymousplanet.client.account.AccountInternalDto;
 import com.nova.anonymousplanet.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.member.entity.UserProfileEntity;
-import com.nova.anonymousplanet.auth.service.MemberAccountService;
 import com.nova.anonymousplanet.member.exception.MemberErrorCode;
 import com.nova.anonymousplanet.member.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.member.dto.v1.MemberMemoDto;
@@ -62,9 +61,9 @@ class MemberMemoServiceTest {
 
     private final MemberMemoRepository memos = mock(MemberMemoRepository.class);
     private final UserProfileRepository profiles = mock(UserProfileRepository.class);
-    private final MemberAccountService accounts = mock(MemberAccountService.class);
+    private final AccountInternalClient accounts = mock(AccountInternalClient.class);
     private final EncryptionProvider encryption = mock(EncryptionProvider.class);
-    private final MemberMemoService service = new MemberMemoService(memos, profiles, new LocalAccountInternalClient(accounts, new InternalAccountService(accounts), CLOCK), encryption, CLOCK);
+    private final MemberMemoService service = new MemberMemoService(memos, profiles, accounts, encryption, CLOCK);
     private final MemberMemoEntity memo = MemberMemoEntity.create(1L, "enc:안내함", 9L, NOW);
 
     @BeforeEach
@@ -77,8 +76,7 @@ class MemberMemoServiceTest {
         });
         ReflectionTestUtils.setField(memo, "id", 7L);
         when(memos.findByIdAndUserId(7L, 1L)).thenReturn(Optional.of(memo));
-        when(accounts.getLoginId(9L)).thenReturn("manager01");
-        when(accounts.getLoginIds(List.of(9L))).thenReturn(java.util.Map.of(9L, "manager01"));
+        when(accounts.getLoginIds(org.mockito.ArgumentMatchers.any())).thenReturn(new AccountInternalDto.Names(java.util.Map.of(9L, "manager01")));
         member(false);
     }
 

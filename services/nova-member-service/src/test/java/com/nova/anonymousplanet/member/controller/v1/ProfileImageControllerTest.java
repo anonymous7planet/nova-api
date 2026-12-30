@@ -1,7 +1,7 @@
 package com.nova.anonymousplanet.member.controller.v1;
 
 import com.nova.anonymousplanet.member.exception.user.ProfileImageCountException;
-import com.nova.anonymousplanet.auth.handler.RestExceptionHandler;
+import com.nova.anonymousplanet.member.handler.RestExceptionHandler;
 import com.nova.anonymousplanet.member.service.ProfileImageService;
 import com.nova.anonymousplanet.core.util.JsonUtils;
 import com.nova.anonymousplanet.security.context.UserContext;
@@ -91,7 +91,7 @@ class ProfileImageControllerTest {
     }
 
     @Test
-    @DisplayName("files 항목이 없으면 서비스에 null 로 넘겨 개수 오류(AUTH-400-08)로 처리한다")
+    @DisplayName("files 항목이 없으면 서비스에 null 로 넘겨 개수 오류(MEMBER-400-01)로 처리한다")
     void missingFiles() throws Exception {
         loginAs(7L);
         when(service.replace(7L, null, null)).thenThrow(new ProfileImageCountException());
@@ -103,7 +103,7 @@ class ProfileImageControllerTest {
                             return request;
                         }))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error.code").value("AUTH-400-08"));
+                .andExpect(jsonPath("$.error.code").value("MEMBER-400-01"));
     }
 
     @Test

@@ -1,0 +1,148 @@
+package com.nova.anonymousplanet.member.support;
+
+import com.nova.anonymousplanet.client.account.AccountInternalClient;
+import com.nova.anonymousplanet.client.account.AccountInternalDto;
+import com.nova.anonymousplanet.core.constant.UserRoleCode;
+import com.nova.anonymousplanet.core.constant.UserStatusCode;
+import com.nova.anonymousplanet.member.exception.user.UserNotFoundException;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 메모리에 계정을 두는 테스트용 내부 계정 API. 상태 변경만 auth 처럼 동작한다(auth 쪽 규칙은 auth 테스트가 확인한다).
+ * 조회(상세·이름·아이디·검색)는 테스트가 값을 직접 넣는다.
+ */
+public class FakeAccountClient implements AccountInternalClient {
+
+    private final Map<Long, FakeAccount> accounts = new LinkedHashMap<>();
+    private final Clock clock;
+    public final List<String> loggedOut = new ArrayList<>();
+    public final Map<Long, String> loginIds = new LinkedHashMap<>();
+    public final Map<Long, String> maskedNames = new LinkedHashMap<>();
+    public final Map<Long, AccountInternalDto.Detail> details = new LinkedHashMap<>();
+    public final Map<String, List<Long>> contacts = new LinkedHashMap<>();
+
+    public FakeAccountClient(Clock clock) {
+        this.clock = clock;
+    }
+
+    public FakeAccount add(FakeAccount account) {
+        accounts.put(account.getId(), account);
+        return account;
+    }
+
+    private FakeAccount find(Long userId) {
+        FakeAccount account = accounts.get(userId);
+        if (account == null) {
+            throw new UserNotFoundException();
+        }
+        return account;
+    }
+
+    private static AccountInternalDto.State state(FakeAccount a) {
+        return new AccountInternalDto.State(a.getId(), a.getUuid(), a.getRole(), a.getStatus(), a.getSuspendedAt(),
+                a.getSuspendedUntil(), a.getWithdrawnAt(), a.getPurgedAt());
+    }
+
+    @Override
+    public AccountInternalDto.State getState(Long userId) {
+        return state(find(userId));
+    }
+
+    @Override
+    public AccountInternalDto.State getStateByUuid(String userUuid) {
+        return accounts.values().stream().filter(a -> a.getUuid().equals(userUuid)).findFirst()
+                .map(FakeAccountClient::state).orElseThrow(UserNotFoundException::new);
+    }
+
+    @Override
+    public void suspend(Long userId, AccountInternalDto.SuspendRequest request) {
+        FakeAccount account = find(userId);
+        account.suspendUntil(request.reason(), request.startedAt(), request.until());
+        loggedOut.add(account.getUuid());
+    }
+
+    @Override
+    public void resume(Long userId) {
+        FakeAccount account = find(userId);
+        account.resume();
+        loggedOut.add(account.getUuid());
+    }
+
+    @Override
+    public void approve(Long userId) {
+        FakeAccount account = find(userId);
+        account.approveRegistration();
+        loggedOut.add(account.getUuid());
+    }
+
+    @Override
+    public void increaseReportCount(Long userId) {
+        find(userId);
+    }
+
+    @Override
+    public AccountInternalDto.UserIds findPurgeTargets(AccountInternalDto.PurgeTargetRequest request) {
+        return new AccountInternalDto.UserIds(accounts.values().stream()
+                .filter(a -> a.getId() > request.afterId() && a.getRole() == UserRoleCode.USER && a.getStatus() == UserStatusCode.WITHDRAWN)
+                .filter(a -> a.getWithdrawnAt().isBefore(request.withdrawnBefore()))
+                .map(FakeAccount::getId).limit(request.size()).toList());
+    }
+
+    @Override
+    public void purge(Long userId, AccountInternalDto.PurgeRequest request) {
+        FakeAccount account = find(userId);
+        if (account.getPurgedAt() == null) {
+            account.purge(LocalDateTime.now(clock));
+        }
+        if (request.releaseIdentity()) {
+            account.releaseIdentity();
+        }
+    }
+
+    @Override
+    public AccountInternalDto.Detail getDetail(Long userId) {
+        return details.get(userId);
+    }
+
+    @Override
+    public AccountInternalDto.Names getLoginIds(Collection<Long> userIds) {
+        return names(loginIds, userIds);
+    }
+
+    @Override
+    public AccountInternalDto.Names getMaskedNames(Collection<Long> userIds) {
+        return names(maskedNames, userIds);
+    }
+
+    private static AccountInternalDto.Names names(Map<Long, String> source, Collection<Long> userIds) {
+        Map<Long, String> found = new LinkedHashMap<>();
+        userIds.stream().filter(source::containsKey).forEach(id -> found.put(id, source.get(id)));
+        return new AccountInternalDto.Names(found);
+    }
+
+    @Override
+    public AccountInternalDto.UserIds findByContact(AccountInternalDto.ContactRequest request) {
+        return new AccountInternalDto.UserIds(contacts.getOrDefault(request.contact(), List.of()));
+    }
+
+    @Override
+    public AccountInternalDto.Account getMyAccount() {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public void changeMyAddress(AccountInternalDto.AddressRequest request) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public AccountInternalDto.ProfileSource getProfileSource(Long userId) {
+        throw new UnsupportedOperationException();
+    }
+}

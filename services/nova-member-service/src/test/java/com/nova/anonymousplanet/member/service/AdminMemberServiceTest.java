@@ -1,12 +1,8 @@
 package com.nova.anonymousplanet.member.service;
 
-import com.nova.anonymousplanet.auth.service.InternalAccountService;
-import com.nova.anonymousplanet.auth.service.LocalAccountInternalClient;
-import org.springframework.test.util.ReflectionTestUtils;
-import com.nova.anonymousplanet.auth.repository.UserRepository;
-import com.nova.anonymousplanet.auth.service.MemberAccountService;
-import com.nova.anonymousplanet.auth.dto.v1.command.UserAuthCommand;
-import com.nova.anonymousplanet.auth.entity.UserEntity;
+import com.nova.anonymousplanet.member.support.FakeAccountClient;
+import com.nova.anonymousplanet.member.support.FakeAccount;
+import com.nova.anonymousplanet.client.account.AccountInternalDto;
 import com.nova.anonymousplanet.member.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.member.dto.v1.AdminMemberDto;
 import com.nova.anonymousplanet.member.entity.UserHobbyEntity;
@@ -46,10 +42,8 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockingDetails;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -71,40 +65,33 @@ class AdminMemberServiceTest {
     private final UserHobbyRepository hobbyRepository = mock(UserHobbyRepository.class);
     private final UserIntroductionRepository introductionRepository = mock(UserIntroductionRepository.class);
     private final UserProfileImageRepository imageRepository = mock(UserProfileImageRepository.class);
-    private final UserRepository users = mock(UserRepository.class);
-    private final EncryptionProvider encryptionProvider = mock(EncryptionProvider.class);
+    private final FakeAccountClient accounts = new FakeAccountClient(java.time.Clock.systemUTC());
     private final AdminMemberService service = new AdminMemberService(
             profileRepository, hobbyRepository, introductionRepository, imageRepository,
-            new LocalAccountInternalClient(new MemberAccountService(users, null, null, encryptionProvider, null, null), new InternalAccountService(new MemberAccountService(users, null, null, encryptionProvider, null, null)), java.time.Clock.systemUTC()), encryptionProvider, java.time.Clock.systemUTC());
+            accounts, mock(EncryptionProvider.class), java.time.Clock.systemUTC());
 
     private static final UserInfo ADMIN = operator(UserRoleCode.ADMIN);
 
-    private UserEntity user;
+    private FakeAccount user;
     private final UserProfileEntity profile = mock(UserProfileEntity.class);
 
     @BeforeEach
     void setUp() {
-        user = UserEntity.createUser("member", "e", "p", null, "encoded", LoginProviderCode.LOCAL, UserRoleCode.USER,
-                YesNoCode.YES, YesNoCode.YES, YesNoCode.NO, YesNoCode.NO);
-        user.approveRegistration();
-        user.registerPrivacy(new UserAuthCommand.UserPrivacyCommand("enc:user@example.com", "enc:01012345678", null, "enc:홍길동", "enc:서울", "hash", "enc:강남구"));
-        ReflectionTestUtils.setField(user, "id", 1L);
+        user = accounts.add(new FakeAccount(1L, "member"));
+        accounts.maskedNames.put(1L, "홍*동");
+        accounts.details.put(1L, detail("us****@example.com", "010-****-5678", "서울", null, null));
         when(profile.getId()).thenReturn(1L);
-        when(users.findById(1L)).thenReturn(Optional.of(user));
-        when(users.findAllByIdIn(any())).thenReturn(List.of(user));
-        when(users.findIdsByContactHash(any(), any())).thenReturn(List.of(1L));
         when(profile.getAccountStatus()).thenAnswer(call -> user.getStatus());
         when(profile.getWithdrawnAt()).thenAnswer(call -> user.getWithdrawnAt());
         when(profile.getNickname()).thenReturn("별빛");
         when(profile.getGender()).thenReturn(GenderCode.MALE);
-        when(encryptionProvider.decrypt(anyString())).thenAnswer(call -> {
-            String value = call.getArgument(0);
-            if (!value.startsWith("enc:")) {
-                throw new IllegalStateException("암호문이 아님");
-            }
-            return value.substring(4);
-        });
         when(profileRepository.findByUserUuid("member")).thenReturn(Optional.of(profile));
+    }
+
+    /** 가리기는 auth 가 하므로 가린 값을 그대로 넣는다 */
+    private static AccountInternalDto.Detail detail(String email, String phone, String city, String reason, LocalDateTime purgedAt) {
+        return new AccountInternalDto.Detail(new AccountInternalDto.Account("member", email, purgedAt == null ? "홍*동" : null, phone, city, "강남구",
+                LoginProviderCode.LOCAL, YesNoCode.YES, YesNoCode.YES, YesNoCode.NO, YesNoCode.NO), reason, null, null, purgedAt);
     }
 
     @Test
@@ -161,21 +148,18 @@ class AdminMemberServiceTest {
     }
 
     @Test
-    @DisplayName("이메일·휴대폰 찾기: 저장할 때와 같은 모양의 해시로 찾는다 (휴대폰은 - 와 공백을 뺀다)")
+    @DisplayName("이메일·휴대폰 찾기: auth 에서 받은 번호의 프로필을 돌려준다")
     void findByContact() {
+        accounts.contacts.put("a-b@example.com", List.of(1L));
         when(profileRepository.findAll(any(Specification.class), any(org.springframework.data.domain.Sort.class))).thenReturn(List.of(profile));
 
-        assertThat(service.findByContact(" 010-1234 5678 ")).hasSize(1);
         assertThat(service.findByContact("a-b@example.com")).hasSize(1);
-
-        verify(encryptionProvider).hashForSearch("01012345678");
-        verify(encryptionProvider).hashForSearch("a-b@example.com");
     }
 
     @Test
     @DisplayName("상세: 이름·이메일·휴대폰을 가리고 정지 사유, 관심사, 사진을 함께 돌려준다")
     void detail() {
-        user.suspend("욕설 신고", LocalDateTime.of(2026, 12, 24, 9, 0));
+        accounts.details.put(1L, detail("us****@example.com", "010-****-5678", "서울", "욕설 신고", null));
         when(hobbyRepository.findByUserIdOrderByIdAsc(any())).thenReturn(List.of(UserHobbyEntity.create(1L, HobbyCode.TRAVEL)));
         when(imageRepository.findByUserIdOrderBySortOrderAsc(any())).thenReturn(List.of(UserProfileImageEntity.create(1L, "member/a.jpg", 1, false)));
 
@@ -195,7 +179,7 @@ class AdminMemberServiceTest {
     @DisplayName("상세: 재가입으로 이메일·휴대폰을 비운 탈퇴 계정도 오류 없이 null 로 보여 준다")
     void releasedDetail() {
         user.withdraw(LocalDateTime.of(2026, 12, 24, 9, 0));
-        user.releaseIdentity();
+        accounts.details.put(1L, detail(null, null, "서울", null, null));
 
         AdminMemberDto.MemberDetail detail = service.getMember("member");
 
@@ -210,7 +194,8 @@ class AdminMemberServiceTest {
     void purgedDetail() {
         LocalDateTime purgedAt = LocalDateTime.of(2027, 6, 25, 4, 50);
         user.withdraw(LocalDateTime.of(2026, 12, 24, 9, 0));
-        user.purge(purgedAt);
+        accounts.maskedNames.clear();
+        accounts.details.put(1L, detail(null, null, null, null, purgedAt));
 
         AdminMemberDto.MemberDetail detail = service.getMember("member");
 
