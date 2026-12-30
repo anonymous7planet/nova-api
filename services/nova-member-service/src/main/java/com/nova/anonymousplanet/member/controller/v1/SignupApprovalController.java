@@ -1,5 +1,8 @@
 package com.nova.anonymousplanet.member.controller.v1;
 
+import org.springframework.web.bind.annotation.RequestBody;
+import jakarta.validation.Valid;
+import com.nova.anonymousplanet.core.model.request.NovaRequest;
 import com.nova.anonymousplanet.member.dto.v1.SignupApprovalDto;
 import com.nova.anonymousplanet.member.service.SignupApprovalService;
 import com.nova.anonymousplanet.core.model.response.NovaResponse;
@@ -35,7 +38,7 @@ public class SignupApprovalController {
 
     private final SignupApprovalService signupApprovalService;
 
-    @Operation(summary = "내 가입 승인 상태", description = "승인 없이 가입한 회원은 APPROVED 다.")
+    @Operation(summary = "내 가입 승인 상태", description = "다시 신청은 POST. 30일·영구 반려면 409(MEMBER-409-23).")
     @GetMapping
     public ResponseEntity<NovaResponse<SignupApprovalDto.MyApproval>> getMyApproval(@Parameter(hidden = true) @CurrentUserId Long userId) {
         return ResponseEntity.ok(NovaResponse.success(signupApprovalService.getMyApproval(userId)));
@@ -45,5 +48,12 @@ public class SignupApprovalController {
     @PostMapping
     public ResponseEntity<NovaResponse<SignupApprovalDto.MyApproval>> reapply(@Parameter(hidden = true) @CurrentUserId Long userId) {
         return ResponseEntity.ok(NovaResponse.success(signupApprovalService.reapply(userId)));
+    }
+
+    @Operation(summary = "영구 반려 이의", description = "영구 반려를 받은 지 30일 안에 한 번만 낼 수 있다. 아니면 409(MEMBER-409-24).")
+    @PostMapping("/appeal")
+    public ResponseEntity<NovaResponse<SignupApprovalDto.MyApproval>> appeal(@Parameter(hidden = true) @CurrentUserId Long userId,
+                                                                            @RequestBody @Valid NovaRequest<SignupApprovalDto.AppealRequest> request) {
+        return ResponseEntity.ok(NovaResponse.success(signupApprovalService.appeal(userId, request.body().content())));
     }
 }

@@ -1,5 +1,15 @@
 package com.nova.anonymousplanet.member.dto.v1;
 
+import java.util.Map;
+import java.util.List;
+import java.time.LocalDate;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
+import com.nova.anonymousplanet.member.entity.MemberApplicationEntity;
+import com.nova.anonymousplanet.member.constant.RejectTypeCode;
+import com.nova.anonymousplanet.member.constant.ApplicationStatusCode;
+import com.nova.anonymousplanet.member.constant.AppealStatusCode;
 import com.nova.anonymousplanet.member.constant.SignupApprovalCode;
 import com.nova.anonymousplanet.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.security.activity.ActivityReason;
@@ -30,8 +40,43 @@ public record SignupApprovalDto() {
             @NotBlank(message = "{violation.rejectReason.required}")
             @Size(max = 200, message = "{violation.rejectReason.size}")
             @Schema(description = "반려 사유 (최대 200자). 회원에게 그대로 보인다", example = "얼굴이 보이는 사진으로 바꿔 주세요", requiredMode = Schema.RequiredMode.REQUIRED)
-            String reason
+            String reason,
+            @Schema(description = "반려 종류. 없으면 RETRY(바로 재신청). 매니저가 DAYS30·PERMANENT 를 고르면 관리자에게 올라간다", example = "RETRY") RejectTypeCode type,
+            @Size(max = 500, message = "{violation.managerOpinion.size}")
+            @Schema(description = "관리자에게 올릴 때의 의견 (최대 500자). 매니저가 30일·영구를 고르면 필수", example = "다른 사람 사진으로 보입니다") String opinion
     ) implements ActivityReason {
+    }
+
+    @Schema(description = "올라온 반려의 결정 요청 (관리자)")
+    public record DecisionRequest(
+            @NotNull(message = "{violation.decision.required}")
+            @Schema(description = "UPHOLD: 그대로 반려, CHANGE: 종류 바꿔 반려, APPROVE: 승인, RETURN: 매니저에게 돌려보냄", example = "UPHOLD", requiredMode = Schema.RequiredMode.REQUIRED)
+            Decision decision,
+            @Schema(description = "CHANGE 일 때 바꿀 종류", example = "DAYS30") RejectTypeCode type,
+            @Size(max = 500, message = "{violation.decisionNote.size}")
+            @Schema(description = "이유 (최대 500자). UPHOLD 가 아니면 필수", example = "도용 근거가 부족합니다") String note
+    ) implements ActivityReason {
+        @Override
+        public String reason() {
+            return note;
+        }
+    }
+
+    public enum Decision { UPHOLD, CHANGE, APPROVE, RETURN }
+
+    @Schema(description = "영구 반려 이의")
+    public record AppealRequest(
+            @NotBlank(message = "{violation.appealContent.required}")
+            @Size(max = 1000, message = "{violation.appealContent.size}")
+            @Schema(description = "이의 내용 (최대 1000자)", example = "본인 사진이 맞습니다", requiredMode = Schema.RequiredMode.REQUIRED) String content
+    ) {
+    }
+
+    @Schema(description = "이의 처리 요청 (관리자)")
+    public record AppealDecisionRequest(
+            @NotNull(message = "{violation.decision.required}")
+            @Schema(description = "true 면 받아들여 승인한다", example = "true", requiredMode = Schema.RequiredMode.REQUIRED) Boolean accept
+    ) {
     }
 
     @Schema(description = "내 가입 승인 상태")
@@ -39,10 +84,77 @@ public record SignupApprovalDto() {
             @Schema(description = "승인 상태 (WAITING: 승인 대기, REJECTED: 반려, APPROVED: 승인됨)", example = "REJECTED") SignupApprovalCode approval,
             @JsonSerialize(using = PlainTextSerializer.class)
             @Schema(description = "반려 사유. 반려됐을 때만 있다. 글자로만 보여 준다", example = "얼굴이 보이는 사진으로 바꿔 주세요") String rejectedReason,
-            @Schema(description = "반려 일시. 반려됐을 때만 있다", example = "2026-12-26 10:00:00") LocalDateTime rejectedAt
+            @Schema(description = "반려 일시. 반려됐을 때만 있다", example = "2026-12-26 10:00:00") LocalDateTime rejectedAt,
+            @Schema(description = "반려 종류. 반려됐을 때만 있다", example = "RETRY") RejectTypeCode rejectType,
+            @Schema(description = "다시 신청할 수 있는 날. 30일 반려일 때만 있다", example = "2027-01-25") LocalDate reapplyAvailableOn,
+            @Schema(description = "영구 반려 이의 상태. 이의를 냈을 때만 있다", example = "WAITING") AppealStatusCode appealStatus
     ) {
-        public static MyApproval from(UserProfileEntity profile) {
-            return new MyApproval(profile.getApproval(), profile.getRejectedReason(), profile.getRejectedAt());
+        public static MyApproval from(UserProfileEntity profile, MemberApplicationEntity application) {
+            boolean rejected = profile.getApproval() == SignupApprovalCode.REJECTED && application != null;
+            return new MyApproval(profile.getApproval(), profile.getRejectedReason(), profile.getRejectedAt(),
+                    rejected ? application.getRejectType() : null, rejected ? application.getReapplyAvailableOn() : null,
+                    rejected ? application.getAppealStatus() : null);
         }
+    }
+
+    @Schema(description = "심사 상세: 이전 신청 기록")
+    public record ReviewResponse(
+            @Schema(description = "내가 처리할 수 있는지. false 면 다른 관리자가 보고 있다") boolean editable,
+            @Schema(description = "신청 기록 (최근 것부터)") List<ApplicationResponse> applications
+    ) {
+    }
+
+    @Schema(description = "신청 한 건")
+    public record ApplicationResponse(
+            @Schema(description = "몇 번째 신청인지", example = "2") int attemptNo,
+            @Schema(description = "상태", example = "ESCALATED") ApplicationStatusCode status,
+            @Schema(description = "반려 종류", example = "PERMANENT") RejectTypeCode rejectType,
+            @JsonSerialize(using = PlainTextSerializer.class) @Schema(description = "반려 사유") String reason,
+            @JsonSerialize(using = PlainTextSerializer.class) @Schema(description = "매니저 의견") String managerOpinion,
+            @JsonSerialize(using = PlainTextSerializer.class) @Schema(description = "관리자 결정 이유") String decisionNote,
+            @Schema(description = "신청 일시") LocalDateTime appliedAt,
+            @Schema(description = "결정 일시") LocalDateTime decidedAt,
+            @JsonSerialize(using = PlainTextSerializer.class) @Schema(description = "이의 내용") String appealContent,
+            @Schema(description = "이의 상태") AppealStatusCode appealStatus
+    ) {
+        public static ApplicationResponse from(MemberApplicationEntity a) {
+            return new ApplicationResponse(a.getAttemptNo(), a.getStatus(), a.getRejectType(), a.getReason(), a.getManagerOpinion(),
+                    a.getDecisionNote(), a.getCreatedAt(), a.getDecidedAt(), a.getAppealContent(), a.getAppealStatus());
+        }
+    }
+
+    @Schema(description = "승인 신청 목록의 조건")
+    public record SearchRequest(
+            @Schema(description = "상태. 없으면 WAITING (심사 대기)", example = "ESCALATED") ApplicationStatusCode status,
+            @Schema(description = "true 면 상태와 관계없이 처리를 기다리는 이의만", example = "false") Boolean appealOnly,
+            @Min(value = 0, message = "{violation.page.min}") @Schema(description = "쪽 번호 (0부터)", example = "0") Integer page,
+            @Min(value = 1, message = "{violation.size.min}") @Max(value = 100, message = "{violation.size.max}") @Schema(description = "한 쪽 크기", example = "20") Integer size
+    ) {
+        public SearchRequest {
+            status = status == null ? ApplicationStatusCode.WAITING : status;
+            appealOnly = appealOnly != null && appealOnly;
+            page = page == null ? 0 : page;
+            size = size == null ? 20 : size;
+        }
+    }
+
+    @Schema(description = "승인 신청 목록")
+    public record ListResponse(
+            @Schema(description = "상태별 건수") Map<ApplicationStatusCode, Long> counts,
+            @Schema(description = "전체 건수") long totalElements,
+            @Schema(description = "신청 목록 (먼저 신청한 것부터)") List<Item> content
+    ) {
+    }
+
+    @Schema(description = "승인 신청 목록의 한 줄")
+    public record Item(
+            @Schema(description = "회원 uuid") String userUuid,
+            @Schema(description = "닉네임") String nickname,
+            @Schema(description = "몇 번째 신청인지") int attemptNo,
+            @Schema(description = "상태") ApplicationStatusCode status,
+            @Schema(description = "반려 종류") RejectTypeCode rejectType,
+            @Schema(description = "이의 상태") AppealStatusCode appealStatus,
+            @Schema(description = "신청 일시") LocalDateTime appliedAt
+    ) {
     }
 }

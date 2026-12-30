@@ -160,6 +160,16 @@ public class MemberApplicationEntity extends BaseEntity {
         finish(ApplicationStatusCode.REJECTED, operatorId, now);
     }
 
+    /** 바로 재신청으로 반려한 신청의 사유를 새로 적는다 */
+    public void rewriteReason(String reason, Long operatorId, LocalDateTime now) {
+        if (status != ApplicationStatusCode.REJECTED || rejectType != RejectTypeCode.RETRY) {
+            throw new ConflictException(MemberErrorCode.APPLICATION_CLOSED);
+        }
+        this.reason = reason;
+        this.decidedBy = operatorId;
+        this.decidedAt = now;
+    }
+
     /** 매니저가 30일·영구 반려를 관리자에게 올린다 */
     public void escalate(RejectTypeCode type, String reason, String opinion, Long operatorId, LocalDateTime now) {
         requireProcessable(operatorId, now);
@@ -176,6 +186,10 @@ public class MemberApplicationEntity extends BaseEntity {
         this.decisionNote = note;
         changeStatus(ApplicationStatusCode.WAITING);
         release();
+    }
+
+    public void keepNote(String note) {
+        this.decisionNote = note;
     }
 
     public void cancel() {

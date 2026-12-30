@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.member.controller.v1;
 
+import com.nova.anonymousplanet.member.dto.v1.SignupApprovalDto;
 import com.nova.anonymousplanet.member.service.SignupApprovalService;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
@@ -61,7 +62,7 @@ class SignupApprovalControllerTest {
 
         send(post("/v1/admin/members/member/reject"), "{\"reason\":\"" + "가".repeat(200) + "\"}", 200);
         mockMvc.perform(post("/v1/admin/members/member/approve")).andExpect(status().isOk());
-        verify(service).reject(manager, "member", "가".repeat(200));
+        verify(service).reject(manager, "member", new SignupApprovalDto.RejectRequest("가".repeat(200), null, null));
         verify(service).approve(manager, "member");
     }
 
