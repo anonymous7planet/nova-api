@@ -159,7 +159,7 @@ public class UserProfileEntity extends BaseEntity implements Persistable<Long>, 
     @Column(name = "graduate_major", length = 100, comment = "대학원 전공")
     private String graduateMajor;
 
-    @Column(name = "school_public_yn", nullable = false, length = 1, comment = "유치원~고등학교 공개 여부")
+    @Column(name = "school_public_yn", nullable = false, length = 1, comment = "유치원~대학원 공개 여부")
     private YesNoCode schoolPublic;
 
     // --- 직업 및 종교 ---

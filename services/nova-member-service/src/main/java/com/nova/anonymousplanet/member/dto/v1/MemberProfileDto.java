@@ -208,7 +208,7 @@ public record MemberProfileDto() {
             @Size(max = 100, message = "{violation.graduateMajor.size}")
             String graduateMajor,
 
-            @Schema(description = "유치원~고등학교 이름을 다른 회원에게 보여 줄지 (Y/N, 기본 N)", example = "N")
+            @Schema(description = "유치원~대학원 이름을 다른 회원에게 보여 줄지 (Y/N, 기본 N)", example = "N")
             YesNoCode schoolPublic
     ) {
     }
@@ -367,7 +367,7 @@ public record MemberProfileDto() {
             @Size(max = 100, message = "{violation.graduateMajor.size}")
             String graduateMajor,
 
-            @Schema(description = "유치원~고등학교 이름을 다른 회원에게 보여 줄지 (Y/N, 기본 N)", example = "N")
+            @Schema(description = "유치원~대학원 이름을 다른 회원에게 보여 줄지 (Y/N, 기본 N)", example = "N")
             YesNoCode schoolPublic,
 
             @Size(max = 3, message = "{violation.specialties.size}")
@@ -443,7 +443,7 @@ public record MemberProfileDto() {
             @Schema(description = "출신 유치원") String kindergarten,
             @Schema(description = "출신 대학원") String graduateSchool,
             @Schema(description = "대학원 전공") String graduateMajor,
-            @Schema(description = "유치원~고등학교 공개 (Y/N)") YesNoCode schoolPublic,
+            @Schema(description = "유치원~대학원 공개 (Y/N)") YesNoCode schoolPublic,
             @Schema(description = "특기 코드") List<SpecialtyCode> specialties
     ) {
         public static MyInfoResponse of(AccountDto.AccountResponse account, UserProfileEntity p,
