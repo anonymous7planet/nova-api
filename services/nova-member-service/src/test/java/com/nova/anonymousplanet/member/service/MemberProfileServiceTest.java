@@ -273,7 +273,7 @@ class MemberProfileServiceTest {
 
     private UserProfileEntity savedProfile() {
         ArgumentCaptor<UserProfileEntity> saved = ArgumentCaptor.forClass(UserProfileEntity.class);
-        verify(profileRepository).save(saved.capture());
+        verify(profileRepository).saveAndFlush(saved.capture());
         return saved.getValue();
     }
 
@@ -295,7 +295,7 @@ class MemberProfileServiceTest {
         verify(hobbyRepository).saveAll(hobbies.capture());
         assertThat(hobbies.getValue()).extracting(UserHobbyEntity::getHobby).containsExactly(HobbyCode.TRAVEL, HobbyCode.MOVIE);
         InOrder order = inOrder(profileRepository, images);
-        order.verify(profileRepository).save(any());
+        order.verify(profileRepository).saveAndFlush(any());
         order.verify(images).replace(7L, List.of(PHOTO), null);
     }
 

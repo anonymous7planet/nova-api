@@ -5,6 +5,7 @@ import com.nova.anonymousplanet.client.account.AccountInternalDto;
 import com.nova.anonymousplanet.client.account.AccountInternalClient;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
 import com.nova.anonymousplanet.core.exception.category.ConflictException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.annotation.Isolation;
 import com.nova.anonymousplanet.member.exception.MemberErrorCode;
 import com.nova.anonymousplanet.member.exception.token.NotFoundTokenException;
@@ -94,11 +95,24 @@ public class MemberProfileService {
         if (account.status() == UserStatusCode.PENDING) { // 승인제: 관리자가 승인할 때까지 대기
             profile.waitForApproval();
         }
-        userProfileRepository.save(profile);
+        insert(profile);
         saveHobbies(userId, request.toHobbies());
         // 같은 트랜잭션이라 사진이 잘못됐으면 프로필도 저장되지 않고, 저장이 취소되면 사진 파일도 지워진다
         profileImageService.replace(userId, List.of(request.photo()), null);
         return getMyInfo(userId);
+    }
+
+    /** 동시에 만들면 위의 확인을 함께 통과하므로, DB 의 중복 오류를 409 로 바꾼다 */
+    private void insert(UserProfileEntity profile) {
+        try {
+            userProfileRepository.saveAndFlush(profile);
+        } catch (DataIntegrityViolationException e) {
+            String message = String.valueOf(e.getMostSpecificCause().getMessage());
+            if (message.contains("PRIMARY")) {
+                throw new ConflictException(MemberErrorCode.PROFILE_ALREADY_EXISTS);
+            }
+            throw e;
+        }
     }
 
     /**
