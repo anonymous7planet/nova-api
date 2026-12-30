@@ -139,7 +139,9 @@ public class RecommendationService {
                 userSpecialtyRepository.findByUserIdOrderByIdAsc(targetId).stream().map(UserSpecialtyEntity::getSpecialty).toList(),
                 target.getCompanyPublic() == YesNoCode.YES ? target.getCompanyName() : null,
                 schools ? target.getKindergarten() : null, schools ? target.getElementarySchool() : null,
-                schools ? target.getMiddleSchool() : null, schools ? target.getHighSchool() : null);
+                schools ? target.getMiddleSchool() : null, schools ? target.getHighSchool() : null,
+                schools ? target.getUniversity() : null, schools ? target.getGraduateSchool() : null,
+                schools ? target.getMajor() : null, schools ? target.getGraduateMajor() : null);
     }
 
     /**

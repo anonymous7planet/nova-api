@@ -5,7 +5,7 @@ ALTER TABLE tb_user_profile
     ADD COLUMN kindergarten      VARCHAR(100) DEFAULT NULL COMMENT '출신 유치원',
     ADD COLUMN graduate_school   VARCHAR(100) DEFAULT NULL COMMENT '출신 대학원',
     ADD COLUMN graduate_major    VARCHAR(100) DEFAULT NULL COMMENT '대학원 전공',
-    ADD COLUMN school_public_yn  CHAR(1)      NOT NULL DEFAULT 'N' COMMENT '유치원~고등학교 이름을 다른 회원에게 보여 줄지';
+    ADD COLUMN school_public_yn  CHAR(1)      NOT NULL DEFAULT 'N' COMMENT '유치원~대학원 이름을 다른 회원에게 보여 줄지';
 
 CREATE TABLE tb_user_specialty (
     id             BIGINT      NOT NULL AUTO_INCREMENT,
