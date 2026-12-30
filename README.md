@@ -56,8 +56,8 @@ nova-api/
 │   ├── nova-discovery-server    # Eureka (Basic 인증)
 │   └── nova-gateway-server      # API 게이트웨이 (WebFlux). JWT 검증, 라우팅, Swagger 통합
 ├── services/                    # 비즈니스 서비스 (Servlet/MVC) — 도메인은 예시
-│   ├── nova-auth-service        # 회원가입·로그인·토큰 재발급·세션 관리
-│   ├── nova-member-service      # 회원 기능 (지금은 뼈대만 있고, 기능은 auth에서 옮길 예정)
+│   ├── nova-auth-service        # 계정·회원가입·로그인·토큰 재발급·세션 관리
+│   ├── nova-member-service      # 회원 기능 (프로필·소개·친구·채팅·알림·신고·문의). DB는 nova_member_db
 │   ├── nova-system-service      # 공통 코드 조회·관리
 │   └── nova-notification-service# 이메일 등 알림 (Kafka 이벤트 구독)
 ├── library/                     # 공통 라이브러리 jar (auto-configuration)
@@ -166,9 +166,9 @@ Gradle Wrapper를 사용합니다. 프로젝트는 **폴더를 포함한 전체 
 |---|---|
 | 그대로 가져가기 | `infra/*`, `library/*`(`nova-sample` 제외) |
 | 참고하고 바꾸기 | `services/*`. 로그인·토큰·메일 발송은 재사용하고, 회원 항목은 새 프로젝트에 맞게 바꿉니다 |
-| 빼도 되는 것 | auth의 `auth.signup`(예시 가입)·`auth.member`(예시 회원) 패키지와 `library/nova-sample`. 빼는 순서는 [README](library/nova-sample/README.md#빼는-방법)에 있습니다 |
+| 빼도 되는 것 | auth의 `auth.signup`(예시 가입) 패키지, `nova-member-service`(예시 회원), `library/nova-sample`. 빼는 순서는 [README](library/nova-sample/README.md#빼는-방법)에 있습니다 |
 
-공통 라이브러리와 `infra/*`가 `nova-sample`을 쓰면 `SampleDependencyTest`가, auth의 공통 코드가 `auth.signup`·`auth.member`를 쓰면 `MemberSeparationTest`가 실패합니다.
+공통 라이브러리와 `infra/*`가 `nova-sample`을 쓰면 `SampleDependencyTest`가, auth의 공통 코드가 `auth.signup`을 쓰거나 member가 계정 표를 쓰면 `MemberSeparationTest`가 실패합니다.
 
 ---
 
@@ -238,9 +238,9 @@ Gradle Wrapper를 사용합니다. 프로젝트는 **폴더를 포함한 전체 
 
 앱이 켜져 있는 동안 연결을 하나 유지하고, 새 대화나 읽음이 생기면 바로 알려 주는 "호출 벨"입니다. 벨만 울리고 대화 내용은 보내지 않습니다. 앱이 기존 채팅 API로 내용을 받습니다.
 
-1. 앱이 게이트웨이 `/api/auth/v1/chat-socket`에 토큰 헤더로 연결합니다. 이 라우트(`auth-chat-socket`)에는 서킷 브레이커가 없습니다. 붙이면 시간 제한(10초) 뒤에 끊깁니다.
-2. 대화 저장이 끝나면 auth가 Redis 채널 `nova:chat:signal`에 신호를 올리고, 모든 auth 서버가 받아 자기에게 연결된 회원에게 보냅니다.
-3. auth가 30초마다 연결을 확인해, 로그인 세션이 사라졌거나 응답이 없는 연결을 끊습니다.
+1. 앱이 게이트웨이 `/api/member/v1/chat-socket`에 토큰 헤더로 연결합니다. 이 라우트(`auth-chat-socket`, member로 보냄)에는 서킷 브레이커가 없습니다. 붙이면 시간 제한(10초) 뒤에 끊깁니다.
+2. 대화 저장이 끝나면 member가 Redis 채널 `nova:chat:signal`에 신호를 올리고, 모든 member 서버가 받아 자기에게 연결된 회원에게 보냅니다.
+3. member가 30초마다 연결을 확인해, 로그인 세션이 사라졌거나 응답이 없는 연결을 끊습니다.
 
 - **⚠️ 로드밸런서 뒤에 둘 때:** 웹소켓 연결을 허용하고, 아무것도 오가지 않을 때 끊는 시간을 30초보다 길게(60초 이상) 둡니다.
 - 신호를 놓쳐도 대화는 저장돼 있으므로 앱이 다시 연결할 때 API로 받습니다.

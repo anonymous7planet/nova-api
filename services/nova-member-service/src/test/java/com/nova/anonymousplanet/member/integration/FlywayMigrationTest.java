@@ -50,6 +50,8 @@ import static org.mockito.Mockito.doAnswer;
                 "spring.cloud.discovery.enabled=false",
                 "spring.jpa.hibernate.ddl-auto=validate",
                 "spring.jpa.open-in-view=false",
+                "spring.kafka.consumer.group-id=nova-member-service",
+                "spring.kafka.listener.auto-startup=false",
                 "spring.jpa.hibernate.naming.physical-strategy=org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl",
                 "nova.security.x-gateway-secret=test-gateway-secret",
                 "nova.security.allowed-ips=127.0.0.1,::1",

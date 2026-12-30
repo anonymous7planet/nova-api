@@ -4,16 +4,11 @@ import com.nova.anonymousplanet.auth.controller.v1.UserAuthController;
 import com.nova.anonymousplanet.auth.controller.v1.admin.AdminAccountCreateController;
 import com.nova.anonymousplanet.auth.dto.v1.AdminAccountDto;
 import com.nova.anonymousplanet.auth.handler.RestExceptionHandler;
-import com.nova.anonymousplanet.auth.member.controller.v1.AdminMemberController;
-import com.nova.anonymousplanet.auth.member.service.AdminMemberService;
-import com.nova.anonymousplanet.auth.member.service.UserSanctionService;
 import com.nova.anonymousplanet.auth.service.AdminActivityService;
 import com.nova.anonymousplanet.auth.service.TokenService;
 import com.nova.anonymousplanet.auth.service.UserAuthService;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.core.constant.UserStatusCode;
-import com.nova.anonymousplanet.core.model.activity.ActivityChange;
-import com.nova.anonymousplanet.security.activity.AdminActivityContext;
 import com.nova.anonymousplanet.security.activity.AdminActivityRecord;
 import com.nova.anonymousplanet.security.configuration.NovaAdminActivityAutoConfiguration;
 import com.nova.anonymousplanet.security.context.UserContext;
@@ -40,7 +35,6 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -68,8 +62,6 @@ class AdminActivityRecordingTest {
     private final AdminActivityService activityService = mock(AdminActivityService.class);
     private final UserAuthService userAuthService = mock(UserAuthService.class);
     private final TokenService tokenService = mock(TokenService.class);
-    private final AdminMemberService memberService = mock(AdminMemberService.class);
-    private final UserSanctionService sanctionService = mock(UserSanctionService.class);
     private final AnnotationConfigWebApplicationContext context = new AnnotationConfigWebApplicationContext();
     private MockMvc mockMvc;
 
@@ -100,11 +92,9 @@ class AdminActivityRecordingTest {
             beans.registerSingleton("activityService", activityService);
             beans.registerSingleton("userAuthService", userAuthService);
             beans.registerSingleton("tokenService", tokenService);
-            beans.registerSingleton("memberService", memberService);
-            beans.registerSingleton("sanctionService", sanctionService);
         });
         context.register(Web.class, AdminAccountActivityAdvice.class, RestExceptionHandler.class,
-                AdminMemberController.class, UserAuthController.class, AdminAccountCreateController.class, ForgottenController.class, NovaAdminActivityAutoConfiguration.class);
+                UserAuthController.class, AdminAccountCreateController.class, ForgottenController.class, NovaAdminActivityAutoConfiguration.class);
         context.refresh();
         mockMvc = MockMvcBuilders.webAppContextSetup(context).build();
         login(UserRoleCode.ADMIN);
@@ -132,49 +122,12 @@ class AdminActivityRecordingTest {
     }
 
     @Test
-    @DisplayName("회원 정지: 누구에게, 사유, 바꾸기 전/후 값, 게이트웨이가 알려 준 IP 를 남긴다")
-    void suspend() throws Exception {
-        doAnswer(i -> {
-            AdminActivityContext.change("상태", "정상 이용 중", "이용 정지");
-            AdminActivityContext.change("같은 값", "1", "1");
-            return null;
-        }).when(memberService).suspend(any(), any(), any());
-
-        send("/v1/admin/members/member-uuid/suspend", "{\"reason\":\"욕설 신고\"}", 200);
-
-        AdminActivityRecord activity = recorded();
-        assertThat(activity.user().userUuid()).isEqualTo("operator");
-        assertThat(activity.action()).isEqualTo("MEMBER_SUSPEND");
-        assertThat(activity.actionName()).isEqualTo("회원 정지");
-        assertThat(activity.target()).isEqualTo("member-uuid");
-        assertThat(activity.reason()).isEqualTo("욕설 신고");
-        assertThat(activity.changes()).containsExactly(new ActivityChange("상태", "정상 이용 중", "이용 정지"));
-        assertThat(activity.status()).isEqualTo(200);
-        assertThat(activity.errorCode()).isNull();
-        assertThat(activity.ipAddress()).isEqualTo("203.0.113.10");
-    }
-
-    @Test
     @DisplayName("권한 검사에서 거절된 요청도 403 과 오류 코드로 남는다")
     void denied() throws Exception {
         login(UserRoleCode.USER);
-        mockMvc.perform(get("/v1/admin/members/member-uuid")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/v1/admin/forgotten")).andExpect(status().isForbidden());
         assertThat(recorded().status()).isEqualTo(403);
         assertThat(recorded().errorCode()).startsWith("COMMON-403");
-    }
-
-    @Test
-    @DisplayName("입력값이 잘못된 요청도 400 으로 남는다")
-    void invalid() throws Exception {
-        send("/v1/admin/members/member-uuid/suspend", "{\"reason\":\"\"}", 400);
-        assertThat(recorded().status()).isEqualTo(400);
-    }
-
-    @Test
-    @DisplayName("회원 찾기에 입력한 연락처와 주소의 조회 조건은 남기지 않는다")
-    void keepsPersonalDataOut() throws Exception {
-        send("/v1/admin/members/search?memo=user@example.com", "{\"contact\":\"user@example.com\"}", 200);
-        assertThat(recorded().toString()).contains("MEMBER_SEARCH").doesNotContain("example.com");
     }
 
     @Test

@@ -93,7 +93,7 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
 | 폴더 | 모듈 |
 |---|---|
 | `infra/` | `nova-config-server`, `nova-discovery-server`(Eureka, Basic 인증), `nova-gateway-server`(Spring Cloud Gateway, **WebFlux**) |
-| `services/` | `nova-auth-service`, `nova-member-service`(뼈대만 있음, 회원 기능은 auth에서 옮길 예정), `nova-system-service`, `nova-notification-service` — 모두 Servlet/MVC |
+| `services/` | `nova-auth-service`, `nova-member-service`(회원 기능, DB `nova_member_db`), `nova-system-service`, `nova-notification-service` — 모두 Servlet/MVC |
 | `library/` | 공유 jar(Boot 플러그인 없음): `nova-core`(상수·예외·`NovaRequest`·`LogContextCode`·i18n), `nova-web`, `nova-security`, `nova-persistence`(JPA + QueryDSL, MySQL), `nova-messaging`(Kafka), `nova-logging`(MDC·logback), `nova-client`(Feign 기본 설정·오류 디코더), `nova-sample`(예시 도메인: 회원 코드·이벤트·메일) |
 
 - 루트 `build.gradle`이 모듈 종류별 공통 설정을 한 번만 적용합니다.
@@ -102,16 +102,17 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
   - `infra/*`, `services/*`: Boot 플러그인, actuator
   - `services/*`: 7개 공통 라이브러리, Config·Eureka·Bus 클라이언트, Redis. 각 서비스 `build.gradle`에는 그 서비스에만 필요한 의존성만 둡니다.
 - 특정 서비스의 도메인 코드(MBTI 같은 코드 Enum, 회원 이벤트·메일)는 공통 라이브러리에 넣지 않고 `nova-sample`에 둡니다. 공통 라이브러리·`infra/*`는 `nova-sample`을 쓰지 않습니다(`SampleDependencyTest`). 쓰는 서비스만 `build.gradle`에 추가합니다.
-- auth는 **공통 인증**(계정·로그인·토큰·세션), **예시 가입**(`auth.signup`: 계정 만들기·정원·이메일 인증·나이 확인·가입 이벤트), **예시 회원**(`auth.member`: 프로필·소개·친구 등)으로 나뉩니다. `auth.signup`과 `auth.member`는 공통을 쓰되 서로는 쓰지 않고, 공통은 두 패키지와 `nova-sample`을 쓰지 않습니다(`MemberSeparationTest`). `auth.member`는 `nova-member-service`로 옮길 코드이고 `auth.signup`은 auth에 남습니다.
+- auth(`nova-auth-service`)는 **공통 인증**(계정·로그인·토큰·세션)과 **예시 가입**(`auth.signup`: 계정 만들기·정원·이메일 인증·나이 확인·가입 이벤트)을, member(`nova-member-service`)는 **예시 회원**(프로필·소개·친구·채팅·알림·신고·문의)을 맡습니다. auth의 공통 코드는 `auth.signup`과 `nova-sample`을 쓰지 않고, member는 계정 표를 쓰지 않습니다(`MemberSeparationTest`). 두 서비스는 서로의 DB를 보지 않습니다.
   - 가입은 두 단계입니다: 계정 만들기(`auth.signup`의 `MemberSignupService`, 로그인 없이) → 로그인한 상태로 프로필 저장(`MemberProfileService.createProfile`). 나이·정원은 계정을 만들 때 확인합니다.
   - 프로필을 만들 때는 닉네임·사진 1장·관심사(선택)만 받고 친구찾기만 켭니다. 나머지 항목은 `null`일 수 있으므로, 프로필 값을 쓰는 코드는 비어 있는 경우를 처리합니다.
   - 생년월일·성별의 원본은 계정(`tb_user`)이고, 프로필은 만들 때 복사합니다.
   - 프로필이 없는 회원은 403입니다. 프로필이 필요한 API를 새로 만들면 `ProfileRequiredInterceptor`의 주소 목록에 넣습니다.
   - 회원 조회(소개·목록·통계 등)는 계정 표를 join하지 않고 프로필(`tb_user_profile`)에 있는 **계정 사본**(uuid·상태·마지막 로그인·가입일·탈퇴일·신고 횟수·사는 곳)을 씁니다. 원본은 계정 표입니다.
-    - 회원의 상태·마지막 로그인·사는 곳을 바꾸는 코드는 같은 트랜잭션에서 `AccountEvent`를 올립니다. `MemberAccountCopier`가 받아 사본을 맞추고, `AccountEventProducer`가 Kafka(`AccountTopic`)로도 알립니다.
-    - 회원 코드(`auth.member`)는 계정 표·엔티티·저장소를 직접 쓰지 않습니다. 정지·신고 횟수·관리자 아이디처럼 계정이 필요한 일은 `nova-client`의 `AccountInternalClient`로만 합니다(`MemberSeparationTest`). auth 안에서는 `LocalAccountInternalClient`가 HTTP 없이 처리하고, 계정을 바꾸는 호출은 트랜잭션의 마지막에 둡니다. 동시 처리를 막을 때는 프로필 행을 잠급니다. 엔티티를 돌려주는 메서드는 만들지 않습니다. 샘플 데이터(`auth.member.sample`)만 예외입니다.
+    - 계정의 상태·마지막 로그인·사는 곳을 바꾸는 auth 코드는 같은 트랜잭션에서 `AccountEvent`를 올립니다. `AccountEventProducer`가 Kafka(`AccountTopic`)로 보내고 member의 `AccountEventConsumer`가 사본을 맞춥니다(늦게 온 옛 메시지는 무시). 프로필을 새로 만든 직후에는 `NewProfileAccountSync`가 auth에서 한 번 더 읽습니다.
+    - member는 정지·신고 횟수·관리자 아이디처럼 계정이 필요한 일을 `nova-client`의 `AccountInternalClient`(HTTP)로만 합니다. auth 안에서는 `LocalAccountInternalClient`가 처리합니다. 계정을 바꾸는 호출은 트랜잭션의 마지막에 두고, 동시 처리를 막을 때는 프로필 행을 잠급니다.
+    - member가 켜진 직후 30초쯤은 auth의 서비스 목록에 없어 내부 API가 거절될 수 있습니다. 켜질 때 auth를 부르는 코드는 다시 시도해야 합니다.
     - 이메일·휴대폰·실명은 복사하지 않습니다.
-    - 통합 테스트에서 계정 표를 SQL로 바꿀 때는 `updateAccount`를 씁니다. 테스트마다 원본과 사본이 같은지 검사합니다.
+    - member 테스트의 계정은 가짜 클라이언트(`support/FakeAccountClient`, `JdbcAccountClient`와 테스트 전용 계정 표)를 씁니다.
   - 가입 승인제(켜고 끄기는 `auth.signup`의 `SignupLimitService`, 승인·반려는 `SignupApprovalService`)를 켜면 새 회원은 승인받을 때까지 `PENDING`입니다. 로그인은 되므로, 다른 회원을 보거나 연락하는 API를 새로 만들면 `SignupApprovalInterceptor`의 주소 목록에 넣습니다.
   - 모드는 친구찾기(`MemberModeCode.FRIEND`)와 소개팅/맞선(`DATING`)이고 회원이 따로 켭니다(`MemberModeService`). 소개는 소개팅/맞선을 켜고 필수 항목을 다 채운 회원끼리만 합니다. 필수 항목을 바꾸면 `DatingItemService`와 소개 조회 조건 `UserRecommendationRepository.COMPLETE`를 함께 고칩니다.
   - 친구·채팅방·알림은 모드 칸(`mode_code`)으로 나눕니다. 조회·통계에서 `FriendRequestEntity`를 쓰면 모드 조건을 꼭 넣습니다. 친구 삭제는 그 모드만 끝내고 다시 요청할 수 있으며, 차단·신고(`FriendService.separate`)는 두 모드 모두 끝냅니다. 제재·문의 같은 계정 알림은 모드가 `null`입니다.
@@ -185,10 +186,10 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
   - 다른 서비스는 Kafka 이벤트로 auth에 알립니다.
 - 관리자 세션 조회·강제 로그아웃은 `AdminSessionController`가 담당합니다.
 
-**채팅 신호 (웹소켓, auth.member.socket)**
+**채팅 신호 (웹소켓, member.socket)**
 - 앱에는 `{type, roomId}` 신호만 보내고 대화 내용은 넣지 않습니다. 볼 수 있는지 확인하는 코드가 채팅 API 한 곳에만 있게 하기 위해서입니다.
 - 새 신호는 서비스에서 `ChatSignal` 이벤트로 올립니다. 저장이 끝난 뒤 `ChatSignalBroker`가 Redis로 모든 서버에 전달합니다.
-- 게이트웨이 라우트 `auth-chat-socket`에는 서킷 브레이커를 붙이지 않습니다(시간 제한에 끊김). 주소는 `GatewayRouteConfiguration.CHAT_SOCKET_PATH`와 `ChatSocketConfiguration.PATH`가 짝입니다.
+- 게이트웨이 라우트 `auth-chat-socket`(member로 보냄)에는 서킷 브레이커를 붙이지 않습니다(시간 제한에 끊김). 주소는 `GatewayRouteConfiguration.CHAT_SOCKET_PATH`와 `ChatSocketConfiguration.PATH`가 짝입니다.
 - 로그인은 쿠키가 아닌 헤더로만 확인합니다. 그래서 이 주소만 Origin 검사를 하지 않습니다. 쿠키 로그인을 넣으면 Origin 검사를 다시 켜야 합니다.
 
 **분산 추적**

@@ -69,11 +69,30 @@ class SwaggerRouteTest {
     }
 
     @Test
+    @DisplayName("member 로 옮긴 예전 주소는 member 로, auth 에 남은 주소는 auth 로 보낸다")
+    void legacyMemberAddresses() {
+        try (ConfigurableApplicationContext context = start("dev")) {
+            Route legacy = routes(context).stream().filter(r -> r.getId().equals("member-legacy")).findFirst().orElseThrow();
+
+            for (String path : List.of("/api/auth/v1/members/me", "/api/auth/v1/members/me/profile", "/api/auth/v1/members/me/modes/DATING",
+                    "/api/auth/v1/members/u-1/profile-images/a.jpg", "/api/auth/v1/friends", "/api/auth/v1/chat-rooms/1/messages",
+                    "/api/auth/v1/guest-inquiries", "/api/auth/v1/admin/members/u-1/suspend")) {
+                assertThat(matches(legacy, path)).as(path).isTrue();
+            }
+            for (String path : List.of("/api/auth/v1/signup", "/api/auth/v1/login", "/api/auth/v1/members/me/password",
+                    "/api/auth/v1/members/me/agreements", "/api/auth/v1/members/me/withdraw", "/api/auth/v1/admin/accounts",
+                    "/api/auth/v1/admin/signup-approval", "/api/auth/v1/admin/users/u-1/sessions")) {
+                assertThat(matches(legacy, path)).as(path).isFalse();
+            }
+        }
+    }
+
+    @Test
     @DisplayName("운영(prod)에서는 nova.swagger.enabled=true 여도 Swagger 라우트가 없고 springdoc 도 꺼진다")
     void noSwaggerRoutesInProd() {
         try (ConfigurableApplicationContext context = start("prod")) {
             assertThat(routes(context)).extracting(Route::getId)
-                    .containsExactlyInAnyOrder("system-service", "notification-service", "auth-chat-socket", "auth-service", "member-service");
+                    .containsExactlyInAnyOrder("system-service", "notification-service", "auth-chat-socket", "member-legacy", "auth-service", "member-service");
             ConfigurableEnvironment environment = context.getEnvironment();
             assertThat(environment.getProperty("springdoc.api-docs.enabled")).isEqualTo("false");
             assertThat(environment.getProperty("springdoc.swagger-ui.enabled")).isEqualTo("false");

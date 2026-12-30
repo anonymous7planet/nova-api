@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.gateway.configuration;
 
+import java.util.List;
+import java.util.ArrayList;
 import com.nova.anonymousplanet.core.constant.LogContextCode;
 import com.nova.anonymousplanet.core.util.SecretUtils;
 import com.nova.anonymousplanet.gateway.configuration.properties.NovaGatewayNetworkProperties;
@@ -56,8 +58,33 @@ public class GatewayRouteConfiguration {
     @Value("${nova.security.x-gateway-secret:}")
     private String gatewaySecret;
 
-    /** 채팅 신호(웹소켓) 연결 주소. auth 의 ChatSocketConfiguration.PATH 와 짝이다 */
-    public static final String CHAT_SOCKET_PATH = "/api/auth/v1/chat-socket";
+    /** 채팅 신호(웹소켓) 연결 주소. member 의 ChatSocketConfiguration.PATH 와 짝이다 */
+    public static final String CHAT_SOCKET_PATH = "/api/member/v1/chat-socket";
+
+    /** 앱·관리자 웹이 새 주소로 바꾸기 전까지 받는 예전 채팅 신호 주소 */
+    public static final String LEGACY_CHAT_SOCKET_PATH = "/api/auth/v1/chat-socket";
+
+    /**
+     * auth 에서 member 로 옮긴 기능의 예전 주소. 프론트가 /api/member 로 바꾸면 지운다.
+     * 가입과 비밀번호·약관·탈퇴(/members/me/password, agreements, withdraw)는 auth 에 남는다.
+     */
+    static final String[] LEGACY_MEMBER_PATHS = legacyMemberPaths();
+
+    private static String[] legacyMemberPaths() {
+        List<String> paths = new ArrayList<>(List.of("/api/auth/v1/members/me", "/api/auth/v1/members/*/profile-images/**"));
+        for (String me : List.of("approval", "modes", "preference", "profile", "profile-images", "sanctions", "service-mode")) {
+            paths.add("/api/auth/v1/members/me/" + me + "/**");
+        }
+        for (String resource : List.of("blocks", "chat-rooms", "friend-requests", "friends", "guest-inquiries", "inquiries",
+                "notifications", "recommendations", "reports", "surveys")) {
+            paths.add("/api/auth/v1/" + resource + "/**");
+        }
+        for (String resource : List.of("guest-inquiries", "inquiries", "manual-matchings", "matching-weights", "members", "reports",
+                "sanctions", "statistics", "survey-questions", "todos")) {
+            paths.add("/api/auth/v1/admin/" + resource + "/**");
+        }
+        return paths.toArray(String[]::new);
+    }
 
     /** Swagger 문서 라우트 id 끝말 (CustomHeaderFilter 가 이 라우트는 X-Nova-Secret 검사를 건너뛴다) */
     public static final String SWAGGER_ROUTE_SUFFIX = "-api-docs";
@@ -85,7 +112,8 @@ public class GatewayRouteConfiguration {
         RouteLocatorBuilder.Builder routes = builder.routes()
                 .route("system-service", this::createSystemServiceRoute)
                 .route("notification-service", this::createNotificationServiceRoute)
-                .route("auth-chat-socket", this::createChatSocketRoute) // auth-service 보다 먼저 확인해야 한다
+                .route("auth-chat-socket", this::createChatSocketRoute) // member-service, auth-service 보다 먼저 확인해야 한다
+                .route("member-legacy", this::createLegacyMemberRoute) // auth-service 보다 먼저 확인해야 한다
                 .route("auth-service", this::createAuthServiceRoute)
                 .route("member-service", this::createMemberServiceRoute);
         if (swaggerEnabled) {
@@ -150,14 +178,24 @@ public class GatewayRouteConfiguration {
     }
 
 
+    /** member 로 옮긴 기능을 예전 주소(/api/auth/...)로 부른 요청 */
+    private Buildable<Route> createLegacyMemberRoute(PredicateSpec r) {
+        return r
+                .path(LEGACY_MEMBER_PATHS)
+                .filters(
+                        f -> applyCommonFilters(f, "member-service")
+                )
+                .uri("lb://NOVA-MEMBER-SERVICE");
+    }
+
     /**
      * 채팅 신호(웹소켓) 라우팅. 연결을 계속 켜 두므로 서킷 브레이커의 시간 제한(10초)을 붙이지 않는다.
      * 앱은 Origin 을 자동으로 붙이는데 게이트웨이의 웹소켓 기능과 서비스가 이 값이 다른 주소면 막으므로 뗀다 (이유는 CorsCustomConfiguration)
      */
     private Buildable<Route> createChatSocketRoute(PredicateSpec r) {
-        return r.path(CHAT_SOCKET_PATH)
+        return r.path(CHAT_SOCKET_PATH, LEGACY_CHAT_SOCKET_PATH)
                 .filters(f -> applyHeaderFilters(f).removeRequestHeader(HttpHeaders.ORIGIN))
-                .uri("lb://NOVA-AUTH-SERVICE");
+                .uri("lb://NOVA-MEMBER-SERVICE");
     }
 
     /**

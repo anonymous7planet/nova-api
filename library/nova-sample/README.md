@@ -33,7 +33,7 @@ implementation project(':library:nova-sample')
 ## 빼는 방법
 
 1. 서비스에서 이 모듈의 클래스를 쓰는 부분을 새 프로젝트의 코드로 바꿉니다.
-   - auth: `auth.signup`·`auth.member` 패키지와 그 테스트를 지우고, `UserAuthService.register`를 부르는 가입 API를 새로 만듭니다. 로그인·토큰 코드는 그대로 씁니다.
+   - auth: `auth.signup` 패키지와 그 테스트를 지우고(예시 회원인 `nova-member-service`는 모듈째 지웁니다), `UserAuthService.register`를 부르는 가입 API를 새로 만듭니다. 로그인·토큰 코드는 그대로 씁니다.
    - notification: 회원 이벤트 구독, system: 코드 조회(`CodeService`)
 2. 각 서비스 `build.gradle`에서 `nova-sample` 줄을 지웁니다.
 3. `settings.gradle`에서 `nova-sample` 두 줄을 지우고 폴더를 삭제합니다.
