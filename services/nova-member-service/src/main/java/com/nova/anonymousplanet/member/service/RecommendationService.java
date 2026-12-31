@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.member.service;
 
+import com.nova.anonymousplanet.sample.region.Regions;
 import com.nova.anonymousplanet.member.repository.UserSpecialtyRepository;
 import com.nova.anonymousplanet.member.entity.UserSpecialtyEntity;
 import com.nova.anonymousplanet.sample.constant.AgeLimits;
@@ -310,7 +311,7 @@ public class RecommendationService {
     }
 
     private MatchScore.Region regionOf(UserProfileEntity profile) {
-        return new MatchScore.Region(encryptionProvider.decrypt(profile.getCity()), encryptionProvider.decrypt(profile.getDistrict()));
+        return new MatchScore.Region(Regions.city(encryptionProvider.decrypt(profile.getCity())), encryptionProvider.decrypt(profile.getDistrict()));
     }
 
     /** 한국 날짜로 센 만 나이 */

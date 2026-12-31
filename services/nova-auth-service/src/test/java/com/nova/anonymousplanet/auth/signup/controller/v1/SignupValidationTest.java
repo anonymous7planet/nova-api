@@ -79,7 +79,8 @@ class SignupValidationTest {
     void regionFromList() throws Exception {
         signupWith(Map.of("district", "마포")).andExpect(status().isBadRequest())
                 .andExpect(content().string(containsString("시·도와 구·군은 목록에서 골라주세요.")));
-        signupWith(Map.of("city", "서울특별시")).andExpect(status().isBadRequest());
+        signupWith(Map.of("city", "서울특별시")).andExpect(status().isOk()); // 긴 이름은 바꿔 받는다
+        signupWith(Map.of("city", "달나라")).andExpect(status().isBadRequest());
         signupWith(Map.of("district", "마포구")).andExpect(status().isOk());
     }
 

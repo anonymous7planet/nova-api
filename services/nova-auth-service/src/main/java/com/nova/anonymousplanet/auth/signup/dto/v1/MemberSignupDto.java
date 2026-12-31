@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.signup.dto.v1;
 
+import com.nova.anonymousplanet.sample.region.Regions;
 import com.nova.anonymousplanet.sample.region.ValidRegion;
 import com.nova.anonymousplanet.sample.region.RegionPair;
 import com.nova.anonymousplanet.auth.dto.v1.command.UserAuthCommand;
@@ -121,6 +122,11 @@ public record MemberSignupDto() {
             @Size(max = 100, message = "{violation.emailVerificationToken.size}")
             String emailVerificationToken
     ) implements RegionPair {
+        /** 긴 시·도 이름("서울특별시")도 받아 목록 이름으로 바꾼다 */
+        public SignupRequest {
+            city = Regions.city(city);
+        }
+
         /**
          * 비밀번호와 비밀번호 확인이 같은지 검사한다. 요청 검증(@Valid) 때 자동으로 실행되고, 다르면 400이다.
          * 둘 중 하나가 비어 있으면 @NotBlank 가 알려 주므로 여기서는 통과시킨다 (오류 문구가 겹치지 않도록).

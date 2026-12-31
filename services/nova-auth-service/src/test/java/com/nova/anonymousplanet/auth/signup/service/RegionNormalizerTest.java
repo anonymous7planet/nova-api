@@ -33,13 +33,14 @@ class RegionNormalizerTest {
     @DisplayName("맞출 수 있는 값만 바꾼다. 이미 맞거나 알 수 없는 값은 그대로 둔다")
     void normalize() {
         List<UserRepository.StoredAddress> addresses = List.of(
-                stored(1L, "서울", "마포"), stored(2L, "서울", "마포구"), stored(3L, "인천", "서구"));
+                stored(1L, "서울", "마포"), stored(2L, "서울", "마포구"), stored(3L, "인천", "서구"), stored(4L, "인천광역시", "서구"));
         when(users.findStoredAddresses()).thenReturn(addresses);
         when(encryption.decrypt(anyString())).thenAnswer(call -> call.getArgument(0));
 
         new RegionNormalizer(users, auth, encryption).normalizeAll();
 
         verify(auth).changeAddress(1L, "서울", "마포구");
+        verify(auth).changeAddress(4L, "인천", "서구");
         verifyNoMoreInteractions(auth);
     }
 }
