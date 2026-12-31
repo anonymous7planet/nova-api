@@ -31,8 +31,10 @@ public class RegionNormalizer {
             try {
                 String city = encryptionProvider.decrypt(stored.getCity());
                 String district = encryptionProvider.decrypt(stored.getDistrict());
-                Regions.Region region = Regions.normalize(city, district).orElse(null);
-                if (region != null && !(region.city().equals(city) && region.district().equals(district))) {
+                // 구·군을 정할 수 없어도 시·도 이름은 옮긴다 (이상형·검색이 새 이름으로 비교한다)
+                Regions.Region region = Regions.normalize(city, district)
+                        .orElseGet(() -> new Regions.Region(Regions.city(city), district));
+                if (!(region.city().equals(city) && region.district().equals(district))) {
                     userAuthService.changeAddress(stored.getUserId(), region.city(), region.district());
                     moved++;
                 }

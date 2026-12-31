@@ -80,8 +80,8 @@ class PreferenceServiceTest {
         when(ideals.save(any())).thenAnswer(call -> call.getArgument(0));
 
         PreferenceDto.Preference saved = service.update(1L, parse("""
-                {"cities": ["경기도", " 경기도 ", "서울특별시"], "mbtis": ["INFP", "INFP"], "smoker": "N"}"""));
-        assertThat(saved.cities()).containsExactly("경기도", "서울특별시");
+                {"cities": ["경기도", " 경기 ", "서울특별시"], "mbtis": ["INFP", "INFP"], "smoker": "N"}"""));
+        assertThat(saved.cities()).containsExactly("경기", "서울");
         assertThat(saved.mbtis()).containsExactly(MbtiCode.INFP);
         assertThat(service.update(1L, parse("{}"))).isEqualTo(PreferenceDto.Preference.NONE);
     }
@@ -121,7 +121,7 @@ class PreferenceServiceTest {
 
     @ParameterizedTest
     @CsvSource(delimiter = ';', value = {
-            "{}; 0", "{\"minAge\":20}; 0", "{\"cities\":[\"경기도\"]}; 1", "{\"cities\":[\"서울특별시\"]}; 0",
+            "{}; 0", "{\"minAge\":20}; 0", "{\"cities\":[\"경기\"]}; 1", "{\"cities\":[\"서울\"]}; 0",
             "{\"minHeight\":175}; 1", "{\"maxHeight\":175}; 1", "{\"minHeight\":176}; 0", "{\"maxHeight\":174}; 0",
             "{\"mbtis\":[\"ENFP\",\"INFP\"],\"religions\":[\"NONE\"],\"smoker\":\"N\",\"drinker\":\"N\"}; 3",
             "{\"hobbies\":[\"TRAVEL\",\"MOVIE\"]}; 1", "{\"bloodTypes\":[\"A+\"],\"hasChildren\":\"N\"}; 0"})
@@ -133,7 +133,7 @@ class PreferenceServiceTest {
         when(target.getReligion()).thenReturn(ReligionCode.NONE);
         when(target.getIsSmoker()).thenReturn(YesNoCode.NO);
         when(target.getIsDrinker()).thenReturn(YesNoCode.YES);
-        assertThat(PreferenceMatch.count(ServiceModeCode.MATCH, parse(json), target, Set.of(HobbyCode.TRAVEL), "경기도")).isEqualTo(expected);
+        assertThat(PreferenceMatch.count(ServiceModeCode.MATCH, parse(json), target, Set.of(HobbyCode.TRAVEL), "경기")).isEqualTo(expected);
     }
 
     @ParameterizedTest
@@ -162,7 +162,7 @@ class PreferenceServiceTest {
     @DisplayName("묶음별 변경: 보낸 묶음만 바뀌고, 묶음 안에서 뺀 항목은 상관없음이 된다")
     void patchGroups() {
         PreferenceDto.Preference all = parse("""
-                {"minAge":25,"maxAge":35,"minHeight":160,"maxHeight":180,"cities":["경기도"],"mbtis":["INFP"],"bloodTypes":["A+"],"educationLevels":["%s"],
+                {"minAge":25,"maxAge":35,"minHeight":160,"maxHeight":180,"cities":["경기"],"mbtis":["INFP"],"bloodTypes":["A+"],"educationLevels":["%s"],
                  "jobCategories":["%s"],"religions":["NONE"],"bodyTypes":["NORMAL"],"incomeRanges":["PRIVATE"],"maritalStatuses":["SINGLE"],
                  "marriagePlans":["UNDECIDED"],"siblingOrders":["FIRST"],"hobbies":["TRAVEL"],"smoker":"N","drinker":"N","hasChildren":"N"}"""
                 .formatted(EducationLevelCode.values()[0].getCode(), JobCategoryCode.values()[0].getCode()));

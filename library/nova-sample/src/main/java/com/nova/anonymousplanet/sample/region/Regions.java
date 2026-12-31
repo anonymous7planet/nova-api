@@ -57,6 +57,15 @@ public final class Regions {
         return districts != null && district != null && districts.contains(district);
     }
 
+    /** 긴 이름·예전 이름("서울특별시", "광주광역시")을 목록의 시·도 이름으로 바꾼다. 모르는 값은 그대로 */
+    public static String city(String city) {
+        if (city == null) {
+            return null;
+        }
+        String name = city.strip();
+        return CITY_ALIASES.getOrDefault(name, name);
+    }
+
     /**
      * 직접 입력해 둔 값을 목록 값으로 바꾼다. "서울특별시"·"마포" → "서울"·"마포구".
      * 하나로 정할 수 없으면(예: 나뉜 인천 서구) 빈 값이고, 회원이 다시 골라야 한다
@@ -65,8 +74,7 @@ public final class Regions {
         if (city == null || district == null) {
             return Optional.empty();
         }
-        String name = city.strip();
-        String normalizedCity = CITY_ALIASES.getOrDefault(name, name);
+        String normalizedCity = city(city);
         List<String> districts = ALL.get(normalizedCity);
         if (districts == null) {
             return Optional.empty();

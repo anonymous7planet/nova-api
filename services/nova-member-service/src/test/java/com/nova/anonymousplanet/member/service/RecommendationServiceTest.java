@@ -183,9 +183,9 @@ class RecommendationServiceTest {
         when(ideals.findById(0L)).thenReturn(Optional.of(UserIdealEntity.create(0L, wanted)));
     }
 
-    /** 이 회원들만 경기도에 산다 */
+    /** 이 회원들만 경기에 산다 */
     private void livesInGyeonggi(long... ids) {
-        when(encryption.decrypt("enc")).thenReturn("경기도");
+        when(encryption.decrypt("enc")).thenReturn("경기");
         List<UserProfileEntity> targets = recommendations.findVisible(0L, List.of(), null);
         LongStream.of(ids).forEach(id -> when(targets.get((int) id - 1).getCity()).thenReturn("enc"));
     }
@@ -247,7 +247,7 @@ class RecommendationServiceTest {
     void idealCity() {
         candidates(GenderCode.MALE, GenderCode.FEMALE, 6);
         livesInGyeonggi(5, 6);
-        ideal(null, null, "서울특별시", "경기도");
+        ideal(null, null, "서울", "경기");
         service.getToday(0L);
         assertThat(saved).extracting(UserRecommendationEntity::getTargetUserId).hasSize(3).startsWith(5L, 6L);
     }
@@ -285,7 +285,7 @@ class RecommendationServiceTest {
     void idealRandomRange() {
         candidates(GenderCode.MALE, GenderCode.FEMALE, 40);
         livesInGyeonggi(LongStream.rangeClosed(1, 22).toArray());
-        ideal(null, null, "경기도");
+        ideal(null, null, "경기");
         service.getToday(0L);
         assertThat(saved).extracting(UserRecommendationEntity::getTargetUserId).startsWith(1L, 2L)
                 .last().satisfies(id -> assertThat(id).isBetween(3L, 2L + RecommendationService.RANDOM_RANGE));

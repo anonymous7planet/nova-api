@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.member.service;
 
+import com.nova.anonymousplanet.sample.region.Regions;
 import com.nova.anonymousplanet.member.repository.UserSpecialtyRepository;
 import com.nova.anonymousplanet.member.entity.UserSpecialtyEntity;
 import com.nova.anonymousplanet.security.activity.AdminActivityContext;
@@ -78,7 +79,7 @@ public class AdminMemberService {
         if (request.isMatchOnly()) {
             AdminPermissions.requireAdmin(operator);
         }
-        AdminMemberDto.SearchQuery query = request.toQuery(LocalDate.now(clock.withZone(DAY_ZONE)), encryptionProvider.hashForSearch(request.city()));
+        AdminMemberDto.SearchQuery query = request.toQuery(LocalDate.now(clock.withZone(DAY_ZONE)), encryptionProvider.hashForSearch(Regions.city(request.city())));
         Specification<UserProfileEntity> condition = MemberSpecifications.matches(query);
         if (operator == null || !operator.isAdminOrAbove()) {
             condition = condition.and(MemberSpecifications.notPurged()).and(MemberSpecifications.notMatchMember());

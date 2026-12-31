@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.member.dto.v1;
 
+import com.nova.anonymousplanet.sample.region.Regions;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.nova.anonymousplanet.core.constant.YesNoCode;
 import com.nova.anonymousplanet.sample.constant.BloodTypeCode;
@@ -66,7 +67,7 @@ public final class PreferenceDto {
             Integer maxHeight,
 
             @Size(max = 3, message = "{violation.preference.cities.size}")
-            @Schema(description = "원하는 시/도 최대 3곳. 가입할 때 보내는 city 와 같은 값", example = "[\"서울특별시\", \"경기도\"]")
+            @Schema(description = "원하는 시/도 최대 3곳. 가입할 때 보내는 city 와 같은 값", example = "[\"서울\", \"경기\"]")
             List<@NotBlank(message = "{violation.city.required}") @Size(max = 50, message = "{violation.city.size}") String> cities,
 
             @Size(max = 30, message = "{violation.preference.choice.size}")
@@ -127,7 +128,7 @@ public final class PreferenceDto {
 
         /** 빈 목록과 null 은 같은 뜻이고, 같은 값은 한 번만 남긴다 */
         public Preference {
-            cities = cities == null ? List.of() : cities.stream().map(city -> city == null ? null : city.strip()).distinct().toList();
+            cities = cities == null ? List.of() : cities.stream().map(city -> Regions.city(city)).distinct().toList();
             mbtis = distinct(mbtis);
             bloodTypes = distinct(bloodTypes);
             educationLevels = distinct(educationLevels);
@@ -224,7 +225,7 @@ public final class PreferenceDto {
             Integer maxHeight,
 
             @Size(max = 3, message = "{violation.preference.cities.size}")
-            @Schema(description = "원하는 시/도 최대 3곳. 가입할 때 보내는 city 와 같은 값", example = "[\"서울특별시\", \"경기도\"]")
+            @Schema(description = "원하는 시/도 최대 3곳. 가입할 때 보내는 city 와 같은 값", example = "[\"서울\", \"경기\"]")
             List<@NotBlank(message = "{violation.city.required}") @Size(max = 50, message = "{violation.city.size}") String> cities
     ) {
         @JsonIgnore

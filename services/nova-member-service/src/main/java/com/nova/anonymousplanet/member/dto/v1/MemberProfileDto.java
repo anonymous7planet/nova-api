@@ -85,6 +85,11 @@ public record MemberProfileDto() {
             @Size(max = 50, message = "{violation.district.size}")
             String district
     ) implements RegionPair {
+        /** 긴 시·도 이름("서울특별시")도 받아 목록 이름으로 바꾼다 */
+        public BasicGroup {
+            city = Regions.city(city);
+        }
+
     }
 
     @Schema(name = "ProfileHobbyGroup", description = "관심사")
@@ -379,6 +384,11 @@ public record MemberProfileDto() {
             @Schema(description = "특기 코드 최대 3개. 보내지 않으면(null) 그대로 둔다", example = "[\"COOKING\"]")
             List<@NotNull(message = "{violation.specialties.required}") SpecialtyCode> specialties
     ) implements RegionPair {
+        /** 긴 시·도 이름("서울특별시")도 받아 목록 이름으로 바꾼다 */
+        public ProfileUpdateRequest {
+            city = Regions.city(city);
+        }
+
         /** 프로필 값. 생년월일·성별은 바꾸지 않으므로 지금 값을 그대로 넣는다 */
         public MemberCommand.UserProfileCommand toProfileCommand(GenderCode gender, LocalDate birthDate) {
             return new MemberCommand.UserProfileCommand(
