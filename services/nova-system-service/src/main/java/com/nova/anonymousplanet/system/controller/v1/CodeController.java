@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.system.controller.v1;
 
+import com.nova.anonymousplanet.sample.region.Regions;
 import com.nova.anonymousplanet.core.model.response.NovaResponse;
 import com.nova.anonymousplanet.system.dto.v1.CodeResponse;
 import com.nova.anonymousplanet.system.dto.v1.CommonCodeResponse;
@@ -65,6 +66,12 @@ public class CodeController {
         return ResponseEntity.ok(NovaResponse.success(codes));
     }
 
+
+    @Operation(summary = "시·도별 구·군 목록", description = "가입·프로필의 사는 곳 선택 목록. 시·도 이름과 구·군 이름을 그대로 저장 요청에 보낸다. 기준일 2026-07-01.")
+    @GetMapping("/regions")
+    public ResponseEntity<NovaResponse<Map<String, List<String>>>> getRegions() {
+        return ResponseEntity.ok(NovaResponse.success(Regions.all()));
+    }
 
     /**
      * [2] DB 공통 코드 그룹 조회 (트리 구조)

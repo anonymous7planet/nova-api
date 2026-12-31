@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.auth.signup.dto.v1;
 
+import com.nova.anonymousplanet.sample.region.ValidRegion;
+import com.nova.anonymousplanet.sample.region.RegionPair;
 import com.nova.anonymousplanet.auth.dto.v1.command.UserAuthCommand;
 import com.nova.anonymousplanet.core.constant.*;
 import com.nova.anonymousplanet.core.validation.AgreedYes;
@@ -36,6 +38,7 @@ public record MemberSignupDto() {
      * 회원가입 요청 (가입 1단계). 계정만 만든다
      */
     @Schema(description = "회원가입 요청. 계정만 만들고 프로필은 가입한 뒤 따로 받는다")
+    @ValidRegion
     public record SignupRequest(
 
 
@@ -117,7 +120,7 @@ public record MemberSignupDto() {
             @Schema(description = "이메일 인증 확인증. POST /v1/signup/email/verify 의 응답 값. 서버가 이메일 인증을 켰을 때만 필수", example = "q3Zk0c7m...")
             @Size(max = 100, message = "{violation.emailVerificationToken.size}")
             String emailVerificationToken
-    ) {
+    ) implements RegionPair {
         /**
          * 비밀번호와 비밀번호 확인이 같은지 검사한다. 요청 검증(@Valid) 때 자동으로 실행되고, 다르면 400이다.
          * 둘 중 하나가 비어 있으면 @NotBlank 가 알려 주므로 여기서는 통과시킨다 (오류 문구가 겹치지 않도록).
