@@ -111,4 +111,17 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
 
     record LoginId(Long userId, String loginId) {
     }
+
+    /** 저장된 사는 곳 (암호화된 값). 탈퇴 정리된 회원은 뺀다 */
+    @Query("select u.id as userId, p.city as city, p.district as district from UserEntity u join u.privacy p where p.city is not null and p.district is not null")
+    List<StoredAddress> findStoredAddresses();
+
+    interface StoredAddress {
+
+        Long getUserId();
+
+        String getCity();
+
+        String getDistrict();
+    }
 }

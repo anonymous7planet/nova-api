@@ -63,7 +63,7 @@ class SignupValidationTest {
 
     @ParameterizedTest(name = "{0}: {1}자는 통과, {2}자는 400")
     @CsvSource({
-            "name, 50, 51", "ci, 100, 101", "city, 50, 51", "district, 50, 51",
+            "name, 50, 51", "ci, 100, 101",
             "loginProvider, 10, 11"
     })
     @DisplayName("가입 요청의 문자열은 정한 길이까지만 받는다 (넘으면 DB 오류 500 대신 400)")
@@ -72,6 +72,15 @@ class SignupValidationTest {
         signupWith(Map.of(field, "가".repeat(over)))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().string(containsString(field)));
+    }
+
+    @Test
+    @DisplayName("시·도와 구·군은 목록에 있는 값만 받는다")
+    void regionFromList() throws Exception {
+        signupWith(Map.of("district", "마포")).andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("시·도와 구·군은 목록에서 골라주세요.")));
+        signupWith(Map.of("city", "서울특별시")).andExpect(status().isBadRequest());
+        signupWith(Map.of("district", "마포구")).andExpect(status().isOk());
     }
 
     @Test

@@ -1,5 +1,8 @@
 package com.nova.anonymousplanet.member.dto.v1;
 
+import com.nova.anonymousplanet.sample.region.Regions;
+import com.nova.anonymousplanet.sample.region.ValidRegion;
+import com.nova.anonymousplanet.sample.region.RegionPair;
 import com.nova.anonymousplanet.sample.constant.SpecialtyCode;
 import com.nova.anonymousplanet.member.dto.v1.command.MemberCommand;
 import com.nova.anonymousplanet.core.constant.*;
@@ -64,6 +67,7 @@ public record MemberProfileDto() {
     }
 
     @Schema(name = "ProfileBasicGroup", description = "기본 정보. 모두 필수")
+    @ValidRegion
     public record BasicGroup(
             @NotBlank(message = "{violation.nickname.required}")
             @Size(min = 2, max = 10, message = "{violation.nickname.size}")
@@ -80,7 +84,7 @@ public record MemberProfileDto() {
             @Schema(description = "거주 구/군", example = "강남구", requiredMode = Schema.RequiredMode.REQUIRED)
             @Size(max = 50, message = "{violation.district.size}")
             String district
-    ) {
+    ) implements RegionPair {
     }
 
     @Schema(name = "ProfileHobbyGroup", description = "관심사")
@@ -233,6 +237,7 @@ public record MemberProfileDto() {
      * 프로필 수정 요청. 사는 곳과 닉네임만 필수다 (전체 교체: 보내지 않은 항목은 비워진다)
      */
     @Schema(description = "프로필 수정 요청 (예시 도메인). 이름·휴대폰·생년월일·성별·이메일은 바꿀 수 없다")
+    @ValidRegion
     public record ProfileUpdateRequest(
             @NotBlank(message = "{violation.city.required}")
             @Schema(description = "거주 시/도", example = "서울", requiredMode = Schema.RequiredMode.REQUIRED)
@@ -373,7 +378,7 @@ public record MemberProfileDto() {
             @Size(max = 3, message = "{violation.specialties.size}")
             @Schema(description = "특기 코드 최대 3개. 보내지 않으면(null) 그대로 둔다", example = "[\"COOKING\"]")
             List<@NotNull(message = "{violation.specialties.required}") SpecialtyCode> specialties
-    ) {
+    ) implements RegionPair {
         /** 프로필 값. 생년월일·성별은 바꾸지 않으므로 지금 값을 그대로 넣는다 */
         public MemberCommand.UserProfileCommand toProfileCommand(GenderCode gender, LocalDate birthDate) {
             return new MemberCommand.UserProfileCommand(
@@ -444,7 +449,8 @@ public record MemberProfileDto() {
             @Schema(description = "출신 대학원") String graduateSchool,
             @Schema(description = "대학원 전공") String graduateMajor,
             @Schema(description = "유치원~대학원 공개 (Y/N)") YesNoCode schoolPublic,
-            @Schema(description = "특기 코드") List<SpecialtyCode> specialties
+            @Schema(description = "특기 코드") List<SpecialtyCode> specialties,
+            @Schema(description = "저장된 사는 곳이 목록에 없어 다시 골라야 하는지", example = "false") boolean regionRequired
     ) {
         public static MyInfoResponse of(AccountDto.AccountResponse account, UserProfileEntity p,
                                         List<HobbyCode> hobbies, List<MemberProfileDto.IntroductionRequest> introductions,
@@ -456,7 +462,8 @@ public record MemberProfileDto() {
                     p.getBodyType(), p.getIncomeRange(), p.getMaritalStatus(), p.getHasChildren(), p.getMarriagePlan(), p.getSiblingOrder(),
                     hobbies, introductions,
                     p.getCompanyName(), p.getCompanyPublic(), p.getKindergarten(), p.getGraduateSchool(), p.getGraduateMajor(), p.getSchoolPublic(),
-                    specialties);
+                    specialties,
+                    !Regions.contains(account.city(), account.district()));
         }
     }
 
