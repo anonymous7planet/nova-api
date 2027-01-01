@@ -2,9 +2,11 @@ package com.nova.anonymousplanet.member.service;
 
 import com.nova.anonymousplanet.member.dto.v1.PreferenceDto;
 import com.nova.anonymousplanet.member.entity.UserIdealEntity;
+import com.nova.anonymousplanet.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.member.repository.UserIdealRepository;
 import com.nova.anonymousplanet.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.member.exception.user.UserNotFoundException;
+import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,24 +30,43 @@ public class PreferenceService {
 
     private final UserIdealRepository userIdealRepository;
     private final UserProfileRepository userProfileRepository;
+    private final ServiceModeService serviceModeService;
 
     @Transactional(readOnly = true)
-    public PreferenceDto.Preference get(Long userId) {
+    public PreferenceDto.Response get(Long userId) {
+        ServiceModeCode mode = userProfileRepository.findById(userId).map(this::modeOf).orElse(ServiceModeCode.DATE);
+        return response(mode, stored(userId));
+    }
+
+    @Transactional
+    public PreferenceDto.Response update(Long userId, PreferenceDto.Preference preference) {
+        // 처음 저장할 때 두 번 눌러도 행이 하나만 생기도록 프로필을 먼저 잠근다
+        UserProfileEntity profile = userProfileRepository.findForUpdate(userId).orElseThrow(UserNotFoundException::new);
+        ServiceModeCode mode = modeOf(profile);
+        PreferenceRules.check(mode, preference, PreferenceRules.GROUPS);
+        return response(mode, save(userId, preference));
+    }
+
+    /** 보낸 묶음만 바꾸고, 보낸 묶음만 다 정했는지 확인한다 */
+    @Transactional
+    public PreferenceDto.Response patch(Long userId, PreferenceDto.PatchRequest request) {
+        UserProfileEntity profile = userProfileRepository.findForUpdate(userId).orElseThrow(UserNotFoundException::new); // 서로 다른 묶음을 동시에 저장해도 모두 남게 한다
+        ServiceModeCode mode = modeOf(profile);
+        PreferenceDto.Preference changed = request.applyTo(stored(userId));
+        PreferenceRules.check(mode, changed, request.groups());
+        return response(mode, save(userId, changed));
+    }
+
+    private ServiceModeCode modeOf(UserProfileEntity profile) {
+        return serviceModeService.resolve(profile.getBirthDate(), profile.getSelectedMode());
+    }
+
+    private PreferenceDto.Preference stored(Long userId) {
         return userIdealRepository.findById(userId).map(UserIdealEntity::getPreference).orElse(PreferenceDto.Preference.NONE);
     }
 
-    @Transactional
-    public PreferenceDto.Preference update(Long userId, PreferenceDto.Preference preference) {
-        // 처음 저장할 때 두 번 눌러도 행이 하나만 생기도록 프로필을 먼저 잠근다
-        userProfileRepository.findForUpdate(userId).orElseThrow(UserNotFoundException::new);
-        return save(userId, preference);
-    }
-
-    /** 보낸 묶음만 바꾼다. 처음이면 나머지는 상관없음으로 저장한다 */
-    @Transactional
-    public PreferenceDto.Preference patch(Long userId, PreferenceDto.PatchRequest request) {
-        userProfileRepository.findForUpdate(userId).orElseThrow(UserNotFoundException::new); // 서로 다른 묶음을 동시에 저장해도 모두 남게 한다
-        return save(userId, request.applyTo(get(userId)));
+    private static PreferenceDto.Response response(ServiceModeCode mode, PreferenceDto.Preference preference) {
+        return new PreferenceDto.Response(preference, PreferenceRules.undecided(mode, preference));
     }
 
     private PreferenceDto.Preference save(Long userId, PreferenceDto.Preference preference) {

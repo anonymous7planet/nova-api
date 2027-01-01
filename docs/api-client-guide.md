@@ -206,8 +206,8 @@
 | PUT | `/api/auth/v1/members/me/agreements` | `{isLocationAgreed, isMarketingAgreed}` (선택 약관만) |
 | POST | `/api/auth/v1/members/me/withdraw` | 탈퇴. `{password, reason(선택, 200자)}` |
 | POST | `/api/member/v1/reports` | 다른 회원 신고. **`multipart/form-data`**로 `reportedUserUuid`, `reasonCode`, `description`(선택, 1000자), `files`(증거 파일 1~5개) |
-| GET | `/api/member/v1/members/me/preference` | 내 이상형. 모양은 아래 "이상형 조건" |
-| PUT | `/api/member/v1/members/me/preference` | 내 이상형 변경. 보낸 값으로 모두 바꾸고, 비운 항목은 상관없다는 뜻입니다 |
+| GET | `/api/member/v1/members/me/preference` | 내 이상형. 모양은 아래 "이상형 조건". `undecidedGroups`에 아직 정하지 않은 묶음 이름 |
+| PUT | `/api/member/v1/members/me/preference` | 내 이상형 변경. 보낸 값으로 모두 바꿈. 화면에 보이는 항목을 모두 골라야 함 |
 | PATCH | `/api/member/v1/members/me/preference` | 내 이상형 **묶음별 변경**. 보낸 묶음만 바뀜. 모양은 아래 "이상형 묶음". 응답은 이상형 전체 |
 | GET | `/api/member/v1/members/me/service-mode` | 내 이용 서비스 `{serviceMode, selectable}` |
 | PUT | `/api/member/v1/members/me/service-mode` | 내 이용 서비스 변경 `{serviceMode}` (`DATE` 소개팅, `MATCH` 맞선). 응답은 조회와 같음. 모드를 켜거나 끄지는 않음. 소개팅/맞선을 켠 회원이 바꿀 때 필수 항목이 모자라면 400 `MEMBER-400-14` |
@@ -232,7 +232,7 @@
   - `appearance`: `bodyTypes`, `mbtis`, `bloodTypes` / `career`: `jobCategories`, `incomeRanges`, `educationLevels`
   - `lifestyle`: `smoker`, `drinker`, `religions` / `family`: `maritalStatuses`, `hasChildren`, `marriagePlans`, `siblingOrders`
 - 소개팅/맞선 필수 항목: 다 채운 회원만 켤 수 있고 소개됩니다. 이미 켠 회원이 모자라면 모드는 켜진 채 소개만 멈추고, 채우면 다시 소개됩니다.
-  - 소개팅과 맞선 공통: `PHOTO`(사진 3장), `ID_PHOTO`(증명사진 1장), `HOBBY`(관심사), `INTRODUCTION`(자기소개), `HEIGHT`(키), `JOB`(직업), `EDUCATION`(최종 학력), `RELIGION`(종교), `SMOKING`(흡연), `DRINKING`(음주), `PREFERENCE`(이상형. 모두 비워도 한 번 저장하면 됨)
+  - 소개팅과 맞선 공통: `PHOTO`(사진 3장), `ID_PHOTO`(증명사진 1장), `HOBBY`(관심사), `INTRODUCTION`(자기소개), `HEIGHT`(키), `JOB`(직업), `EDUCATION`(최종 학력), `RELIGION`(종교), `SMOKING`(흡연), `DRINKING`(음주), `PREFERENCE`(이상형. 묶음 하나라도 저장하면 됨)
   - 맞선만: `INCOME`(소득), `BODY_TYPE`(체형), `MARITAL_STATUS`(결혼 여부), `CHILDREN`(자녀), `MARRIAGE_PLAN`(결혼 계획), `SIBLING`(형제 관계), `MBTI`, `BLOOD_TYPE`(혈액형)
   - 가입할 때 `serviceMode`를 보낸 회원은 모드가 켜지지만, 사진과 이상형을 채울 때까지 소개되지 않습니다.
 - 이름·휴대폰·생년월일·성별·이메일은 바꿀 수 없습니다(보내도 무시). 다른 회원과 같은 닉네임이면 409 `MEMBER-409-01`.
@@ -283,8 +283,12 @@
   - `questions`는 `[{questionId, category, question, choices: [{choiceNo, text}]}]`이고 글자는 `Accept-Language` 언어로 옵니다. 답변 목록의 `question`도 같은 모양입니다.
   - 받은 질문에 모두 답해야 하고, 낸 뒤에는 고칠 수 없으니 먼저 알려 주세요. 이미 냈으면 409 `MEMBER-409-14`, 답하는 동안 질문이 바뀌었으면 409 `MEMBER-409-19`이므로 다시 조회하세요.
   - 답변은 본인만 볼 수 있습니다. 다른 회원이나 관리자에게 누가 무엇을 골랐는지 보여 주지 않습니다.
-- 이상형 조건 (모두 선택)
-  - 범위: `minAge`·`maxAge`(만 19~99세), `minHeight`·`maxHeight`(50~250cm)
+- 이상형 조건. **화면에 보이는 항목은 모두 골라야 저장됩니다**("상관없음" 없음)
+  - 빈 항목이 있으면 400(`MEMBER-400-22`), 나이가 범위 밖이면 400(`MEMBER-400-23`). 소개팅 19~30세, 맞선 24~49세, 키 140~200cm(5cm 단위)
+  - 직업군·최종 학력은 목록에 하나만 담습니다
+  - 소개팅에서는 연 소득과 결혼·가족 조건을 검사하지 않습니다
+  - PATCH는 보낸 묶음만 검사합니다
+  - 범위: `minAge`·`maxAge`(소개팅 만 19~30세, 맞선 만 24~49세), `minHeight`·`maxHeight`(140~200cm, 5cm 단위)
   - 여러 개 고르기: `cities`(최대 3곳, 가입할 때 보내는 `city`와 같은 값), `mbtis`, `bloodTypes`, `educationLevels`, `jobCategories`, `religions`, `bodyTypes`, `incomeRanges`, `maritalStatuses`, `marriagePlans`, `siblingOrders`, `hobbies`. 가입할 때 쓰는 코드를 그대로 보냅니다.
   - 하나 고르기(`Y`/`N`): `smoker`, `drinker`, `hasChildren`
 - **나이만 꼭 지키고**, 나머지는 맞는 조건이 많은 회원부터 소개합니다. 조건에 맞지 않는 회원도 나올 수 있으므로 화면에 "먼저 소개해 드려요"처럼 안내해 주세요.

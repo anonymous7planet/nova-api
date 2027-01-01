@@ -637,8 +637,8 @@ class MemberFlowIntegrationTest {
         jdbc.update("delete from tb_user_ideal where user_id = ?", userId);
         String ideal = "/v1/members/me/preference";
         assertThat(together(List.of(
-                () -> asUser("PATCH", ideal, Map.of("basic", Map.of("minAge", 30, "cities", List.of("제주"))), userId, uuid, asMember),
-                () -> asUser("PATCH", ideal, Map.of("lifestyle", Map.of("smoker", "N")), userId, uuid, asMember)))).containsExactly(200, 200);
+                () -> asUser("PATCH", ideal, Map.of("basic", Map.of("minAge", 30, "maxAge", 30, "minHeight", 160, "maxHeight", 180, "cities", List.of("제주"))), userId, uuid, asMember),
+                () -> asUser("PATCH", ideal, Map.of("lifestyle", Map.of("smoker", "N", "drinker", "N", "religions", List.of("NONE"))), userId, uuid, asMember)))).containsExactly(200, 200);
         JsonNode saved = asUser("GET", ideal, null, userId, uuid, asMember).body().path("data");
         assertThat(saved.path("minAge").asInt()).isEqualTo(30);
         assertThat(saved.path("cities").toString()).contains("제주");
@@ -957,7 +957,18 @@ class MemberFlowIntegrationTest {
         return userId;
     }
 
-    /** 가입할 때 받지 않는 소개팅/맞선 필수 항목: 사진 3장(첫 장이 증명사진)과 이상형(모두 상관없음) */
+    /** 화면에 보이는 항목을 모두 고른 이상형. 나이는 맞선 범위 전체라 소개 대상을 거의 줄이지 않는다. overrides 로 일부만 바꾼다 */
+    private static Map<String, Object> fullPreference(Map<String, Object> overrides) {
+        Map<String, Object> preference = new java.util.HashMap<>(Map.of("minAge", 24, "maxAge", 49, "minHeight", 140, "maxHeight", 200,
+                "cities", List.of("제주"), "hobbies", List.of("WINE"), "bodyTypes", List.of("NORMAL"), "mbtis", List.of("INFP"), "bloodTypes", List.of("A+")));
+        preference.putAll(Map.of("jobCategories", List.of(com.nova.anonymousplanet.sample.constant.JobCategoryCode.values()[0].getCode()),
+                "educationLevels", List.of("HIGH"), "incomeRanges", List.of("PRIVATE"), "religions", List.of("NONE"), "smoker", "N", "drinker", "N",
+                "hasChildren", "N", "maritalStatuses", List.of("SINGLE"), "marriagePlans", List.of("UNDECIDED"), "siblingOrders", List.of("FIRST")));
+        preference.putAll(overrides);
+        return preference;
+    }
+
+    /** 가입할 때 받지 않는 소개팅/맞선 필수 항목: 사진 3장(첫 장이 증명사진)과 이상형 */
     private void fillPhotosAndPreference(Long userId) throws Exception {
         String uuid = uuidOf(userId);
         jdbc.update("delete from tb_profile_image where user_id = ?", userId); // 가입할 때 올린 사진
@@ -965,7 +976,7 @@ class MemberFlowIntegrationTest {
             jdbc.update("insert into tb_profile_image (user_id, imageUrl, isMain, id_photo_yn, sortOrder) values (?, ?, ?, ?, ?)",
                     userId, uuid + "/" + UUID.randomUUID() + ".jpg", i == 1 ? "Y" : "N", i == 1 ? "Y" : "N", i);
         }
-        assertThat(asUser("PUT", "/v1/members/me/preference", Map.of(), userId, uuid, Map.of("X-User-Role", "ROLE_USER")).status()).isEqualTo(200);
+        assertThat(asUser("PUT", "/v1/members/me/preference", fullPreference(Map.of()), userId, uuid, Map.of("X-User-Role", "ROLE_USER")).status()).isEqualTo(200);
     }
 
     @Test
@@ -1148,18 +1159,19 @@ class MemberFlowIntegrationTest {
         Map<String, String> asMember = Map.of("X-User-Role", "ROLE_USER");
         String api = "/v1/members/me/preference";
         java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul"));
-        // 오늘 만 21세가 된 회원은 이 회원뿐이다. 나이만 바꿔서 서비스는 나와 같은 맞선이다
-        jdbc.update("update tb_user_profile set birthDate = ? where user_id = ?", today.minusYears(21), youngId);
+        // 오늘 만 27세가 된 회원은 이 회원뿐이다. 나이만 바꿔서 서비스는 나와 같은 맞선이다
+        jdbc.update("update tb_user_profile set birthDate = ? where user_id = ?", today.minusYears(27), youngId);
 
-        assertThat(asUser("GET", api, null, meId, me, asMember).body().path("data").path("cities").size()).isZero();
+        assertThat(asUser("GET", api, null, meId, me, asMember).body().path("data").path("undecidedGroups").size()).as("모두 골랐다").isZero();
+        assertThat(asUser("PUT", api, Map.of("minAge", 30, "maxAge", 30), meId, me, asMember).status()).as("빈 항목").isEqualTo(400);
         assertThat(asUser("PUT", api, Map.of("minAge", 30, "maxAge", 20), meId, me, asMember).status()).as("거꾸로 된 나이").isEqualTo(400);
         assertThat(asUser("PUT", api, Map.of("mbtis", List.of("NOPE")), meId, me, asMember).status()).as("없는 코드").isEqualTo(400);
-        assertThat(asUser("PUT", api, Map.of("minAge", 22, "maxAge", 22, "cities", List.of("제주")), meId, me, asMember).status()).isEqualTo(200);
-        assertThat(asUser("GET", "/v1/recommendations", null, meId, me, asMember).body().path("data").size()).as("22세는 없다").isZero();
+        assertThat(asUser("PUT", api, fullPreference(Map.of("minAge", 28, "maxAge", 28)), meId, me, asMember).status()).isEqualTo(200);
+        assertThat(asUser("GET", "/v1/recommendations", null, meId, me, asMember).body().path("data").size()).as("28세는 없다").isZero();
 
-        Result saved = asUser("PUT", api, Map.of("minAge", 21, "maxAge", 21, "cities", List.of("서울", "제주"), "mbtis", List.of("INFP"), "smoker", "N"), meId, me, asMember);
+        Result saved = asUser("PUT", api, fullPreference(Map.of("minAge", 27, "maxAge", 27, "cities", List.of("서울", "제주"))), meId, me, asMember);
         assertThat(saved.status()).as("변경 응답: %s", saved.body()).isEqualTo(200);
-        assertThat(asUser("GET", api, null, meId, me, asMember).body().path("data").toString()).contains("21", "서울", "제주", "INFP");
+        assertThat(asUser("GET", api, null, meId, me, asMember).body().path("data").toString()).contains("27", "서울", "제주", "INFP");
         JsonNode cards = asUser("GET", "/v1/recommendations", null, meId, me, asMember).body().path("data");
         assertThat(cards.size()).as("소개: %s", cards).isEqualTo(1);
         assertThat(cards.get(0).path("userUuid").asString()).isEqualTo(young);
@@ -1168,7 +1180,7 @@ class MemberFlowIntegrationTest {
         jdbc.update("update tb_user_profile set service_mode_code = 'DATE' where user_id = ?", youngId);
         assertThat(asUser("GET", "/v1/recommendations", null, meId, me, asMember).body().path("data").size()).as("소개팅 회원은 맞선 회원에게 소개하지 않는다").isZero();
 
-        assertThat(asUser("PUT", api, Map.of(), meId, me, asMember).status()).isEqualTo(200);
+        assertThat(asUser("PUT", api, fullPreference(Map.of()), meId, me, asMember).status()).isEqualTo(200);
         assertThat(asUser("GET", "/v1/recommendations", null, meId, me, asMember).body().path("data").size()).as("제한을 풀면 다른 회원도").isEqualTo(3);
     }
 
@@ -1187,7 +1199,7 @@ class MemberFlowIntegrationTest {
         for (Long id : List.of(meId, targetId, friendOnlyId)) { // 다른 테스트의 회원과 섞이지 않는 나이
             jdbc.update("update tb_user_profile set birthDate = ? where user_id = ?", java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul")).minusYears(48).minusDays(1), id);
         }
-        assertThat(asUser("PUT", "/v1/members/me/preference", Map.of("minAge", 48, "maxAge", 48), meId, uuidOf(meId), asMember).status()).isEqualTo(200);
+        assertThat(asUser("PUT", "/v1/members/me/preference", fullPreference(Map.of("minAge", 48, "maxAge", 48)), meId, uuidOf(meId), asMember).status()).isEqualTo(200);
 
         JsonNode modes = asUser("GET", api, null, friendOnlyId, friendOnly, asMember).body().path("data");
         assertThat(modes.path("friendEnabled").asBoolean()).isTrue();
@@ -2089,7 +2101,7 @@ class MemberFlowIntegrationTest {
         Long reporterId = signupForMatch("purge-reporter", "01011110923", "M");
         String me = uuidOf(meId);
         Map<String, String> asMember = Map.of("X-User-Role", "ROLE_USER");
-        assertThat(asUser("PUT", "/v1/members/me/preference", Map.of("minAge", 20, "maxAge", 60), meId, me, asMember).status()).isEqualTo(200);
+        assertThat(asUser("PUT", "/v1/members/me/preference", fullPreference(Map.of()), meId, me, asMember).status()).isEqualTo(200);
         String imageKey = me + "/" + java.util.UUID.randomUUID() + ".jpg";
         fileStorage.save(imageKey, new byte[]{1});
         jdbc.update("insert into tb_profile_image (user_id, imageUrl, isMain, id_photo_yn, sortOrder) values (?, ?, 'Y', 'N', 1)", meId, imageKey);
