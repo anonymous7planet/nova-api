@@ -41,7 +41,7 @@ class UserSuspensionServiceTest {
 
     private final UserRepository userRepository = mock(UserRepository.class);
     private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
-    private final UserSuspensionService service = new UserSuspensionService(userRepository, eventPublisher,
+    private final UserSuspensionService service = new UserSuspensionService(org.mockito.Mockito.mock(UserStatusHistoryService.class), userRepository, eventPublisher,
             Clock.fixed(Instant.parse("2026-12-24T09:00:00Z"), ZoneOffset.UTC));
     private UserEntity member;
 

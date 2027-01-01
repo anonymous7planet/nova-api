@@ -152,6 +152,12 @@ public class FakeAccountClient implements AccountInternalClient {
     }
 
     @Override
+    public AccountInternalDto.StatusHistory getStatusHistory(Long userId) {
+        return new AccountInternalDto.StatusHistory(java.util.List.of(new AccountInternalDto.StatusChange(
+                java.time.LocalDateTime.of(2027, 1, 1, 10, 0), null, com.nova.anonymousplanet.core.constant.UserStatusCode.PENDING, null, null)));
+    }
+
+    @Override
     public AccountInternalDto.Names getMaskedNames(Collection<Long> userIds) {
         return names(maskedNames, userIds);
     }

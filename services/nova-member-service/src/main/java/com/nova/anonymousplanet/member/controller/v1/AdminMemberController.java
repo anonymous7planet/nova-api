@@ -85,6 +85,14 @@ public class AdminMemberController {
         return ResponseEntity.ok(NovaResponse.success(adminMemberService.getMember(UserContext.getUserInfo(), userUuid)));
     }
 
+    @Operation(summary = "회원 상태 이력 조회", description = "최근 것부터. 이 기능이 생기기 전의 변경은 없다. 맞선 회원은 관리자 이상.")
+    @AdminActivity(code = "MEMBER_STATUS_HISTORY", name = "회원 상태 이력 조회")
+    @GetMapping("/{userUuid}/status-history")
+    public ResponseEntity<NovaResponse<List<AdminMemberDto.StatusChangeResponse>>> getStatusHistory(
+            @Parameter(description = "회원 uuid", example = "0f8fad5b-d9cb-469f-a165-70867728950e") @PathVariable @Size(max = 40) String userUuid) {
+        return ResponseEntity.ok(NovaResponse.success(adminMemberService.getStatusHistory(UserContext.getUserInfo(), userUuid)));
+    }
+
     @Operation(summary = "회원 이름 보기", description = "가리지 않은 이름을 돌려준다. 이유를 적어야 하고 활동 기록에 남는다. 맞선 회원은 관리자 이상.")
     @AdminActivity(code = "MEMBER_NAME_VIEW", name = "회원 이름 보기")
     @PostMapping("/{userUuid}/name")

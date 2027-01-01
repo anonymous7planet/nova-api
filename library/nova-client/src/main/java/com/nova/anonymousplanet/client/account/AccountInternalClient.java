@@ -58,6 +58,8 @@ public interface AccountInternalClient {
     @GetMapping("/login-ids")
     AccountInternalDto.Names getLoginIds(@RequestParam("userIds") Collection<Long> userIds);
 
+    @GetMapping("/{userId}/status-history")
+    AccountInternalDto.StatusHistory getStatusHistory(@PathVariable("userId") Long userId);
     /** 가리지 않은 이름. 이유를 남기는 "이름 보기"에만 쓴다. 개인정보를 지운 회원은 들어 있지 않다 */
     @GetMapping("/{userId}/name")
     AccountInternalDto.Names getName(@PathVariable("userId") Long userId);

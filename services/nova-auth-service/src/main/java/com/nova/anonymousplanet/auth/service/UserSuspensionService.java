@@ -32,6 +32,7 @@ import java.time.LocalDateTime;
 @RequiredArgsConstructor
 public class UserSuspensionService {
 
+    private final UserStatusHistoryService statusHistory;
     private final UserRepository userRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
@@ -43,6 +44,7 @@ public class UserSuspensionService {
         List<UserEntity> expired = userRepository.findExpiredSuspensions(UserStatusCode.SUSPENDED, LocalDateTime.now(clock));
         expired.forEach(user -> {
             user.resume();
+            statusHistory.record(user, UserStatusCode.SUSPENDED, null);
             publishStatus(user);
         });
         if (!expired.isEmpty()) {

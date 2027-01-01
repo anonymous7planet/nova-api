@@ -137,4 +137,12 @@ public final class AccountInternalDto {
 
     public record Reviewers(java.util.List<Reviewer> reviewers) implements InternalPayload {
     }
+
+    /** 회원 상태 이력 (최신 순) */
+    public record StatusHistory(List<StatusChange> changes) implements InternalPayload {
+    }
+
+    /** @param actorLoginId 처리한 관리자 아이디. 본인·자동이면 null */
+    public record StatusChange(LocalDateTime changedAt, UserStatusCode from, UserStatusCode to, String reason, String actorLoginId) {
+    }
 }

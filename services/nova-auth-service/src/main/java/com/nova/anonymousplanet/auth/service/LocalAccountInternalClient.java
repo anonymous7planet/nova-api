@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.auth.service;
 
+import java.util.Objects;
+import java.util.Map;
 import java.util.List;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.auth.dto.v1.AccountDto;
@@ -69,6 +71,15 @@ public class LocalAccountInternalClient implements AccountInternalClient {
     }
 
     @Override
+    public AccountInternalDto.StatusHistory getStatusHistory(Long userId) {
+        var changes = memberAccountService.getStatusHistory(userId);
+        Map<Long, String> actors = memberAccountService.getLoginIds(changes.stream().map(change -> change.getActorUserId()).filter(Objects::nonNull).distinct().toList());
+        return new AccountInternalDto.StatusHistory(changes.stream()
+                .map(change -> new AccountInternalDto.StatusChange(change.getCreatedAt(), change.getFromStatus(), change.getToStatus(), change.getReason(),
+                        change.getActorUserId() == null ? null : actors.get(change.getActorUserId())))
+                .toList());
+    }
+
     public AccountInternalDto.Names getName(Long userId) {
         return new AccountInternalDto.Names(memberAccountService.getNames(List.of(userId)));
     }
