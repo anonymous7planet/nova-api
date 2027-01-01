@@ -1,5 +1,10 @@
 package com.nova.anonymousplanet.member.service;
 
+import com.nova.anonymousplanet.member.configuration.ServiceModeProperties;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
+import com.nova.anonymousplanet.core.exception.category.BadRequestException;
+import java.time.LocalDate;
+import java.time.Clock;
 import com.nova.anonymousplanet.member.dto.v1.PreferenceDto;
 import com.nova.anonymousplanet.member.entity.UserIdealEntity;
 import com.nova.anonymousplanet.member.entity.UserProfileEntity;
@@ -60,30 +65,74 @@ class PreferenceServiceTest {
 
     private final UserIdealRepository ideals = mock(UserIdealRepository.class);
     private final UserProfileRepository profiles = mock(UserProfileRepository.class);
-    private final PreferenceService service = new PreferenceService(ideals, profiles);
+    private final PreferenceService service = new PreferenceService(ideals, profiles,
+            new ServiceModeService(new ServiceModeProperties(24, 31), profiles, mock(DatingItemService.class), Clock.systemUTC()));
 
     private static PreferenceDto.Preference parse(String json) {
         return JSON.readValue(json, PreferenceDto.Preference.class);
     }
 
-    @Test
-    @DisplayName("정하지 않은 회원은 모든 조건이 비어 있다")
-    void none() {
-        assertThat(service.get(1L)).isEqualTo(parse("{}")).isEqualTo(PreferenceDto.Preference.NONE);
+    /** 소개팅 회원이 화면에서 모두 고른 값. 맞선 전용 항목은 비어 있다 */
+    private static final String DATE_FULL = """
+            {"minAge":20,"maxAge":30,"minHeight":160,"maxHeight":180,"cities":["경기"],"hobbies":["TRAVEL"],"bodyTypes":["NORMAL"],"mbtis":["INFP"],
+             "bloodTypes":["A+"],"jobCategories":["%s"],"educationLevels":["%s"],"smoker":"N","drinker":"N","religions":["NONE"]}"""
+            .formatted(JobCategoryCode.values()[0].getCode(), EducationLevelCode.values()[0].getCode());
+
+    private void member(int age) {
+        UserProfileEntity profile = mock(UserProfileEntity.class);
+        when(profile.getBirthDate()).thenReturn(LocalDate.now().minusYears(age).minusDays(30));
+        when(profiles.findForUpdate(1L)).thenReturn(Optional.of(profile));
+        when(profiles.findById(1L)).thenReturn(Optional.of(profile));
+        when(ideals.save(any())).thenAnswer(call -> call.getArgument(0));
+    }
+
+    private static void assertCode(Runnable call, MemberErrorCode code) {
+        assertThatThrownBy(call::run).isInstanceOfSatisfying(BadRequestException.class, e -> assertThat(e.getErrorCode()).isEqualTo(code));
     }
 
     @Test
-    @DisplayName("같은 값은 한 번만 저장하고, 비워서 보내면 모두 지운다")
-    void update() {
-        when(profiles.findForUpdate(1L)).thenReturn(Optional.of(mock(UserProfileEntity.class)));
-        when(ideals.findById(1L)).thenReturn(Optional.of(UserIdealEntity.create(1L, PreferenceDto.Preference.NONE)));
-        when(ideals.save(any())).thenAnswer(call -> call.getArgument(0));
+    @DisplayName("정하지 않은 회원은 모든 조건이 비어 있고, 화면에 보이는 묶음이 모두 '아직 정하지 않음'이다")
+    void none() {
+        member(22);
+        PreferenceDto.Response response = service.get(1L);
+        assertThat(response.preference()).isEqualTo(parse("{}")).isEqualTo(PreferenceDto.Preference.NONE);
+        assertThat(response.undecidedGroups()).containsExactly("basic", "hobby", "appearance", "career", "lifestyle");
+        member(40);
+        assertThat(service.get(1L).undecidedGroups()).containsExactlyElementsOf(PreferenceRules.GROUPS);
+    }
 
-        PreferenceDto.Preference saved = service.update(1L, parse("""
-                {"cities": ["경기도", " 경기 ", "서울특별시"], "mbtis": ["INFP", "INFP"], "smoker": "N"}"""));
-        assertThat(saved.cities()).containsExactly("경기", "서울");
-        assertThat(saved.mbtis()).containsExactly(MbtiCode.INFP);
-        assertThat(service.update(1L, parse("{}"))).isEqualTo(PreferenceDto.Preference.NONE);
+    @Test
+    @DisplayName("소개팅 회원은 보이는 항목만 다 고르면 저장되고, 맞선 회원은 연소득·결혼·가족 조건도 골라야 한다")
+    void update() {
+        member(22);
+        PreferenceDto.Response saved = service.update(1L, parse(DATE_FULL.replace("[\"경기\"]", "[\"경기도\",\" 경기 \"]")));
+        assertThat(saved.preference().cities()).containsExactly("경기");
+        assertThat(saved.undecidedGroups()).isEmpty();
+
+        member(40);
+        assertCode(() -> service.update(1L, parse(DATE_FULL.replace("\"minAge\":20", "\"minAge\":24"))), MemberErrorCode.PREFERENCE_INCOMPLETE);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = ';', value = {"22; 19; 30; true", "22; 19; 31; false", "40; 24; 49; true", "40; 23; 40; false"})
+    @DisplayName("나이는 소개팅 19~30세, 맞선 24~49세 안에서 고른다")
+    void ageByService(int age, int min, int max, boolean valid) {
+        member(age);
+        Runnable patch = () -> service.patch(1L, patch("{\"basic\":{\"minAge\":%d,\"maxAge\":%d,\"minHeight\":160,\"maxHeight\":180,\"cities\":[\"경기\"]}}".formatted(min, max)));
+        if (valid) {
+            patch.run();
+        } else {
+            assertCode(patch, MemberErrorCode.PREFERENCE_AGE_RANGE);
+        }
+    }
+
+    @Test
+    @DisplayName("예전에 저장한 범위 밖 값은 다시 골라야 하는 묶음으로 알려 준다")
+    void oldValuesUndecided() {
+        member(22);
+        when(ideals.findById(1L)).thenReturn(Optional.of(UserIdealEntity.create(1L,
+                parse(DATE_FULL.replace("\"minHeight\":160", "\"minHeight\":171")))));
+        assertThat(service.get(1L).undecidedGroups()).containsExactly("basic");
     }
 
     @Test
@@ -97,8 +146,8 @@ class PreferenceServiceTest {
     @DisplayName("모든 코드를 다 골라도 DB 칸에 들어가고, 저장한 JSON 을 그대로 되돌린다")
     void fitsColumn() {
         String longCity = "가".repeat(48);
-        PreferenceDto.Preference all = new PreferenceDto.Preference(19, 99, 50, 250, List.of(longCity + "1", longCity + "2", longCity + "3"),
-                List.of(MbtiCode.values()), List.of(BloodTypeCode.values()), List.of(EducationLevelCode.values()), List.of(JobCategoryCode.values()),
+        PreferenceDto.Preference all = new PreferenceDto.Preference(19, 49, 140, 200, List.of(longCity + "1", longCity + "2", longCity + "3"),
+                List.of(MbtiCode.values()), List.of(BloodTypeCode.values()), List.of(EducationLevelCode.values()[0]), List.of(JobCategoryCode.values()[0]),
                 List.of(ReligionCode.values()), List.of(BodyTypeCode.values()), List.of(IncomeRangeCode.values()), List.of(MaritalStatusCode.values()),
                 List.of(MarriagePlanCode.values()), List.of(SiblingOrderCode.values()), List.of(HobbyCode.values()), YesNoCode.NO, YesNoCode.NO, YesNoCode.NO);
         assertThat(VALIDATOR.validate(all)).isEmpty();
@@ -109,12 +158,12 @@ class PreferenceServiceTest {
 
     @ParameterizedTest
     @CsvSource(delimiter = ';', value = {
-            "{}; true", "{\"minAge\":19,\"maxAge\":99}; true", "{\"minAge\":30,\"maxAge\":30}; true", "{\"minAge\":30}; true",
-            "{\"minAge\":18}; false", "{\"maxAge\":100}; false", "{\"minAge\":31,\"maxAge\":30}; false",
-            "{\"minHeight\":50,\"maxHeight\":250}; true", "{\"minHeight\":49}; false", "{\"maxHeight\":251}; false", "{\"minHeight\":171,\"maxHeight\":170}; false",
+            "{}; true", "{\"minAge\":19,\"maxAge\":49}; true", "{\"minAge\":30,\"maxAge\":30}; true", "{\"minAge\":30}; true",
+            "{\"minAge\":18}; false", "{\"maxAge\":50}; false", "{\"minAge\":31,\"maxAge\":30}; false",
+            "{\"minHeight\":140,\"maxHeight\":200}; true", "{\"minHeight\":135}; false", "{\"maxHeight\":205}; false", "{\"minHeight\":171}; false", "{\"minHeight\":175,\"maxHeight\":170}; false",
             "{\"cities\":[\"a\",\"b\",\"c\"]}; true", "{\"cities\":[\"a\",\"b\",\"c\",\"d\"]}; false", "{\"cities\":[\" \"]}; false", "{\"cities\":[null]}; false",
-            "{\"mbtis\":[null]}; false"})
-    @DisplayName("나이 19~99, 키 50~250, 순서가 맞아야 하고, 지역은 3곳까지")
+            "{\"mbtis\":[null]}; false", "{\"educationLevels\":[\"HIGH\",\"MIDDLE\"]}; false"})
+    @DisplayName("나이 19~49, 키 140~200(5cm 단위), 순서가 맞아야 하고, 지역은 3곳까지, 직업군·학력은 하나")
     void validation(String json, boolean valid) {
         assertThat(VALIDATOR.validate(parse(json)).isEmpty()).isEqualTo(valid);
     }
@@ -159,40 +208,37 @@ class PreferenceServiceTest {
     }
 
     @Test
-    @DisplayName("묶음별 변경: 보낸 묶음만 바뀌고, 묶음 안에서 뺀 항목은 상관없음이 된다")
+    @DisplayName("묶음별 변경: 보낸 묶음만 바뀌고, 보낸 묶음에 빈 항목이 있으면 거절한다")
     void patchGroups() {
         PreferenceDto.Preference all = parse("""
                 {"minAge":25,"maxAge":35,"minHeight":160,"maxHeight":180,"cities":["경기"],"mbtis":["INFP"],"bloodTypes":["A+"],"educationLevels":["%s"],
                  "jobCategories":["%s"],"religions":["NONE"],"bodyTypes":["NORMAL"],"incomeRanges":["PRIVATE"],"maritalStatuses":["SINGLE"],
                  "marriagePlans":["UNDECIDED"],"siblingOrders":["FIRST"],"hobbies":["TRAVEL"],"smoker":"N","drinker":"N","hasChildren":"N"}"""
                 .formatted(EducationLevelCode.values()[0].getCode(), JobCategoryCode.values()[0].getCode()));
-        when(profiles.findForUpdate(1L)).thenReturn(Optional.of(mock(UserProfileEntity.class)));
+        member(40);
         when(ideals.findById(1L)).thenReturn(Optional.of(UserIdealEntity.create(1L, all)));
-        when(ideals.save(any())).thenAnswer(call -> call.getArgument(0));
 
-        PreferenceDto.Preference saved = service.patch(1L, patch("{\"appearance\":{\"mbtis\":[\"ENFP\",\"ENFP\"]}}"));
+        PreferenceDto.Preference saved = service.patch(1L, patch("{\"appearance\":{\"mbtis\":[\"ENFP\",\"ENFP\"],\"bodyTypes\":[\"NORMAL\"],\"bloodTypes\":[\"A+\"]}}")).preference();
         assertThat(saved.mbtis()).containsExactly(MbtiCode.ENFP);
-        assertThat(saved.bloodTypes()).isEmpty();
-        assertThat(saved.bodyTypes()).isEmpty();
-        assertThat(saved).usingRecursiveComparison().ignoringFields("mbtis", "bloodTypes", "bodyTypes").isEqualTo(all);
+        assertThat(saved).usingRecursiveComparison().ignoringFields("mbtis").isEqualTo(all);
 
-        assertThat(service.patch(1L, patch("{\"basic\":{},\"hobby\":{},\"appearance\":{},\"career\":{},\"lifestyle\":{},\"family\":{}}")))
-                .as("모든 묶음을 비우면 모두 상관없음").isEqualTo(PreferenceDto.Preference.NONE);
+        assertCode(() -> service.patch(1L, patch("{\"appearance\":{\"mbtis\":[\"ENFP\"]}}")), MemberErrorCode.PREFERENCE_INCOMPLETE);
     }
 
     @Test
     @DisplayName("묶음별 변경: 처음 저장하는 회원은 행이 생기고, 프로필이 없는 계정은 404")
     void patchFirst() {
-        when(profiles.findForUpdate(1L)).thenReturn(Optional.of(mock(UserProfileEntity.class)));
-        when(ideals.save(any())).thenAnswer(call -> call.getArgument(0));
-        assertThat(service.patch(1L, patch("{\"lifestyle\":{\"smoker\":\"N\"}}"))).isEqualTo(parse("{\"smoker\":\"N\"}"));
+        member(22);
+        PreferenceDto.Response saved = service.patch(1L, patch("{\"lifestyle\":{\"smoker\":\"N\",\"drinker\":\"N\",\"religions\":[\"NONE\"]}}"));
+        assertThat(saved.preference()).isEqualTo(parse("{\"smoker\":\"N\",\"drinker\":\"N\",\"religions\":[\"NONE\"]}"));
+        assertThat(saved.undecidedGroups()).containsExactly("basic", "hobby", "appearance", "career");
         assertThatThrownBy(() -> service.patch(2L, patch("{\"hobby\":{}}"))).isInstanceOf(UserNotFoundException.class);
     }
 
     @ParameterizedTest
     @CsvSource(delimiter = ';', value = {
             "{}; false", "{\"minAge\":20}; false", "{\"hobby\":{}}; true", "{\"basic\":{\"minAge\":30,\"maxAge\":30}}; true",
-            "{\"basic\":{\"minAge\":31,\"maxAge\":30}}; false", "{\"basic\":{\"minAge\":18}}; false", "{\"basic\":{\"minHeight\":171,\"maxHeight\":170}}; false",
+            "{\"basic\":{\"minAge\":31,\"maxAge\":30}}; false", "{\"basic\":{\"minAge\":18}}; false", "{\"basic\":{\"minHeight\":175,\"maxHeight\":170}}; false",
             "{\"basic\":{\"cities\":[\"a\",\"b\",\"c\",\"d\"]}}; false", "{\"appearance\":{\"mbtis\":[null]}}; false"})
     @DisplayName("묶음별 변경: 묶음이 하나는 있어야 하고, 묶음 안의 규칙은 전체 저장과 같다")
     void patchValidation(String json, boolean valid) {
