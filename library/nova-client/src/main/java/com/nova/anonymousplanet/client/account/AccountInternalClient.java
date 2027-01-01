@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.client.account;
 
+import org.springframework.format.annotation.DateTimeFormat;
+import java.time.LocalDate;
 import java.util.Collection;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -63,6 +65,13 @@ public interface AccountInternalClient {
     /** 가리지 않은 이름. 이유를 남기는 "이름 보기"에만 쓴다. 개인정보를 지운 회원은 들어 있지 않다 */
     @GetMapping("/{userId}/name")
     AccountInternalDto.Names getName(@PathVariable("userId") Long userId);
+
+    @GetMapping("/{userId}/access-days")
+    AccountInternalDto.AccessDays getAccessDays(@PathVariable("userId") Long userId, @RequestParam("page") int page, @RequestParam("size") int size);
+
+    @GetMapping("/{userId}/access-logs")
+    AccountInternalDto.AccessLogs getAccessLogs(@PathVariable("userId") Long userId,
+                                                @RequestParam("date") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date);
 
     @GetMapping("/masked-names")
     AccountInternalDto.Names getMaskedNames(@RequestParam("userIds") Collection<Long> userIds);

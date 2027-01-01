@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.auth.controller.internal;
 
+import org.springframework.format.annotation.DateTimeFormat;
+import java.time.LocalDate;
 import com.nova.anonymousplanet.auth.service.LocalAccountInternalClient;
 import com.nova.anonymousplanet.client.account.AccountInternalClient;
 import com.nova.anonymousplanet.client.account.AccountInternalDto;
@@ -86,6 +88,16 @@ public class InternalAccountController {
     @GetMapping("/{userId}/name")
     public AccountInternalDto.Names getName(@PathVariable Long userId) {
         return accountClient.getName(userId);
+    }
+
+    @GetMapping("/{userId}/access-days")
+    public AccountInternalDto.AccessDays getAccessDays(@PathVariable Long userId, @RequestParam int page, @RequestParam int size) {
+        return accountClient.getAccessDays(userId, page, size);
+    }
+
+    @GetMapping("/{userId}/access-logs")
+    public AccountInternalDto.AccessLogs getAccessLogs(@PathVariable Long userId, @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return accountClient.getAccessLogs(userId, date);
     }
 
     @GetMapping("/masked-names")

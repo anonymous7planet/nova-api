@@ -403,6 +403,8 @@
 | PUT | `/api/member/v1/admin/members/{userUuid}/application/assignee`, `/dating-application/assignee` | 담당자 변경 `{loginId}` (최고관리자). 후보가 아니면 400 `MEMBER-400-24` |
 | GET | `/api/member/v1/admin/members/{userUuid}/activities` | 회원 활동 정보: `preference`, `preferenceRequired`, `signupApplications`, `datingApplications`, `counts`, `reportsMade`, `reportsReceived`, `sanctions`, `inquiries`, `surveyAnswers`(매니저에게는 null). 맞선 회원은 관리자 이상 |
 | GET | `/api/member/v1/admin/members/{userUuid}/status-history` | 상태 이력(최신 순) `[{changedAt, from, to, reason, actorLoginId}]`. 이 기능 이후의 변경만 있음. 맞선 회원은 관리자 이상 |
+| GET | `/api/member/v1/admin/members/{userUuid}/access-days` | 로그인한 날짜(최신 순, 기본 5개씩) `[{date, count, lastAt}]`. 이 기능 이후의 기록만 있음 |
+| GET | `/api/member/v1/admin/members/{userUuid}/access-days/{date}` | 그날의 접속 기록 `[{loggedAt, deviceId, deviceType, appVersion, ipAddress}]`. IP 는 관리자 이상만(매니저 null) |
 | POST | `/api/member/v1/admin/members/{userUuid}/name` | 이름 보기 `{reason}` → `{name}`. 활동 기록에 남음. 맞선 회원은 관리자 이상. 신고·문의·제재 응답의 회원에는 가린 이름 `name` 이 함께 옴 |
 | POST | `/api/auth/v1/admin/users/{userUuid}/password/reset` | 회원 비밀번호 초기화 `{reason}` (관리자 이상). 전체 로그아웃·잠금 해제·메일. 회원은 비밀번호 찾기로 새로 정함 |
 | GET | `/api/member/v1/admin/signup-applications` | 신청 목록 `?status=&appealOnly=&page=&size=` → `{counts, totalElements, content}` |

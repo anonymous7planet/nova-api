@@ -158,6 +158,18 @@ public class FakeAccountClient implements AccountInternalClient {
     }
 
     @Override
+    public AccountInternalDto.AccessDays getAccessDays(Long userId, int page, int size) {
+        return new AccountInternalDto.AccessDays(java.util.List.of(new AccountInternalDto.AccessDay(
+                java.time.LocalDate.of(2027, 1, 1), 1, java.time.LocalDateTime.of(2027, 1, 1, 10, 0))), 1);
+    }
+
+    @Override
+    public AccountInternalDto.AccessLogs getAccessLogs(Long userId, java.time.LocalDate date) {
+        return new AccountInternalDto.AccessLogs(java.util.List.of(new AccountInternalDto.AccessLog(
+                date.atTime(10, 0), "phone", "ANDROID", "1.0.0", "10.0.0.1")));
+    }
+
+    @Override
     public AccountInternalDto.Names getMaskedNames(Collection<Long> userIds) {
         return names(maskedNames, userIds);
     }
