@@ -485,9 +485,10 @@ public record MemberProfileDto() {
             @Schema(description = "닉네임. 2~10자, 한글·영문·숫자만. 다른 회원과 같을 수 없다", example = "별빛여행자", requiredMode = Schema.RequiredMode.REQUIRED)
             String nickname,
 
-            @NotNull(message = "{violation.photo.required}")
-            @Schema(description = "프로필 사진 1장 (JPEG·PNG, 10MB 까지)", requiredMode = Schema.RequiredMode.REQUIRED)
-            MultipartFile photo,
+            @NotNull(message = "{violation.photos.count}")
+            @Size(min = 3, max = 5, message = "{violation.photos.count}")
+            @Schema(description = "프로필 사진 3~5장 (JPEG·PNG, 장당 10MB 까지). 첫 장이 대표 사진", requiredMode = Schema.RequiredMode.REQUIRED)
+            List<MultipartFile> photos,
 
             @Size(max = 5, message = "{violation.hobbies.size}")
             @Schema(description = "관심사 코드 최대 5개 (선택). 같은 값은 한 번만 저장한다", example = "[\"TRAVEL\", \"MOVIE\"]")

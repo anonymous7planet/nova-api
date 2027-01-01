@@ -151,11 +151,11 @@ class ProfileImageServiceTest {
     }
 
     @Test
-    @DisplayName("친구찾기만 쓰는 회원은 1장부터 올릴 수 있다")
+    @DisplayName("친구찾기만 쓰는 회원도 3장부터 올릴 수 있다")
     void friendModeCount() {
         when(profileRepository.findById(7L)).thenReturn(Optional.of(mock(UserProfileEntity.class)));
-        assertThat(service.replace(7L, photos(1), null)).hasSize(1);
-        assertThatThrownBy(() -> service.replace(7L, photos(0), null)).isInstanceOf(ProfileImageCountException.class);
+        assertThat(service.replace(7L, photos(3), null)).hasSize(3);
+        assertThatThrownBy(() -> service.replace(7L, photos(2), null)).isInstanceOf(ProfileImageCountException.class);
         assertThatThrownBy(() -> service.replace(7L, photos(6), null)).isInstanceOf(ProfileImageCountException.class);
     }
 

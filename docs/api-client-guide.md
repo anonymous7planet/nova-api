@@ -83,7 +83,7 @@
 | 단계 | 주소 | 보내는 것 |
 |---|---|---|
 | 1. 계정 | `POST /api/auth/v1/signup` (로그인 없이) | 이메일, 비밀번호, 이름, 휴대폰, CI, 사는 곳, 생년월일, 성별, 약관 |
-| 2. 프로필 | `POST /api/member/v1/members/me/profile` (로그인 필요) | 닉네임, 사진 1장, 관심사(선택). **multipart/form-data** |
+| 2. 프로필 | `POST /api/member/v1/members/me/profile` (로그인 필요) | 닉네임, 사진 3~5장, 관심사(선택). **multipart/form-data** |
 
 1. 계정을 만듭니다. 헤더 `X-Device-Id`가 필요합니다. 응답 `data`는 **로그인 응답과 같습니다**(이메일, 이름, 성별, `tokenInfo`). 저장해 두고 로그인한 것처럼 씁니다.
 2. 그 토큰으로 프로필을 저장합니다. 응답 `data`는 `GET /members/me`와 같습니다.
@@ -100,7 +100,7 @@
 | 항목 | 규칙 |
 |---|---|
 | `nickname` | 2~10자, 한글·영문·숫자. 다른 회원과 같으면 409 `MEMBER-409-01` |
-| `photo` | 필수. 프로필 사진 1장(JPEG·PNG, 10MB). 사진이 아니거나 깨졌으면 400 `MEMBER-400-02`이고 프로필도 저장되지 않습니다 |
+| `photos` | 필수. 프로필 사진 3~5장(JPEG·PNG, 장당 10MB). 같은 이름으로 여러 번 보냅니다. 첫 장이 대표. 사진이 아니거나 깨졌으면 400 `MEMBER-400-02`이고 프로필도 저장되지 않습니다 |
 | `hobbies` | 선택. 관심사 코드 최대 5개. 같은 이름으로 여러 번 보냅니다(`hobbies=TRAVEL`, `hobbies=MOVIE`). 같은 값은 한 번만 저장합니다 |
 
 1단계에서 토큰 발급만 실패하면 가입은 된 상태이므로, 로그인 API로 다시 로그인하면 됩니다.
@@ -611,7 +611,7 @@
 
 | 메서드 | 주소 | 내용 |
 |---|---|---|
-| PUT | `/api/member/v1/members/me/profile-images` | `multipart/form-data`의 `files`로 1~5장(소개팅/맞선을 켰으면 3~5장)을 보내 **전체 교체**. 보낸 순서가 노출 순서, 첫 장이 대표. `idPhotoOrder`로 증명사진이 몇 번째인지(1부터) 보냄 |
+| PUT | `/api/member/v1/members/me/profile-images` | `multipart/form-data`의 `files`로 3~5장을 보내 **전체 교체**. 보낸 순서가 노출 순서, 첫 장이 대표. `idPhotoOrder`로 증명사진이 몇 번째인지(1부터) 보냄 |
 | PUT | `/api/member/v1/members/me/profile-images/{imageId}/id-photo` | 이미 올린 사진 중 한 장을 증명사진으로 정하기. 전에 정한 사진은 풀림. 응답은 내 사진 목록 |
 | GET | `/api/member/v1/members/me/profile-images` | 내 사진 목록 `[{imageId, sortOrder, isMain, isIdPhoto, url}]` |
 | GET | 목록의 `url` | 사진 파일(JPEG) |

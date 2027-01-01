@@ -419,9 +419,12 @@ class MemberFlowIntegrationTest {
                         + value + "\r\n").getBytes(StandardCharsets.UTF_8));
             }
         }
-        parts.writeBytes(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"p.png\"\r\nContent-Type: image/png\r\n\r\n").getBytes(StandardCharsets.UTF_8));
-        parts.writeBytes(photo);
-        parts.writeBytes(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+        for (int i = 0; i < 3; i++) {
+            parts.writeBytes(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"photos\"; filename=\"p" + i + ".png\"\r\nContent-Type: image/png\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+            parts.writeBytes(photo);
+            parts.writeBytes("\r\n".getBytes(StandardCharsets.UTF_8));
+        }
+        parts.writeBytes(("--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
         HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/v1/members/me/profile"))
                 .header("Content-Type", "multipart/form-data; boundary=" + boundary)
                 .header("X-Gateway-Secret", GATEWAY_SECRET)
@@ -552,7 +555,7 @@ class MemberFlowIntegrationTest {
         }
         assertThat(jdbc.queryForObject("select concat(friend_enabled_yn, dating_enabled_yn) from tb_user_profile where user_id = ?", String.class, userId)).isEqualTo("YN");
         JsonNode photos = asUser("GET", "/v1/members/me/profile-images", null, userId, uuid, member).body().path("data");
-        assertThat(photos.size()).isEqualTo(1);
+        assertThat(photos.size()).isEqualTo(3);
         assertThat(getImage(photos.path(0).path("url").asString(), userId).statusCode()).as("사진 파일도 저장된다").isEqualTo(200);
         assertThat(createProfile(body).code()).isEqualTo("MEMBER-409-18");
     }
@@ -1209,8 +1212,8 @@ class MemberFlowIntegrationTest {
         JsonNode cards = asUser("GET", "/v1/recommendations", null, meId, uuidOf(meId), asMember).body().path("data");
         assertThat(cards.toString()).contains(uuidOf(targetId)).doesNotContain(friendOnly);
 
-        assertThat(modes.path("requirements").toString()).isEqualTo("[{\"serviceMode\":\"MATCH\",\"missingItems\":[\"PHOTO\",\"ID_PHOTO\",\"PREFERENCE\"]}]");
-        assertThat(asUser("PUT", api + "/DATING", Map.of("enabled", true), friendOnlyId, friendOnly, asMember).code()).as("사진과 이상형이 없다").isEqualTo("MEMBER-400-14");
+        assertThat(modes.path("requirements").toString()).isEqualTo("[{\"serviceMode\":\"MATCH\",\"missingItems\":[\"ID_PHOTO\",\"PREFERENCE\"]}]");
+        assertThat(asUser("PUT", api + "/DATING", Map.of("enabled", true), friendOnlyId, friendOnly, asMember).code()).as("증명사진과 이상형이 없다").isEqualTo("MEMBER-400-14");
         jdbc.update("update tb_user_profile set gender = 'O' where user_id = ?", friendOnlyId);
         assertThat(asUser("PUT", api + "/DATING", Map.of("enabled", true), friendOnlyId, friendOnly, asMember).code()).as("전에 기타로 가입한 회원은 친구찾기만").isEqualTo("MEMBER-400-13");
         jdbc.update("update tb_user_profile set gender = 'M' where user_id = ?", friendOnlyId);
