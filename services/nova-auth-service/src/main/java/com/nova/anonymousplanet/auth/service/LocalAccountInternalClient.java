@@ -98,6 +98,11 @@ public class LocalAccountInternalClient implements AccountInternalClient {
     }
 
     @Override
+    public void sendReviewMail(Long userId, AccountInternalDto.ReviewMailRequest request) {
+        internalAccountService.sendReviewMail(userId, request.approved(), request.reason());
+    }
+
+    @Override
     public void unblockSignup(Long userId) {
         internalAccountService.changeSignupBlock(userId, false);
     }

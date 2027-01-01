@@ -62,8 +62,10 @@ class SignupApprovalServiceTest {
     private final NotificationService notifications = mock(NotificationService.class);
     private final List<MemberApplicationEntity> saved = new ArrayList<>();
     private final MemberApplicationRepository applications = mock(MemberApplicationRepository.class);
+    private final ApplicationItems items = new ApplicationItems(mock(com.nova.anonymousplanet.member.repository.UserProfileImageRepository.class),
+            mock(com.nova.anonymousplanet.member.repository.UserHobbyRepository.class), mock(com.nova.anonymousplanet.member.repository.UserIntroductionRepository.class));
     private final SignupApprovalService service = new SignupApprovalService(accounts, profiles,
-            new ServiceModeService(new ServiceModeProperties(24, 31), profiles, mock(DatingItemService.class), CLOCK), notifications, CLOCK, applications);
+            new ServiceModeService(new ServiceModeProperties(24, 31), profiles, mock(DatingItemService.class), CLOCK), notifications, CLOCK, applications, items);
     private FakeAccount user;
     private UserProfileEntity profile;
 
@@ -181,6 +183,22 @@ class SignupApprovalServiceTest {
         service.decideAppeal(operator(UserRoleCode.SYSTEM), "member", true);
         assertThat(accounts.signupBlocked).isEmpty();
         assertThat(user.getStatus()).isEqualTo(UserStatusCode.NORMAL);
+    }
+
+    @Test
+    @DisplayName("다시 신청하면 심사 상세에 지난번 반려 때와 달라진 항목을 보여 주고, 결과를 메일로도 부탁한다")
+    void changedItemsAndMail() {
+        when(applications.findByUserIdAndStageOrderByIdDesc(any(), any())).thenAnswer(call -> saved.reversed());
+        assertThat(service.review(MANAGER, "member").changedItems()).as("처음 신청").isNull();
+
+        service.reject(MANAGER, "member", retry("사유"));
+        service.reapply(1L);
+        assertThat(service.review(MANAGER, "member").changedItems()).isEmpty();
+        org.springframework.test.util.ReflectionTestUtils.setField(profile, "nickname", "새닉네임");
+        assertThat(service.review(MANAGER, "member").changedItems()).containsExactly("NICKNAME");
+
+        service.approve(MANAGER, "member");
+        assertThat(accounts.reviewMails).containsExactly("1:false:사유", "1:true:null");
     }
 
     private static UserInfo operator(UserRoleCode role) {

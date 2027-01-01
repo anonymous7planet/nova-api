@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.member.service;
 
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionSynchronization;
 import java.util.stream.Collectors;
 import java.util.function.Function;
 import java.util.Map;
@@ -62,8 +64,8 @@ public class SignupApprovalService extends ApplicationReviewService {
 
     public SignupApprovalService(AccountInternalClient accountClient, UserProfileRepository userProfileRepository,
                                  ServiceModeService serviceModeService, NotificationService notificationService, Clock clock,
-                                 MemberApplicationRepository applicationRepository) {
-        super(userProfileRepository, applicationRepository, notificationService, clock);
+                                 MemberApplicationRepository applicationRepository, ApplicationItems items) {
+        super(userProfileRepository, applicationRepository, notificationService, clock, items);
         this.accountClient = accountClient;
         this.serviceModeService = serviceModeService;
     }
@@ -140,6 +142,7 @@ public class SignupApprovalService extends ApplicationReviewService {
     protected void onApprove(UserProfileEntity profile) {
         profile.approve(serviceModeService.resolve(profile.getBirthDate(), profile.getSelectedMode()));
         notificationService.notify(profile.getId(), NotificationTypeCode.SIGNUP_APPROVED, null, null, null);
+        mailAfterCommit(profile.getId(), true, null);
         accountClient.approve(profile.getId()); // 계정 변경(승인·로그아웃)은 마지막에
     }
 
@@ -147,6 +150,7 @@ public class SignupApprovalService extends ApplicationReviewService {
     protected void onReject(UserProfileEntity profile, String reason) {
         profile.reject(reason, now());
         notificationService.notify(profile.getId(), NotificationTypeCode.SIGNUP_REJECTED, null, null, null);
+        mailAfterCommit(profile.getId(), false, reason);
     }
 
     @Override
@@ -163,6 +167,28 @@ public class SignupApprovalService extends ApplicationReviewService {
     @Override
     protected void onAppealDeclined(UserProfileEntity profile) {
         notificationService.notify(profile.getId(), NotificationTypeCode.SIGNUP_REJECTED, null, null, null);
+        mailAfterCommit(profile.getId(), false, latest(profile.getId()).getReason());
+    }
+
+    /** 결과를 저장한 뒤에 auth 에 메일을 부탁한다. 메일이 안 가도 심사 결과는 남고, 앱 알림은 이미 갔다 */
+    private void mailAfterCommit(Long userId, boolean approved, String reason) {
+        Runnable send = () -> {
+            try {
+                accountClient.sendReviewMail(userId, new AccountInternalDto.ReviewMailRequest(approved, reason));
+            } catch (RuntimeException e) {
+                log.warn("가입 심사 결과 메일 요청 실패 userId={}", userId, e);
+            }
+        };
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            send.run();
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                send.run();
+            }
+        });
     }
 
     private SignupApprovalDto.MyApproval toMine(UserProfileEntity profile) {

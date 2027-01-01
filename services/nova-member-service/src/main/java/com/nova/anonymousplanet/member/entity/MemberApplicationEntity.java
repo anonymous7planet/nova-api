@@ -69,6 +69,10 @@ public class MemberApplicationEntity extends BaseEntity {
     @Column(name = "decision_note", length = 500)
     private String decisionNote;
 
+    /** 반려할 때의 회원 정보 ({@code 항목=해시;...}). 다음 신청에서 바뀐 항목을 찾는다 */
+    @Column(name = "item_hashes", length = 1000)
+    private String itemHashes;
+
     @Column(name = "reapply_available_on")
     private LocalDate reapplyAvailableOn;
 
@@ -158,6 +162,10 @@ public class MemberApplicationEntity extends BaseEntity {
         this.reason = reason;
         this.reapplyAvailableOn = type == RejectTypeCode.DAYS30 ? now.toLocalDate().plusDays(REAPPLY_DAYS) : null;
         finish(ApplicationStatusCode.REJECTED, operatorId, now);
+    }
+
+    public void keepItemHashes(String itemHashes) {
+        this.itemHashes = itemHashes;
     }
 
     /** 바로 재신청으로 반려한 신청의 사유를 새로 적는다 */

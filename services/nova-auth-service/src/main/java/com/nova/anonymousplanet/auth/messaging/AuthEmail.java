@@ -22,6 +22,8 @@ import java.util.List;
 public enum AuthEmail implements EmailTemplate {
 
     PASSWORD_RESET_CODE("auth/password-reset-code", "비밀번호 찾기 인증번호", "code", "expireMinutes"),
+    SIGNUP_APPROVED("auth/signup-approved", "가입 승인 안내"),
+    SIGNUP_REJECTED("auth/signup-rejected", "가입 반려 안내", "reason"),
     ;
 
     private final String path;

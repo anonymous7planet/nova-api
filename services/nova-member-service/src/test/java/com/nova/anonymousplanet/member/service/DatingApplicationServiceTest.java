@@ -45,8 +45,10 @@ class DatingApplicationServiceTest {
     private final DatingItemService items = mock(DatingItemService.class);
     private final MemberApplicationRepository applications = mock(MemberApplicationRepository.class);
     private final List<MemberApplicationEntity> saved = new ArrayList<>();
+    private final ApplicationItems applicationItems = new ApplicationItems(mock(com.nova.anonymousplanet.member.repository.UserProfileImageRepository.class),
+            mock(com.nova.anonymousplanet.member.repository.UserHobbyRepository.class), mock(com.nova.anonymousplanet.member.repository.UserIntroductionRepository.class));
     private final DatingApplicationService service = new DatingApplicationService(accounts, profiles,
-            new ServiceModeService(new ServiceModeProperties(24, 31), profiles, items, CLOCK), items, mock(NotificationService.class), CLOCK, applications);
+            new ServiceModeService(new ServiceModeProperties(24, 31), profiles, items, CLOCK), items, mock(NotificationService.class), CLOCK, applications, applicationItems);
     private UserProfileEntity profile;
 
     @BeforeEach

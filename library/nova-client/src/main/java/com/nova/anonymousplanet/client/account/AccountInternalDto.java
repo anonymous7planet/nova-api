@@ -127,4 +127,8 @@ public final class AccountInternalDto {
             Objects.requireNonNull(withdrawnBefore, "withdrawnBefore");
         }
     }
+
+    /** @param reason 반려 사유. 승인이면 null */
+    public record ReviewMailRequest(boolean approved, String reason) {
+    }
 }

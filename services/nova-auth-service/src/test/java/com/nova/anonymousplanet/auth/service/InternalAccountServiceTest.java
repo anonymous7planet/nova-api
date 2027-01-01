@@ -40,7 +40,23 @@ class InternalAccountServiceTest {
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 28, 10, 0);
 
     private final MemberAccountService accounts = mock(MemberAccountService.class);
-    private final InternalAccountService service = new InternalAccountService(accounts);
+    private final com.nova.anonymousplanet.messaging.producer.EmailEventProducer emails = mock(com.nova.anonymousplanet.messaging.producer.EmailEventProducer.class);
+    private final InternalAccountService service = new InternalAccountService(accounts, emails);
+
+    @Test
+    @DisplayName("가입 심사 결과 메일: 계정의 주소로 승인·반려를 보내고, 개인정보를 지워 주소가 없으면 보내지 않는다")
+    void reviewMail() {
+        var account = mock(com.nova.anonymousplanet.auth.dto.v1.AccountDto.AccountResponse.class);
+        org.mockito.Mockito.when(accounts.getAccount(1L)).thenReturn(account);
+        service.sendReviewMail(1L, true, null);
+        org.mockito.Mockito.verifyNoInteractions(emails);
+
+        org.mockito.Mockito.when(account.email()).thenReturn("a@example.com");
+        service.sendReviewMail(1L, true, null);
+        service.sendReviewMail(1L, false, "사유");
+        org.mockito.Mockito.verify(emails).send("a@example.com", com.nova.anonymousplanet.auth.messaging.AuthEmail.SIGNUP_APPROVED, java.util.Map.of());
+        org.mockito.Mockito.verify(emails).send("a@example.com", com.nova.anonymousplanet.auth.messaging.AuthEmail.SIGNUP_REJECTED, java.util.Map.of("reason", "사유"));
+    }
 
     @Test
     @DisplayName("정지하고 로그아웃한다. 로그아웃에 실패하면 예외가 나가 정지도 취소된다")

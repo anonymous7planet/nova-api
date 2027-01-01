@@ -398,7 +398,7 @@
 | POST | `/api/member/v1/admin/members/{userUuid}/approve` | 가입 승인 (매니저 이상). 본문 없음 |
 | POST | `/api/member/v1/admin/members/{userUuid}/reject` | 가입 반려 (매니저 이상). 본문 `{reason, type, opinion}`. `type`은 `RETRY`(기본)·`DAYS30`·`PERMANENT`. 매니저가 30일·영구를 고르면 `opinion`(500자)이 필수이고 관리자에게 올라감 |
 | POST | `/api/member/v1/admin/members/{userUuid}/reject/decision` | 올라온 반려 결정 (관리자 이상). 본문 `{decision, type, note}`. `UPHOLD`·`CHANGE`·`APPROVE`·`RETURN`, `UPHOLD`가 아니면 `note` 필수 |
-| POST | `/api/member/v1/admin/members/{userUuid}/application/open` | 가입 심사 열기 `{editable, applications}`. 처음 연 관리자만 30분 동안 처리 |
+| POST | `/api/member/v1/admin/members/{userUuid}/application/open` | 가입 심사 열기 `{editable, applications, changedItems}`. `changedItems`는 지난번 반려 때와 달라진 항목(`PHOTO`, `NICKNAME` 등, 처음 신청이면 `null`). 승인·반려 결과는 회원 이메일로도 보냄. 처음 연 관리자만 30분 동안 처리 |
 | GET | `/api/member/v1/admin/signup-applications` | 신청 목록 `?status=&appealOnly=&page=&size=` → `{counts, totalElements, content}` |
 | POST | `/api/member/v1/admin/members/{userUuid}/appeal` | 영구 반려 이의 처리 (관리자 이상). 본문 `{accept}`. 처음 결정한 사람은 불가(최고관리자는 가능) |
 | GET | `/api/member/v1/admin/dating-applications` | 소개팅 신청 목록. 조건·응답은 가입 신청 목록과 같음 |

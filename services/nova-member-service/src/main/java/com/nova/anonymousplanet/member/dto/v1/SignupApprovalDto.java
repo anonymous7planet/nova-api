@@ -100,7 +100,9 @@ public record SignupApprovalDto() {
     @Schema(description = "심사 상세: 이전 신청 기록")
     public record ReviewResponse(
             @Schema(description = "내가 처리할 수 있는지. false 면 다른 관리자가 보고 있다") boolean editable,
-            @Schema(description = "신청 기록 (최근 것부터)") List<ApplicationResponse> applications
+            @Schema(description = "신청 기록 (최근 것부터)") List<ApplicationResponse> applications,
+            @Schema(description = "지난번 반려 때와 달라진 항목. NICKNAME, REGION, PHOTO, HOBBY, INTRODUCTION, HEIGHT, BODY_TYPE, MBTI, BLOOD_TYPE, JOB, INCOME, "
+                    + "EDUCATION, COMPANY, RELIGION, SMOKING, DRINKING, FAMILY. 처음 신청이거나 비교할 기록이 없으면 null", example = "[\"PHOTO\"]") List<String> changedItems
     ) {
     }
 

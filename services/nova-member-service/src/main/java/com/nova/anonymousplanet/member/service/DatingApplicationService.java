@@ -35,8 +35,8 @@ public class DatingApplicationService extends ApplicationReviewService {
     public DatingApplicationService(AccountInternalClient accountClient, UserProfileRepository userProfileRepository,
                                     ServiceModeService serviceModeService, DatingItemService datingItemService,
                                     NotificationService notificationService, Clock clock,
-                                    MemberApplicationRepository applicationRepository) {
-        super(userProfileRepository, applicationRepository, notificationService, clock);
+                                    MemberApplicationRepository applicationRepository, ApplicationItems items) {
+        super(userProfileRepository, applicationRepository, notificationService, clock, items);
         this.accountClient = accountClient;
         this.serviceModeService = serviceModeService;
         this.datingItemService = datingItemService;
