@@ -21,6 +21,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.context.annotation.Bean;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -68,7 +70,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.after;
-import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
@@ -133,8 +134,31 @@ class AuthFlowIntegrationTest {
     @Autowired
     UserRepository userRepository;
 
-    @MockitoBean
-    OutboxMessageSender outboxMessageSender;
+    @Autowired
+    FakeOutboxSender outboxMessageSender;
+
+    /**
+     * 가짜 전송기. mock 을 쓰지 않는다: Outbox 는 다른 스레드에서 보내므로, mock 을 설정하는 순간에 호출되면
+     * Mockito 가 UnfinishedStubbingException 을 던진다.
+     */
+    static class FakeOutboxSender implements OutboxMessageSender {
+
+        volatile OutboxMessageSender behavior = message -> { };
+
+        @Override
+        public void send(OutboxMessage message) throws Exception {
+            behavior.send(message);
+        }
+    }
+
+    @TestConfiguration
+    static class OutboxFakeConfiguration {
+
+        @Bean
+        FakeOutboxSender outboxMessageSender() {
+            return new FakeOutboxSender();
+        }
+    }
 
     @MockitoBean
     EmailEventProducer emailEventProducer;
@@ -303,9 +327,8 @@ class AuthFlowIntegrationTest {
     private final List<String> sent = new CopyOnWriteArrayList<>();
 
     @BeforeEach
-    void collectSent() throws Exception {
-        doAnswer(invocation -> sent.add(invocation.getArgument(0, OutboxMessage.class).topic() + invocation.getArgument(0, OutboxMessage.class).payload()))
-                .when(outboxMessageSender).send(any());
+    void collectSent() {
+        outboxMessageSender.behavior = message -> sent.add(message.topic() + message.payload());
     }
 
     @BeforeEach
@@ -473,10 +496,9 @@ class AuthFlowIntegrationTest {
         AtomicInteger failures = new AtomicInteger();
         BlockingQueue<Integer> savedUsers = new LinkedBlockingQueue<>();
         List<String> storedPayloads = new CopyOnWriteArrayList<>();
-        doAnswer(invocation -> {
-            OutboxMessage message = invocation.getArgument(0);
+        outboxMessageSender.behavior = message -> {
             if (!message.payload().contains("event@example.com")) {
-                return null; // 다른 테스트의 가입 이벤트
+                return; // 다른 테스트의 가입 이벤트
             }
             if (failures.getAndIncrement() == 0) {
                 storedPayloads.add(jdbc.queryForObject("select payload from tb_outbox_event where id = ?", String.class, message.id()));
@@ -486,8 +508,7 @@ class AuthFlowIntegrationTest {
             String uuid = JSON.readTree(message.payload()).path("payload").path("userUuid").asString();
             assertThat(message.topic()).isEqualTo("nova.user.registration.v1");
             savedUsers.add(jdbc.queryForObject("select count(*) from tb_user where user_uuid = ?", Integer.class, uuid));
-            return null;
-        }).when(outboxMessageSender).send(any());
+        };
 
         assertThat(signup("event@example.com", "01011110007", "ci-event").status()).isEqualTo(200);
 
