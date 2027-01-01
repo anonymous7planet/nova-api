@@ -135,6 +135,9 @@ class AuthFlowIntegrationTest {
     UserRepository userRepository;
 
     @Autowired
+    com.nova.anonymousplanet.auth.service.LocalAccountInternalClient localAccountClient;
+
+    @Autowired
     FakeOutboxSender outboxMessageSender;
 
     /**
@@ -534,6 +537,29 @@ class AuthFlowIntegrationTest {
                 .hasSize(4);
         assertThat(jdbc.queryForList("select reason from tb_user_status_history where user_id = ? and reason is not null", String.class, userId))
                 .containsExactly("욕설 신고");
+    }
+
+    @Test
+    @DisplayName("접속 기록: 로그인하면 기기·IP 와 함께 남고, 날짜별로 모은다. 틀린 비밀번호는 남지 않는다")
+    void loginHistory() throws Exception {
+        signupAndActivate("access@example.com", "01011110078", "ci-access");
+        Long userId = jdbc.queryForObject("select user_id from tb_user order by user_id desc limit 1", Long.class);
+        jdbc.update("delete from tb_user_login_history where user_id = ?", userId);
+        Map<String, String> headers = Map.of("X-Device-Id", "phone", "X-Device-Type", "ANDROID", "X-Client-IP", "203.0.113.7");
+        post("/v1/login", Map.of("email", "access@example.com", "password", "Wrong1234!@"), headers);
+        for (int i = 0; i < 2; i++) {
+            assertThat(post("/v1/login", Map.of("email", "access@example.com", "password", PASSWORD), headers).status()).isEqualTo(200);
+        }
+
+        assertThat(jdbc.queryForList("select concat(device_type, ' ', ip_address) from tb_user_login_history where user_id = ?", String.class, userId))
+                .containsExactly("ANDROID 203.0.113.7", "ANDROID 203.0.113.7");
+        var days = localAccountClient.getAccessDays(userId, 0, 5);
+        assertThat(days.totalDays()).isEqualTo(1);
+        assertThat(days.days().get(0).count()).isEqualTo(2);
+        assertThat(localAccountClient.getAccessLogs(userId, days.days().get(0).date()).logs()).hasSize(2);
+
+        memberAccountService.purge(userId, java.time.LocalDateTime.now()); // 탈퇴 개인정보를 지울 때 접속 기록(IP)도 지운다
+        assertThat(jdbc.queryForObject("select count(*) from tb_user_login_history where user_id = ?", Integer.class, userId)).isZero();
     }
 
     @Test

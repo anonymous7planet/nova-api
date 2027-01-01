@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.member.service;
 
+import org.springframework.data.domain.PageImpl;
 import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
 import com.nova.anonymousplanet.sample.region.Regions;
 import com.nova.anonymousplanet.member.repository.UserSpecialtyRepository;
@@ -134,6 +135,23 @@ public class AdminMemberService {
     public AdminMemberDto.NameResponse revealName(UserInfo operator, String userUuid) {
         Long userId = findForDetail(operator, userUuid).getId();
         return new AdminMemberDto.NameResponse(accountClient.getName(userId).names().get(userId));
+    }
+
+    /** 접속한 날짜 (최근 날짜부터). 상세를 볼 수 있는 사람만 */
+    public NovaPagingResponse<AdminMemberDto.AccessDayResponse> getAccessDays(UserInfo operator, String userUuid, int page, int size) {
+        Long userId = findForDetail(operator, userUuid).getId();
+        AccountInternalDto.AccessDays days = accountClient.getAccessDays(userId, page, size);
+        return NovaPagingUtils.from(new PageImpl<>(days.days(), PageRequest.of(page, size), days.totalDays()),
+                d -> new AdminMemberDto.AccessDayResponse(d.date(), d.count(), d.lastAt()));
+    }
+
+    /** 하루의 접속 기록. IP 는 관리자 이상에게만 */
+    public List<AdminMemberDto.AccessLogResponse> getAccessLogs(UserInfo operator, String userUuid, LocalDate date) {
+        Long userId = findForDetail(operator, userUuid).getId();
+        return accountClient.getAccessLogs(userId, date).logs().stream()
+                .map(l -> new AdminMemberDto.AccessLogResponse(l.loggedAt(), l.deviceId(), l.deviceType(), l.appVersion(),
+                        operator.isAdminOrAbove() ? l.ipAddress() : null))
+                .toList();
     }
 
     /** 상세를 볼 회원. 맞선 회원은 관리자 이상만 */

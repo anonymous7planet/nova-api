@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.service;
 
+import java.time.LocalDate;
 import java.util.Objects;
 import java.util.Map;
 import java.util.List;
@@ -82,6 +83,21 @@ public class LocalAccountInternalClient implements AccountInternalClient {
 
     public AccountInternalDto.Names getName(Long userId) {
         return new AccountInternalDto.Names(memberAccountService.getNames(List.of(userId)));
+    }
+
+    @Override
+    public AccountInternalDto.AccessDays getAccessDays(Long userId, int page, int size) {
+        var days = memberAccountService.getAccessDays(userId, page, size);
+        return new AccountInternalDto.AccessDays(days.getContent().stream()
+                .map(row -> new AccountInternalDto.AccessDay(LocalDate.parse(row[0].toString()), ((Number) row[1]).longValue(), (LocalDateTime) row[2]))
+                .toList(), days.getTotalElements());
+    }
+
+    @Override
+    public AccountInternalDto.AccessLogs getAccessLogs(Long userId, LocalDate date) {
+        return new AccountInternalDto.AccessLogs(memberAccountService.getAccessLogs(userId, date).stream()
+                .map(log -> new AccountInternalDto.AccessLog(log.getLoggedAt(), log.getDeviceId(), log.getDeviceType(), log.getAppVersion(), log.getIpAddress()))
+                .toList());
     }
 
     @Override

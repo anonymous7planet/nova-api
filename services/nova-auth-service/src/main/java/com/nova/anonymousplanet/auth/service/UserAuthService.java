@@ -63,6 +63,7 @@ import java.util.*;
 @RequiredArgsConstructor
 public class UserAuthService {
 
+    private final LoginHistoryService loginHistoryService;
     private final UserStatusHistoryService statusHistory;
     private final UserRepository userRepository;
     private final TokenService tokenService;
@@ -230,6 +231,7 @@ public class UserAuthService {
     public UserAuthDto.LoginResponse login(UserAuthDto.LoginRequest request, String deviceId) {
         String emailHash = encryptionProvider.hashForSearch(request.email());
         UserEntity user = authenticate(emailHash, () -> userRepository.findByEmailHash(emailHash), request.password(), USER_ROLES);
+        loginHistoryService.record(user.getId(), deviceId);
         return issueLogin(user, request.email(), deviceId);
     }
 
@@ -342,6 +344,7 @@ public class UserAuthService {
                     .logContext("reason", "회원 상태가 로그인을 허용하지 않은 상태")
                     .logContext("status", user.getStatus());
         }
+        loginHistoryService.record(user.getId(), deviceId);
         return issueLogin(user, email, deviceId);
     }
 

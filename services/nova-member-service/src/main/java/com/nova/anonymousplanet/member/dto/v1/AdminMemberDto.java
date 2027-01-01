@@ -204,4 +204,35 @@ public record AdminMemberDto() {
             return "NameResponse[***]";
         }
     }
+
+    @Schema(name = "MemberAccessDay", description = "접속한 날짜")
+    public record AccessDayResponse(
+            @Schema(description = "날짜") LocalDate date,
+            @Schema(description = "그날 로그인한 횟수") long count,
+            @Schema(description = "그날 마지막 로그인 일시") LocalDateTime lastAt
+    ) {
+    }
+
+    @Schema(name = "MemberAccessLog", description = "접속 기록")
+    public record AccessLogResponse(
+            @Schema(description = "로그인 일시") LocalDateTime loggedAt,
+            @JsonSerialize(using = PlainTextSerializer.class) @Schema(description = "기기 ID") String deviceId,
+            @JsonSerialize(using = PlainTextSerializer.class) @Schema(description = "기기 종류", example = "ANDROID") String deviceType,
+            @JsonSerialize(using = PlainTextSerializer.class) @Schema(description = "앱 버전", example = "1.0.0") String appVersion,
+            @Schema(description = "접속 IP. 매니저에게는 null") String ipAddress
+    ) {
+    }
+
+    @Schema(name = "MemberAccessDayRequest")
+    public record AccessDayRequest(
+            @Schema(description = "페이지 번호 (0부터)", example = "0", defaultValue = "0")
+            @Min(value = 0, message = "{violation.page.min}") Integer page,
+            @Schema(description = "한 페이지의 날짜 수 (1~100)", example = "5", defaultValue = "5")
+            @Min(value = 1, message = "{violation.pageSize.range}") @Max(value = 100, message = "{violation.pageSize.range}") Integer size
+    ) {
+        public AccessDayRequest {
+            page = page == null ? 0 : page;
+            size = size == null ? 5 : size;
+        }
+    }
 }

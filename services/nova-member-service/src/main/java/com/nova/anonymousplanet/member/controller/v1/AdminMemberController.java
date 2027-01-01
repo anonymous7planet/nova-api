@@ -103,6 +103,25 @@ public class AdminMemberController {
                 .body(NovaResponse.success(adminMemberService.revealName(UserContext.getUserInfo(), userUuid)));
     }
 
+    @Operation(summary = "회원 접속 날짜 조회", description = "로그인한 날짜를 최근 것부터 돌려준다. 이 기능 이후의 기록만 있다. 맞선 회원은 관리자 이상.")
+    @AdminActivity(code = "MEMBER_ACCESS_DAYS", name = "회원 접속 날짜 조회")
+    @GetMapping("/{userUuid}/access-days")
+    public ResponseEntity<NovaResponse<NovaPagingResponse<AdminMemberDto.AccessDayResponse>>> getAccessDays(
+            @Parameter(description = "회원 uuid", example = "0f8fad5b-d9cb-469f-a165-70867728950e") @PathVariable @Size(max = 40) String userUuid,
+            @ParameterObject @ModelAttribute @Valid AdminMemberDto.AccessDayRequest request) {
+        return ResponseEntity.ok(NovaResponse.success(
+                adminMemberService.getAccessDays(UserContext.getUserInfo(), userUuid, request.page(), request.size())));
+    }
+
+    @Operation(summary = "회원의 하루 접속 기록 조회", description = "일시·기기·앱 버전. IP 는 관리자 이상에게만 나온다. 맞선 회원은 관리자 이상.")
+    @AdminActivity(code = "MEMBER_ACCESS_LOGS", name = "회원 접속 기록 조회")
+    @GetMapping("/{userUuid}/access-days/{date}")
+    public ResponseEntity<NovaResponse<List<AdminMemberDto.AccessLogResponse>>> getAccessLogs(
+            @Parameter(description = "회원 uuid", example = "0f8fad5b-d9cb-469f-a165-70867728950e") @PathVariable @Size(max = 40) String userUuid,
+            @Parameter(description = "날짜", example = "2027-01-01") @PathVariable @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate date) {
+        return ResponseEntity.ok(NovaResponse.success(adminMemberService.getAccessLogs(UserContext.getUserInfo(), userUuid, date)));
+    }
+
     @Operation(summary = "회원 정지",
             description = "로그인을 막고 모든 기기에서 바로 로그아웃시킨다. 관리자 이상(SYSTEM·ADMIN)만 할 수 있다 (매니저는 403). 없거나 탈퇴한 회원이면 404(AUTH-404-01).")
     @AdminActivity(code = "MEMBER_SUSPEND", name = "회원 정지")

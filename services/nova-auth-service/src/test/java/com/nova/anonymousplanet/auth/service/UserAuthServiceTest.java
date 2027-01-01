@@ -51,6 +51,7 @@ class UserAuthServiceTest {
     private static final String EMAIL_HASH = "email-hash";
 
     @Mock private UserStatusHistoryService statusHistory;
+    @Mock private LoginHistoryService loginHistory;
     @Mock private UserRepository userRepository;
     @Mock private TokenService tokenService;
     @Mock private LoginAttemptService loginAttemptService;

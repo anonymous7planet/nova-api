@@ -1,5 +1,8 @@
 package com.nova.anonymousplanet.auth.service;
 
+import java.time.LocalDate;
+import org.springframework.data.domain.Page;
+import com.nova.anonymousplanet.auth.entity.UserLoginHistoryEntity;
 import com.nova.anonymousplanet.auth.entity.UserStatusHistoryEntity;
 import com.nova.anonymousplanet.core.constant.GenderCode;
 import com.nova.anonymousplanet.auth.dto.v1.AccountDto;
@@ -48,6 +51,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class MemberAccountService {
 
+    private final LoginHistoryService loginHistoryService;
     private final UserStatusHistoryService statusHistory;
     private final UserRepository userRepository;
     private final UserAuthService userAuthService;
@@ -195,6 +199,16 @@ public class MemberAccountService {
                 .collect(Collectors.toMap(UserEntity::getId, user -> encryptionProvider.decrypt(user.getPrivacy().getName())));
     }
 
+    @Transactional(readOnly = true)
+    public Page<Object[]> getAccessDays(Long userId, int page, int size) {
+        return loginHistoryService.findDays(userId, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public List<UserLoginHistoryEntity> getAccessLogs(Long userId, LocalDate date) {
+        return loginHistoryService.findByDate(userId, date);
+    }
+
     /** 이메일 또는 휴대폰 번호가 정확히 같은 회원의 번호. 암호화해 저장하므로 해시로 비교하고, 일부만으로는 찾을 수 없다 */
     @Transactional(readOnly = true)
     public List<Long> findMemberIdsByContact(String contact) {
@@ -228,6 +242,7 @@ public class MemberAccountService {
     public void purge(Long userId, LocalDateTime now) {
         UserEntity user = find(userId);
         UserPrivacyEntity privacy = user.getPrivacy();
+        loginHistoryService.deleteAll(userId); // IP 가 들어 있는 접속 기록도 개인정보다
         user.purge(now); // 연결을 먼저 끊어야 개인정보 줄이 지워진다
         if (privacy != null) {
             entityManager.remove(privacy);

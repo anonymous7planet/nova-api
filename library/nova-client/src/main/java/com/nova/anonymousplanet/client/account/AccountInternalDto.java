@@ -145,4 +145,18 @@ public final class AccountInternalDto {
     /** @param actorLoginId 처리한 관리자 아이디. 본인·자동이면 null */
     public record StatusChange(LocalDateTime changedAt, UserStatusCode from, UserStatusCode to, String reason, String actorLoginId) {
     }
+
+    /** 접속한 날짜 (최근 날짜부터) */
+    public record AccessDays(List<AccessDay> days, long totalDays) implements InternalPayload {
+    }
+
+    public record AccessDay(LocalDate date, long count, LocalDateTime lastAt) {
+    }
+
+    /** 하루의 접속 기록 (최신 순) */
+    public record AccessLogs(List<AccessLog> logs) implements InternalPayload {
+    }
+
+    public record AccessLog(LocalDateTime loggedAt, String deviceId, String deviceType, String appVersion, String ipAddress) {
+    }
 }
