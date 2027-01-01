@@ -87,6 +87,7 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
 - 설정 갱신은 Kafka 위의 Spring Cloud Bus로 전파됩니다(`/monitor`, `/nova/management/busrefresh`).
 - 비밀 값: `dev`·`staging`·`prod` 프로필은 **환경변수만**(`${ENV}`, 기본값 금지), `local`·`docker`만 `${ENV:로컬기본값}`을 허용합니다. 환경변수 목록은 루트 `README.md` 6장에 있습니다. 새 비밀 설정을 추가하면 이 규칙을 따르고 그 표에도 넣습니다.
 - 팝업·배너 이미지는 system 서비스의 폴더(`nova.storage.display-image.dir`, 기본 `./data/display-images`)에 저장합니다. 서버가 여러 대면 공유 디스크가 필요합니다.
+- 회원 프로필 사진은 member 서비스의 폴더(`nova.storage.profile-image.dir`, 기본 `./data/profile-images`)에 저장합니다. 컨테이너 실행에서는 루트 `docker-compose.yml`의 volume으로 보존합니다.
 - Actuator 경로는 `/nova/management`입니다(헬스체크 `/nova/management/health`).
 
 ## 6. 모듈 구조
