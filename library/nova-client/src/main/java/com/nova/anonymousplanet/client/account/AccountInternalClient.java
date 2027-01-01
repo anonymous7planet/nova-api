@@ -80,6 +80,10 @@ public interface AccountInternalClient {
     @PostMapping("/{userId}/signup-block")
     void blockSignup(@PathVariable("userId") Long userId);
 
+    /** 심사를 맡을 수 있는 사용 중인 계정 (매니저 이상, 최고관리자 포함) */
+    @GetMapping("/reviewers")
+    AccountInternalDto.Reviewers getReviewers();
+
     /** 가입 심사 결과를 회원 이메일로 알린다 (주소는 auth 만 안다) */
     @PostMapping("/{userId}/review-mail")
     void sendReviewMail(@PathVariable("userId") Long userId, @RequestBody AccountInternalDto.ReviewMailRequest request);

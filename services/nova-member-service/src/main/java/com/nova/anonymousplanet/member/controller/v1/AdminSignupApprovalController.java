@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.member.controller.v1;
 
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springdoc.core.annotations.ParameterObject;
@@ -98,6 +99,22 @@ public class AdminSignupApprovalController {
             @Parameter(description = "회원 uuid", example = "0f8fad5b-d9cb-469f-a165-70867728950e") @PathVariable @Size(max = 40) String userUuid,
             @RequestBody @Valid NovaRequest<SignupApprovalDto.AppealDecisionRequest> request) {
         signupApprovalService.decideAppeal(UserContext.getUserInfo(), userUuid, request.body().accept());
+        return ResponseEntity.ok(NovaResponse.success());
+    }
+
+    @Operation(summary = "가입 담당자 후보", description = "사용 중인 매니저 이상 계정. 최고관리자만.")
+    @GetMapping("/signup-applications/assignees")
+    public ResponseEntity<NovaResponse<java.util.List<SignupApprovalDto.Assignee>>> assignees() {
+        return ResponseEntity.ok(NovaResponse.success(signupApprovalService.assignees(UserContext.getUserInfo())));
+    }
+
+    @Operation(summary = "가입 담당자 변경", description = "처리 전 신청의 담당자를 바꾼다. 후보가 아니면 400(MEMBER-400-24), 끝난 신청이면 409. 최고관리자만.")
+    @AdminActivity(code = "MEMBER_ASSIGNEE_CHANGE", name = "가입 담당자 변경")
+    @PutMapping("/members/{userUuid}/application/assignee")
+    public ResponseEntity<NovaResponse<Void>> changeAssignee(
+            @Parameter(description = "회원 uuid", example = "0f8fad5b-d9cb-469f-a165-70867728950e") @PathVariable @Size(max = 40) String userUuid,
+            @RequestBody @Valid NovaRequest<SignupApprovalDto.AssigneeRequest> request) {
+        signupApprovalService.changeAssignee(UserContext.getUserInfo(), userUuid, request.body().loginId());
         return ResponseEntity.ok(NovaResponse.success());
     }
 }

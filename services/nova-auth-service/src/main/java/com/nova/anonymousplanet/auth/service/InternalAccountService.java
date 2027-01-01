@@ -1,5 +1,9 @@
 package com.nova.anonymousplanet.auth.service;
 
+import com.nova.anonymousplanet.persistence.crypto.EncryptionProvider;
+import java.util.Set;
+import com.nova.anonymousplanet.client.account.AccountInternalDto;
+import com.nova.anonymousplanet.auth.repository.UserRepository;
 import java.util.Map;
 import com.nova.anonymousplanet.messaging.producer.EmailEventProducer;
 import com.nova.anonymousplanet.auth.messaging.AuthEmail;
@@ -35,6 +39,8 @@ public class InternalAccountService {
 
     private final MemberAccountService memberAccountService;
     private final EmailEventProducer emailEventProducer;
+    private final UserRepository userRepository;
+    private final EncryptionProvider encryptionProvider;
 
     /** 정지하고 로그아웃한다. 로그아웃에 실패하면 정지도 취소된다. 탈퇴한 회원은 409 (정지로 바꾸면 탈퇴가 풀린다) */
     @Transactional
@@ -64,6 +70,17 @@ public class InternalAccountService {
     public void changeSignupBlock(Long userId, boolean blocked) {
         lockMember(userId);
         memberAccountService.changeSignupBlock(userId, blocked);
+    }
+
+    /** 심사를 맡을 수 있는 계정: 사용 중(정지·탈퇴 아님)인 매니저 이상 */
+    @Transactional(readOnly = true)
+    public AccountInternalDto.Reviewers getReviewers() {
+        return new AccountInternalDto.Reviewers(userRepository
+                .findAllByRoleInAndStatusNotOrderById(Set.of(UserRoleCode.SYSTEM, UserRoleCode.ADMIN, UserRoleCode.MANAGER), UserStatusCode.WITHDRAWN).stream()
+                .filter(user -> user.getStatus() == UserStatusCode.NORMAL)
+                .map(user -> new AccountInternalDto.Reviewer(user.getId(), user.getLoginId(),
+                        user.getPrivacy() == null ? null : encryptionProvider.decrypt(user.getPrivacy().getName()), user.getRole()))
+                .toList());
     }
 
     /** 가입 심사 결과 메일. 개인정보를 지워 주소가 없으면 보내지 않는다 */

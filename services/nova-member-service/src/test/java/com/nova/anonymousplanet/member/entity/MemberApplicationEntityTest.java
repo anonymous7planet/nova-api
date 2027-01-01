@@ -74,9 +74,9 @@ class MemberApplicationEntityTest {
     @DisplayName("다른 관리자가 연 심사는 처리할 수 없고, 30분이 지나면 이어받는다")
     void lock() {
         MemberApplicationEntity application = waiting();
-        assertThat(application.assign(MANAGER, NOW)).isTrue();
+        assertThat(application.view(MANAGER, NOW)).isTrue();
 
-        assertThat(application.assign(ADMIN, NOW.plusMinutes(29))).isFalse();
+        assertThat(application.view(ADMIN, NOW.plusMinutes(29))).isFalse();
         assertCode(() -> application.approve(ADMIN, NOW.plusMinutes(29)), MemberErrorCode.APPLICATION_LOCKED);
         application.approve(ADMIN, NOW.plusMinutes(30));
         assertCode(() -> application.approve(ADMIN, NOW.plusMinutes(30)), MemberErrorCode.APPLICATION_CLOSED);

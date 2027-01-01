@@ -102,7 +102,8 @@ public record SignupApprovalDto() {
             @Schema(description = "내가 처리할 수 있는지. false 면 다른 관리자가 보고 있다") boolean editable,
             @Schema(description = "신청 기록 (최근 것부터)") List<ApplicationResponse> applications,
             @Schema(description = "지난번 반려 때와 달라진 항목. NICKNAME, REGION, PHOTO, HOBBY, INTRODUCTION, HEIGHT, BODY_TYPE, MBTI, BLOOD_TYPE, JOB, INCOME, "
-                    + "EDUCATION, COMPANY, RELIGION, SMOKING, DRINKING, FAMILY. 처음 신청이거나 비교할 기록이 없으면 null", example = "[\"PHOTO\"]") List<String> changedItems
+                    + "EDUCATION, COMPANY, RELIGION, SMOKING, DRINKING, FAMILY. 처음 신청이거나 비교할 기록이 없으면 null", example = "[\"PHOTO\"]") List<String> changedItems,
+            @Schema(description = "담당자 \"이름(아이디)\". 없으면 null", example = "홍길동(manager01)") String assignee
     ) {
     }
 
@@ -156,7 +157,20 @@ public record SignupApprovalDto() {
             @Schema(description = "상태") ApplicationStatusCode status,
             @Schema(description = "반려 종류") RejectTypeCode rejectType,
             @Schema(description = "이의 상태") AppealStatusCode appealStatus,
-            @Schema(description = "신청 일시") LocalDateTime appliedAt
+            @Schema(description = "신청 일시") LocalDateTime appliedAt,
+            @Schema(description = "담당자 \"이름(아이디)\". 없으면 null") String assignee
+    ) {
+    }
+
+    @Schema(name = "ApplicationAssignee", description = "담당자로 고를 수 있는 계정")
+    public record Assignee(@Schema(description = "아이디") String loginId, @Schema(description = "이름") String name,
+                           @Schema(description = "등급") com.nova.anonymousplanet.core.constant.UserRoleCode role) {
+    }
+
+    @Schema(name = "ApplicationAssigneeRequest")
+    public record AssigneeRequest(
+            @NotBlank(message = "{violation.loginId.required}") @Size(max = 20, message = "{violation.loginId.size}")
+            @Schema(description = "새 담당자 아이디", example = "manager01") String loginId
     ) {
     }
 }

@@ -76,6 +76,14 @@ public class MemberApplicationEntity extends BaseEntity {
     @Column(name = "reapply_available_on")
     private LocalDate reapplyAvailableOn;
 
+    /** 지금 심사 화면을 연 사람. 30분 동안 다른 사람은 보기만 한다 */
+    @Column(name = "viewer_id")
+    private Long viewerId;
+
+    @Column(name = "viewed_at")
+    private LocalDateTime viewedAt;
+
+    /** 담당자. 담당자와 최고관리자만 처리한다. 없으면 null */
     @Column(name = "assignee_id")
     private Long assigneeId;
 
@@ -135,18 +143,24 @@ public class MemberApplicationEntity extends BaseEntity {
         return status == ApplicationStatusCode.ESCALATED ? ApplicationStatusCode.WAITING : status;
     }
 
+    public void assign(Long assigneeId, LocalDateTime now) {
+        this.assigneeId = assigneeId;
+        this.assignedAt = assigneeId == null ? null : now;
+        release(); // 앞 담당자가 열어 둔 잠금을 푼다
+    }
+
     /** 심사를 연다. 다른 관리자가 보고 있으면 false (보기만 할 수 있다) */
-    public boolean assign(Long operatorId, LocalDateTime now) {
+    public boolean view(Long operatorId, LocalDateTime now) {
         if (isLockedBy(operatorId, now)) {
             return false;
         }
-        this.assigneeId = operatorId;
-        this.assignedAt = now;
+        this.viewerId = operatorId;
+        this.viewedAt = now;
         return true;
     }
 
     private boolean isLockedBy(Long operatorId, LocalDateTime now) {
-        return assigneeId != null && !assigneeId.equals(operatorId) && assignedAt.plus(LOCK_TIME).isAfter(now);
+        return viewerId != null && !viewerId.equals(operatorId) && viewedAt.plus(LOCK_TIME).isAfter(now);
     }
 
     public void approve(Long operatorId, LocalDateTime now) {
@@ -258,7 +272,7 @@ public class MemberApplicationEntity extends BaseEntity {
     }
 
     private void release() {
-        this.assigneeId = null;
-        this.assignedAt = null;
+        this.viewerId = null;
+        this.viewedAt = null;
     }
 }

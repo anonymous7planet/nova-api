@@ -41,7 +41,23 @@ class InternalAccountServiceTest {
 
     private final MemberAccountService accounts = mock(MemberAccountService.class);
     private final com.nova.anonymousplanet.messaging.producer.EmailEventProducer emails = mock(com.nova.anonymousplanet.messaging.producer.EmailEventProducer.class);
-    private final InternalAccountService service = new InternalAccountService(accounts, emails);
+    private final com.nova.anonymousplanet.auth.repository.UserRepository users = mock(com.nova.anonymousplanet.auth.repository.UserRepository.class);
+    private final InternalAccountService service = new InternalAccountService(accounts, emails, users,
+            mock(com.nova.anonymousplanet.persistence.crypto.EncryptionProvider.class));
+
+    @Test
+    @DisplayName("심사자 목록은 사용 중인 계정만 준다")
+    void reviewers() {
+        var active = mock(com.nova.anonymousplanet.auth.entity.UserEntity.class);
+        org.mockito.Mockito.when(active.getStatus()).thenReturn(UserStatusCode.NORMAL);
+        org.mockito.Mockito.when(active.getLoginId()).thenReturn("manager01");
+        var suspended = mock(com.nova.anonymousplanet.auth.entity.UserEntity.class);
+        org.mockito.Mockito.when(suspended.getStatus()).thenReturn(UserStatusCode.SUSPENDED);
+        org.mockito.Mockito.when(users.findAllByRoleInAndStatusNotOrderById(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(java.util.List.of(active, suspended));
+
+        org.assertj.core.api.Assertions.assertThat(service.getReviewers().reviewers()).extracting(r -> r.loginId()).containsExactly("manager01");
+    }
 
     @Test
     @DisplayName("가입 심사 결과 메일: 계정의 주소로 승인·반려를 보내고, 개인정보를 지워 주소가 없으면 보내지 않는다")
