@@ -35,4 +35,6 @@ public interface UserBlockRepository extends JpaRepository<UserBlockEntity, Long
             order by b.id desc
             """)
     List<BlockDto.BlockResponse> findBlocks(@Param("userId") Long userId);
+
+    long countByUserId(Long userId);
 }

@@ -48,6 +48,16 @@ public class AdminMemberController {
 
     private final AdminMemberService adminMemberService;
     private final UserSanctionService userSanctionService;
+    private final com.nova.anonymousplanet.member.service.AdminMemberActivityService adminMemberActivityService;
+
+    @Operation(summary = "회원 활동 정보 조회",
+            description = "이상형, 승인 기록, 소개·친구 횟수, 신고·제재, 문의, 설문 답(관리자 이상). 맞선 회원은 관리자 이상.")
+    @AdminActivity(code = "MEMBER_ACTIVITY_VIEW", name = "회원 활동 정보 조회")
+    @GetMapping("/{userUuid}/activities")
+    public ResponseEntity<NovaResponse<com.nova.anonymousplanet.member.dto.v1.AdminMemberActivityDto.Response>> getActivities(
+            @Parameter(description = "회원 uuid", example = "0f8fad5b-d9cb-469f-a165-70867728950e") @PathVariable @Size(max = 40) String userUuid) {
+        return ResponseEntity.ok(NovaResponse.success(adminMemberActivityService.get(UserContext.getUserInfo(), userUuid)));
+    }
 
     @Operation(summary = "회원 목록 조회",
             description = "정렬(sort)을 정하지 않으면 최근 가입 순이다. 조건은 모두 선택이고 함께 쓰면 모두 맞는 회원만 나온다. 이메일·휴대폰으로는 회원 찾기(/search)를 쓴다. 맞선 회원과 탈퇴 뒤 개인정보를 지운 회원은 관리자 이상에게만 나온다. 매니저가 맞선 회원만 찾으면(memberType·serviceMode가 MATCH) 403.")
@@ -67,12 +77,12 @@ public class AdminMemberController {
         return ResponseEntity.ok(NovaResponse.success(adminMemberService.findByContact(request.body().contact())));
     }
 
-    @Operation(summary = "회원 상세 조회", description = "실명·이메일·휴대폰은 가려서 돌려준다. 없는 회원이면 404(AUTH-404-01).")
+    @Operation(summary = "회원 상세 조회", description = "실명·이메일·휴대폰은 가려서 돌려준다. 맞선 회원은 관리자 이상. 없는 회원이면 404(AUTH-404-01).")
     @AdminActivity(code = "MEMBER_VIEW", name = "회원 상세 조회")
     @GetMapping("/{userUuid}")
     public ResponseEntity<NovaResponse<AdminMemberDto.MemberDetail>> getMember(
             @Parameter(description = "회원 uuid", example = "0f8fad5b-d9cb-469f-a165-70867728950e") @PathVariable @Size(max = 40) String userUuid) {
-        return ResponseEntity.ok(NovaResponse.success(adminMemberService.getMember(userUuid)));
+        return ResponseEntity.ok(NovaResponse.success(adminMemberService.getMember(UserContext.getUserInfo(), userUuid)));
     }
 
     @Operation(summary = "회원 정지",

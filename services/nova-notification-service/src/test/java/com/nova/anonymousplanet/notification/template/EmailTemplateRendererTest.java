@@ -84,6 +84,7 @@ class EmailTemplateRendererTest {
         RenderedEmail rejected = renderer.render("auth/signup-rejected", Map.of("reason", "<사진>"));
         assertThat(rejected.subject()).isEqualTo("가입 반려 안내");
         assertThat(rejected.html()).contains("&lt;사진&gt;");
+        assertThat(renderer.render("auth/password-reset-by-admin", Map.of()).subject()).isEqualTo("비밀번호 초기화 안내");
     }
 
     @Test

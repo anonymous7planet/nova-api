@@ -77,4 +77,6 @@ public interface SurveyAnswerRepository extends JpaRepository<SurveyAnswerEntity
 
     record Row(SurveyAnswerEntity answer, SurveyQuestionEntity question) {
     }
+
+    List<SurveyAnswerEntity> findByUserIdOrderByIdDesc(Long userId);
 }

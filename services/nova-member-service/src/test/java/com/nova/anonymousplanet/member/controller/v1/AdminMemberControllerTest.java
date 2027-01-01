@@ -62,7 +62,7 @@ class AdminMemberControllerTest {
     void setUp() {
         DefaultFormattingConversionService conversion = new DefaultFormattingConversionService();
         conversion.addConverterFactory(new StringToEnumConverterFactory());
-        mockMvc = MockMvcBuilders.standaloneSetup(new AdminMemberController(memberService, sanctionService))
+        mockMvc = MockMvcBuilders.standaloneSetup(new AdminMemberController(memberService, sanctionService, org.mockito.Mockito.mock(com.nova.anonymousplanet.member.service.AdminMemberActivityService.class)))
                 .setControllerAdvice(new RestExceptionHandler())
                 .setConversionService(conversion)
                 .build();

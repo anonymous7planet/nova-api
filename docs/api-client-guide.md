@@ -401,6 +401,8 @@
 | POST | `/api/member/v1/admin/members/{userUuid}/application/open` | 가입 심사 열기 `{editable, applications, changedItems}`. `changedItems`는 지난번 반려 때와 달라진 항목(`PHOTO`, `NICKNAME` 등, 처음 신청이면 `null`). 승인·반려 결과는 회원 이메일로도 보냄. `assignee`는 담당자 "이름(아이디)". **담당자와 최고관리자만 처리**(403 `MEMBER-403-05`), 연 사람은 30분 동안 잠금. 올라온 30일·영구 반려는 관리자 이상 |
 | GET | `/api/member/v1/admin/signup-applications/assignees`, `/dating-applications/assignees` | 담당자 후보 `[{loginId, name, role}]` (최고관리자) |
 | PUT | `/api/member/v1/admin/members/{userUuid}/application/assignee`, `/dating-application/assignee` | 담당자 변경 `{loginId}` (최고관리자). 후보가 아니면 400 `MEMBER-400-24` |
+| GET | `/api/member/v1/admin/members/{userUuid}/activities` | 회원 활동 정보: `preference`, `preferenceRequired`, `signupApplications`, `datingApplications`, `counts`, `reportsMade`, `reportsReceived`, `sanctions`, `inquiries`, `surveyAnswers`(매니저에게는 null). 맞선 회원은 관리자 이상 |
+| POST | `/api/auth/v1/admin/users/{userUuid}/password/reset` | 회원 비밀번호 초기화 `{reason}` (관리자 이상). 전체 로그아웃·잠금 해제·메일. 회원은 비밀번호 찾기로 새로 정함 |
 | GET | `/api/member/v1/admin/signup-applications` | 신청 목록 `?status=&appealOnly=&page=&size=` → `{counts, totalElements, content}` |
 | POST | `/api/member/v1/admin/members/{userUuid}/appeal` | 영구 반려 이의 처리 (관리자 이상). 본문 `{accept}`. 처음 결정한 사람은 불가(최고관리자는 가능) |
 | GET | `/api/member/v1/admin/dating-applications` | 소개팅 신청 목록. 조건·응답은 가입 신청 목록과 같음 |

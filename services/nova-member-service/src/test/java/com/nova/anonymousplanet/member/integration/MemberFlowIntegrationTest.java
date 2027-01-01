@@ -678,7 +678,8 @@ class MemberFlowIntegrationTest {
         assertThat(asManager("POST", path + "/suspend", Map.of("reason", "욕설 신고")).status()).as("매니저는 정지 불가").isEqualTo(403);
         assertThat(asAdmin("POST", path + "/suspend", Map.of("reason", "욕설 신고")).status()).isEqualTo(200);
 
-        Result detail = asManager("GET", path, null);
+        assertThat(asManager("GET", path, null).status()).as("맞선 회원 상세는 관리자 이상").isEqualTo(403);
+        Result detail = asAdmin("GET", path, null);
         assertThat(detail.status()).as("상세 응답: %s", detail.body()).isEqualTo(200);
         JsonNode data = detail.body().path("data");
         assertThat(data.path("summary").path("name").asString()).isEqualTo("홍*동");
@@ -1265,6 +1266,25 @@ class MemberFlowIntegrationTest {
             }
         }
         assertThat(counts.toString()).contains("\"DATE\"").doesNotContain("UNKNOWN");
+    }
+
+    @Test
+    @DisplayName("회원 활동 정보: 설문 답은 관리자 이상에게만, 맞선 회원 상세는 매니저가 볼 수 없다")
+    void memberActivities() throws Exception {
+        Long userId = signupForMatch("act-me", "01011110771", "F");
+        String path = "/v1/admin/members/" + uuidOf(userId);
+        jdbc.update("update tb_user_profile set service_mode_code = 'DATE' where user_id = ?", userId);
+
+        JsonNode manager = asManager("GET", path + "/activities", null).body().path("data");
+        assertThat(manager.path("signupApplications").isArray()).isTrue();
+        assertThat(manager.path("counts").path("friends").asLong()).isZero();
+        assertThat(manager.path("surveyAnswers").isArray()).isFalse();
+        assertThat(asAdmin("GET", path + "/activities", null).body().path("data").path("surveyAnswers").isArray()).isTrue();
+
+        jdbc.update("update tb_user_profile set service_mode_code = 'MATCH', dating_enabled_yn = 'Y' where user_id = ?", userId);
+        assertThat(asManager("GET", path, null).status()).isEqualTo(403);
+        assertThat(asManager("GET", path + "/activities", null).status()).isEqualTo(403);
+        assertThat(asAdmin("GET", path, null).status()).isEqualTo(200);
     }
 
     @Test
