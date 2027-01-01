@@ -64,7 +64,7 @@ public class AdminCodeService {
     @CacheEvict(cacheNames = {"commonCodeTree", "commonCodeName"}, allEntries = true)
     public AdminCodeDto.CodeResponse create(UserInfo operator, AdminCodeDto.CreateRequest request) {
         AdminActivityContext.target(request.codeId());
-        AdminPermissions.requireAdmin(operator);
+        AdminPermissions.requireSuperAdmin(operator);
         if (commonCodeRepository.existsById(request.codeId())) {
             throw alreadyExists(request.codeId());
         }
@@ -86,7 +86,7 @@ public class AdminCodeService {
     @Transactional
     @CacheEvict(cacheNames = {"commonCodeTree", "commonCodeName"}, allEntries = true)
     public AdminCodeDto.CodeResponse update(UserInfo operator, String codeId, AdminCodeDto.UpdateRequest request) {
-        AdminPermissions.requireAdmin(operator);
+        AdminPermissions.requireSuperAdmin(operator);
         CommonCodeEntity code = find(codeId);
         AdminActivityContext.change("한국어 이름", code.getCodeName(), request.name());
         AdminActivityContext.change("영어 이름", code.getCodeNameEn(), request.nameEn());
@@ -100,7 +100,7 @@ public class AdminCodeService {
     @Transactional
     @CacheEvict(cacheNames = {"commonCodeTree", "commonCodeName"}, allEntries = true)
     public AdminCodeDto.CodeResponse changeVisibility(UserInfo operator, String codeId, boolean visible) {
-        AdminPermissions.requireAdmin(operator);
+        AdminPermissions.requireSuperAdmin(operator);
         CommonCodeEntity code = find(codeId);
         AdminActivityContext.change("상태", visibility(code.isVisible()), visibility(visible));
         code.changeVisibility(visible);

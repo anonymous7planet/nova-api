@@ -632,7 +632,9 @@ class AuthFlowIntegrationTest {
     @Test
     @DisplayName("가입 인원 제한: 남은 한 자리에 여럿이 동시에 가입해도 한 명만 되고, 탈퇴하면 자리가 난다")
     void signupQuotaIsNotExceededByConcurrentSignups() throws Exception {
-        Map<String, String> admin = Map.of("X-User-Role", "ROLE_ADMIN");
+        Map<String, String> admin = Map.of("X-User-Role", "ROLE_SYSTEM");
+        assertThat(asUser("GET", "/v1/admin/signup-limit", null, 1L, "admin", Map.of("X-User-Role", "ROLE_ADMIN")).status())
+                .as("시스템 메뉴는 최고관리자만").isEqualTo(403);
         try {
             Result before = asUser("GET", "/v1/admin/signup-limit", null, 1L, "admin", admin);
             assertThat(before.status()).as("조회 응답: %s", before.body()).isEqualTo(200);
