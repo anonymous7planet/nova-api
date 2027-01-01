@@ -57,7 +57,8 @@ class AdminDisplayServiceTest {
     private static final UserInfo ADMIN = user(UserRoleCode.ADMIN);
 
     private final DisplayRepository displays = mock(DisplayRepository.class);
-    private final AdminDisplayService service = new AdminDisplayService(displays, CLOCK);
+    private final com.nova.anonymousplanet.system.storage.DisplayImageStorage images = mock(com.nova.anonymousplanet.system.storage.DisplayImageStorage.class);
+    private final AdminDisplayService service = new AdminDisplayService(displays, CLOCK, images);
 
     private static UserInfo user(UserRoleCode role) {
         return new UserInfo(1L, "uuid", role, UserStatusCode.NORMAL, "10.0.0.1");
@@ -66,7 +67,7 @@ class AdminDisplayServiceTest {
     private static AdminDisplayDto.SaveRequest request(DisplayShapeCode shape, String content, String contentEn, String button, String buttonEn,
                                                        String link, LocalDateTime start, LocalDateTime end) {
         return new AdminDisplayDto.SaveRequest(DisplaySiteCode.NOVA_APP, shape, DisplayAudienceCode.ALL, "제목", "Title", " ", null,
-                content, contentEn, null, null, button, buttonEn, null, null, link, start, end, 1);
+                content, contentEn, null, null, button, buttonEn, null, null, link, start, end, 1, null);
     }
 
     private static AdminDisplayDto.SaveRequest popup(LocalDateTime start, LocalDateTime end) {
@@ -92,6 +93,59 @@ class AdminDisplayServiceTest {
             assertThat(response.status()).isEqualTo(DisplayStatusCode.ACTIVE);
         });
         assertThat(service.changeVisibility(ADMIN, 1L, false).status()).isEqualTo(DisplayStatusCode.HIDDEN);
+    }
+
+    private static AdminDisplayDto.SaveRequest imageRequest() {
+        return new AdminDisplayDto.SaveRequest(DisplaySiteCode.NOVA_APP, DisplayShapeCode.CENTER_POPUP, DisplayAudienceCode.ALL, "제목", "Title", null, null,
+                "본문", null, null, null, "보기", null, null, null, "/notices", NOW, NOW.plusDays(1), 1,
+                com.nova.anonymousplanet.system.constant.DisplayContentTypeCode.IMAGE);
+    }
+
+    @Test
+    @DisplayName("이미지 종류는 본문·버튼을 버리고 링크만 두며, 한국어 이미지가 있어야 켠다")
+    void imageType() {
+        DisplayEntity display = DisplayEntity.create(imageRequest());
+        assertThat(display.getContent()).isNull();
+        assertThat(display.getButtonText()).isNull();
+        assertThat(display.getLinkUrl()).isEqualTo("/notices");
+        when(displays.findById(1L)).thenReturn(Optional.of(display));
+        assertThatThrownBy(() -> service.changeVisibility(ADMIN, 1L, true)).isInstanceOfSatisfying(NovaApplicationException.class,
+                e -> assertThat(e.getErrorCode()).isEqualTo(SystemErrorCode.DISPLAY_IMAGE_REQUIRED));
+
+        when(images.save(any(), org.mockito.ArgumentMatchers.eq("png"))).thenReturn("new.png");
+        byte[] png = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
+        var response = service.uploadImage(ADMIN, 1L, "ko", new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", png));
+
+        assertThat(response.imageUrl()).isEqualTo("/api/system/v1/displays/images/new.png");
+        assertThat(service.changeVisibility(ADMIN, 1L, true).visible()).isTrue();
+        assertThat(display.imageIn("ja")).as("없는 언어는 한국어 이미지").isEqualTo("new.png");
+    }
+
+    @Test
+    @DisplayName("JPG·PNG 가 아니거나 2MB 를 넘으면 저장하지 않는다")
+    void invalidImage() {
+        when(displays.findById(1L)).thenReturn(Optional.of(DisplayEntity.create(imageRequest())));
+        byte[] big = new byte[2 * 1024 * 1024 + 1];
+        big[0] = (byte) 0xFF;
+        big[1] = (byte) 0xD8;
+        big[2] = (byte) 0xFF;
+        for (byte[] content : new byte[][]{"GIF89a".getBytes(), big, new byte[0]}) {
+            assertThatThrownBy(() -> service.uploadImage(ADMIN, 1L, "ko", new org.springframework.mock.web.MockMultipartFile("file", content)))
+                    .isInstanceOfSatisfying(NovaApplicationException.class,
+                            e -> assertThat(e.getErrorCode()).isEqualTo(SystemErrorCode.DISPLAY_IMAGE_INVALID));
+        }
+        verifyNoInteractions(images);
+    }
+
+    @Test
+    @DisplayName("종류는 바꿀 수 없고, 글 종류에는 이미지를 올릴 수 없다")
+    void typeIsFixed() {
+        when(displays.findById(1L)).thenReturn(Optional.of(DisplayEntity.create(popup(NOW, NOW.plusDays(1)))));
+        assertThatThrownBy(() -> service.update(ADMIN, 1L, imageRequest())).isInstanceOfSatisfying(NovaApplicationException.class,
+                e -> assertThat(e.getErrorCode()).isEqualTo(SystemErrorCode.DISPLAY_TYPE_FIXED));
+        assertThatThrownBy(() -> service.uploadImage(ADMIN, 1L, "ko", new org.springframework.mock.web.MockMultipartFile("file", new byte[]{1})))
+                .isInstanceOfSatisfying(NovaApplicationException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(SystemErrorCode.DISPLAY_NOT_IMAGE_TYPE));
     }
 
     @ParameterizedTest

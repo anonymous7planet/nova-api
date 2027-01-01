@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.system.entity;
 
+import com.nova.anonymousplanet.system.constant.DisplayContentTypeCode;
 import com.nova.anonymousplanet.core.constant.YesNoCode;
 import com.nova.anonymousplanet.persistence.common.BaseEntity;
 import com.nova.anonymousplanet.system.constant.DisplayAudienceCode;
@@ -92,6 +93,21 @@ public class DisplayEntity extends BaseEntity {
     @Column(name = "link_url", length = 500, comment = "버튼을 누르면 갈 주소")
     private String linkUrl;
 
+    @Column(name = "content_type_code", nullable = false, length = 10, updatable = false, comment = "종류 (TEXT, IMAGE)")
+    private DisplayContentTypeCode contentType;
+
+    @Column(name = "image_ko", length = 50, comment = "한국어 이미지 파일")
+    private String imageKo;
+
+    @Column(name = "image_en", length = 50, comment = "영어 이미지 파일")
+    private String imageEn;
+
+    @Column(name = "image_ja", length = 50, comment = "일본어 이미지 파일")
+    private String imageJa;
+
+    @Column(name = "image_zh", length = 50, comment = "중국어 이미지 파일")
+    private String imageZh;
+
     @Column(name = "start_at", nullable = false, comment = "시작 일시 (한국 시간)")
     private LocalDateTime startAt;
 
@@ -108,6 +124,7 @@ public class DisplayEntity extends BaseEntity {
     public static DisplayEntity create(AdminDisplayDto.SaveRequest request) {
         DisplayEntity display = new DisplayEntity();
         display.visible = YesNoCode.NO;
+        display.contentType = request.contentType() == null ? DisplayContentTypeCode.TEXT : request.contentType();
         display.update(request);
         return display;
     }
@@ -133,6 +150,40 @@ public class DisplayEntity extends BaseEntity {
         this.startAt = request.startAt();
         this.endAt = request.endAt();
         this.sortOrder = request.sortOrder();
+        if (isImageType()) { // 이미지 종류는 글을 쓰지 않는다. 링크만 남긴다
+            this.content = this.contentEn = this.contentJa = this.contentZh = null;
+            this.buttonText = this.buttonTextEn = this.buttonTextJa = this.buttonTextZh = null;
+        }
+    }
+
+    public boolean isImageType() {
+        return contentType == DisplayContentTypeCode.IMAGE;
+    }
+
+    /** 그 언어의 이미지를 바꾸고 예전 파일 이름을 돌려준다 (없으면 null). fileName 이 null 이면 지운다 */
+    public String changeImage(String lang, String fileName) {
+        String old = image(lang);
+        switch (lang) {
+            case "en" -> imageEn = fileName;
+            case "ja" -> imageJa = fileName;
+            case "zh" -> imageZh = fileName;
+            default -> imageKo = fileName;
+        }
+        return old;
+    }
+
+    private String image(String lang) {
+        return switch (lang) {
+            case "en" -> imageEn;
+            case "ja" -> imageJa;
+            case "zh" -> imageZh;
+            default -> imageKo;
+        };
+    }
+
+    /** 그 언어의 이미지가 없으면 한국어 이미지 */
+    public String imageIn(String lang) {
+        return pick(lang, imageKo, imageEn, imageJa, imageZh);
     }
 
     public void changeVisibility(boolean visible) {
