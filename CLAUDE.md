@@ -105,7 +105,7 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
 - 특정 서비스의 도메인 코드(MBTI 같은 코드 Enum, 회원 이벤트·메일)는 공통 라이브러리에 넣지 않고 `nova-sample`에 둡니다. 공통 라이브러리·`infra/*`는 `nova-sample`을 쓰지 않습니다(`SampleDependencyTest`). 쓰는 서비스만 `build.gradle`에 추가합니다.
 - auth(`nova-auth-service`)는 **공통 인증**(계정·로그인·토큰·세션)과 **예시 가입**(`auth.signup`: 계정 만들기·정원·이메일 인증·나이 확인·가입 이벤트)을, member(`nova-member-service`)는 **예시 회원**(프로필·소개·친구·채팅·알림·신고·문의)을 맡습니다. auth의 공통 코드는 `auth.signup`과 `nova-sample`을 쓰지 않고, member는 계정 표를 쓰지 않습니다(`MemberSeparationTest`). 두 서비스는 서로의 DB를 보지 않습니다.
   - 가입은 두 단계입니다: 계정 만들기(`auth.signup`의 `MemberSignupService`, 로그인 없이) → 로그인한 상태로 프로필 저장(`MemberProfileService.createProfile`). 나이·정원은 계정을 만들 때 확인합니다.
-  - 프로필을 만들 때는 닉네임·사진 1장·관심사(선택)만 받고 친구찾기만 켭니다. 나머지 항목은 `null`일 수 있으므로, 프로필 값을 쓰는 코드는 비어 있는 경우를 처리합니다.
+  - 프로필을 만들 때는 닉네임·사진 3~5장·관심사(선택)만 받고 친구찾기만 켭니다. 나머지 항목은 `null`일 수 있으므로, 프로필 값을 쓰는 코드는 비어 있는 경우를 처리합니다.
   - 생년월일·성별의 원본은 계정(`tb_user`)이고, 프로필은 만들 때 복사합니다.
   - 프로필이 없는 회원은 403입니다. 프로필이 필요한 API를 새로 만들면 `ProfileRequiredInterceptor`의 주소 목록에 넣습니다.
   - 회원 조회(소개·목록·통계 등)는 계정 표를 join하지 않고 프로필(`tb_user_profile`)에 있는 **계정 사본**(uuid·상태·마지막 로그인·가입일·탈퇴일·신고 횟수·사는 곳)을 씁니다. 원본은 계정 표입니다.

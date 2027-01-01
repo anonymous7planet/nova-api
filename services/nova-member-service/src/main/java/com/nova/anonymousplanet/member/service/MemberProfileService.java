@@ -105,7 +105,7 @@ public class MemberProfileService {
         insert(profile);
         saveHobbies(userId, request.toHobbies());
         // 같은 트랜잭션이라 사진이 잘못됐으면 프로필도 저장되지 않고, 저장이 취소되면 사진 파일도 지워진다
-        profileImageService.replace(userId, List.of(request.photo()), null);
+        profileImageService.replace(userId, request.photos(), null);
         eventPublisher.publishEvent(new NewProfileAccountSync.ProfileCreated(userId));
         return getMyInfo(userId);
     }

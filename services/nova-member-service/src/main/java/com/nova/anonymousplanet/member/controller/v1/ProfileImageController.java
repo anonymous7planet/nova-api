@@ -36,7 +36,7 @@ import java.util.List;
  * 2026-12-22      Jinhong Min      최초 생성
  * ==============================================
  */
-@Tag(name = "프로필 사진 (예시)", description = "회원 프로필 사진 1~5장, 소개팅/맞선을 켰으면 3~5장. 서버가 줄여(긴 변 1280px) JPEG로 저장한다. 모두 로그인이 필요하다")
+@Tag(name = "프로필 사진 (예시)", description = "회원 프로필 사진 3~5장. 서버가 줄여(긴 변 1280px) JPEG로 저장한다. 모두 로그인이 필요하다")
 @RestController
 @RequestMapping("/v1/members")
 @RequiredArgsConstructor
