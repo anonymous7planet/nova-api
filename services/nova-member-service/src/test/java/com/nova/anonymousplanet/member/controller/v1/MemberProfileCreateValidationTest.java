@@ -54,7 +54,7 @@ class MemberProfileCreateValidationTest {
     private ResultActions createProfile(String nickname, MockMultipartFile photo, String... hobbies) throws Exception {
         var request = MockMvcRequestBuilders.multipart("/v1/members/me/profile");
         if (photo != null) {
-            request.file(photo);
+            request.file(photo).file(photo).file(photo);
         }
         if (nickname != null) {
             request.param("nickname", nickname);
@@ -65,7 +65,7 @@ class MemberProfileCreateValidationTest {
         return mockMvc.perform(request.header("Accept-Language", "ko"));
     }
 
-    private static final MockMultipartFile PHOTO = new MockMultipartFile("photo", "a.png", "image/png", new byte[]{1});
+    private static final MockMultipartFile PHOTO = new MockMultipartFile("photos", "a.png", "image/png", new byte[]{1});
 
     @Test
     @DisplayName("프로필 만들기: 닉네임과 사진은 필수고 관심사는 최대 5개까지 골라도 되고 안 골라도 된다")
@@ -75,10 +75,13 @@ class MemberProfileCreateValidationTest {
         ArgumentCaptor<MemberProfileDto.ProfileCreateRequest> request = ArgumentCaptor.forClass(MemberProfileDto.ProfileCreateRequest.class);
         verify(memberProfileService, times(2)).createProfile(any(), request.capture());
         assertThat(request.getValue().nickname()).isEqualTo("별빛여행자");
-        assertThat(request.getValue().photo()).isNotNull();
+        assertThat(request.getValue().photos()).hasSize(3);
         assertThat(request.getValue().hobbies()).hasSize(5);
 
-        createProfile("별빛여행자", null).andExpect(status().isBadRequest()).andExpect(content().string(containsString("프로필 사진은 필수입니다.")));
+        createProfile("별빛여행자", null).andExpect(status().isBadRequest()).andExpect(content().string(containsString("프로필 사진은 3~5장을 올려 주세요.")));
+        mockMvc.perform(MockMvcRequestBuilders.multipart("/v1/members/me/profile").file(PHOTO).file(PHOTO)
+                .param("nickname", "별빛여행자").header("Accept-Language", "ko"))
+                .andExpect(status().isBadRequest()).andExpect(content().string(containsString("프로필 사진은 3~5장을 올려 주세요.")));
         createProfile(null, PHOTO).andExpect(status().isBadRequest()).andExpect(content().string(containsString("nickname")));
         createProfile("별빛여행자", PHOTO, "TRAVEL", "MOVIE", "MUSIC", "CAFE", "GAME", "PET")
                 .andExpect(status().isBadRequest()).andExpect(content().string(containsString("관심사는 최대 5개까지 고를 수 있습니다.")));
