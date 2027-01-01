@@ -77,7 +77,7 @@ class InquiryServiceTest {
     private final AccountInternalClient accounts = mock(AccountInternalClient.class);
     private final NotificationService notifications = mock(NotificationService.class);
     private final EncryptionProvider encryption = mock(EncryptionProvider.class);
-    private final InquiryService service = new InquiryService(inquiries, new InquiryFileService(files, storage), profiles, accounts, notifications, encryption, CLOCK);
+    private final InquiryService service = new InquiryService(org.mockito.Mockito.mock(MemberNameService.class), inquiries, new InquiryFileService(files, storage), profiles, accounts, notifications, encryption, CLOCK);
 
     @BeforeEach
     void setUp() {

@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.core.util;
 
+import java.util.stream.Collectors;
+import java.util.Arrays;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import lombok.AccessLevel;
@@ -58,6 +60,12 @@ public class MaskingUtils {
      */
     public static String name(String name) {
         if (!StringUtils.hasText(name)) return "";
+
+        // 띄어쓰기가 있으면 단어마다 첫 글자만 보인다 (J*** S****)
+        String[] words = name.trim().split("\\s+");
+        if (words.length > 1) {
+            return Arrays.stream(words).map(word -> word.charAt(0) + "*".repeat(word.length() - 1)).collect(Collectors.joining(" "));
+        }
 
         int length = name.length();
         if (length == 1) return "*";

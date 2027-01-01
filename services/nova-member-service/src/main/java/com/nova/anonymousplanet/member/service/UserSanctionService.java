@@ -50,6 +50,7 @@ import java.util.Objects;
 @RequiredArgsConstructor
 public class UserSanctionService {
 
+    private final MemberNameService memberNameService;
     private final UserSanctionRepository userSanctionRepository;
     private final AccountInternalClient accountClient;
     private final UserProfileRepository userProfileRepository;
@@ -99,7 +100,9 @@ public class UserSanctionService {
     public NovaPagingResponse<SanctionDto.SanctionResponse> getSanctions(String userUuid, SanctionTypeCode type, int page, int size) {
         var rows = userSanctionRepository.search(userUuid, type, PageRequest.of(page, size));
         Map<Long, String> loginIds = accountClient.getLoginIds(rows.stream().map(UserSanctionRepository.Row::cancelledBy).filter(Objects::nonNull).distinct().toList()).names();
-        return NovaPagingUtils.from(rows, row -> SanctionDto.SanctionResponse.from(row, row.cancelledBy() == null ? null : loginIds.get(row.cancelledBy())));
+        Map<String, String> names = memberNameService.masked(rows.getContent().stream().map(UserSanctionRepository.Row::userUuid).toList());
+        return NovaPagingUtils.from(rows, row -> SanctionDto.SanctionResponse.from(row, row.cancelledBy() == null ? null : loginIds.get(row.cancelledBy()),
+                names.get(row.userUuid())));
     }
 
     /** 신고로 받은 제재. 없으면 null */
@@ -224,7 +227,8 @@ public class UserSanctionService {
     }
 
     private SanctionDto.SanctionResponse toResponse(UserSanctionRepository.Row row) {
-        return SanctionDto.SanctionResponse.from(row, loginId(row.cancelledBy()));
+        return SanctionDto.SanctionResponse.from(row, loginId(row.cancelledBy()),
+                memberNameService.masked(java.util.Collections.singletonList(row.userUuid())).get(row.userUuid()));
     }
 
     private static RuntimeException notFound(Long sanctionId) {
