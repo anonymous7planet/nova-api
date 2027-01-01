@@ -175,4 +175,15 @@ public record AdminMemberDto() {
             @Schema(description = "프로필 사진 (노출 순서)") List<ProfileImageDto.ImageResponse> images
     ) {
     }
+
+    @Schema(name = "MemberStatusChange", description = "상태가 바뀐 기록")
+    public record StatusChangeResponse(
+            @Schema(description = "바뀐 일시") LocalDateTime changedAt,
+            @Schema(description = "이전 상태. 가입이면 null") UserStatusCode from,
+            @Schema(description = "바뀐 상태") UserStatusCode to,
+            @JsonSerialize(using = PlainTextSerializer.class)
+            @Schema(description = "관리자가 적은 사유. 글자로만 보여 준다") String reason,
+            @Schema(description = "처리한 관리자 아이디. 본인·자동이면 null", example = "manager01") String actorLoginId
+    ) {
+    }
 }

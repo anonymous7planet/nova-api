@@ -53,7 +53,7 @@ class MemberAccountServiceTest {
     private final EncryptionProvider encryption = mock(EncryptionProvider.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final EntityManager entityManager = mock(EntityManager.class);
-    private final MemberAccountService service = new MemberAccountService(users, mock(UserAuthService.class), mock(TokenService.class), encryption, events, entityManager);
+    private final MemberAccountService service = new MemberAccountService(mock(UserStatusHistoryService.class), users, mock(UserAuthService.class), mock(TokenService.class), encryption, events, entityManager);
     private UserEntity user;
 
     @BeforeEach

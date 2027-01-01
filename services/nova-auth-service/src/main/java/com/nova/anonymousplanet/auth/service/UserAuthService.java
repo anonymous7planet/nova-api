@@ -63,6 +63,7 @@ import java.util.*;
 @RequiredArgsConstructor
 public class UserAuthService {
 
+    private final UserStatusHistoryService statusHistory;
     private final UserRepository userRepository;
     private final TokenService tokenService;
     private final LoginAttemptService loginAttemptService;
@@ -304,6 +305,7 @@ public class UserAuthService {
         // 정지 기간이 끝났으면 풀고 이어서 로그인한다
         if (user.getSuspendedUntil() != null && user.isSuspensionExpired(LocalDateTime.now(clock))) {
             user.resume();
+            statusHistory.record(user, UserStatusCode.SUSPENDED, null);
             eventPublisher.publishEvent(new AccountEvent.StatusChanged(user.getId(), user.getStatus(), null));
         }
 
@@ -388,7 +390,11 @@ public class UserAuthService {
         }
 
         AdminActivityContext.change("상태", user.getStatus().getDesc(), UserStatusCode.WITHDRAWN.getDesc());
+        UserStatusCode before = user.getStatus();
         user.withdraw(LocalDateTime.now(clock));
+        if (user.getRole() == UserRoleCode.USER) {
+            statusHistory.record(user, before, null); // 탈퇴 사유는 회원이 쓴 글이라 남기지 않는다
+        }
         eventPublisher.publishEvent(new AccountEvent.StatusChanged(user.getId(), user.getStatus(), user.getWithdrawnAt()));
         tokenService.logoutAll(user.getUuid());
         log.info("회원 탈퇴 userUuid={}, reason={}", user.getUuid(), request.reason());

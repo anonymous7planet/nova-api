@@ -402,6 +402,7 @@
 | GET | `/api/member/v1/admin/signup-applications/assignees`, `/dating-applications/assignees` | 담당자 후보 `[{loginId, name, role}]` (최고관리자) |
 | PUT | `/api/member/v1/admin/members/{userUuid}/application/assignee`, `/dating-application/assignee` | 담당자 변경 `{loginId}` (최고관리자). 후보가 아니면 400 `MEMBER-400-24` |
 | GET | `/api/member/v1/admin/members/{userUuid}/activities` | 회원 활동 정보: `preference`, `preferenceRequired`, `signupApplications`, `datingApplications`, `counts`, `reportsMade`, `reportsReceived`, `sanctions`, `inquiries`, `surveyAnswers`(매니저에게는 null). 맞선 회원은 관리자 이상 |
+| GET | `/api/member/v1/admin/members/{userUuid}/status-history` | 상태 이력(최신 순) `[{changedAt, from, to, reason, actorLoginId}]`. 이 기능 이후의 변경만 있음. 맞선 회원은 관리자 이상 |
 | POST | `/api/auth/v1/admin/users/{userUuid}/password/reset` | 회원 비밀번호 초기화 `{reason}` (관리자 이상). 전체 로그아웃·잠금 해제·메일. 회원은 비밀번호 찾기로 새로 정함 |
 | GET | `/api/member/v1/admin/signup-applications` | 신청 목록 `?status=&appealOnly=&page=&size=` → `{counts, totalElements, content}` |
 | POST | `/api/member/v1/admin/members/{userUuid}/appeal` | 영구 반려 이의 처리 (관리자 이상). 본문 `{accept}`. 처음 결정한 사람은 불가(최고관리자는 가능) |

@@ -122,6 +122,14 @@ public class AdminMemberService {
                         .toList());
     }
 
+    /** 상태 이력 (최신 순). 상세를 볼 수 있는 사람만 */
+    public List<AdminMemberDto.StatusChangeResponse> getStatusHistory(UserInfo operator, String userUuid) {
+        Long userId = findForDetail(operator, userUuid).getId();
+        return accountClient.getStatusHistory(userId).changes().stream()
+                .map(c -> new AdminMemberDto.StatusChangeResponse(c.changedAt(), c.from(), c.to(), c.reason(), c.actorLoginId()))
+                .toList();
+    }
+
     /** 상세를 볼 회원. 맞선 회원은 관리자 이상만 */
     UserProfileEntity findForDetail(UserInfo operator, String userUuid) {
         UserProfileEntity profile = userProfileRepository.findByUserUuid(userUuid)

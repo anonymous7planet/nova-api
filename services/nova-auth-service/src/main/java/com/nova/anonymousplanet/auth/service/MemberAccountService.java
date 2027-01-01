@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.auth.service;
 
+import com.nova.anonymousplanet.auth.entity.UserStatusHistoryEntity;
 import com.nova.anonymousplanet.core.constant.GenderCode;
 import com.nova.anonymousplanet.auth.dto.v1.AccountDto;
 import com.nova.anonymousplanet.auth.dto.v1.MemberAccountDto;
@@ -47,6 +48,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class MemberAccountService {
 
+    private final UserStatusHistoryService statusHistory;
     private final UserRepository userRepository;
     private final UserAuthService userAuthService;
     private final TokenService tokenService;
@@ -87,13 +89,18 @@ public class MemberAccountService {
     /** 가입 승인 대기로 바꾼다. 가입하는 중에만 부르며 아직 프로필이 없으므로 사본은 맞추지 않는다 */
     @Transactional
     public void waitForApproval(Long userId) {
-        find(userId).waitForApproval();
+        UserEntity user = find(userId);
+        user.waitForApproval();
+        statusHistory.record(user, null, null); // 가입: 이전 상태가 없다
     }
 
     /** 가입 승인. 사본은 프로필의 승인 값과 함께 부르는 쪽이 바꾼다 (UserProfileEntity.approve) */
     @Transactional
     public void approveRegistration(Long userId) {
-        find(userId).approveRegistration();
+        UserEntity user = find(userId);
+        UserStatusCode before = user.getStatus();
+        user.approveRegistration();
+        statusHistory.record(user, before, null);
     }
 
     @Transactional(readOnly = true)
@@ -123,14 +130,18 @@ public class MemberAccountService {
     @Transactional
     public void suspend(Long userId, String reason, LocalDateTime now, LocalDateTime until) {
         UserEntity user = find(userId);
+        UserStatusCode before = user.getStatus();
         user.suspendUntil(reason, now, until);
+        statusHistory.record(user, before, reason);
         publishStatus(user);
     }
 
     @Transactional
     public void resume(Long userId) {
         UserEntity user = find(userId);
+        UserStatusCode before = user.getStatus();
         user.resume();
+        statusHistory.record(user, before, null);
         publishStatus(user);
     }
 
@@ -168,6 +179,12 @@ public class MemberAccountService {
         return userIds.isEmpty() ? Map.of() : userRepository.findAllByIdIn(userIds).stream()
                 .filter(user -> user.getPrivacy() != null)
                 .collect(Collectors.toMap(UserEntity::getId, this::maskedName));
+    }
+
+    /** 상태 이력 (최신 순) */
+    @Transactional(readOnly = true)
+    public List<UserStatusHistoryEntity> getStatusHistory(Long userId) {
+        return statusHistory.find(userId);
     }
 
     /** 이메일 또는 휴대폰 번호가 정확히 같은 회원의 번호. 암호화해 저장하므로 해시로 비교하고, 일부만으로는 찾을 수 없다 */

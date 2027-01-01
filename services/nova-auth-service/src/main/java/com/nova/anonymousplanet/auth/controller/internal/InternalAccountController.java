@@ -78,6 +78,11 @@ public class InternalAccountController {
         return accountClient.getLoginIds(userIds);
     }
 
+    @GetMapping("/{userId}/status-history")
+    public AccountInternalDto.StatusHistory getStatusHistory(@PathVariable Long userId) {
+        return accountClient.getStatusHistory(userId);
+    }
+
     @GetMapping("/masked-names")
     public AccountInternalDto.Names getMaskedNames(@RequestParam List<Long> userIds) {
         return accountClient.getMaskedNames(userIds);

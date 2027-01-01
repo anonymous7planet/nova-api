@@ -58,6 +58,9 @@ public interface AccountInternalClient {
     @GetMapping("/login-ids")
     AccountInternalDto.Names getLoginIds(@RequestParam("userIds") Collection<Long> userIds);
 
+    @GetMapping("/{userId}/status-history")
+    AccountInternalDto.StatusHistory getStatusHistory(@PathVariable("userId") Long userId);
+
     @GetMapping("/masked-names")
     AccountInternalDto.Names getMaskedNames(@RequestParam("userIds") Collection<Long> userIds);
 

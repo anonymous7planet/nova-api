@@ -521,6 +521,22 @@ class AuthFlowIntegrationTest {
     }
 
     @Test
+    @DisplayName("상태 이력: 가입·승인·정지·해제가 차례로 남고, 상태가 그대로면 남지 않는다")
+    void statusHistory() throws Exception {
+        assertThat(signup("history@example.com", "01011110077", "ci-history").status()).isEqualTo(200);
+        Long userId = jdbc.queryForObject("select user_id from tb_user order by user_id desc limit 1", Long.class);
+        memberAccountService.approveRegistration(userId);
+        memberAccountService.suspend(userId, "욕설 신고", java.time.LocalDateTime.now(), null);
+        memberAccountService.resume(userId);
+        memberAccountService.resume(userId);
+
+        assertThat(jdbc.queryForList("select concat(coalesce(from_status, '-'), '>', to_status) from tb_user_status_history where user_id = ? order by history_id", String.class, userId))
+                .hasSize(4);
+        assertThat(jdbc.queryForList("select reason from tb_user_status_history where user_id = ? and reason is not null", String.class, userId))
+                .containsExactly("욕설 신고");
+    }
+
+    @Test
     @DisplayName("비밀번호가 틀리면 로그인할 수 없다")
     void rejectsWrongPassword() throws Exception {
         signupAndActivate("wrong@example.com", "01011110005", "ci-wrong");
