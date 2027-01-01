@@ -30,7 +30,7 @@ public enum MemberErrorCode implements ErrorCode {
             "회원 조회 결과 없음",
             DisplayTypeCode.ALERT),
     PROFILE_IMAGE_COUNT(HttpStatus.BAD_REQUEST, "MEMBER-400-01",
-            "프로필 사진은 1~5장, 소개팅/맞선을 켰으면 3~5장을 올려주세요.",
+            "프로필 사진은 3~5장을 올려주세요.",
             "프로필 사진 개수 오류",
             DisplayTypeCode.ALERT),
     PROFILE_IMAGE_INVALID(HttpStatus.BAD_REQUEST, "MEMBER-400-02",

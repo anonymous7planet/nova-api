@@ -261,7 +261,7 @@ class MemberProfileServiceTest {
     private static final MockMultipartFile PHOTO = new MockMultipartFile("photo", "a.png", "image/png", new byte[]{1});
 
     private static MemberProfileDto.ProfileCreateRequest createRequest(List<HobbyCode> hobbies) {
-        return new MemberProfileDto.ProfileCreateRequest("별빛여행자", PHOTO, hobbies);
+        return new MemberProfileDto.ProfileCreateRequest("별빛여행자", List.of(PHOTO, PHOTO, PHOTO), hobbies);
     }
 
     private static final LocalDate ACCOUNT_BIRTH = LocalDate.of(1992, 3, 4);
@@ -296,7 +296,7 @@ class MemberProfileServiceTest {
         assertThat(hobbies.getValue()).extracting(UserHobbyEntity::getHobby).containsExactly(HobbyCode.TRAVEL, HobbyCode.MOVIE);
         InOrder order = inOrder(profileRepository, images);
         order.verify(profileRepository).saveAndFlush(any());
-        order.verify(images).replace(7L, List.of(PHOTO), null);
+        order.verify(images).replace(7L, List.of(PHOTO, PHOTO, PHOTO), null);
     }
 
     @Test
