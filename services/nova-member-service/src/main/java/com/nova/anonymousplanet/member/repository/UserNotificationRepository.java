@@ -61,6 +61,17 @@ public interface UserNotificationRepository extends JpaRepository<UserNotificati
             """)
     void deleteBetween(@Param("userId") Long userId, @Param("otherUserId") Long otherUserId);
 
+    boolean existsByUserIdAndTypeAndReferenceIdAndReadAtIsNull(Long userId, NotificationTypeCode type, Long referenceId);
+
+    /** 채팅방을 읽으면 그 방의 새 채팅 알림도 읽은 것으로 한다 */
+    @Modifying
+    @Query("update UserNotificationEntity n set n.readAt = :now where n.userId = :userId and n.type = :type and n.referenceId = :referenceId and n.readAt is null")
+    void readReference(@Param("userId") Long userId, @Param("type") NotificationTypeCode type, @Param("referenceId") Long referenceId, @Param("now") LocalDateTime now);
+
+    @Modifying
+    @Query("delete from UserNotificationEntity n where n.userId in :userIds and n.type = :type")
+    void deleteType(@Param("userIds") Collection<Long> userIds, @Param("type") NotificationTypeCode type);
+
     /** 기준보다 오래된 알림을 정해진 수만큼 지운다 */
     @Transactional
     @Modifying

@@ -85,6 +85,10 @@ public interface WithdrawnMemberRepository extends Repository<UserProfileEntity,
     void deleteNotifications(@Param("userId") Long userId);
 
     @Modifying
+    @Query("delete from UserNotificationSettingEntity s where s.userId = :userId")
+    void deleteNotificationSetting(@Param("userId") Long userId);
+
+    @Modifying
     @Query("delete from UserIdealEntity i where i.userId = :userId")
     void deleteIdeal(@Param("userId") Long userId);
 

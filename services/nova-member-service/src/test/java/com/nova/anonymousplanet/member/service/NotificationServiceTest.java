@@ -47,7 +47,8 @@ class NotificationServiceTest {
 
     private final UserNotificationRepository repository = mock(UserNotificationRepository.class);
     private final RecommendationService recommendations = mock(RecommendationService.class);
-    private final NotificationService service = new NotificationService(repository, recommendations, Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
+    private final NotificationService service = new NotificationService(repository, mock(com.nova.anonymousplanet.member.repository.UserNotificationSettingRepository.class),
+            mock(org.springframework.context.ApplicationEventPublisher.class), recommendations, Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
 
     private static UserNotificationEntity notification(long id, NotificationTypeCode type, Long actorId) {
         UserNotificationEntity notification = UserNotificationEntity.create(1L, type, actorId == null ? null : MemberModeCode.DATING, actorId, 7L, NOW);

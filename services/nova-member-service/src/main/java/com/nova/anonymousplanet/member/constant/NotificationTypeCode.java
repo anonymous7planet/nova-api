@@ -25,19 +25,24 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum NotificationTypeCode implements BaseEnum<String> {
 
-    FRIEND_REQUEST_RECEIVED("FRIEND_REQUEST_RECEIVED", "친구 요청을 받음"),   // 관련 번호: 친구 요청
-    FRIEND_ACCEPTED("FRIEND_ACCEPTED", "내 친구 요청이 수락됨"),              // 관련 번호: 채팅방
-    SIGNUP_APPROVED("SIGNUP_APPROVED", "가입이 승인됨"),
-    SIGNUP_REJECTED("SIGNUP_REJECTED", "가입이 반려됨"),
-    DATING_APPROVED("DATING_APPROVED", "소개팅이 승인됨"),
-    DATING_REJECTED("DATING_REJECTED", "소개팅이 반려됨"),
-    SANCTIONED("SANCTIONED", "제재를 받음"),                                  // 관련 번호: 제재
-    INQUIRY_ANSWERED("INQUIRY_ANSWERED", "문의에 답변이 달림"),               // 관련 번호: 문의
-    NEW_RECOMMENDATION("NEW_RECOMMENDATION", "새로운 회원이 소개됨")          // 관리자가 이어 준 소개. 회원에게는 관리자가 골랐다고 알리지 않는다
+    FRIEND_REQUEST_RECEIVED("FRIEND_REQUEST_RECEIVED", "친구 요청을 받음", NotificationCategoryCode.FRIEND_CHAT),   // 관련 번호: 친구 요청
+    FRIEND_ACCEPTED("FRIEND_ACCEPTED", "내 친구 요청이 수락됨", NotificationCategoryCode.FRIEND_CHAT),              // 관련 번호: 채팅방
+    SIGNUP_APPROVED("SIGNUP_APPROVED", "가입이 승인됨", null),
+    SIGNUP_REJECTED("SIGNUP_REJECTED", "가입이 반려됨", null),
+    DATING_APPROVED("DATING_APPROVED", "소개팅이 승인됨", NotificationCategoryCode.INTRODUCTION),
+    DATING_REJECTED("DATING_REJECTED", "소개팅이 반려됨", NotificationCategoryCode.INTRODUCTION),
+    SANCTIONED("SANCTIONED", "제재를 받음", null),                                  // 관련 번호: 제재
+    INQUIRY_ANSWERED("INQUIRY_ANSWERED", "문의에 답변이 달림", null),               // 관련 번호: 문의
+    NEW_RECOMMENDATION("NEW_RECOMMENDATION", "새로운 회원이 소개됨", NotificationCategoryCode.INTRODUCTION),          // 관리자가 이어 준 소개. 회원에게는 관리자가 골랐다고 알리지 않는다
+    NEW_CHAT("NEW_CHAT", "새 채팅", NotificationCategoryCode.FRIEND_CHAT),                       // 관련 번호: 채팅방
+    TODAY_RECOMMENDATION("TODAY_RECOMMENDATION", "오늘의 소개가 도착함", NotificationCategoryCode.INTRODUCTION),
+    TODAY_SURVEY("TODAY_SURVEY", "오늘의 맞선 설문이 열림", NotificationCategoryCode.INTRODUCTION)
     ;
 
     private final String code;
     private final String desc;
+    /** 끄고 켜는 묶음. null 이면 끌 수 없다 */
+    private final NotificationCategoryCode category;
 
     @Override
     public String getName() {

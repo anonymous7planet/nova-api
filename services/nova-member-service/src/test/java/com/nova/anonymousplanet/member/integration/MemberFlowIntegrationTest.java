@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.member.integration;
 
+import com.nova.anonymousplanet.member.constant.MemberModeCode;
+import com.nova.anonymousplanet.member.constant.NotificationTypeCode;
 import com.nova.anonymousplanet.client.account.AccountInternalClient;
 import com.nova.anonymousplanet.member.support.JdbcAccountClient;
 import com.nova.anonymousplanet.member.entity.UserProfileEntity;
@@ -140,6 +142,9 @@ class MemberFlowIntegrationTest {
 
     @LocalServerPort
     int port;
+
+    @Autowired
+    com.nova.anonymousplanet.member.service.DailyNotificationSender dailyNotificationSender;
 
     @Autowired
     com.nova.anonymousplanet.member.service.ServiceModeService serviceModeService;
@@ -2009,6 +2014,53 @@ class MemberFlowIntegrationTest {
         assertThat(statistics.path("answers").asLong()).isEqualTo(5);
         assertThat(statistics.path("choices").size()).isZero();
         jdbc.update("delete from tb_survey_answer");
+        jdbc.update("delete from tb_survey_question");
+    }
+
+    @Test
+    @DisplayName("알림 설정과 새 알림: 새 채팅은 방마다 하나, 끈 종류는 쌓이지 않고, 하루 알림은 하루 한 번")
+    void notificationSettingsAndNewTypes() throws Exception {
+        Long meId = signupForMatch("noti-me", "01011117271", "F");
+        Long otherId = signupForMatch("noti-other", "01011117272", "M");
+        Map<String, String> asMember = Map.of("X-User-Role", "ROLE_USER");
+        String me = uuidOf(meId);
+        JsonNode settings = asUser("GET", "/v1/notifications/settings", null, meId, me, asMember).body().path("data");
+        assertThat(settings.path("introduction").asBoolean()).isTrue();
+
+        jdbc.update("delete from tb_user_notification where user_id = ?", meId);
+        for (int i = 0; i < 2; i++) {
+            notificationService.notify(meId, NotificationTypeCode.NEW_CHAT, MemberModeCode.DATING, otherId, 7L);
+        }
+        assertThat(count("select count(*) from tb_user_notification where user_id = ?", meId)).isEqualTo(1);
+        JsonNode chat = asUser("GET", "/v1/notifications", null, meId, me, asMember).body().path("data").path("notifications").get(0);
+        assertThat(chat.path("member").isNull()).as("상대를 담지 않는다").isTrue();
+        notificationService.readChat(meId, 7L);
+        notificationService.notify(meId, NotificationTypeCode.NEW_CHAT, MemberModeCode.DATING, otherId, 7L);
+        assertThat(count("select count(*) from tb_user_notification where user_id = ?", meId)).isEqualTo(2);
+
+        jdbc.update("delete from tb_user_notification where user_id = ?", meId);
+        jdbc.update("delete from tb_survey_answer");
+        jdbc.update("delete from tb_survey_question");
+        String url = "/v1/admin/survey-questions";
+        long question = asAdmin("POST", url, Map.of("category", "MONEY", "question", "알림?", "questionEn", "Q", "type", "TEXT"))
+                .body().path("data").path("questionId").asLong();
+        asAdmin("PUT", url + "/" + question + "/visibility", Map.of("visible", true));
+        String today = "notification:daily:TODAY_%s:" + java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul"));
+        redis.delete(List.of(today.formatted("SURVEY"), today.formatted("RECOMMENDATION")));
+        dailyNotificationSender.sendSurveys();
+        dailyNotificationSender.sendSurveys();
+        dailyNotificationSender.sendRecommendations();
+        assertThat(jdbc.queryForList("select type_code from tb_user_notification where user_id = ? order by type_code", String.class, meId))
+                .containsExactly("TODAY_RECOMMENDATION", "TODAY_SURVEY");
+
+        Map<String, Object> off = Map.of("meeting", true, "friendChat", false, "introduction", false, "notice", true);
+        assertThat(asUser("PUT", "/v1/notifications/settings", Map.of("meeting", true), meId, me, asMember).status()).isEqualTo(400);
+        assertThat(asUser("PUT", "/v1/notifications/settings", off, meId, me, asMember).body().path("data").path("friendChat").asBoolean()).isFalse();
+        jdbc.update("delete from tb_user_notification where user_id = ?", meId);
+        notificationService.notify(meId, NotificationTypeCode.NEW_CHAT, MemberModeCode.DATING, otherId, 7L);
+        notificationService.notify(meId, NotificationTypeCode.TODAY_SURVEY, MemberModeCode.DATING, null, null);
+        notificationService.notify(meId, NotificationTypeCode.SANCTIONED, null, null, 1L);
+        assertThat(jdbc.queryForList("select type_code from tb_user_notification where user_id = ?", String.class, meId)).containsExactly("SANCTIONED");
         jdbc.update("delete from tb_survey_question");
     }
 

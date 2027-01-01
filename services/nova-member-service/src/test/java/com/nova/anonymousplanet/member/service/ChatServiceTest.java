@@ -81,7 +81,7 @@ class ChatServiceTest {
     private final EncryptionProvider encryption = mock(EncryptionProvider.class);
     private final FileStorage storage = mock(FileStorage.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
-    private final ChatService service = new ChatService(rooms, messages, requests, profiles, recommendationService, encryption,
+    private final ChatService service = new ChatService(rooms, messages, requests, profiles, mock(NotificationService.class), recommendationService, encryption,
             new ProfileImageProcessor(1280, 0.8f), storage,
             Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC), events);
 
