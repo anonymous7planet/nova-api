@@ -1,5 +1,8 @@
 package com.nova.anonymousplanet.member.dto.v1;
 
+import jakarta.validation.constraints.AssertTrue;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.nova.anonymousplanet.member.constant.SurveyTypeCode;
 import com.nova.anonymousplanet.member.constant.SurveyCategoryCode;
 import com.nova.anonymousplanet.member.constant.SurveyCompareCode;
 import com.nova.anonymousplanet.member.entity.SurveyQuestionEntity;
@@ -100,16 +103,26 @@ public record SurveyQuestionDto() {
             @Pattern(regexp = LINE_PATTERN, message = "{violation.survey.line.pattern}")
             @JsonSerialize(using = PlainTextSerializer.class)
             String questionZh,
-            @Schema(description = "보기 2~4개. 보여 줄 순서대로")
-            @NotNull(message = "{violation.survey.choices.size}")
-            @Size(min = 2, max = 4, message = "{violation.survey.choices.size}")
-            List<@NotNull(message = "{violation.survey.choice.required}") @Valid Choice> choices
+            @Schema(description = "객관식은 보기 2~4개를 보여 줄 순서대로. 주관식은 비운다")
+            @Size(max = 4, message = "{violation.survey.choices.size}")
+            List<@NotNull(message = "{violation.survey.choice.required}") @Valid Choice> choices,
+            @Schema(description = "문항 유형 (CHOICE: 객관식, TEXT: 주관식). 비우면 객관식", example = "CHOICE")
+            SurveyTypeCode type
     ) {
         public SaveRequest {
             question = trim(question);
             questionEn = trim(questionEn);
             questionJa = trim(questionJa);
             questionZh = trim(questionZh);
+            choices = choices == null ? List.of() : choices;
+            type = type == null ? SurveyTypeCode.CHOICE : type;
+        }
+
+        @JsonIgnore
+        @Schema(hidden = true)
+        @AssertTrue(message = "{violation.survey.choices.size}")
+        public boolean isChoicesValid() {
+            return type == SurveyTypeCode.TEXT ? choices.isEmpty() : choices.size() >= 2;
         }
     }
 
@@ -181,7 +194,8 @@ public record SurveyQuestionDto() {
             @Schema(description = "일본어 질문", example = "週末はどう過ごしたいですか？") String questionJa,
             @JsonSerialize(using = PlainTextSerializer.class)
             @Schema(description = "중국어 질문", example = "你想怎样度过周末？") String questionZh,
-            @Schema(description = "보기 2~4개. 보여 줄 순서대로") List<Choice> choices,
+            @Schema(description = "문항 유형 (CHOICE: 객관식, TEXT: 주관식)", example = "CHOICE") SurveyTypeCode type,
+            @Schema(description = "보기. 주관식은 빈 목록") List<Choice> choices,
             @Schema(description = "순서 (작은 수가 먼저)", example = "10") Integer sortOrder,
             @Schema(description = "중요도 (1~3)", example = "2") Integer importance,
             @Schema(description = "비교 방법 (SAME: 같은 보기를 골라야 맞음, CLOSE: 가까운 보기일수록 맞음)", example = "SAME") SurveyCompareCode compare,
@@ -190,7 +204,7 @@ public record SurveyQuestionDto() {
     ) {
         public static QuestionResponse of(SurveyQuestionEntity question, boolean answered) {
             return new QuestionResponse(question.getId(), question.getCategory(), question.getCategory().getDesc(), question.getQuestion(),
-                    question.getQuestionEn(), question.getQuestionJa(), question.getQuestionZh(), question.getChoices(),
+                    question.getQuestionEn(), question.getQuestionJa(), question.getQuestionZh(), question.getType(), question.getChoices(),
                     question.getSortOrder(), question.getImportance(), question.getCompare(), question.isVisible(), answered);
         }
     }

@@ -1,5 +1,10 @@
 package com.nova.anonymousplanet.member.service;
 
+import org.springframework.data.domain.PageImpl;
+import com.nova.anonymousplanet.security.permission.AdminPermissions;
+import com.nova.anonymousplanet.security.context.UserInfo;
+import com.nova.anonymousplanet.core.exception.category.NotFoundException;
+import com.nova.anonymousplanet.member.exception.MemberErrorCode;
 import com.nova.anonymousplanet.member.dto.v1.SurveyQuestionDto;
 import com.nova.anonymousplanet.member.dto.v1.SurveyStatisticsDto;
 import com.nova.anonymousplanet.member.entity.SurveyQuestionEntity;
@@ -53,12 +58,27 @@ public class SurveyStatisticsService {
         return NovaPagingUtils.from(questions, question -> toResponse(question, counts.getOrDefault(question.getId(), Map.of())));
     }
 
+    /** 이름 없는 주관식 답. 관리자 이상만. 5명보다 적게 답했으면 빈 목록이다 */
+    @Transactional(readOnly = true)
+    public NovaPagingResponse<SurveyStatisticsDto.TextResponse> getTexts(UserInfo operator, Long questionId, int page, int size) {
+        AdminPermissions.requireAdmin(operator);
+        if (!surveyQuestionRepository.existsById(questionId)) {
+            throw new NotFoundException(MemberErrorCode.SURVEY_QUESTION_NOT_FOUND).messageArgs(questionId);
+        }
+        PageRequest pageable = PageRequest.of(page, size);
+        Page<String> texts = surveyAnswerRepository.findTexts(questionId, pageable);
+        if (texts.getTotalElements() < MIN_ANSWERS) {
+            texts = new PageImpl<>(List.of(), pageable, 0);
+        }
+        return NovaPagingUtils.from(texts, SurveyStatisticsDto.TextResponse::new);
+    }
+
     private static SurveyStatisticsDto.QuestionResponse toResponse(SurveyQuestionEntity question, Map<Integer, Long> counts) {
         long answers = counts.values().stream().mapToLong(Long::longValue).sum();
         boolean hidden = answers < MIN_ANSWERS;
         List<SurveyQuestionDto.Choice> choices = question.getChoices();
         return new SurveyStatisticsDto.QuestionResponse(question.getId(), question.getCategory(), question.getCategory().getDesc(),
-                question.getQuestion(), question.isVisible(), answers, hidden,
+                question.getQuestion(), question.isVisible(), answers, hidden, question.getType(),
                 IntStream.rangeClosed(1, choices.size()).mapToObj(no -> {
                     Long count = hidden ? null : counts.getOrDefault(no, 0L);
                     return new SurveyStatisticsDto.ChoiceResponse(no, choices.get(no - 1).text(), count,

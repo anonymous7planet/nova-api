@@ -74,14 +74,14 @@ class SurveyServiceTest {
 
     private static SurveyQuestionEntity question(Long id, String questionJa) {
         SurveyQuestionEntity question = SurveyQuestionEntity.create(new SurveyQuestionDto.SaveRequest(SurveyCategoryCode.MONEY, "질문", "Question", questionJa, null,
-                List.of(new SurveyQuestionDto.Choice("집", "Home", null, "家"), new SurveyQuestionDto.Choice("산", "Mountain", null, null))), 10);
+                List.of(new SurveyQuestionDto.Choice("집", "Home", null, "家"), new SurveyQuestionDto.Choice("산", "Mountain", null, null)), null), 10);
         ReflectionTestUtils.setField(question, "id", id);
         return question;
     }
 
     private static SurveyDto.SubmitRequest submit(long... questionAndChoice) {
         return new SurveyDto.SubmitRequest(java.util.stream.IntStream.range(0, questionAndChoice.length / 2)
-                .mapToObj(i -> new SurveyDto.Answer(questionAndChoice[i * 2], (int) questionAndChoice[i * 2 + 1])).toList());
+                .mapToObj(i -> new SurveyDto.Answer(questionAndChoice[i * 2], (int) questionAndChoice[i * 2 + 1], null)).toList());
     }
 
     private void assertRejected(SurveyDto.SubmitRequest request, MemberErrorCode code) {
@@ -173,7 +173,7 @@ class SurveyServiceTest {
     @SuppressWarnings("unchecked")
     @DisplayName("다시 물은 질문은 예전 답을 새 답으로 바꾸고, 처음 답한 질문만 새로 저장한다")
     void replacesOldAnswer() {
-        SurveyAnswerEntity old = SurveyAnswerEntity.create(USER, 9L, 1, LocalDate.of(2025, 12, 1));
+        SurveyAnswerEntity old = SurveyAnswerEntity.create(USER, 9L, 1, null, LocalDate.of(2025, 12, 1));
         when(answers.findByUserIdAndQuestionIdIn(eq(USER), any())).thenReturn(List.of(old));
 
         service.submit(USER, submit(7, 1, 9, 2));

@@ -1960,6 +1960,59 @@ class MemberFlowIntegrationTest {
     }
 
     @Test
+    @DisplayName("주관식 설문: 글로 답하고 점수에 쓰지 않으며, 관리자 이상만 5명부터 이름 없이 읽는다")
+    void surveyText() throws Exception {
+        String url = "/v1/admin/survey-questions";
+        jdbc.update("delete from tb_survey_answer");
+        jdbc.update("delete from tb_survey_question");
+        Map<String, Object> body = new HashMap<>(Map.of("category", "MONEY", "question", "돈은?", "questionEn", "Money?", "type", "TEXT"));
+        Map<String, Object> wrong = new HashMap<>(body);
+        wrong.put("choices", List.of(Map.of("text", "a", "textEn", "a"), Map.of("text", "b", "textEn", "b")));
+        assertThat(asAdmin("POST", url, wrong).status()).as("주관식에는 보기를 넣지 않는다").isEqualTo(400);
+        wrong.put("type", "CHOICE");
+        wrong.put("choices", List.of());
+        assertThat(asAdmin("POST", url, wrong).status()).as("객관식은 보기가 2개 이상").isEqualTo(400);
+        JsonNode created = asAdmin("POST", url, body).body().path("data");
+        assertThat(created.path("type").asString()).isEqualTo("TEXT");
+        long id = created.path("questionId").asLong();
+        assertThat(asAdmin("PUT", url + "/" + id + "/visibility", Map.of("visible", true)).status()).isEqualTo(200);
+
+        Long meId = signupForMatch("survey-text", "01011117270", "F");
+        String me = uuidOf(meId);
+        Map<String, String> asMember = Map.of("X-User-Role", "ROLE_USER");
+        assertThat(asUser("GET", "/v1/surveys/today", null, meId, me, asMember).body().path("data").path("questions").get(0).path("type").asString())
+                .isEqualTo("TEXT");
+        for (Map<String, Object> invalid : List.of(Map.<String, Object>of("questionId", id), Map.<String, Object>of("questionId", id, "text", "  "),
+                Map.<String, Object>of("questionId", id, "text", "가".repeat(201)))) {
+            assertThat(asUser("POST", "/v1/surveys/today", Map.of("answers", List.of(invalid)), meId, me, asMember).status()).isEqualTo(400);
+        }
+        assertThat(asUser("POST", "/v1/surveys/today", Map.of("answers", List.of(Map.of("questionId", id, "choiceNo", 1))), meId, me, asMember).code())
+                .isEqualTo("MEMBER-409-19");
+        assertThat(asUser("POST", "/v1/surveys/today", Map.of("answers", List.of(Map.of("questionId", id, "text", "저축 & 여행"))), meId, me, asMember)
+                .status()).isEqualTo(200);
+        JsonNode mine = asUser("GET", "/v1/surveys/answers", null, meId, me, asMember).body().path("data").path("content").get(0);
+        assertThat(mine.path("text").asString()).isEqualTo("저축 & 여행");
+        assertThat(mine.path("choiceNo").isNull()).isTrue();
+
+        String texts = "/v1/admin/statistics/surveys/" + id + "/texts";
+        assertThat(asAdmin("GET", texts, null).body().path("data").path("content").size()).as("5명보다 적으면 가린다").isZero();
+        for (int i = 1; i <= 4; i++) {
+            jdbc.update("insert into tb_survey_answer (user_id, question_id, answer_text, survey_date) values (?, ?, ?, '2026-01-01')", -i, id, "답 " + i);
+        }
+        JsonNode read = asAdmin("GET", texts, null).body().path("data");
+        assertThat(read.path("totalElements").asInt()).isEqualTo(5);
+        assertThat(read.path("content").get(0).size()).as("답 말고는 주지 않는다").isEqualTo(1);
+        assertThat(asManager("GET", texts, null).status()).isEqualTo(403);
+        assertThat(asAnalyst(texts).status()).isEqualTo(403);
+        JsonNode statistics = asAnalyst("/v1/admin/statistics/surveys").body().path("data").path("content").get(0);
+        assertThat(statistics.path("type").asString()).isEqualTo("TEXT");
+        assertThat(statistics.path("answers").asLong()).isEqualTo(5);
+        assertThat(statistics.path("choices").size()).isZero();
+        jdbc.update("delete from tb_survey_answer");
+        jdbc.update("delete from tb_survey_question");
+    }
+
+    @Test
     @DisplayName("맞선 설문: 공개한 문항을 순서대로 3개 묻고, 동시에 내도 한 번만 저장되며, 답변한 문항은 고칠 수 없고 다음 날 남은 문항을 묻는다")
     void survey() throws Exception {
         String url = "/v1/admin/survey-questions";

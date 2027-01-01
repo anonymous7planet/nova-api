@@ -57,7 +57,7 @@ class SurveyControllerTest {
         verify(service).getToday(any(), eq("ja"));
         verify(service).getMyAnswers(any(), eq(0), eq(20), eq("en"));
         verify(service).getMyAnswers(any(), eq(1), eq(100), eq("ko"));
-        verify(service).submit(any(), eq(new SurveyDto.SubmitRequest(List.of(new SurveyDto.Answer(7L, 4)))));
+        verify(service).submit(any(), eq(new SurveyDto.SubmitRequest(List.of(new SurveyDto.Answer(7L, 4, null)))));
     }
 
     @ParameterizedTest

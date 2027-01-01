@@ -84,9 +84,9 @@ public class SurveyService {
     @Transactional
     public SurveyDto.TodayResponse submit(Long userId, SurveyDto.SubmitRequest request) {
         requireMatch(userProfileRepository.findForUpdate(userId).orElseThrow(UserNotFoundException::new)); // 동시에 두 번 내면 뒤에 온 쪽이 기다린다
-        Map<Long, Integer> choices = new HashMap<>();
-        request.answers().forEach(answer -> choices.put(answer.questionId(), answer.choiceNo()));
-        surveyQuestionRepository.lockForAnswer(choices.keySet());
+        Map<Long, SurveyDto.Answer> answers = new HashMap<>();
+        request.answers().forEach(answer -> answers.put(answer.questionId(), answer));
+        surveyQuestionRepository.lockForAnswer(answers.keySet());
 
         LocalDate surveyDate = surveyDate();
         if (surveyAnswerRepository.existsByUserIdAndSurveyDate(userId, surveyDate)) {
@@ -94,16 +94,17 @@ public class SurveyService {
         }
         List<SurveyQuestionEntity> questions = todayQuestions(userId, surveyDate);
         boolean matches = questions.size() == request.answers().size()
-                && questions.stream().allMatch(question -> choices.getOrDefault(question.getId(), Integer.MAX_VALUE) <= question.getChoices().size());
+                && questions.stream().allMatch(question -> fits(question, answers.get(question.getId())));
         if (!matches) {
             throw new ConflictException(MemberErrorCode.SURVEY_CHANGED);
         }
         // 다시 물은 문항은 예전 답을 새 답으로 바꾼다. 그 문항의 답은 회원마다 하나뿐이다
-        Map<Long, SurveyAnswerEntity> previous = surveyAnswerRepository.findByUserIdAndQuestionIdIn(userId, choices.keySet()).stream()
+        Map<Long, SurveyAnswerEntity> previous = surveyAnswerRepository.findByUserIdAndQuestionIdIn(userId, answers.keySet()).stream()
                 .collect(Collectors.toMap(SurveyAnswerEntity::getQuestionId, Function.identity()));
-        previous.forEach((questionId, answer) -> answer.answerAgain(choices.get(questionId), surveyDate));
+        previous.forEach((questionId, answer) -> answer.answerAgain(answers.get(questionId).choiceNo(), answers.get(questionId).text(), surveyDate));
         surveyAnswerRepository.saveAll(questions.stream().filter(question -> !previous.containsKey(question.getId()))
-                .map(question -> SurveyAnswerEntity.create(userId, question.getId(), choices.get(question.getId()), surveyDate)).toList());
+                .map(question -> SurveyAnswerEntity.create(userId, question.getId(), answers.get(question.getId()).choiceNo(),
+                        answers.get(question.getId()).text(), surveyDate)).toList());
         return submitted(surveyDate);
     }
 
@@ -125,6 +126,14 @@ public class SurveyService {
             questions.addAll(surveyQuestionRepository.findOutdated(userId, surveyDate.minus(ASK_AGAIN_AFTER), YesNoCode.YES, Limit.of(remaining)));
         }
         return questions;
+    }
+
+    /** 답의 모양이 문항 유형에 맞는지 */
+    private static boolean fits(SurveyQuestionEntity question, SurveyDto.Answer answer) {
+        if (answer == null) {
+            return false;
+        }
+        return question.isText() ? answer.text() != null : answer.choiceNo() != null && answer.choiceNo() <= question.getChoices().size();
     }
 
     private void requireMatch(UserProfileEntity profile) {

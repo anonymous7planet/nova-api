@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.member.entity;
 
+import com.nova.anonymousplanet.member.constant.SurveyTypeCode;
 import com.nova.anonymousplanet.member.constant.SurveyCategoryCode;
 import com.nova.anonymousplanet.member.constant.SurveyCompareCode;
 import com.nova.anonymousplanet.member.dto.v1.SurveyQuestionDto;
@@ -80,6 +81,9 @@ public class SurveyQuestionEntity extends BaseEntity {
     @Column(name = "visible_yn", nullable = false, length = 1, comment = "공개 여부 (Y/N)")
     private YesNoCode visible;
 
+    @Column(name = "type_code", nullable = false, length = 10, comment = "문항 유형 (CHOICE: 객관식, TEXT: 주관식)")
+    private SurveyTypeCode type;
+
     /** 새로 만들면 숨긴 상태다. 확인한 뒤 공개한다 */
     public static SurveyQuestionEntity create(SurveyQuestionDto.SaveRequest request, int sortOrder) {
         SurveyQuestionEntity entity = new SurveyQuestionEntity();
@@ -98,6 +102,7 @@ public class SurveyQuestionEntity extends BaseEntity {
         this.questionEn = request.questionEn();
         this.questionJa = request.questionJa();
         this.questionZh = request.questionZh();
+        this.type = request.type();
         this.choices = List.copyOf(request.choices());
     }
 
@@ -117,6 +122,10 @@ public class SurveyQuestionEntity extends BaseEntity {
     /** 이 언어의 질문. 없으면 한국어 */
     public String questionIn(String lang) {
         return SurveyQuestionDto.inLanguage(lang, question, questionEn, questionJa, questionZh);
+    }
+
+    public boolean isText() {
+        return type == SurveyTypeCode.TEXT;
     }
 
     public boolean isVisible() {

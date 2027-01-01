@@ -206,9 +206,9 @@ class RecommendationServiceTest {
         SurveyQuestionDto.Choice choice = new SurveyQuestionDto.Choice("보기", "Choice", null, null);
         when(surveyAnswers.findAllMine(0L)).thenReturn(LongStream.rangeClosed(1, 6).mapToObj(id -> {
             SurveyQuestionEntity question = SurveyQuestionEntity.create(
-                    new SurveyQuestionDto.SaveRequest(SurveyCategoryCode.MONEY, "질문", "Question", null, null, List.of(choice, choice)), 10);
+                    new SurveyQuestionDto.SaveRequest(SurveyCategoryCode.MONEY, "질문", "Question", null, null, List.of(choice, choice), null), 10);
             ReflectionTestUtils.setField(question, "id", id);
-            return new SurveyAnswerRepository.Row(SurveyAnswerEntity.create(0L, id, 1, TODAY), question);
+            return new SurveyAnswerRepository.Row(SurveyAnswerEntity.create(0L, id, 1, null, TODAY), question);
         }).toList());
         when(surveyAnswers.findShared(eq(0L), any())).thenReturn(
                 LongStream.rangeClosed(1, 6).mapToObj(id -> new SurveyAnswerRepository.Choice(6L, id, 1)).toList());

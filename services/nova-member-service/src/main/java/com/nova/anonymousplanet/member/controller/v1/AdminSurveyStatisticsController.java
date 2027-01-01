@@ -1,5 +1,8 @@
 package com.nova.anonymousplanet.member.controller.v1;
 
+import org.springframework.web.bind.annotation.PathVariable;
+import io.swagger.v3.oas.annotations.Parameter;
+import com.nova.anonymousplanet.security.context.UserContext;
 import com.nova.anonymousplanet.member.dto.v1.SurveyQuestionDto;
 import com.nova.anonymousplanet.member.dto.v1.SurveyStatisticsDto;
 import com.nova.anonymousplanet.member.service.SurveyStatisticsService;
@@ -45,5 +48,15 @@ public class AdminSurveyStatisticsController {
     public ResponseEntity<NovaResponse<NovaPagingResponse<SurveyStatisticsDto.QuestionResponse>>> getQuestions(
             @ParameterObject @ModelAttribute @Valid SurveyQuestionDto.SearchRequest request) {
         return ResponseEntity.ok(NovaResponse.success(surveyStatisticsService.getQuestions(request)));
+    }
+
+    @Operation(summary = "주관식 답 조회", description = "누가 썼는지 없이 답만 돌려준다. 관리자 이상. 답변한 회원이 5명보다 적으면 빈 목록이다.")
+    @AdminActivity(code = "SURVEY_TEXT_ANSWERS_VIEW", name = "설문 주관식 답 조회")
+    @GetMapping("/{questionId}/texts")
+    public ResponseEntity<NovaResponse<NovaPagingResponse<SurveyStatisticsDto.TextResponse>>> getTexts(
+            @Parameter(description = "문항 번호", example = "1") @PathVariable Long questionId,
+            @ParameterObject @ModelAttribute @Valid SurveyStatisticsDto.TextsRequest request) {
+        return ResponseEntity.ok(NovaResponse.success(
+                surveyStatisticsService.getTexts(UserContext.getUserInfo(), questionId, request.page(), request.size())));
     }
 }

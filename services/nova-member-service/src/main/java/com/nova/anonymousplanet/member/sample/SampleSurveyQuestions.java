@@ -55,7 +55,7 @@ final class SampleSurveyQuestions {
         List<SurveyQuestionDto.Choice> choices = Arrays.stream(parts).skip(5).map(choice -> choice.split("="))
                 .map(choice -> new SurveyQuestionDto.Choice(choice[0], choice[1], null, null)).toList();
         SurveyQuestionEntity question = SurveyQuestionEntity.create(
-                new SurveyQuestionDto.SaveRequest(SurveyCategoryCode.valueOf(parts[0]), parts[3], parts[4], null, null, choices), sortOrder);
+                new SurveyQuestionDto.SaveRequest(SurveyCategoryCode.valueOf(parts[0]), parts[3], parts[4], null, null, choices, null), sortOrder);
         question.changeMatching(Integer.parseInt(parts[2]), SurveyCompareCode.valueOf(parts[1]));
         question.changeVisibility(true);
         return question;

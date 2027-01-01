@@ -214,8 +214,8 @@
 | GET | `/api/member/v1/members/me/modes` | 내 모드 `{friendEnabled, datingEnabled, datingAvailable, serviceMode, selectable, requirements}`. `datingAvailable`이 `false`면 성별 때문에 소개팅/맞선을 켤 수 없음. `requirements`는 고를 수 있는 서비스마다 더 채워야 하는 항목 `[{serviceMode, missingItems}]`(아래 "소개팅/맞선 필수 항목") |
 | PUT | `/api/member/v1/members/me/modes/{mode}` | 모드 켜기·끄기. `mode`는 `FRIEND`(친구찾기), `DATING`(소개팅/맞선). 요청 `{enabled, serviceMode}`이고 `serviceMode`는 소개팅/맞선을 켤 때만 쓰는 선택 값. 응답은 조회와 같음. 필수 항목이 모자라면 400 `MEMBER-400-14`이고 켜지지 않음. 끄면 새 소개만 멈추고 친구·채팅은 남음. 둘 중 하나는 켜 두어야 하므로 마지막 모드를 끄면 400 `MEMBER-400-15` |
 | GET | `/api/member/v1/surveys/today` | 오늘의 맞선 설문 `{submitted, nextOpensAt, questions}` |
-| POST | `/api/member/v1/surveys/today` | 오늘의 설문 제출 `{answers: [{questionId, choiceNo}]}`. 응답은 조회와 같음 |
-| GET | `/api/member/v1/surveys/answers?page=&size=` | 내 설문 답변 (최근 순). 한 줄은 `{question, choiceNo, surveyDate}` |
+| POST | `/api/member/v1/surveys/today` | 오늘의 설문 제출 `{answers: [{questionId, choiceNo}]}`. 주관식 문항은 `choiceNo` 대신 `text`(200자까지). 응답은 조회와 같음 |
+| GET | `/api/member/v1/surveys/answers?page=&size=` | 내 설문 답변 (최근 순). 한 줄은 `{question, choiceNo, text, surveyDate}` (`question.type` 이 `TEXT` 면 `choiceNo` 는 null) |
 | GET | `/api/member/v1/members/me/sanctions` | 내가 받은 경고·정지 `{currentPoints, sanctions}` |
 
 - 프로필 묶음: `{"job": {"jobCategory": "…", "jobDetail": "…", "incomeRange": "…"}}`처럼 바꿀 묶음만 보냅니다. **묶음 안의 항목은 모두 보내야 합니다.** 뺀 항목은 비워집니다. 묶음이 하나도 없으면 400입니다.
@@ -278,7 +278,7 @@
   - 생일이 지나 구간이 바뀌면 서비스가 자동으로 바뀝니다. 이미 맺은 친구와 오늘의 소개는 그대로입니다.
 - 맞선 설문: 맞선(`MATCH`) 회원에게 매일 질문을 최대 3개 합니다(서버 설정 `nova.auth.survey.daily-count`, 1~3). 맞선 회원이 아니면 403 `MEMBER-403-03`이므로 부르지 마세요.
   - 한국 시간 13시에 새로 열려 다음 날 13시까지입니다. 다음에 열리는 때는 `nextOpensAt`입니다.
-  - **`questions`가 비어 있지 않을 때만** 설문을 띄우세요. 제출했거나 물을 질문이 없으면 빈 목록입니다. 닫아도 되고, 닫은 질문은 다음에 다시 나옵니다.
+  - **`questions`가 비어 있지 않을 때만** 설문을 띄우세요. 문항의 `type`이 `TEXT`면 보기 대신 글 입력창을 보여 주세요. 제출했거나 물을 질문이 없으면 빈 목록입니다. 닫아도 되고, 닫은 질문은 다음에 다시 나옵니다.
   - 답한 질문은 1년 동안 다시 나오지 않습니다. 1년이 지나면 새 질문이 모자란 날에만 다시 나옵니다. 다시 답하면 예전 답은 새 답으로 바뀌고, 답하기 전까지는 예전 답을 소개 점수에 씁니다.
   - `questions`는 `[{questionId, category, question, choices: [{choiceNo, text}]}]`이고 글자는 `Accept-Language` 언어로 옵니다. 답변 목록의 `question`도 같은 모양입니다.
   - 받은 질문에 모두 답해야 하고, 낸 뒤에는 고칠 수 없으니 먼저 알려 주세요. 이미 냈으면 409 `MEMBER-409-14`, 답하는 동안 질문이 바뀌었으면 409 `MEMBER-409-19`이므로 다시 조회하세요.
@@ -469,6 +469,7 @@
 | GET | `/api/member/v1/admin/statistics/matching/daily?days=30` | 일별 매칭 추이 (분석가 포함 모든 관리자). `[{date, recommendations, requests, friends}]`, 오래된 날부터 |
 | GET | `/api/member/v1/admin/statistics/matching/weights?days=30` | 점수 비율별 매칭 결과 (분석가 포함 모든 관리자). `[{weight, recommendations, viewed, requests, friends, viewRate, requestRate, friendRate}]`, 최근 비율부터 |
 | GET | `/api/member/v1/admin/statistics/surveys?category=&visible=&page=&size=` | 설문 문항별 통계 (분석가 포함 모든 관리자). 조건은 모두 선택, 회원에게 묻는 순서 |
+| GET | `/api/member/v1/admin/statistics/surveys/{questionId}/texts?page=&size=` | 주관식 답 `{text}` 목록 (**관리자 이상**, 이름 없음). 답변한 회원이 5명보다 적으면 빈 목록 |
 | GET | `/api/auth/v1/admin/signup-limit` | 가입 인원 제한과 지금 인원 (최고관리자) `{maxMale, maxFemale, maxDaily, currentMale, currentFemale, todayCount}` |
 | PUT | `/api/auth/v1/admin/signup-limit` | 가입 인원 제한 변경 (최고관리자) `{maxMale, maxFemale, maxDaily}`. 응답은 조회와 같음 |
 | GET | `/api/member/v1/admin/matching-weights` | 소개 점수 비율 (매니저 이상) `{weightId, hobby, age, region, lifestyle, startedAt}` |
@@ -504,7 +505,7 @@
   - 24시간이 지나도록 답변하지 않으면 `overdue`가 `true`입니다. `inquiry`는 회원 화면의 목록 한 줄(목록)이나 상세(상세)와 같은 모양입니다.
   - 답변은 **한 번만 할 수 있고 고칠 수 없으므로** 보내기 전에 확인 창을 띄워 주세요. 다른 관리자가 먼저 답했으면 409 `MEMBER-409-11`입니다.
 - 비회원 문의는 광고 사이트에서 온 문의이고 회원 문의와 따로 관리합니다. 정렬, `overdue`, 답변 규칙은 회원 문의와 같습니다. 이메일은 상세에만 있습니다.
-- 맞선 설문 문항의 값은 `{category, question, questionEn, questionJa, questionZh, choices}`이고 `choices`는 `[{text, textEn, textJa, textZh}]` 2~4개입니다. 응답에는 `questionId`, `categoryName`, `sortOrder`, `importance`, `compare`, `visible`, `answered`가 더 있습니다.
+- 맞선 설문 문항의 값은 `{category, question, questionEn, questionJa, questionZh, type, choices}`입니다. `type`은 `CHOICE`(객관식, 비우면 객관식)이면 `choices` `[{text, textEn, textJa, textZh}]` 2~4개, `TEXT`(주관식)이면 `choices`를 비웁니다. 주관식 답은 소개 점수에 쓰지 않습니다. 응답에는 `questionId`, `categoryName`, `sortOrder`, `importance`, `compare`, `visible`, `answered`가 더 있습니다.
   - 질문은 200자, 보기는 50자까지입니다. 한국어와 영어는 필수이고, 일본어와 중국어를 비우면 한국어로 보입니다. 같은 보기가 있으면 400 `MEMBER-400-11`, 없는 번호면 404 `MEMBER-404-12`입니다.
   - `category`: `MARRIAGE`(결혼관), `DATING`(연애), `MONEY`(돈), `FAMILY`(가족과 자녀), `CONFLICT`(갈등과 대화), `LIFESTYLE`(생활 습관), `LEISURE`(여가와 취미), `WORK`(일과 목표), `PERSONALITY`(성격과 마음), `LIFE`(살고 싶은 삶)
   - `sortOrder`(0~999999)는 작은 수를 먼저 묻습니다. 새 문항은 마지막 수보다 10 큰 수로 들어가므로, 10과 20 사이로 옮기려면 15를 보내면 됩니다. 같은 수면 먼저 등록한 것부터입니다.
@@ -512,7 +513,7 @@
   - 매칭 설정을 바꾸면 다음 소개부터 반영되고, 이미 나온 소개의 점수는 바뀌지 않습니다. 숨긴 문항도 두 회원의 답이 있으면 점수에 들어갑니다.
   - `answered`가 `true`이면(답변한 회원이 있으면) 수정할 수 없고 409 `MEMBER-409-15`입니다. 순서, 매칭 설정, 공개 여부는 바꿀 수 있습니다. 내용을 바꾸려면 숨기고 새로 등록하세요.
   - 삭제는 없습니다. 쓰지 않을 문항은 숨기세요.
-- 설문 문항별 통계의 한 줄은 `{questionId, category, categoryName, question, visible, answers, hidden, choices: [{choiceNo, text, count, rate}]}`이고 글자는 한국어입니다. `answers`는 답변한 회원 수, `rate`는 비율(%)입니다. 탈퇴했지만 아직 지우지 않은 회원의 답도 셉니다.
+- 설문 문항별 통계의 한 줄은 `{questionId, category, categoryName, question, visible, answers, hidden, type, choices: [{choiceNo, text, count, rate}]}`이고 글자는 한국어입니다. `answers`는 답변한 회원 수, `rate`는 비율(%)입니다. 탈퇴했지만 아직 지우지 않은 회원의 답도 셉니다.
   - 답변한 회원이 5명보다 적으면 누가 골랐는지 짐작할 수 있어 `hidden`이 `true`이고 `count`와 `rate`가 `null`입니다. "답변이 5개가 되면 볼 수 있어요"처럼 보여 주세요.
 - 관리자 권한은 4단계입니다. 모자라면 403이고, 분석가는 통계 조회(`/v1/admin/statistics/**`)와 본인 비밀번호 변경만 됩니다(나머지 `/v1/admin/**`는 403).
 

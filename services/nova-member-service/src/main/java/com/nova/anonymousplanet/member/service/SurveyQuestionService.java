@@ -84,6 +84,7 @@ public class SurveyQuestionService {
         }
         AdminActivityContext.change("분류", question.getCategory().getDesc(), request.category().getDesc());
         AdminActivityContext.change("질문", question.getQuestion(), request.question());
+        AdminActivityContext.change("유형", question.getType().getDesc(), request.type().getDesc());
         AdminActivityContext.change("보기", text(question.getChoices()), text(request.choices()));
         question.update(request);
         return toResponse(question);
