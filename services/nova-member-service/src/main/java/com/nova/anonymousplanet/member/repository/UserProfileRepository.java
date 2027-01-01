@@ -96,4 +96,6 @@ public interface UserProfileRepository extends JpaRepository<UserProfileEntity, 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from UserProfileEntity p where p.userUuid = :userUuid")
     Optional<UserProfileEntity> findByUserUuidForUpdate(@Param("userUuid") String userUuid);
+
+    java.util.List<UserProfileEntity> findByUserUuidIn(java.util.Collection<String> userUuids);
 }

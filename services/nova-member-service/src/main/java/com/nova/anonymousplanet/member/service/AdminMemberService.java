@@ -130,6 +130,12 @@ public class AdminMemberService {
                 .toList();
     }
 
+    /** 가리지 않은 이름. 상세를 볼 수 있는 사람만 */
+    public AdminMemberDto.NameResponse revealName(UserInfo operator, String userUuid) {
+        Long userId = findForDetail(operator, userUuid).getId();
+        return new AdminMemberDto.NameResponse(accountClient.getName(userId).names().get(userId));
+    }
+
     /** 상세를 볼 회원. 맞선 회원은 관리자 이상만 */
     UserProfileEntity findForDetail(UserInfo operator, String userUuid) {
         UserProfileEntity profile = userProfileRepository.findByUserUuid(userUuid)

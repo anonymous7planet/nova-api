@@ -187,6 +187,14 @@ public class MemberAccountService {
         return statusHistory.find(userId);
     }
 
+    /** 회원 번호 → 이름. 개인정보를 지운 회원은 들어 있지 않다 */
+    @Transactional(readOnly = true)
+    public Map<Long, String> getNames(Collection<Long> userIds) {
+        return userRepository.findAllByIdIn(userIds).stream()
+                .filter(user -> user.getPrivacy() != null)
+                .collect(Collectors.toMap(UserEntity::getId, user -> encryptionProvider.decrypt(user.getPrivacy().getName())));
+    }
+
     /** 이메일 또는 휴대폰 번호가 정확히 같은 회원의 번호. 암호화해 저장하므로 해시로 비교하고, 일부만으로는 찾을 수 없다 */
     @Transactional(readOnly = true)
     public List<Long> findMemberIdsByContact(String contact) {

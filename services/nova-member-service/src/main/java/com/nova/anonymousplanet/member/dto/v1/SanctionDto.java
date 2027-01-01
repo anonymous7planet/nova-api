@@ -79,6 +79,7 @@ public record SanctionDto() {
             @Schema(description = "제재 번호", example = "1") Long sanctionId,
             @Schema(description = "제재받은 회원 uuid", example = "0f8fad5b-d9cb-469f-a165-70867728950e") String userUuid,
             @Schema(description = "닉네임", example = "별빛여행자") String nickname,
+            @Schema(description = "가린 이름. 개인정보를 지운 회원이면 null", example = "홍*동") String name,
             @Schema(description = "근거가 된 신고 번호", example = "1") Long reportId,
             @Schema(description = "위반 항목", example = "ABUSE") ReportReasonCode violationCode,
             @Schema(description = "위반 점수", example = "1") Integer points,
@@ -92,8 +93,8 @@ public record SanctionDto() {
             @Schema(description = "취소 사유. 글자로만 보여 준다", example = "증거를 다시 확인한 결과 위반이 아님") String cancelReason,
             @Schema(description = "취소한 관리자 아이디", example = "planet01") String cancelledByLoginId
     ) {
-        public static SanctionResponse from(UserSanctionRepository.Row row, String cancelledByLoginId) {
-            return new SanctionResponse(row.sanctionId(), row.userUuid(), row.nickname(), row.reportId(), row.violationCode(), row.points(),
+        public static SanctionResponse from(UserSanctionRepository.Row row, String cancelledByLoginId, String name) {
+            return new SanctionResponse(row.sanctionId(), row.userUuid(), row.nickname(), name, row.reportId(), row.violationCode(), row.points(),
                     row.totalPoints(), row.type(), row.startedAt(), row.endsAt(), row.cancelledAt(), row.cancelReason(), cancelledByLoginId);
         }
     }

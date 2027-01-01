@@ -203,6 +203,11 @@ public class JdbcAccountClient implements AccountInternalClient {
                 java.time.LocalDateTime.of(2027, 1, 1, 10, 0), null, com.nova.anonymousplanet.core.constant.UserStatusCode.PENDING, null, null)));
     }
 
+    public AccountInternalDto.Names getName(Long userId) {
+        Map<String, Object> p = privacy(userId);
+        return new AccountInternalDto.Names(p == null ? Map.of() : Map.of(userId, decrypt(p, "name")));
+    }
+
     @Override
     public AccountInternalDto.Names getMaskedNames(Collection<Long> userIds) {
         Map<Long, String> names = new LinkedHashMap<>();

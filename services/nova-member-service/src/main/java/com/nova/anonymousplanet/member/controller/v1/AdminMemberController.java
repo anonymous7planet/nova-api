@@ -93,6 +93,16 @@ public class AdminMemberController {
         return ResponseEntity.ok(NovaResponse.success(adminMemberService.getStatusHistory(UserContext.getUserInfo(), userUuid)));
     }
 
+    @Operation(summary = "회원 이름 보기", description = "가리지 않은 이름을 돌려준다. 이유를 적어야 하고 활동 기록에 남는다. 맞선 회원은 관리자 이상.")
+    @AdminActivity(code = "MEMBER_NAME_VIEW", name = "회원 이름 보기")
+    @PostMapping("/{userUuid}/name")
+    public ResponseEntity<NovaResponse<AdminMemberDto.NameResponse>> revealName(
+            @Parameter(description = "회원 uuid", example = "0f8fad5b-d9cb-469f-a165-70867728950e") @PathVariable @Size(max = 40) String userUuid,
+            @RequestBody @Valid NovaRequest<AdminMemberDto.NameRequest> request) {
+        return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore())
+                .body(NovaResponse.success(adminMemberService.revealName(UserContext.getUserInfo(), userUuid)));
+    }
+
     @Operation(summary = "회원 정지",
             description = "로그인을 막고 모든 기기에서 바로 로그아웃시킨다. 관리자 이상(SYSTEM·ADMIN)만 할 수 있다 (매니저는 403). 없거나 탈퇴한 회원이면 404(AUTH-404-01).")
     @AdminActivity(code = "MEMBER_SUSPEND", name = "회원 정지")

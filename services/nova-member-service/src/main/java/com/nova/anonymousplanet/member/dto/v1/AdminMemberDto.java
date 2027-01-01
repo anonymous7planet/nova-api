@@ -186,4 +186,22 @@ public record AdminMemberDto() {
             @Schema(description = "처리한 관리자 아이디. 본인·자동이면 null", example = "manager01") String actorLoginId
     ) {
     }
+
+    @Schema(name = "MemberNameRequest", description = "이름 보기 요청")
+    public record NameRequest(
+            @NotBlank(message = "{violation.memberName.reason.required}")
+            @Size(max = 200, message = "{violation.memberName.reason.size}")
+            @Schema(description = "이유 (활동 기록에 남는다)", example = "본인 확인 문의") String reason
+    ) implements ActivityReason {
+    }
+
+    @Schema(name = "MemberNameResponse")
+    public record NameResponse(
+            @Schema(description = "이름. 개인정보를 지운 회원이면 null", example = "홍길동") String name
+    ) {
+        @Override
+        public String toString() {
+            return "NameResponse[***]";
+        }
+    }
 }

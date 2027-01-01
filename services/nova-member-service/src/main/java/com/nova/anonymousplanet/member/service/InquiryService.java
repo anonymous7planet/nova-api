@@ -53,6 +53,7 @@ public class InquiryService {
     static final int OVERDUE_HOURS = 24;
     private static final ZoneId DAY_ZONE = ZoneId.of("Asia/Seoul");
 
+    private final MemberNameService memberNameService;
     private final InquiryRepository inquiryRepository;
     private final InquiryFileService inquiryFileService;
     private final UserProfileRepository userProfileRepository;
@@ -98,19 +99,20 @@ public class InquiryService {
 
     @Transactional(readOnly = true)
     public NovaPagingResponse<InquiryDto.AdminSummary> getInquiries(InquiryDto.SearchRequest request) {
-        return NovaPagingUtils.from(inquiryRepository.search(
+        var rows = inquiryRepository.search(
                 request.status() == null ? null : request.status() == InquiryStatusCode.ANSWERED,
                 request.category(),
                 request.from() == null ? null : request.from().atStartOfDay(),
                 request.to() == null ? null : request.to().plusDays(1).atStartOfDay(), // 끝 날짜도 포함
-                PageRequest.of(request.page(), request.size())),
-                row -> new InquiryDto.AdminSummary(toSummary(row.inquiry()), toMember(row), isOverdue(row.inquiry())));
+                PageRequest.of(request.page(), request.size()));
+        java.util.Map<String, String> names = memberNameService.masked(rows.getContent().stream().map(InquiryRepository.Row::userUuid).toList());
+        return NovaPagingUtils.from(rows, row -> new InquiryDto.AdminSummary(toSummary(row.inquiry()), toMember(row, names), isOverdue(row.inquiry())));
     }
 
     @Transactional(readOnly = true)
     public InquiryDto.AdminDetail getInquiry(Long inquiryId) {
         InquiryRepository.Row row = inquiryRepository.findRow(inquiryId).orElseThrow(() -> notFound(inquiryId));
-        return new InquiryDto.AdminDetail(toDetail(row.inquiry(), true), toMember(row), isOverdue(row.inquiry()), loginId(row.inquiry().getAnsweredBy()));
+        return new InquiryDto.AdminDetail(toDetail(row.inquiry(), true), toMember(row, memberNameService.masked(java.util.Collections.singletonList(row.userUuid()))), isOverdue(row.inquiry()), loginId(row.inquiry().getAnsweredBy()));
     }
 
     /** 답변하고 회원의 알림함에 알린다. 한 번만 할 수 있고 고칠 수 없다. 탈퇴한 회원에게는 알리지 않는다 */
@@ -148,8 +150,8 @@ public class InquiryService {
                 inquiryFileService.getFiles(inquiry.getId(), admin), encryptionProvider.decrypt(inquiry.getAnswer()));
     }
 
-    private static InquiryDto.Member toMember(InquiryRepository.Row row) {
-        return new InquiryDto.Member(row.userUuid(), row.nickname(), row.userStatus());
+    private static InquiryDto.Member toMember(InquiryRepository.Row row, java.util.Map<String, String> names) {
+        return new InquiryDto.Member(row.userUuid(), row.nickname(), names.get(row.userUuid()), row.userStatus());
     }
 
     private static RuntimeException notFound(Long inquiryId) {
