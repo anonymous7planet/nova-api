@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.system.dto.v1;
 
+import org.springframework.web.multipart.MultipartFile;
+import com.nova.anonymousplanet.system.constant.DisplayContentTypeCode;
 import com.nova.anonymousplanet.security.xss.PlainTextSerializer;
 import com.nova.anonymousplanet.system.constant.DisplayAudienceCode;
 import com.nova.anonymousplanet.system.constant.DisplayShapeCode;
@@ -114,7 +116,9 @@ public record AdminDisplayDto() {
             @NotNull(message = "{violation.code.sortOrder.required}")
             @Min(value = 0, message = "{violation.code.sortOrder.range}")
             @Max(value = 9999, message = "{violation.code.sortOrder.range}")
-            Integer sortOrder
+            Integer sortOrder,
+            @Schema(description = "종류 (TEXT: 글, IMAGE: 이미지). 비우면 글. 만든 뒤에는 바꿀 수 없다. 이미지 종류는 본문·버튼을 저장하지 않는다", example = "TEXT")
+            DisplayContentTypeCode contentType
     ) {
         public SaveRequest {
             titleJa = blankToNull(titleJa);
@@ -129,6 +133,14 @@ public record AdminDisplayDto() {
             buttonTextZh = blankToNull(buttonTextZh);
             linkUrl = blankToNull(linkUrl);
         }
+    }
+
+    @Schema(description = "팝업·배너 이미지 올리기 (multipart)")
+    public record ImageRequest(
+            @Schema(description = "JPG·PNG, 2MB 까지")
+            @NotNull(message = "{violation.display.image.required}")
+            MultipartFile file
+    ) {
     }
 
     @Schema(description = "팝업·배너 끄기·다시 켜기")
@@ -206,7 +218,16 @@ public record AdminDisplayDto() {
             @Schema(description = "시작 일시 (한국 시간)", example = "2026-12-24 10:00:00") LocalDateTime startAt,
             @Schema(description = "종료 일시 (한국 시간)", example = "2026-12-31 18:00:00") LocalDateTime endAt,
             @Schema(description = "순서", example = "1") Integer sortOrder,
-            @Schema(description = "켜짐 여부. 켜져 있어도 기간이 아니면 화면에 나가지 않는다", example = "true") boolean visible
+            @Schema(description = "켜짐 여부. 켜져 있어도 기간이 아니면 화면에 나가지 않는다", example = "true") boolean visible,
+            @Schema(description = "종류", example = "TEXT") DisplayContentTypeCode contentType,
+            @JsonSerialize(using = PlainTextSerializer.class)
+            @Schema(description = "한국어 이미지 주소. 없으면 null") String imageUrl,
+            @JsonSerialize(using = PlainTextSerializer.class)
+            @Schema(description = "영어 이미지 주소") String imageUrlEn,
+            @JsonSerialize(using = PlainTextSerializer.class)
+            @Schema(description = "일본어 이미지 주소") String imageUrlJa,
+            @JsonSerialize(using = PlainTextSerializer.class)
+            @Schema(description = "중국어 이미지 주소") String imageUrlZh
     ) {
         public static DisplayResponse of(DisplayEntity display, LocalDateTime now) {
             return new DisplayResponse(display.getId(), display.getSite(), display.getSite().getDesc(), display.getShape(), display.getAudience(),
@@ -214,7 +235,9 @@ public record AdminDisplayDto() {
                     display.getTitle(), display.getTitleEn(), display.getTitleJa(), display.getTitleZh(),
                     display.getContent(), display.getContentEn(), display.getContentJa(), display.getContentZh(),
                     display.getButtonText(), display.getButtonTextEn(), display.getButtonTextJa(), display.getButtonTextZh(),
-                    display.getLinkUrl(), display.getStartAt(), display.getEndAt(), display.getSortOrder(), display.isVisible());
+                    display.getLinkUrl(), display.getStartAt(), display.getEndAt(), display.getSortOrder(), display.isVisible(), display.getContentType(),
+                    DisplayDto.imageUrl(display.getImageKo()), DisplayDto.imageUrl(display.getImageEn()),
+                    DisplayDto.imageUrl(display.getImageJa()), DisplayDto.imageUrl(display.getImageZh()));
         }
     }
 

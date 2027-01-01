@@ -137,12 +137,38 @@ class AdminDisplayControllerTest {
     @DisplayName("화면용 조회: 사이트는 필수, 로그인 여부를 안 보내면 로그인 전으로 본다")
     void publicDisplays() throws Exception {
         DisplayService displayService = mock(DisplayService.class);
-        MockMvc publicMvc = MockMvcBuilders.standaloneSetup(new DisplayController(displayService))
+        MockMvc publicMvc = MockMvcBuilders.standaloneSetup(new DisplayController(displayService, org.mockito.Mockito.mock(com.nova.anonymousplanet.system.storage.DisplayImageStorage.class)))
                 .setControllerAdvice(new RestExceptionHandler()).setLocaleResolver(new NovaLocaleAutoConfiguration().localeResolver()).build();
         publicMvc.perform(get("/v1/displays")).andExpect(status().isBadRequest());
         publicMvc.perform(get("/v1/displays?site=NOVA_APP").header("Accept-Language", "en-US")).andExpect(status().isOk());
         publicMvc.perform(get("/v1/displays?site=NOVA_APP&loggedIn=true").header("Accept-Language", "ko")).andExpect(status().isOk());
         verify(displayService).getActive(DisplaySiteCode.NOVA_APP, false, "en");
         verify(displayService).getActive(DisplaySiteCode.NOVA_APP, true, "ko");
+    }
+
+    @Test
+    @DisplayName("이미지 주소: 있으면 그 형식으로 오래 캐시하게 주고, 없으면 404")
+    void image() throws Exception {
+        var storage = org.mockito.Mockito.mock(com.nova.anonymousplanet.system.storage.DisplayImageStorage.class);
+        org.mockito.Mockito.when(storage.load("a.png")).thenReturn(java.util.Optional.of(new byte[]{1}));
+        MockMvc publicMvc = MockMvcBuilders.standaloneSetup(new DisplayController(mock(com.nova.anonymousplanet.system.service.DisplayService.class), storage)).build();
+
+        publicMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/v1/displays/images/a.png"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().contentType("image/png"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Cache-Control", "max-age=2592000, public"));
+        publicMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/v1/displays/images/b.png"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("이미지 올리기: multipart PUT 을 받는다")
+    void upload() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .multipart(org.springframework.http.HttpMethod.PUT, "/v1/admin/displays/1/images/ko")
+                        .file(new org.springframework.mock.web.MockMultipartFile("file", "a.png", "image/png", new byte[]{1})))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+        org.mockito.Mockito.verify(service).uploadImage(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(1L),
+                org.mockito.ArgumentMatchers.eq("ko"), org.mockito.ArgumentMatchers.any());
     }
 }

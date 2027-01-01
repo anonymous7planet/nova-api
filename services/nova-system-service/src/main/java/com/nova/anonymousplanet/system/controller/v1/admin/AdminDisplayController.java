@@ -1,5 +1,8 @@
 package com.nova.anonymousplanet.system.controller.v1.admin;
 
+import org.springframework.web.bind.annotation.DeleteMapping;
+import jakarta.validation.constraints.Pattern;
+import org.springframework.http.MediaType;
 import com.nova.anonymousplanet.core.model.request.NovaRequest;
 import com.nova.anonymousplanet.core.model.response.NovaPagingResponse;
 import com.nova.anonymousplanet.core.model.response.NovaResponse;
@@ -88,5 +91,26 @@ public class AdminDisplayController {
             @RequestBody @Valid NovaRequest<AdminDisplayDto.VisibilityRequest> request) {
         return ResponseEntity.ok(NovaResponse.success(
                 adminDisplayService.changeVisibility(UserContext.getUserInfo(), displayId, request.body().visible())));
+    }
+
+    @Operation(summary = "팝업·배너 이미지 올리기",
+            description = "이미지 종류만. 그 언어의 이미지를 바꾼다. JPG·PNG 2MB 까지(SYSTEM-400-07), 글 종류면 SYSTEM-400-08. 관리자 이상.")
+    @AdminActivity(code = "DISPLAY_IMAGE_UPLOAD", name = "팝업·배너 이미지 올리기")
+    @PutMapping(value = "/{displayId}/images/{lang}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<NovaResponse<AdminDisplayDto.DisplayResponse>> uploadImage(
+            @Parameter(description = "팝업·배너 번호", example = "1") @PathVariable Long displayId,
+            @Parameter(description = "언어 (ko, en, ja, zh)", example = "ko") @PathVariable @Pattern(regexp = "ko|en|ja|zh", message = "{violation.display.image.lang}") String lang,
+            @ModelAttribute @Valid AdminDisplayDto.ImageRequest request) {
+        return ResponseEntity.ok(NovaResponse.success(
+                adminDisplayService.uploadImage(UserContext.getUserInfo(), displayId, lang, request.file())));
+    }
+
+    @Operation(summary = "팝업·배너 이미지 지우기", description = "영어·일본어·중국어만. 지우면 한국어 이미지가 보인다. 관리자 이상.")
+    @AdminActivity(code = "DISPLAY_IMAGE_DELETE", name = "팝업·배너 이미지 지우기")
+    @DeleteMapping("/{displayId}/images/{lang}")
+    public ResponseEntity<NovaResponse<AdminDisplayDto.DisplayResponse>> deleteImage(
+            @Parameter(description = "팝업·배너 번호", example = "1") @PathVariable Long displayId,
+            @Parameter(description = "언어 (en, ja, zh)", example = "en") @PathVariable @Pattern(regexp = "ko|en|ja|zh", message = "{violation.display.image.lang}") String lang) {
+        return ResponseEntity.ok(NovaResponse.success(adminDisplayService.deleteImage(UserContext.getUserInfo(), displayId, lang)));
     }
 }
