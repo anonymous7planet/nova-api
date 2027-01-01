@@ -163,7 +163,7 @@ class AdminMemberServiceTest {
         when(hobbyRepository.findByUserIdOrderByIdAsc(any())).thenReturn(List.of(UserHobbyEntity.create(1L, HobbyCode.TRAVEL)));
         when(imageRepository.findByUserIdOrderBySortOrderAsc(any())).thenReturn(List.of(UserProfileImageEntity.create(1L, "member/a.jpg", 1, false)));
 
-        AdminMemberDto.MemberDetail detail = service.getMember("member");
+        AdminMemberDto.MemberDetail detail = service.getMember(new com.nova.anonymousplanet.security.context.UserInfo(1L, "op", com.nova.anonymousplanet.core.constant.UserRoleCode.ADMIN, com.nova.anonymousplanet.core.constant.UserStatusCode.NORMAL, "127.0.0.1"), "member");
 
         assertThat(detail.info().account().name()).isEqualTo("홍*동");
         assertThat(detail.info().account().email()).isEqualTo("us****@example.com");
@@ -181,7 +181,7 @@ class AdminMemberServiceTest {
         user.withdraw(LocalDateTime.of(2026, 12, 24, 9, 0));
         accounts.details.put(1L, detail(null, null, "서울", null, null));
 
-        AdminMemberDto.MemberDetail detail = service.getMember("member");
+        AdminMemberDto.MemberDetail detail = service.getMember(new com.nova.anonymousplanet.security.context.UserInfo(1L, "op", com.nova.anonymousplanet.core.constant.UserRoleCode.ADMIN, com.nova.anonymousplanet.core.constant.UserStatusCode.NORMAL, "127.0.0.1"), "member");
 
         assertThat(detail.info().account().email()).isNull();
         assertThat(detail.info().account().phoneNumber()).isNull();
@@ -197,7 +197,7 @@ class AdminMemberServiceTest {
         accounts.maskedNames.clear();
         accounts.details.put(1L, detail(null, null, null, null, purgedAt));
 
-        AdminMemberDto.MemberDetail detail = service.getMember("member");
+        AdminMemberDto.MemberDetail detail = service.getMember(new com.nova.anonymousplanet.security.context.UserInfo(1L, "op", com.nova.anonymousplanet.core.constant.UserRoleCode.ADMIN, com.nova.anonymousplanet.core.constant.UserStatusCode.NORMAL, "127.0.0.1"), "member");
 
         assertThat(detail.purgedAt()).isEqualTo(purgedAt);
         assertThat(detail.summary().name()).isNull();
@@ -209,7 +209,7 @@ class AdminMemberServiceTest {
     @Test
     @DisplayName("상세: 없는 회원은 404")
     void notFound() {
-        assertThatThrownBy(() -> service.getMember("nobody")).isInstanceOf(UserNotFoundException.class);
+        assertThatThrownBy(() -> service.getMember(new com.nova.anonymousplanet.security.context.UserInfo(1L, "op", com.nova.anonymousplanet.core.constant.UserRoleCode.ADMIN, com.nova.anonymousplanet.core.constant.UserStatusCode.NORMAL, "127.0.0.1"), "nobody")).isInstanceOf(UserNotFoundException.class);
     }
 
     @ParameterizedTest(name = "{0}: memberType={1}, serviceMode={2}")

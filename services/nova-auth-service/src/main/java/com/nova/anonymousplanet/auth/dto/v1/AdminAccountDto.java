@@ -164,4 +164,12 @@ public final class AdminAccountDto {
             long currentAnalyst
     ) {
     }
+
+    @Schema(description = "회원 비밀번호 초기화")
+    public record MemberPasswordResetRequest(
+            @NotBlank(message = "{violation.passwordReset.reason.required}")
+            @Size(max = 200, message = "{violation.passwordReset.reason.size}")
+            @Schema(description = "이유 (활동 기록에 남는다)", example = "회원 요청: 계정 도용 의심") String reason
+    ) {
+    }
 }

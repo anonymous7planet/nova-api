@@ -60,4 +60,12 @@ public interface FriendRequestRepository extends JpaRepository<FriendRequestEnti
 
     record Users(Long requesterUserId, Long receiverUserId) {
     }
+
+    long countByRequesterUserId(Long requesterUserId);
+
+    long countByReceiverUserId(Long receiverUserId);
+
+    /** 지금 친구인 수 (두 모드 합) */
+    @Query("select count(f) from FriendRequestEntity f where (f.requesterUserId = :userId or f.receiverUserId = :userId) and f.status = :status and f.endedAt is null")
+    long countFriends(@Param("userId") Long userId, @Param("status") FriendRequestStatusCode status);
 }

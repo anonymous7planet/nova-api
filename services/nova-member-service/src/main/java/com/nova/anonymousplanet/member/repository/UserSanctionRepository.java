@@ -72,4 +72,6 @@ public interface UserSanctionRepository extends JpaRepository<UserSanctionEntity
                Integer totalPoints, SanctionTypeCode type, LocalDateTime startedAt, LocalDateTime endsAt, LocalDateTime cancelledAt,
                String cancelReason, Long cancelledBy) {
     }
+
+    List<UserSanctionEntity> findByUserIdOrderByIdDesc(Long userId);
 }

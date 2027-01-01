@@ -89,4 +89,8 @@ public interface UserReportRepository extends JpaRepository<UserReportEntity, Lo
                     violationCode, violationPoints, sameIncidentReportId, confirmedMemo, confirmedByLoginId, confirmedAt, currentPoints, sanction, evidencePurgedAt);
         }
     }
+
+    List<UserReportEntity> findByReporterUserIdOrderByIdDesc(Long reporterUserId);
+
+    List<UserReportEntity> findByReportedUserIdOrderByIdDesc(Long reportedUserId);
 }

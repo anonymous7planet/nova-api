@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.member.service;
 
+import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
 import com.nova.anonymousplanet.sample.region.Regions;
 import com.nova.anonymousplanet.member.repository.UserSpecialtyRepository;
 import com.nova.anonymousplanet.member.entity.UserSpecialtyEntity;
@@ -101,9 +102,8 @@ public class AdminMemberService {
     }
 
     /** 회원 상세. 없는 회원과 관리자 계정은 404 */
-    public AdminMemberDto.MemberDetail getMember(String userUuid) {
-        UserProfileEntity profile = userProfileRepository.findByUserUuid(userUuid)
-                .orElseThrow(UserNotFoundException::new);
+    public AdminMemberDto.MemberDetail getMember(UserInfo operator, String userUuid) {
+        UserProfileEntity profile = findForDetail(operator, userUuid);
         Long userId = profile.getId();
         AccountInternalDto.Detail account = accountClient.getDetail(userId);
         return new AdminMemberDto.MemberDetail(
@@ -120,6 +120,16 @@ public class AdminMemberService {
                 userProfileImageRepository.findByUserIdOrderBySortOrderAsc(userId).stream()
                         .map(ProfileImageDto.ImageResponse::from)
                         .toList());
+    }
+
+    /** 상세를 볼 회원. 맞선 회원은 관리자 이상만 */
+    UserProfileEntity findForDetail(UserInfo operator, String userUuid) {
+        UserProfileEntity profile = userProfileRepository.findByUserUuid(userUuid)
+                .orElseThrow(UserNotFoundException::new);
+        if (profile.getUsedServiceMode() == ServiceModeCode.MATCH) {
+            AdminPermissions.requireAdmin(operator);
+        }
+        return profile;
     }
 
     /** 정지: 로그인을 막고 모든 기기를 바로 로그아웃한다. 이미 정지 중이면 사유와 일시를 새로 적는다 */

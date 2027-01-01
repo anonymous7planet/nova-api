@@ -116,4 +116,6 @@ public interface UserRecommendationRepository extends JpaRepository<UserRecommen
             group by r.targetUserId having count(r) >= :limit
             """)
     List<Long> findTargetsShownAtLeast(@Param("recommendedOn") LocalDate recommendedOn, @Param("limit") long limit);
+
+    long countByUserId(Long userId);
 }

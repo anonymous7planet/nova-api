@@ -78,6 +78,7 @@ class AdminActivityRecordingTest {
             beans.registerSingleton("activityService", activityService);
             beans.registerSingleton("memberService", memberService);
             beans.registerSingleton("sanctionService", sanctionService);
+            beans.registerSingleton("memberActivityService", mock(com.nova.anonymousplanet.member.service.AdminMemberActivityService.class));
         });
         context.register(Web.class, RestExceptionHandler.class,
                 AdminMemberController.class, NovaAdminActivityAutoConfiguration.class);
