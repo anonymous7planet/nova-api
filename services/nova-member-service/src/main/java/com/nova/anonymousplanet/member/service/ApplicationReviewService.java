@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.member.service;
 
+import com.nova.anonymousplanet.core.exception.category.ForbiddenException;
+import java.util.HashMap;
 import java.util.Objects;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -54,15 +56,17 @@ public abstract class ApplicationReviewService {
     protected final NotificationService notificationService;
     protected final Clock clock;
     private final ApplicationItems items;
+    private final ReviewerAssigner assigner;
 
     protected ApplicationReviewService(UserProfileRepository userProfileRepository, MemberApplicationRepository applicationRepository,
                                        NotificationService notificationService, Clock clock,
-                                       ApplicationItems items) {
+                                       ApplicationItems items, ReviewerAssigner assigner) {
         this.userProfileRepository = userProfileRepository;
         this.applicationRepository = applicationRepository;
         this.notificationService = notificationService;
         this.clock = clock;
         this.items = items;
+        this.assigner = assigner;
     }
 
     protected abstract ApplicationStageCode stage();
@@ -93,7 +97,7 @@ public abstract class ApplicationReviewService {
     public void approve(UserInfo operator, String userUuid) {
         UserProfileEntity profile = findForReview(userUuid);
         MemberApplicationEntity application = current(profile);
-        requireAdminIfEscalated(operator, application);
+        requirePermission(operator, application);
         approve(operator, profile, application);
     }
 
@@ -102,7 +106,7 @@ public abstract class ApplicationReviewService {
     public void reject(UserInfo operator, String userUuid, SignupApprovalDto.RejectRequest request) {
         UserProfileEntity profile = findForReview(userUuid);
         MemberApplicationEntity application = current(profile);
-        requireAdminIfEscalated(operator, application);
+        requirePermission(operator, application);
         RejectTypeCode type = request.type() == null ? RejectTypeCode.RETRY : request.type();
         String reason = request.reason().trim();
         AdminActivityContext.change(stageName() + " 승인", "심사 중", type.getDesc());
@@ -167,11 +171,11 @@ public abstract class ApplicationReviewService {
         boolean editable = false;
         if (isUnderReview(profile)) {
             MemberApplicationEntity application = current(profile);
-            editable = application.isOpen() && application.assign(operator.userId(), now());
+            editable = application.isOpen() && canProcess(operator, application) && application.view(operator.userId(), now());
         }
         List<MemberApplicationEntity> history = applicationRepository.findByUserIdAndStageOrderByIdDesc(profile.getId(), stage());
         return new SignupApprovalDto.ReviewResponse(editable, history.stream().map(SignupApprovalDto.ApplicationResponse::from).toList(),
-                changedItems(profile, history));
+                changedItems(profile, history), history.isEmpty() ? null : names().get(history.getFirst().getAssigneeId()));
     }
 
     /** 지난번 반려 때와 달라진 항목. 다시 신청한 적이 없거나 지난 기록에 해시가 없으면 null */
@@ -195,10 +199,11 @@ public abstract class ApplicationReviewService {
         }
         Map<Long, UserProfileEntity> profiles = userProfileRepository.findAllById(page.map(MemberApplicationEntity::getUserId).toList()).stream()
                 .collect(Collectors.toMap(UserProfileEntity::getId, Function.identity()));
+        Map<Long, String> names = names();
         return new SignupApprovalDto.ListResponse(counts, page.getTotalElements(), page.stream()
                 .filter(a -> profiles.containsKey(a.getUserId()))
                 .map(a -> new SignupApprovalDto.Item(profiles.get(a.getUserId()).getUserUuid(), profiles.get(a.getUserId()).getNickname(),
-                        a.getAttemptNo(), a.getStatus(), a.getRejectType(), a.getAppealStatus(), a.getCreatedAt()))
+                        a.getAttemptNo(), a.getStatus(), a.getRejectType(), a.getAppealStatus(), a.getCreatedAt(), names.get(a.getAssigneeId())))
                 .toList());
     }
 
@@ -227,10 +232,54 @@ public abstract class ApplicationReviewService {
         log.info("{} 승인 userUuid={}, operatorUuid={}", stageName(), profile.getUserUuid(), operator.userUuid());
     }
 
-    private static void requireAdminIfEscalated(UserInfo operator, MemberApplicationEntity application) {
+    /** 올라온 반려는 관리자 이상, 그 밖에는 담당자와 최고관리자만 */
+    private static boolean canProcess(UserInfo operator, MemberApplicationEntity application) {
+        return application.getStatus() == ApplicationStatusCode.ESCALATED ? operator.isAdminOrAbove()
+                : operator.isSuperAdmin() || operator.userId().equals(application.getAssigneeId());
+    }
+
+    private static void requirePermission(UserInfo operator, MemberApplicationEntity application) {
         if (application.getStatus() == ApplicationStatusCode.ESCALATED) {
             AdminPermissions.requireAdmin(operator);
+        } else if (!canProcess(operator, application)) {
+            throw new ForbiddenException(MemberErrorCode.APPLICATION_NOT_ASSIGNED);
         }
+    }
+
+    /** 담당자를 바꿀 때 고를 수 있는 계정 */
+    public List<SignupApprovalDto.Assignee> assignees(UserInfo operator) {
+        AdminPermissions.requireSuperAdmin(operator);
+        return assigner.reviewers().stream().map(r -> new SignupApprovalDto.Assignee(r.loginId(), r.name(), r.role())).toList();
+    }
+
+    /** 최고관리자가 처리 전 신청의 담당자를 바꾼다 */
+    @Transactional
+    public void changeAssignee(UserInfo operator, String userUuid, String loginId) {
+        AdminPermissions.requireSuperAdmin(operator);
+        UserProfileEntity profile = findForReview(userUuid);
+        MemberApplicationEntity application = current(profile);
+        if (!application.isOpen()) {
+            throw new ConflictException(MemberErrorCode.APPLICATION_CLOSED);
+        }
+        AccountInternalDto.Reviewer next = assigner.reviewers().stream().filter(r -> r.loginId().equals(loginId)).findFirst()
+                .orElseThrow(() -> new BadRequestException(MemberErrorCode.ASSIGNEE_NOT_AVAILABLE));
+        AdminActivityContext.change(stageName() + " 담당자", names().get(application.getAssigneeId()), display(next));
+        application.assign(next.userId(), now());
+    }
+
+    /** 계정 번호 → "이름(아이디)" */
+    private Map<Long, String> names() {
+        Map<Long, String> names = new HashMap<>(); // get(null) 을 허용해야 한다
+        try {
+            assigner.reviewers().forEach(r -> names.put(r.userId(), display(r)));
+        } catch (RuntimeException e) {
+            log.warn("담당자 이름을 읽지 못함", e); // 이름이 없어도 목록과 심사는 열린다
+        }
+        return names;
+    }
+
+    private static String display(AccountInternalDto.Reviewer reviewer) {
+        return reviewer.name() + "(" + reviewer.loginId() + ")";
     }
 
     protected MemberApplicationEntity latest(Long userId) {
@@ -238,7 +287,9 @@ public abstract class ApplicationReviewService {
     }
 
     protected MemberApplicationEntity apply(Long userId, MemberApplicationEntity previous) {
-        return applicationRepository.save(MemberApplicationEntity.apply(userId, stage(), previous, LocalDate.now(clock)));
+        MemberApplicationEntity application = MemberApplicationEntity.apply(userId, stage(), previous, LocalDate.now(clock));
+        assigner.assignNew(application);
+        return applicationRepository.save(application);
     }
 
     protected LocalDateTime now() {

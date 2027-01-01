@@ -646,6 +646,9 @@ class MemberFlowIntegrationTest {
     }
 
     @Autowired
+    com.nova.anonymousplanet.client.account.AccountInternalClient accountInternalClient;
+
+    @Autowired
     EncryptionProvider encryptionProvider;
 
     @Test
@@ -1218,7 +1221,7 @@ class MemberFlowIntegrationTest {
         String application = "/v1/members/me/dating-application";
         assertThat(asUser("POST", application, null, friendOnlyId, friendOnly, asMember).body().path("data").path("status").asString()).isEqualTo("WAITING");
         assertThat(asAdmin("GET", "/v1/admin/dating-applications", null).body().path("data").path("content").get(0).path("userUuid").asString()).isEqualTo(friendOnly);
-        assertThat(asAdmin("POST", "/v1/admin/members/" + friendOnly + "/dating-application/approve", null).status()).isEqualTo(200);
+        assertThat(asSuper("POST", "/v1/admin/members/" + friendOnly + "/dating-application/approve", null).status()).isEqualTo(200);
         assertThat(asUser("GET", api, null, friendOnlyId, friendOnly, asMember).body().path("data").path("datingEnabled").asBoolean()).isTrue();
         assertThat(asUser("PUT", api + "/DATING", Map.of("enabled", false), friendOnlyId, friendOnly, asMember).status()).isEqualTo(200);
         assertThat(asUser("PUT", api + "/DATING", Map.of("enabled", true), friendOnlyId, friendOnly, asMember).status()).isEqualTo(200);
@@ -1697,10 +1700,10 @@ class MemberFlowIntegrationTest {
 
         // 승인 대기 회원도 반려·승인 결과를 본다
         updateAccount("update tb_user set status_code = 'PENDING' where user_id = ?", meId);
-        assertThat(asAdmin("POST", "/v1/admin/members/" + me + "/reject", Map.of("reason", "사진")).status()).isEqualTo(200);
+        assertThat(asSuper("POST", "/v1/admin/members/" + me + "/reject", Map.of("reason", "사진")).status()).isEqualTo(200);
         assertThat(asUser("GET", "/v1/notifications", null, meId, me, Map.of("X-User-Role", "ROLE_USER", "X-User-Status", "PENDING")).body()
                 .path("data").path("notifications").get(0).path("type").asString()).isEqualTo("SIGNUP_REJECTED");
-        assertThat(asAdmin("POST", "/v1/admin/members/" + me + "/approve", null).status()).isEqualTo(200);
+        assertThat(asSuper("POST", "/v1/admin/members/" + me + "/approve", null).status()).isEqualTo(200);
 
         // 제재 알림은 제재를 취소하면 사라진다
         assertThat(report(me, otherId, other).status()).isEqualTo(200);
@@ -2479,6 +2482,10 @@ class MemberFlowIntegrationTest {
     @Test
     @DisplayName("가입 승인제: 대기 회원은 로그인만 되고 소개·친구·신고가 막히며, 반려 → 다시 신청 → 승인을 거쳐 정상이 된다")
     void signupApproval() throws Exception {
+        // 이 테스트의 매니저가 담당자가 되게 한다
+        var reviewers = ((JdbcAccountClient) accountInternalClient).reviewers;
+        reviewers.add(new com.nova.anonymousplanet.client.account.AccountInternalDto.Reviewer(9_005L, "test-manager", "매니저",
+                com.nova.anonymousplanet.core.constant.UserRoleCode.MANAGER));
         Map<String, String> managerRole = Map.of("X-User-Role", "ROLE_MANAGER");
         approvalRequired = true;
         try {
@@ -2537,6 +2544,7 @@ class MemberFlowIntegrationTest {
         }
         signupAndActivate("nowait@example.com", "01011110502", "ci-nowait");
         assertThat(statusOf(jdbc.queryForObject("select max(user_id) from tb_user_profile", Long.class))).as("끄면 바로 정상").isEqualTo("NORMAL");
+        reviewers.clear();
     }
 
     @Test

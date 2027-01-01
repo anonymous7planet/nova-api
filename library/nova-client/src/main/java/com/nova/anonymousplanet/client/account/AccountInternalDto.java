@@ -131,4 +131,10 @@ public final class AccountInternalDto {
     /** @param reason 반려 사유. 승인이면 null */
     public record ReviewMailRequest(boolean approved, String reason) {
     }
+
+    public record Reviewer(Long userId, String loginId, String name, com.nova.anonymousplanet.core.constant.UserRoleCode role) {
+    }
+
+    public record Reviewers(java.util.List<Reviewer> reviewers) implements InternalPayload {
+    }
 }

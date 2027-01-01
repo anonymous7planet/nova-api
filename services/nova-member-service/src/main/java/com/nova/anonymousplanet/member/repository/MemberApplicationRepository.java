@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.member.repository;
 
+import java.util.Collection;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Page;
 import com.nova.anonymousplanet.member.constant.ApplicationStatusCode;
@@ -20,6 +21,8 @@ public interface MemberApplicationRepository extends JpaRepository<MemberApplica
     Page<MemberApplicationEntity> findByStageAndStatus(ApplicationStageCode stage, ApplicationStatusCode status, Pageable pageable);
 
     Page<MemberApplicationEntity> findByStageAndAppealStatus(ApplicationStageCode stage, AppealStatusCode appealStatus, Pageable pageable);
+
+    List<MemberApplicationEntity> findByStatusIn(Collection<ApplicationStatusCode> statuses);
 
     long countByStageAndStatus(ApplicationStageCode stage, ApplicationStatusCode status);
 }

@@ -98,6 +98,11 @@ public class LocalAccountInternalClient implements AccountInternalClient {
     }
 
     @Override
+    public AccountInternalDto.Reviewers getReviewers() {
+        return internalAccountService.getReviewers();
+    }
+
+    @Override
     public void sendReviewMail(Long userId, AccountInternalDto.ReviewMailRequest request) {
         internalAccountService.sendReviewMail(userId, request.approved(), request.reason());
     }

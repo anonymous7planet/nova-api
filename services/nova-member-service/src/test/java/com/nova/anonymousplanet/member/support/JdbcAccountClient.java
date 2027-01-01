@@ -25,6 +25,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
  */
 public class JdbcAccountClient implements AccountInternalClient {
 
+    /** 심사를 맡을 수 있는 계정. 비면 담당자를 정하지 않아 최고관리자만 처리한다 */
+    public final java.util.List<AccountInternalDto.Reviewer> reviewers = new java.util.concurrent.CopyOnWriteArrayList<>(java.util.List.of());
+
     /** 부탁받은 심사 결과 메일 ({@code userId:승인:사유}) */
     public final java.util.List<String> reviewMails = new java.util.concurrent.CopyOnWriteArrayList<>();
 
@@ -98,6 +101,11 @@ public class JdbcAccountClient implements AccountInternalClient {
     @Override
     public void approve(Long userId) {
         activate(userId);
+    }
+
+    @Override
+    public AccountInternalDto.Reviewers getReviewers() {
+        return new AccountInternalDto.Reviewers(java.util.List.copyOf(reviewers));
     }
 
     @Override

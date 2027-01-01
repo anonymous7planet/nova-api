@@ -68,6 +68,11 @@ public class InternalAccountController {
         return accountClient.getDetail(userId);
     }
 
+    @GetMapping("/reviewers")
+    public AccountInternalDto.Reviewers getReviewers() {
+        return accountClient.getReviewers();
+    }
+
     @GetMapping("/login-ids")
     public AccountInternalDto.Names getLoginIds(@RequestParam List<Long> userIds) {
         return accountClient.getLoginIds(userIds);

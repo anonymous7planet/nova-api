@@ -65,7 +65,7 @@ class SignupApprovalServiceTest {
     private final ApplicationItems items = new ApplicationItems(mock(com.nova.anonymousplanet.member.repository.UserProfileImageRepository.class),
             mock(com.nova.anonymousplanet.member.repository.UserHobbyRepository.class), mock(com.nova.anonymousplanet.member.repository.UserIntroductionRepository.class));
     private final SignupApprovalService service = new SignupApprovalService(accounts, profiles,
-            new ServiceModeService(new ServiceModeProperties(24, 31), profiles, mock(DatingItemService.class), CLOCK), notifications, CLOCK, applications, items);
+            new ServiceModeService(new ServiceModeProperties(24, 31), profiles, mock(DatingItemService.class), CLOCK), notifications, CLOCK, applications, items, new ReviewerAssigner(accounts, applications, CLOCK));
     private FakeAccount user;
     private UserProfileEntity profile;
 
@@ -199,6 +199,60 @@ class SignupApprovalServiceTest {
 
         service.approve(MANAGER, "member");
         assertThat(accounts.reviewMails).containsExactly("1:false:사유", "1:true:null");
+    }
+
+    @Test
+    @DisplayName("담당자는 최고관리자를 뺀 심사자 중에서 정하고, 담당자와 최고관리자만 처리한다")
+    void onlyAssigneeOrSuperAdmin() {
+        accounts.reviewers.add(reviewer(1000L, "root", UserRoleCode.SYSTEM));
+        UserInfo other = new UserInfo(8L, "other", UserRoleCode.ADMIN, UserStatusCode.NORMAL, "127.0.0.1");
+
+        assertThatThrownBy(() -> service.approve(other, "member")).isInstanceOfSatisfying(ForbiddenException.class,
+                e -> assertThat(e.getErrorCode()).isEqualTo(MemberErrorCode.APPLICATION_NOT_ASSIGNED));
+        assertThat(saved.getLast().getAssigneeId()).isEqualTo(9L);
+        service.approve(operator(UserRoleCode.SYSTEM), "member");
+        assertThat(user.getStatus()).isEqualTo(UserStatusCode.NORMAL);
+    }
+
+    @Test
+    @DisplayName("담당자는 최고관리자만 바꾸고, 바꾼 담당자가 처리한다")
+    void changeAssignee() {
+        accounts.reviewers.add(reviewer(8L, "next", UserRoleCode.ADMIN));
+        service.reject(operator(UserRoleCode.SYSTEM), "member", retry("사유"));
+        service.reapply(1L);
+        UserInfo root = operator(UserRoleCode.SYSTEM);
+
+        assertThatThrownBy(() -> service.changeAssignee(operator(UserRoleCode.ADMIN), "member", "next")).isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> service.changeAssignee(root, "member", "none")).isInstanceOf(BadRequestException.class);
+        service.changeAssignee(root, "member", "next");
+        assertThat(saved.getLast().getAssigneeId()).isEqualTo(8L);
+    }
+
+    @Test
+    @DisplayName("담당자가 심사할 수 없게 되면 처리 전 신청을 다시 배정하고, 뽑을 사람이 없으면 비운다")
+    void reassign() {
+        service.getMyApproval(1L);
+        service.approve(operator(UserRoleCode.SYSTEM), "member"); // 신청을 만든다
+        MemberApplicationEntity open = MemberApplicationEntity.apply(1L, saved.getLast().getStage(), null, NOW.toLocalDate());
+        open.assign(9L, NOW);
+        when(applications.findByStatusIn(any())).thenReturn(List.of(open));
+        ReviewerAssigner assigner = new ReviewerAssigner(accounts, applications, CLOCK);
+
+        assigner.reassign();
+        assertThat(open.getAssigneeId()).isEqualTo(9L);
+
+        accounts.reviewers.clear();
+        accounts.reviewers.add(reviewer(8L, "next", UserRoleCode.MANAGER));
+        assigner.reassign();
+        assertThat(open.getAssigneeId()).isEqualTo(8L);
+
+        accounts.reviewers.clear();
+        assigner.reassign();
+        assertThat(open.getAssigneeId()).isNull();
+    }
+
+    private static com.nova.anonymousplanet.client.account.AccountInternalDto.Reviewer reviewer(Long id, String loginId, UserRoleCode role) {
+        return new com.nova.anonymousplanet.client.account.AccountInternalDto.Reviewer(id, loginId, "이름", role);
     }
 
     private static UserInfo operator(UserRoleCode role) {
