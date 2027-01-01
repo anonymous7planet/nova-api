@@ -443,6 +443,8 @@
 | POST | `/api/system/v1/admin/displays` | 팝업·배너 등록 (관리자 이상). **꺼진 상태로** 등록 |
 | PUT | `/api/system/v1/admin/displays/{displayId}` | 팝업·배너 수정 (관리자 이상). 켜짐 여부만 빼고 통째로 바뀜 |
 | PUT | `/api/system/v1/admin/displays/{displayId}/visibility` | 팝업·배너 끄기·다시 켜기 (관리자 이상). `{visible}` |
+| PUT | `/api/system/v1/admin/displays/{displayId}/images/{lang}` | 이미지 올리기·바꾸기 (관리자 이상). multipart 항목 `file`, `lang`은 ko·en·ja·zh, JPG·PNG 2MB 까지 |
+| DELETE | `/api/system/v1/admin/displays/{displayId}/images/{lang}` | 이미지 지우기 (en·ja·zh). 지우면 한국어 이미지 |
 | GET | `/api/system/v1/admin/notices?site=&status=&page=&size=` | 공지사항 목록 (숨긴 것 포함, 매니저 이상). 조건은 모두 선택 |
 | GET | `/api/system/v1/admin/notices/{noticeId}` | 공지사항 상세 (매니저 이상) |
 | POST | `/api/system/v1/admin/notices` | 공지사항 등록 (관리자 이상). **숨긴 상태로** 등록 |
@@ -579,7 +581,9 @@
   - 버튼(30자)은 선택입니다. 쓰려면 한국어·영어 글자와 `linkUrl`을 모두 넣습니다. 링크는 `/`로 시작하는 사이트 안의 주소나 `https://` 주소만 됩니다.
   - 일시는 **한국 시간** `2026-12-24 10:00:00` 모양입니다. 시작 시각부터 보이고 종료 시각에 내려갑니다. 삭제는 없고 끄기만 있습니다.
   - 오류: 종료가 시작보다 늦지 않음 400 `SYSTEM-400-03`, 팝업 본문 없음 400 `SYSTEM-400-04`, 버튼 일부만 입력 400 `SYSTEM-400-05`, 없는 번호 404 `SYSTEM-404-03`
-- 화면에 띄울 것은 `GET /api/system/v1/displays?site=NOVA_APP&loggedIn=true`로 받습니다(로그인 없이 호출). 응답은 `{popups: [], banners: []}`이고 한 개는 `{displayId, shape, title, content, buttonText, linkUrl}`입니다.
+- 화면에 띄울 것은 `GET /api/system/v1/displays?site=NOVA_APP&loggedIn=true`로 받습니다(로그인 없이 호출). 응답은 `{popups: [], banners: []}`이고 한 개는 `{displayId, shape, title, content, buttonText, linkUrl, contentType, imageUrl}`입니다.
+- **이미지 팝업·배너** (`contentType: "IMAGE"`): `imageUrl`을 보여 주고, 누르면 `linkUrl`로 갑니다. `title`은 화면 읽기용 글입니다. 이미지 주소는 로그인 없이 부를 수 있지만 **`X-Nova-Secret` 헤더는 필요**하므로, 웹에서는 `<img src>`에 바로 넣지 말고 헤더를 붙여 받아서 보여 줍니다.
+- 관리자: 등록 때 `contentType`(TEXT·IMAGE, 비우면 TEXT)을 정하고 바꿀 수 없습니다(400 `SYSTEM-400-06`). 이미지 종류는 등록 → 이미지 올리기 → 켜기 순서입니다. 한국어 이미지 없이 켜면 400 `SYSTEM-400-09`.
   - 팝업은 최대 3개, 띠 배너는 최대 2개이고 보여 줄 순서대로 옵니다. 팝업은 앞에서부터 하나씩 띄웁니다. 글자는 `Accept-Language` 언어로 옵니다.
   - 서버는 로그인 여부를 확인하지 않으므로 화면이 `loggedIn`으로 알려 줍니다. 누구나 볼 수 있으니 비밀 내용은 넣지 않습니다.
   - 다른 응답과 달리 팝업·배너의 글자와 링크는 `&`, `<` 등을 바꾸지 않은 원래 글자입니다. **HTML로 넣지 말고 글자로만** 보여 주세요. "오늘 하루 보지 않기"는 `displayId`로 브라우저에 저장합니다.

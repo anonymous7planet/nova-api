@@ -170,7 +170,7 @@ final class SampleContents {
                                                        String buttonText, String buttonTextEn, String linkUrl,
                                                        LocalDateTime startAt, LocalDateTime endAt, int sortOrder) {
         return new AdminDisplayDto.SaveRequest(site, shape, audience, title, titleEn, null, null, content, contentEn, null, null,
-                buttonText, buttonTextEn, null, null, linkUrl, startAt, endAt, sortOrder);
+                buttonText, buttonTextEn, null, null, linkUrl, startAt, endAt, sortOrder, null);
     }
 
     private static FaqDto.SaveRequest faq(DisplaySiteCode site, FaqCategoryCode category, int sortOrder, String question, String questionEn,

@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.system.dto.v1;
 
+import com.nova.anonymousplanet.system.constant.DisplayContentTypeCode;
 import com.nova.anonymousplanet.security.xss.PlainTextSerializer;
 import com.nova.anonymousplanet.system.constant.DisplayShapeCode;
 import com.nova.anonymousplanet.system.constant.DisplaySiteCode;
@@ -56,11 +57,20 @@ public record DisplayDto() {
             @JsonSerialize(using = PlainTextSerializer.class)
             @Schema(description = "버튼 글자. 버튼이 없으면 null", example = "자세히 보기") String buttonText,
             @JsonSerialize(using = PlainTextSerializer.class)
-            @Schema(description = "버튼을 누르면 갈 주소 (/로 시작하거나 https). 버튼이 없으면 null", example = "/notices") String linkUrl
+            @Schema(description = "버튼을 누르면 갈 주소 (/로 시작하거나 https). 글 종류는 버튼이 없으면 null, 이미지 종류는 이미지를 누르면 간다", example = "/notices") String linkUrl,
+            @Schema(description = "종류 (TEXT, IMAGE)", example = "TEXT") DisplayContentTypeCode contentType,
+            @JsonSerialize(using = PlainTextSerializer.class)
+            @Schema(description = "이미지 주소 (게이트웨이 기준). 글 종류면 null. 그 언어의 이미지가 없으면 한국어 이미지다") String imageUrl
     ) {
         public static DisplayItem of(DisplayEntity display, String lang) {
             return new DisplayItem(display.getId(), display.getShape(), display.titleIn(lang), display.contentIn(lang),
-                    display.buttonTextIn(lang), display.getLinkUrl());
+                    display.buttonTextIn(lang), display.getLinkUrl(), display.getContentType(),
+                    DisplayDto.imageUrl(display.imageIn(lang)));
         }
+    }
+
+    /** 파일 이름 → 게이트웨이 기준 주소 */
+    static String imageUrl(String fileName) {
+        return fileName == null ? null : "/api/system/v1/displays/images/" + fileName;
     }
 }
