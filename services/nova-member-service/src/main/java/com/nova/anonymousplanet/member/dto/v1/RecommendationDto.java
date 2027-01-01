@@ -1,5 +1,11 @@
 package com.nova.anonymousplanet.member.dto.v1;
 
+import java.math.BigDecimal;
+import com.nova.anonymousplanet.member.constant.LastActiveCode;
+import com.nova.anonymousplanet.sample.constant.MbtiCode;
+import com.nova.anonymousplanet.sample.constant.JobCategoryCode;
+import com.nova.anonymousplanet.sample.constant.BodyTypeCode;
+import com.nova.anonymousplanet.sample.constant.BloodTypeCode;
 import com.nova.anonymousplanet.sample.constant.SpecialtyCode;
 import com.nova.anonymousplanet.member.dto.v1.MemberProfileDto;
 import com.nova.anonymousplanet.member.constant.SurveyCategoryCode;
@@ -40,7 +46,8 @@ public record RecommendationDto() {
             @Schema(description = "대표 사진. 없으면 null") ProfileImageDto.ImageResponse mainImage,
             @Schema(description = "나와 겹치는 관심사 코드", example = "[\"TRAVEL\"]") List<HobbyCode> commonHobbies,
             @Schema(description = "잘 맞는 정도 (0~100). 성사 확률이 아니다", example = "82") Integer score,
-            @Schema(description = "맞선 설문에서 생각이 비슷한 분류 (최대 3개, 비슷한 것부터). 없으면 빈 목록", example = "[\"MONEY\"]") List<SurveyCategoryCode> similarCategories
+            @Schema(description = "맞선 설문에서 생각이 비슷한 분류 (최대 3개, 비슷한 것부터). 없으면 빈 목록", example = "[\"MONEY\"]") List<SurveyCategoryCode> similarCategories,
+            @Schema(description = "접속 표시 (TODAY: 오늘, WITHIN_3_DAYS: 3일 이내, WITHIN_WEEK: 1주일 이내). 더 오래됐으면 null", example = "TODAY") LastActiveCode lastActive
     ) {
     }
 
@@ -54,6 +61,22 @@ public record RecommendationDto() {
     ) {
         public static MatchInfoResponse from(UserProfileEntity p) {
             return new MatchInfoResponse(p.getIncomeRange(), p.getMaritalStatus(), p.getHasChildren(), p.getMarriagePlan(), p.getSiblingOrder());
+        }
+    }
+
+    @Schema(description = "기본 정보 (본인 입력). 입력하지 않았거나 \"모름\"이면 null")
+    public record BasicInfoResponse(
+            @Schema(description = "키 (cm)", example = "175.5") BigDecimal height,
+            @Schema(description = "체형 코드", example = "NORMAL") BodyTypeCode bodyType,
+            @Schema(description = "MBTI 코드", example = "INTJ") MbtiCode mbti,
+            @Schema(description = "혈액형 코드", example = "A+") BloodTypeCode bloodType,
+            @Schema(description = "직업군 코드") JobCategoryCode jobCategory,
+            @Schema(description = "흡연 여부 (Y/N)", example = "N") YesNoCode smoker,
+            @Schema(description = "음주 여부 (Y/N)", example = "Y") YesNoCode drinker
+    ) {
+        public static BasicInfoResponse from(UserProfileEntity p) {
+            return new BasicInfoResponse(p.getHeight(), p.getBodyType(), p.getMbti() == MbtiCode.NONE ? null : p.getMbti(),
+                    p.getBloodType() == BloodTypeCode.UNKNOWN ? null : p.getBloodType(), p.getJobCategory(), p.getIsSmoker(), p.getIsDrinker());
         }
     }
 
@@ -75,7 +98,11 @@ public record RecommendationDto() {
             @Schema(description = "출신 대학교. 본인이 학교를 공개했을 때만") String university,
             @Schema(description = "출신 대학원. 본인이 학교를 공개했을 때만") String graduateSchool,
             @Schema(description = "대학교 전공. 본인이 학교를 공개했을 때만") String major,
-            @Schema(description = "대학원 전공. 본인이 학교를 공개했을 때만") String graduateMajor
+            @Schema(description = "대학원 전공. 본인이 학교를 공개했을 때만") String graduateMajor,
+            @Schema(description = "기본 정보") BasicInfoResponse basicInfo,
+            @Schema(description = "내가 정한 이상형 조건 중 상대가 맞는 수. 정한 조건이 없으면 null", example = "3") Integer matchedConditions,
+            @Schema(description = "최근 90일 동안 받은 소개팅·맞선 친구 요청에 답한 비율 (%). 5개보다 적으면 null", example = "80") Integer answerRate,
+            @Schema(description = "소개팅 승인 심사(사진 확인)를 받았는지", example = "true") boolean photoReviewed
     ) {
     }
 }
