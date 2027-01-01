@@ -417,7 +417,7 @@
 | GET | `/api/member/v1/admin/guest-inquiries?status=&category=&from=&to=&page=&size=` | 비회원 문의 목록 (매니저 이상). 조건은 모두 선택. 한 줄은 `{inquiryId, inquiryNo, category, title, name, status, inquiredAt, answeredAt, overdue}` |
 | GET | `/api/member/v1/admin/guest-inquiries/{inquiryId}` | 비회원 문의 상세 (매니저 이상). 목록의 한 줄에 `email, content, answer, answeredBy` 추가 |
 | POST | `/api/member/v1/admin/guest-inquiries/{inquiryId}/answer` | 비회원 문의 답변 (매니저 이상). `{answer}`(2000자). 응답은 상세와 같음 |
-| GET | `/api/member/v1/admin/survey-questions?category=&visible=&page=&size=` | 맞선 설문 문항 목록 (숨긴 것 포함, 매니저 이상). 조건은 모두 선택, 회원에게 묻는 순서 |
+| GET | `/api/member/v1/admin/survey-questions?category=&visible=&page=&size=` | 맞선 설문 문항 목록 (숨긴 것 포함, 최고관리자). 조건은 모두 선택, 회원에게 묻는 순서 |
 | GET | `/api/member/v1/admin/survey-questions/{questionId}` | 설문 문항 상세 (매니저 이상) |
 | POST | `/api/member/v1/admin/survey-questions` | 설문 문항 등록 (관리자 이상). **숨긴 상태로 맨 뒤에** 등록 |
 | PUT | `/api/member/v1/admin/survey-questions/{questionId}` | 설문 문항 수정 (관리자 이상). 순서, 공개 여부, 매칭 설정만 빼고 통째로 바뀜 |
@@ -427,9 +427,9 @@
 | GET | `/api/auth/v1/admin/account-limit` | 관리자 인원 제한과 지금 인원 (최고관리자만) `{maxSystem, maxAdmin, maxManager, maxAnalyst, currentSystem, currentAdmin, currentManager, currentAnalyst}` |
 | PUT | `/api/auth/v1/admin/account-limit` | 관리자 인원 제한 변경 (최고관리자만) `{maxSystem, maxAdmin, maxManager, maxAnalyst}`. 응답은 조회와 같음 |
 | GET | `/api/system/v1/admin/codes?groupCode=` | DB 공통 코드 조회 (숨긴 것 포함, 매니저 이상). `groupCode`를 비우면 모든 그룹 |
-| POST | `/api/system/v1/admin/codes` | 공통 코드 추가 (관리자 이상). `{codeId, groupCode, parentCodeId, name, nameEn, nameJa, nameZh, sortOrder}` |
-| PUT | `/api/system/v1/admin/codes/{codeId}` | 공통 코드 이름·순서 수정 (관리자 이상). `{name, nameEn, nameJa, nameZh, sortOrder}` |
-| PUT | `/api/system/v1/admin/codes/{codeId}/visibility` | 공통 코드 숨김·다시 표시 (관리자 이상). `{visible}` |
+| POST | `/api/system/v1/admin/codes` | 공통 코드 추가 (최고관리자). `{codeId, groupCode, parentCodeId, name, nameEn, nameJa, nameZh, sortOrder}` |
+| PUT | `/api/system/v1/admin/codes/{codeId}` | 공통 코드 이름·순서 수정 (최고관리자). `{name, nameEn, nameJa, nameZh, sortOrder}` |
+| PUT | `/api/system/v1/admin/codes/{codeId}/visibility` | 공통 코드 숨김·다시 표시 (최고관리자). `{visible}` |
 | GET | `/api/system/v1/admin/displays?site=&shape=&status=&page=&size=` | 팝업·배너 목록 (매니저 이상). 조건은 모두 선택 |
 | GET | `/api/system/v1/admin/displays/{displayId}` | 팝업·배너 상세 (매니저 이상) |
 | POST | `/api/system/v1/admin/displays` | 팝업·배너 등록 (관리자 이상). **꺼진 상태로** 등록 |
@@ -455,8 +455,8 @@
 | GET | `/api/member/v1/admin/statistics/matching/daily?days=30` | 일별 매칭 추이 (분석가 포함 모든 관리자). `[{date, recommendations, requests, friends}]`, 오래된 날부터 |
 | GET | `/api/member/v1/admin/statistics/matching/weights?days=30` | 점수 비율별 매칭 결과 (분석가 포함 모든 관리자). `[{weight, recommendations, viewed, requests, friends, viewRate, requestRate, friendRate}]`, 최근 비율부터 |
 | GET | `/api/member/v1/admin/statistics/surveys?category=&visible=&page=&size=` | 설문 문항별 통계 (분석가 포함 모든 관리자). 조건은 모두 선택, 회원에게 묻는 순서 |
-| GET | `/api/auth/v1/admin/signup-limit` | 가입 인원 제한과 지금 인원 `{maxMale, maxFemale, maxDaily, currentMale, currentFemale, todayCount}` |
-| PUT | `/api/auth/v1/admin/signup-limit` | 가입 인원 제한 변경 (관리자 이상) `{maxMale, maxFemale, maxDaily}`. 응답은 조회와 같음 |
+| GET | `/api/auth/v1/admin/signup-limit` | 가입 인원 제한과 지금 인원 (최고관리자) `{maxMale, maxFemale, maxDaily, currentMale, currentFemale, todayCount}` |
+| PUT | `/api/auth/v1/admin/signup-limit` | 가입 인원 제한 변경 (최고관리자) `{maxMale, maxFemale, maxDaily}`. 응답은 조회와 같음 |
 | GET | `/api/member/v1/admin/matching-weights` | 소개 점수 비율 (매니저 이상) `{weightId, hobby, age, region, lifestyle, startedAt}` |
 | PUT | `/api/member/v1/admin/matching-weights` | 소개 점수 비율 변경 (관리자 이상) `{hobby, age, region, lifestyle}`. 응답은 조회와 같음 |
 
@@ -505,8 +505,8 @@
   | 권한 | 코드 | 할 수 있는 일 |
   |---|---|---|
   | 최고관리자 | `ROLE_SYSTEM` | 전부. 관리자 계정·관리자 인원 제한·활동 기록은 최고관리자만 |
-  | 관리자 | `ROLE_ADMIN` | 회원 정지·해제, 신고 2차 확인, 제재 취소, 가입 인원 제한 변경, 소개 점수 비율 변경, 공통 코드 추가·수정·숨김, 팝업·배너 등록·수정·끄기, 공지사항 등록·수정·숨김·삭제, 매니저가 하는 일 |
-  | 매니저 | `ROLE_MANAGER` | 회원 조회, 가입 승인·반려, 회원의 로그인 기기 조회·강제 로그아웃, 수동 매칭, 가입 인원 제한 조회, 소개 점수 비율 조회, 공통 코드 조회, 팝업·배너 조회, 공지사항 조회, 신고 조회·1차 검토, 제재 조회, 고객센터 문의 조회·답변 |
+  | 관리자 | `ROLE_ADMIN` | 회원 정지·해제, 신고 2차 확인, 제재 취소, 소개 점수 비율 변경, 팝업·배너 등록·수정·끄기, 공지사항 등록·수정·숨김·삭제, 매니저가 하는 일 |
+  | 매니저 | `ROLE_MANAGER` | 회원 조회, 가입 승인·반려, 회원의 로그인 기기 조회·강제 로그아웃, 수동 매칭, 소개 점수 비율 조회, 팝업·배너 조회, 공지사항 조회, 신고 조회·1차 검토, 제재 조회, 고객센터 문의 조회·답변 |
   | 분석가 | `ROLE_ANALYST` | 통계 조회 |
 
 - 관리자 계정의 로그인 기기 조회·강제 로그아웃은 최고관리자만 할 수 있습니다(403).

@@ -1,5 +1,10 @@
 package com.nova.anonymousplanet.system.controller.v1.admin;
 
+import com.nova.anonymousplanet.security.context.UserInfo;
+import com.nova.anonymousplanet.security.context.UserContext;
+import com.nova.anonymousplanet.core.constant.UserStatusCode;
+import com.nova.anonymousplanet.core.constant.UserRoleCode;
+import org.junit.jupiter.api.AfterEach;
 import com.nova.anonymousplanet.security.activity.AdminActivity;
 import com.nova.anonymousplanet.system.controller.v1.CodeController;
 import com.nova.anonymousplanet.system.handler.RestExceptionHandler;
@@ -56,6 +61,7 @@ class AdminCodeControllerTest {
     @Test
     @DisplayName("조회·추가·수정·숨김 주소가 서비스로 이어진다")
     void urls() throws Exception {
+        login(UserRoleCode.SYSTEM);
         mockMvc.perform(get("/v1/admin/codes?groupCode=REGION")).andExpect(status().isOk());
         mockMvc.perform(get("/v1/admin/codes")).andExpect(status().isOk());
         send(post("/v1/admin/codes"), VALID, 200);
@@ -66,6 +72,25 @@ class AdminCodeControllerTest {
         verify(service).create(any(), any());
         verify(service).update(any(), eq("REGION_SEOUL"), any());
         verify(service).changeVisibility(any(), eq("REGION_SEOUL"), eq(false));
+    }
+
+    @Test
+    @DisplayName("조회는 최고관리자만: 관리자·매니저는 403")
+    void viewSuperAdminOnly() throws Exception {
+        for (UserRoleCode role : new UserRoleCode[]{UserRoleCode.ADMIN, UserRoleCode.MANAGER}) {
+            login(role);
+            mockMvc.perform(get("/v1/admin/codes")).andExpect(status().isForbidden());
+        }
+        verifyNoInteractions(service);
+    }
+
+    @AfterEach
+    void clear() {
+        UserContext.clear();
+    }
+
+    private static void login(UserRoleCode role) {
+        UserContext.setUserInfo(new UserInfo(1L, "admin-uuid", role, UserStatusCode.NORMAL, "127.0.0.1"));
     }
 
     @ParameterizedTest

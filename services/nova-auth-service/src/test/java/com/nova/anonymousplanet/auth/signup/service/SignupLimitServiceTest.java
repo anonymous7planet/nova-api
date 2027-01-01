@@ -141,7 +141,7 @@ class SignupLimitServiceTest {
         SignupLimitEntity limit = limit(50, 50, 20);
         members(32, 41, 7);
 
-        SignupLimitDto.LimitResponse response = service().updateLimit(operator(com.nova.anonymousplanet.core.constant.UserRoleCode.ADMIN), new SignupLimitDto.UpdateRequest(100, 40, null));
+        SignupLimitDto.LimitResponse response = service().updateLimit(operator(com.nova.anonymousplanet.core.constant.UserRoleCode.SYSTEM), new SignupLimitDto.UpdateRequest(100, 40, null));
 
         assertThat(response).isEqualTo(new SignupLimitDto.LimitResponse(100, 40, null, 32, 41, 7));
         assertThat(limit.getMaxMale()).isEqualTo(100);
@@ -155,6 +155,8 @@ class SignupLimitServiceTest {
     @Test
     @DisplayName("매니저는 제한을 바꿀 수 없다 (403)")
     void managerCannotUpdate() {
+        assertThatThrownBy(() -> service().updateLimit(operator(com.nova.anonymousplanet.core.constant.UserRoleCode.ADMIN), new SignupLimitDto.UpdateRequest(1, 1, 1)))
+                .isInstanceOf(com.nova.anonymousplanet.core.exception.category.ForbiddenException.class);
         assertThatThrownBy(() -> service().updateLimit(operator(com.nova.anonymousplanet.core.constant.UserRoleCode.MANAGER),
                 new SignupLimitDto.UpdateRequest(1, 1, 1)))
                 .isInstanceOf(com.nova.anonymousplanet.core.exception.category.ForbiddenException.class);

@@ -53,7 +53,7 @@ import static org.mockito.Mockito.when;
  */
 class AdminCodeServiceTest {
 
-    private static final UserInfo ADMIN = user(UserRoleCode.ADMIN);
+    private static final UserInfo ADMIN = user(UserRoleCode.SYSTEM);
 
     private final CommonCodeRepository codes = mock(CommonCodeRepository.class);
     private final AdminCodeService service = new AdminCodeService(codes);
@@ -134,7 +134,7 @@ class AdminCodeServiceTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = UserRoleCode.class, names = {"MANAGER", "ANALYST", "USER"})
+    @EnumSource(value = UserRoleCode.class, names = {"ADMIN", "MANAGER", "ANALYST", "USER"})
     @DisplayName("추가·수정·숨김은 관리자 이상만 할 수 있다")
     void onlyAdmin(UserRoleCode role) {
         assertThatThrownBy(() -> service.create(user(role), create("SEOUL", null))).isInstanceOf(ForbiddenException.class);

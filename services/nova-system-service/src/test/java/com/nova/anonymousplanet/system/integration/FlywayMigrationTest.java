@@ -142,7 +142,7 @@ class FlywayMigrationTest {
             return payload.contains("CODE_") && sent.add(payload); // 다른 테스트의 활동은 세지 않는다
         }).when(outboxMessageSender).send(any());
         MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(context).build();
-        UserContext.setUserInfo(new UserInfo(7L, "admin-uuid", UserRoleCode.ADMIN, UserStatusCode.NORMAL, "10.0.0.1"));
+        UserContext.setUserInfo(new UserInfo(7L, "admin-uuid", UserRoleCode.SYSTEM, UserStatusCode.NORMAL, "10.0.0.1"));
         try {
             for (String[] code : new String[][]{{"R_BUSAN", "부산", "2"}, {"R_SEOUL", "서울", "1"}}) {
                 mockMvc.perform(post("/v1/admin/codes").contentType(MediaType.APPLICATION_JSON).content(

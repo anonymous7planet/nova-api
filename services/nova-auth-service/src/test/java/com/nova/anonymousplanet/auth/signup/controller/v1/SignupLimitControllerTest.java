@@ -51,13 +51,26 @@ class SignupLimitControllerTest {
     @Test
     @DisplayName("관리자 변경: 보내지 않은 항목은 null(제한 없음)이고, 바꾼 관리자를 기록에 넘긴다")
     void update() throws Exception {
-        UserContext.setUserInfo(new UserInfo(1L, "admin-uuid", UserRoleCode.ADMIN, UserStatusCode.NORMAL, "127.0.0.1"));
+        UserContext.setUserInfo(new UserInfo(1L, "admin-uuid", UserRoleCode.SYSTEM, UserStatusCode.NORMAL, "127.0.0.1"));
 
         mockMvc.perform(put("/v1/admin/signup-limit").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"body\": {\"maxMale\": 50, \"maxFemale\": 0}}"))
                 .andExpect(status().isOk());
 
-        verify(service).updateLimit(new UserInfo(1L, "admin-uuid", UserRoleCode.ADMIN, UserStatusCode.NORMAL, "127.0.0.1"), new SignupLimitDto.UpdateRequest(50, 0, null));
+        verify(service).updateLimit(new UserInfo(1L, "admin-uuid", UserRoleCode.SYSTEM, UserStatusCode.NORMAL, "127.0.0.1"), new SignupLimitDto.UpdateRequest(50, 0, null));
+    }
+
+    @Test
+    @DisplayName("조회는 최고관리자만: 관리자·매니저는 403")
+    void viewSuperAdminOnly() throws Exception {
+        for (UserRoleCode role : new UserRoleCode[]{UserRoleCode.ADMIN, UserRoleCode.MANAGER}) {
+            UserContext.setUserInfo(new UserInfo(1L, "admin-uuid", role, UserStatusCode.NORMAL, "127.0.0.1"));
+            mockMvc.perform(get("/v1/admin/signup-limit")).andExpect(status().isForbidden());
+        }
+        verifyNoInteractions(service);
+
+        UserContext.setUserInfo(new UserInfo(1L, "admin-uuid", UserRoleCode.SYSTEM, UserStatusCode.NORMAL, "127.0.0.1"));
+        mockMvc.perform(get("/v1/admin/signup-limit")).andExpect(status().isOk());
     }
 
     @Test

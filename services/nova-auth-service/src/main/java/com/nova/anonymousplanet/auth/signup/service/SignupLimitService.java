@@ -97,10 +97,10 @@ public class SignupLimitService {
         return toResponse(find());
     }
 
-    /** 제한을 통째로 바꾼다. 관리자 이상만 할 수 있다. 지금 인원보다 작게 줄여도 기존 회원은 그대로이고 새 가입만 막힌다 */
+    /** 제한을 통째로 바꾼다. 최고관리자만 할 수 있다. 지금 인원보다 작게 줄여도 기존 회원은 그대로이고 새 가입만 막힌다 */
     @Transactional
     public SignupLimitDto.LimitResponse updateLimit(UserInfo operator, SignupLimitDto.UpdateRequest request) {
-        AdminPermissions.requireAdmin(operator);
+        AdminPermissions.requireSuperAdmin(operator);
         SignupLimitEntity limit = signupLimitRepository.findForUpdate().orElseThrow(SignupLimitService::missingRow);
         AdminActivityContext.limitChange("남성 정원", limit.getMaxMale(), request.maxMale());
         AdminActivityContext.limitChange("여성 정원", limit.getMaxFemale(), request.maxFemale());
