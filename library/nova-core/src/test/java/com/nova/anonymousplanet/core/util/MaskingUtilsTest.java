@@ -51,4 +51,12 @@ class MaskingUtilsTest {
         assertThat(MaskingUtils.email(" ")).isEmpty();
         assertThat(MaskingUtils.name(null)).isEmpty();
     }
+
+    @Test
+    @DisplayName("띄어쓰기가 있는 이름은 단어마다 첫 글자만 보인다")
+    void nameWithSpaces() {
+        assertThat(MaskingUtils.name("John Smith")).isEqualTo("J*** S****");
+        assertThat(MaskingUtils.name("山田太郎")).isEqualTo("山**郎");
+        assertThat(MaskingUtils.name("王偉")).isEqualTo("王*");
+    }
 }

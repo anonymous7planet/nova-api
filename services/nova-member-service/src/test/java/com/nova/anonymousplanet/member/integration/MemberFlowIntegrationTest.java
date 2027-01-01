@@ -1269,6 +1269,23 @@ class MemberFlowIntegrationTest {
     }
 
     @Test
+    @DisplayName("이름 보기: 상세에는 가린 이름, 이유를 적으면 전체 이름. 이유가 없으면 400, 맞선 회원은 매니저 불가")
+    void revealName() throws Exception {
+        Long userId = signupForMatch("name-me", "01011110772", "F");
+        jdbc.update("update tb_user_profile set service_mode_code = 'DATE' where user_id = ?", userId);
+        String path = "/v1/admin/members/" + uuidOf(userId);
+
+        String masked = asManager("GET", path, null).body().path("data").path("summary").path("name").asString();
+        String full = asManager("POST", path + "/name", Map.of("reason", "본인 확인")).body().path("data").path("name").asString();
+        assertThat(masked).contains("*");
+        assertThat(full).doesNotContain("*").startsWith(masked.substring(0, 1));
+        assertThat(asManager("POST", path + "/name", Map.of("reason", " ")).status()).isEqualTo(400);
+
+        jdbc.update("update tb_user_profile set service_mode_code = 'MATCH', dating_enabled_yn = 'Y' where user_id = ?", userId);
+        assertThat(asManager("POST", path + "/name", Map.of("reason", "본인 확인")).status()).isEqualTo(403);
+    }
+
+    @Test
     @DisplayName("회원 활동 정보: 설문 답은 관리자 이상에게만, 맞선 회원 상세는 매니저가 볼 수 없다")
     void memberActivities() throws Exception {
         Long userId = signupForMatch("act-me", "01011110771", "F");

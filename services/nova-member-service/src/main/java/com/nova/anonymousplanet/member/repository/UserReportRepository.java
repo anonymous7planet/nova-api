@@ -76,16 +76,17 @@ public interface UserReportRepository extends JpaRepository<UserReportEntity, Lo
                Long reportedUserId, ReportReasonCode violationCode, Integer violationPoints, Long sameIncidentReportId,
                String confirmedMemo, Long confirmedBy, LocalDateTime confirmedAt, LocalDateTime evidencePurgedAt) {
 
-        public ReportDto.ReportSummary toSummary() {
+        public ReportDto.ReportSummary toSummary(java.util.Map<String, String> names) {
             return new ReportDto.ReportSummary(reportId, status, reasonCode,
-                    new ReportDto.Member(reportedUuid, reportedNickname, reportedStatus, reportedCount),
-                    new ReportDto.Member(reporterUuid, reporterNickname, reporterStatus, reporterCount),
+                    new ReportDto.Member(reportedUuid, reportedNickname, names.get(reportedUuid), reportedStatus, reportedCount),
+                    new ReportDto.Member(reporterUuid, reporterNickname, names.get(reporterUuid), reporterStatus, reporterCount),
                     reportedAt, handledAt);
         }
 
         public ReportDto.ReportDetail toDetail(String handledByLoginId, String confirmedByLoginId, List<ReportDto.FileResponse> files, long chatMessageCount,
-                                               long currentPoints, SanctionDto.SanctionResponse sanction) {
-            return new ReportDto.ReportDetail(toSummary(), description, handledMemo, handledByLoginId, files, chatMessageCount,
+                                               long currentPoints, SanctionDto.SanctionResponse sanction,
+                                               java.util.Map<String, String> names) {
+            return new ReportDto.ReportDetail(toSummary(names), description, handledMemo, handledByLoginId, files, chatMessageCount,
                     violationCode, violationPoints, sameIncidentReportId, confirmedMemo, confirmedByLoginId, confirmedAt, currentPoints, sanction, evidencePurgedAt);
         }
     }

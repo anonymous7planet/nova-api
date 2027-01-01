@@ -202,6 +202,7 @@ public record ReportDto() {
     public record Member(
             @Schema(description = "회원 uuid", example = "0f8fad5b-d9cb-469f-a165-70867728950e") String userUuid,
             @Schema(description = "닉네임", example = "별빛여행자") String nickname,
+            @Schema(description = "가린 이름. 개인정보를 지운 회원이면 null", example = "홍*동") String name,
             @Schema(description = "회원 상태", example = "NORMAL") UserStatusCode status,
             @Schema(description = "누적 신고 횟수 (기각된 것도 센다)", example = "3") Integer reportCount
     ) {
