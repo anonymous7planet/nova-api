@@ -53,6 +53,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class UserReportService {
 
+    private final MemberNameService memberNameService;
     private final UserReportRepository userReportRepository;
     private final UserProfileRepository userProfileRepository;
     private final AccountInternalClient accountClient;
@@ -98,9 +99,10 @@ public class UserReportService {
 
     @Transactional(readOnly = true)
     public NovaPagingResponse<ReportDto.ReportSummary> getReports(ReportDto.SearchQuery query, int page, int size) {
-        return NovaPagingUtils.from(
-                userReportRepository.search(query.status(), query.reasonCode(), query.reportedUserUuid(), PageRequest.of(page, size)),
-                UserReportRepository.Row::toSummary);
+        var rows = userReportRepository.search(query.status(), query.reasonCode(), query.reportedUserUuid(), PageRequest.of(page, size));
+        Map<String, String> names = memberNameService.masked(rows.getContent().stream()
+                .flatMap(row -> Stream.of(row.reportedUuid(), row.reporterUuid())).toList());
+        return NovaPagingUtils.from(rows, row -> row.toSummary(names));
     }
 
     @Transactional(readOnly = true)
@@ -109,7 +111,8 @@ public class UserReportService {
         Map<Long, String> loginIds = accountClient.getLoginIds(Stream.of(row.handledBy(), row.confirmedBy()).filter(Objects::nonNull).distinct().toList()).names();
         return row.toDetail(row.handledBy() == null ? null : loginIds.get(row.handledBy()), row.confirmedBy() == null ? null : loginIds.get(row.confirmedBy()),
                 userReportFileService.getFiles(reportId), userReportMessageService.count(reportId), userSanctionService.currentPoints(row.reportedUserId()),
-                userSanctionService.findByReport(reportId));
+                userSanctionService.findByReport(reportId),
+                memberNameService.masked(Stream.of(row.reportedUuid(), row.reporterUuid()).filter(Objects::nonNull).toList()));
     }
 
     /** 1차 검토 (매니저 이상). 기각하면 끝나고, 위반이면 다른 관리자의 2차 확인을 기다린다 */

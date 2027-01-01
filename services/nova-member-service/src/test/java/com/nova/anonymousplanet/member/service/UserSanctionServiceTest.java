@@ -59,7 +59,7 @@ class UserSanctionServiceTest {
 
     private final UserSanctionRepository sanctions = mock(UserSanctionRepository.class);
     private final NotificationService notifications = mock(NotificationService.class);
-    private final UserSanctionService service = new UserSanctionService(sanctions,
+    private final UserSanctionService service = new UserSanctionService(mock(MemberNameService.class), sanctions,
             accounts, mock(UserProfileRepository.class), notifications, Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
     private final List<UserSanctionEntity> saved = new ArrayList<>();
     private FakeAccount member;

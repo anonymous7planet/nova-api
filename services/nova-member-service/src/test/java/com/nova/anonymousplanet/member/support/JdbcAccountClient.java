@@ -198,6 +198,12 @@ public class JdbcAccountClient implements AccountInternalClient {
     }
 
     @Override
+    public AccountInternalDto.Names getName(Long userId) {
+        Map<String, Object> p = privacy(userId);
+        return new AccountInternalDto.Names(p == null ? Map.of() : Map.of(userId, decrypt(p, "name")));
+    }
+
+    @Override
     public AccountInternalDto.Names getMaskedNames(Collection<Long> userIds) {
         Map<Long, String> names = new LinkedHashMap<>();
         for (Long id : userIds) {

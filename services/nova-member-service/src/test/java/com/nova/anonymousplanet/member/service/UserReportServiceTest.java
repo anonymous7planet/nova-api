@@ -64,7 +64,7 @@ class UserReportServiceTest {
     private final UserReportMessageService chats = mock(UserReportMessageService.class);
     private final UserSanctionService sanctions = mock(UserSanctionService.class);
     private final FriendService friends = mock(FriendService.class);
-    private final UserReportService service = new UserReportService(reports, profiles, accounts, files, chats, sanctions, friends, CLOCK);
+    private final UserReportService service = new UserReportService(mock(MemberNameService.class), reports, profiles, accounts, files, chats, sanctions, friends, CLOCK);
 
     @BeforeEach
     void setUp() {
