@@ -1219,6 +1219,12 @@ class MemberFlowIntegrationTest {
         jdbc.update("update tb_user_profile set birthDate = ? where user_id = ?", java.time.LocalDate.now().minusYears(22), friendOnlyId);
         assertThat(asUser("PUT", api + "/DATING", Map.of("enabled", true), friendOnlyId, friendOnly, asMember).code()).isEqualTo("MEMBER-409-27");
         String application = "/v1/members/me/dating-application";
+        // 이상형을 모두 고르지 않으면 신청할 수 없다. 나이는 소개팅 범위로 고른다
+        Map<String, Object> datePreference = fullPreference(Map.of("minAge", 24, "maxAge", 30));
+        assertThat(asUser("PUT", "/v1/members/me/preference", datePreference, friendOnlyId, friendOnly, asMember).status()).isEqualTo(200);
+        jdbc.update("update tb_user_ideal set preference = json_set(preference, '$.hobbies', json_array()) where user_id = ?", friendOnlyId);
+        assertThat(asUser("POST", application, null, friendOnlyId, friendOnly, asMember).code()).isEqualTo("MEMBER-400-22");
+        assertThat(asUser("PUT", "/v1/members/me/preference", datePreference, friendOnlyId, friendOnly, asMember).status()).isEqualTo(200);
         assertThat(asUser("POST", application, null, friendOnlyId, friendOnly, asMember).body().path("data").path("status").asString()).isEqualTo("WAITING");
         assertThat(asAdmin("GET", "/v1/admin/dating-applications", null).body().path("data").path("content").get(0).path("userUuid").asString()).isEqualTo(friendOnly);
         assertThat(asSuper("POST", "/v1/admin/members/" + friendOnly + "/dating-application/approve", null).status()).isEqualTo(200);
@@ -1228,6 +1234,7 @@ class MemberFlowIntegrationTest {
         assertThat(asUser("PUT", api + "/DATING", Map.of("enabled", false), friendOnlyId, friendOnly, asMember).status()).isEqualTo(200);
         jdbc.update("update tb_user_profile set birthDate = ?, service_mode_code = 'MATCH', selected_mode = null where user_id = ?", original, friendOnlyId);
         assertThat(asUser("PUT", api + "/DATING", Map.of("enabled", true), friendOnlyId, friendOnly, asMember).body().path("data").path("serviceMode").asString()).isEqualTo("MATCH");
+        assertThat(asUser("PUT", "/v1/members/me/preference", fullPreference(Map.of()), friendOnlyId, friendOnly, asMember).status()).isEqualTo(200);
         jdbc.update("delete from tb_user_recommendation where user_id = ?", meId);
         assertThat(asUser("GET", "/v1/recommendations", null, meId, uuidOf(meId), asMember).body().path("data").toString()).contains(uuidOf(targetId), friendOnly);
 

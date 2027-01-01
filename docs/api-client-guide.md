@@ -147,7 +147,7 @@
 | 메서드 | 주소 | 내용 |
 |---|---|---|
 | GET | `/api/member/v1/members/me/dating-application` | `{status, approved, rejectType, rejectedReason, appliedAt, reapplyAvailableOn, appealStatus}` |
-| POST | `/api/member/v1/members/me/dating-application` | 신청. 본문 없음. 사진 3장(증명사진 1장) 등 필수 항목이 비면 400 `MEMBER-400-14` |
+| POST | `/api/member/v1/members/me/dating-application` | 신청. 본문 없음. 사진 3장(증명사진 1장) 등 필수 항목이 비면 400 `MEMBER-400-14`, 이상형 묶음을 모두 고르지 않았으면 400 `MEMBER-400-22` |
 | DELETE | `/api/member/v1/members/me/dating-application` | 심사 중인 신청 취소 |
 | POST | `/api/member/v1/members/me/dating-application/appeal` | 영구 반려 이의 `{content}` |
 
