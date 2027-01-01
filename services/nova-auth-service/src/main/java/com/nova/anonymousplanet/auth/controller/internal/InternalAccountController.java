@@ -103,6 +103,11 @@ public class InternalAccountController {
         accountClient.blockSignup(userId);
     }
 
+    @PostMapping("/{userId}/review-mail")
+    public void sendReviewMail(@PathVariable Long userId, @RequestBody AccountInternalDto.ReviewMailRequest request) {
+        accountClient.sendReviewMail(userId, request);
+    }
+
     @DeleteMapping("/{userId}/signup-block")
     public void unblockSignup(@PathVariable Long userId) {
         accountClient.unblockSignup(userId);

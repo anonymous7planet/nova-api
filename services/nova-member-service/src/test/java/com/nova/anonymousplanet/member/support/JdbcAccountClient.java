@@ -25,6 +25,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
  */
 public class JdbcAccountClient implements AccountInternalClient {
 
+    /** 부탁받은 심사 결과 메일 ({@code userId:승인:사유}) */
+    public final java.util.List<String> reviewMails = new java.util.concurrent.CopyOnWriteArrayList<>();
+
     private final JdbcTemplate jdbc;
     private final EncryptionProvider encryption;
 
@@ -95,6 +98,11 @@ public class JdbcAccountClient implements AccountInternalClient {
     @Override
     public void approve(Long userId) {
         activate(userId);
+    }
+
+    @Override
+    public void sendReviewMail(Long userId, AccountInternalDto.ReviewMailRequest request) {
+        reviewMails.add(userId + ":" + request.approved() + ":" + request.reason());
     }
 
     @Override

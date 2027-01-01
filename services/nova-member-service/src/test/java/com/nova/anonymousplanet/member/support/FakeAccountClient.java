@@ -19,6 +19,9 @@ import java.util.Map;
  */
 public class FakeAccountClient implements AccountInternalClient {
 
+    /** 부탁받은 심사 결과 메일 ({@code userId:승인:사유}) */
+    public final java.util.List<String> reviewMails = new java.util.concurrent.CopyOnWriteArrayList<>();
+
     private final Map<Long, FakeAccount> accounts = new LinkedHashMap<>();
     private final Clock clock;
     public final List<String> loggedOut = new ArrayList<>();
@@ -82,6 +85,11 @@ public class FakeAccountClient implements AccountInternalClient {
     }
 
     public final java.util.Set<Long> signupBlocked = new java.util.HashSet<>();
+
+    @Override
+    public void sendReviewMail(Long userId, AccountInternalDto.ReviewMailRequest request) {
+        reviewMails.add(userId + ":" + request.approved() + ":" + request.reason());
+    }
 
     @Override
     public void blockSignup(Long userId) {

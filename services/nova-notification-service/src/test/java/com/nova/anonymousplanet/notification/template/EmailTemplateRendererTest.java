@@ -78,6 +78,15 @@ class EmailTemplateRendererTest {
     }
 
     @Test
+    @DisplayName("가입 승인·반려 메일(auth 서비스의 AuthEmail): 반려 사유를 넣고 HTML 은 글자로 처리한다")
+    void signupReviewTemplates() {
+        assertThat(renderer.render("auth/signup-approved", Map.of()).subject()).isEqualTo("가입 승인 안내");
+        RenderedEmail rejected = renderer.render("auth/signup-rejected", Map.of("reason", "<사진>"));
+        assertThat(rejected.subject()).isEqualTo("가입 반려 안내");
+        assertThat(rejected.html()).contains("&lt;사진&gt;");
+    }
+
+    @Test
     @DisplayName("비밀번호 찾기 메일(auth 서비스의 AuthEmail)은 기본 템플릿에 번호와 유효 시간을 채운다")
     void passwordResetCodeTemplate() {
         RenderedEmail email = renderer.render("auth/password-reset-code", Map.of("code", "012345", "expireMinutes", 7));

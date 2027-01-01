@@ -80,6 +80,10 @@ public interface AccountInternalClient {
     @PostMapping("/{userId}/signup-block")
     void blockSignup(@PathVariable("userId") Long userId);
 
+    /** 가입 심사 결과를 회원 이메일로 알린다 (주소는 auth 만 안다) */
+    @PostMapping("/{userId}/review-mail")
+    void sendReviewMail(@PathVariable("userId") Long userId, @RequestBody AccountInternalDto.ReviewMailRequest request);
+
     /** 영구 반려 이의를 받아들여 차단을 푼다 */
     @DeleteMapping("/{userId}/signup-block")
     void unblockSignup(@PathVariable("userId") Long userId);

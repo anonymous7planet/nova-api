@@ -1,5 +1,8 @@
 package com.nova.anonymousplanet.auth.service;
 
+import java.util.Map;
+import com.nova.anonymousplanet.messaging.producer.EmailEventProducer;
+import com.nova.anonymousplanet.auth.messaging.AuthEmail;
 import com.nova.anonymousplanet.auth.dto.v1.MemberAccountDto;
 import com.nova.anonymousplanet.auth.exception.user.UserNotFoundException;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
@@ -31,6 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class InternalAccountService {
 
     private final MemberAccountService memberAccountService;
+    private final EmailEventProducer emailEventProducer;
 
     /** 정지하고 로그아웃한다. 로그아웃에 실패하면 정지도 취소된다. 탈퇴한 회원은 409 (정지로 바꾸면 탈퇴가 풀린다) */
     @Transactional
@@ -60,6 +64,20 @@ public class InternalAccountService {
     public void changeSignupBlock(Long userId, boolean blocked) {
         lockMember(userId);
         memberAccountService.changeSignupBlock(userId, blocked);
+    }
+
+    /** 가입 심사 결과 메일. 개인정보를 지워 주소가 없으면 보내지 않는다 */
+    @Transactional(readOnly = true)
+    public void sendReviewMail(Long userId, boolean approved, String reason) {
+        String email = memberAccountService.getAccount(userId).email();
+        if (email == null) {
+            return;
+        }
+        if (approved) {
+            emailEventProducer.send(email, AuthEmail.SIGNUP_APPROVED, Map.of());
+        } else {
+            emailEventProducer.send(email, AuthEmail.SIGNUP_REJECTED, Map.of("reason", reason == null ? "" : reason));
+        }
     }
 
     @Transactional

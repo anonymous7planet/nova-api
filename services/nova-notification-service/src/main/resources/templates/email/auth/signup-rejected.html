@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <!-- title이 메일 제목이 된다 -->
+    <title>가입 반려 안내</title>
+</head>
+<body style="font-family: sans-serif; line-height: 1.6;">
+<p>가입 신청이 반려되었습니다.</p>
+<p>사유: <strong th:text="${reason}">반려 사유</strong></p>
+<p>다시 신청할 수 있는지와 날짜는 앱에서 확인해 주세요.</p>
+</body>
+</html>

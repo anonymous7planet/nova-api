@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.member.service;
 
+import java.util.Objects;
+import java.util.List;
 import java.util.stream.Collectors;
 import java.util.function.Function;
 import java.util.Map;
@@ -51,13 +53,16 @@ public abstract class ApplicationReviewService {
     protected final MemberApplicationRepository applicationRepository;
     protected final NotificationService notificationService;
     protected final Clock clock;
+    private final ApplicationItems items;
 
     protected ApplicationReviewService(UserProfileRepository userProfileRepository, MemberApplicationRepository applicationRepository,
-                                       NotificationService notificationService, Clock clock) {
+                                       NotificationService notificationService, Clock clock,
+                                       ApplicationItems items) {
         this.userProfileRepository = userProfileRepository;
         this.applicationRepository = applicationRepository;
         this.notificationService = notificationService;
         this.clock = clock;
+        this.items = items;
     }
 
     protected abstract ApplicationStageCode stage();
@@ -111,6 +116,7 @@ public abstract class ApplicationReviewService {
             onReject(profile, reason);
         } else {
             application.reject(type, reason, operator.userId(), now());
+            application.keepItemHashes(items.hashes(profile));
             onReject(profile, reason);
             if (type == RejectTypeCode.PERMANENT) {
                 onPermanentReject(profile);
@@ -145,6 +151,7 @@ public abstract class ApplicationReviewService {
                 application.keepNote(note);
                 RejectTypeCode type = request.decision() == SignupApprovalDto.Decision.CHANGE ? request.type() : application.getRejectType();
                 application.reject(type, application.getReason(), operator.userId(), now());
+                application.keepItemHashes(items.hashes(profile));
                 onReject(profile, application.getReason());
                 if (type == RejectTypeCode.PERMANENT) {
                 onPermanentReject(profile);
@@ -162,9 +169,15 @@ public abstract class ApplicationReviewService {
             MemberApplicationEntity application = current(profile);
             editable = application.isOpen() && application.assign(operator.userId(), now());
         }
-        return new SignupApprovalDto.ReviewResponse(editable, applicationRepository
-                .findByUserIdAndStageOrderByIdDesc(profile.getId(), stage()).stream()
-                .map(SignupApprovalDto.ApplicationResponse::from).toList());
+        List<MemberApplicationEntity> history = applicationRepository.findByUserIdAndStageOrderByIdDesc(profile.getId(), stage());
+        return new SignupApprovalDto.ReviewResponse(editable, history.stream().map(SignupApprovalDto.ApplicationResponse::from).toList(),
+                changedItems(profile, history));
+    }
+
+    /** 지난번 반려 때와 달라진 항목. 다시 신청한 적이 없거나 지난 기록에 해시가 없으면 null */
+    private List<String> changedItems(UserProfileEntity profile, List<MemberApplicationEntity> history) {
+        String before = history.stream().skip(1).map(MemberApplicationEntity::getItemHashes).filter(Objects::nonNull).findFirst().orElse(null);
+        return before == null ? null : ApplicationItems.changed(before, items.hashes(profile));
     }
 
     @Transactional(readOnly = true)
