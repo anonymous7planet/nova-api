@@ -32,14 +32,18 @@ public class DatingApplicationService extends ApplicationReviewService {
     private final ServiceModeService serviceModeService;
     private final DatingItemService datingItemService;
 
+    private final PreferenceService preferenceService;
+
     public DatingApplicationService(AccountInternalClient accountClient, UserProfileRepository userProfileRepository,
                                     ServiceModeService serviceModeService, DatingItemService datingItemService,
                                     NotificationService notificationService, Clock clock,
-                                    MemberApplicationRepository applicationRepository, ApplicationItems items, ReviewerAssigner assigner) {
+                                    MemberApplicationRepository applicationRepository, ApplicationItems items, ReviewerAssigner assigner,
+                                    PreferenceService preferenceService) {
         super(userProfileRepository, applicationRepository, notificationService, clock, items, assigner);
         this.accountClient = accountClient;
         this.serviceModeService = serviceModeService;
         this.datingItemService = datingItemService;
+        this.preferenceService = preferenceService;
     }
 
     @Transactional(readOnly = true)
@@ -47,7 +51,7 @@ public class DatingApplicationService extends ApplicationReviewService {
         return toMine(userProfileRepository.findById(userId).orElseThrow(UserNotFoundException::new));
     }
 
-    /** 가입이 승인된 회원이, 지금 쓸 서비스가 소개팅일 때 필수 항목을 다 채우고 신청한다 */
+    /** 가입이 승인된 회원이, 지금 쓸 서비스가 소개팅일 때 필수 항목과 이상형을 다 채우고 신청한다 */
     @Transactional
     public DatingApplicationDto.MyApplication request(Long userId) {
         UserProfileEntity profile = lock(userId);
@@ -57,6 +61,7 @@ public class DatingApplicationService extends ApplicationReviewService {
         }
         MemberModeService.requireDatable(profile.getGender());
         datingItemService.requireComplete(profile, ServiceModeCode.DATE);
+        preferenceService.requireAll(userId, ServiceModeCode.DATE);
         apply(userId, latest(userId));
         log.info("소개팅 신청 userUuid={}", profile.getUserUuid());
         return toMine(profile);

@@ -61,6 +61,12 @@ public class PreferenceService {
         return serviceModeService.resolve(profile.getBirthDate(), profile.getSelectedMode());
     }
 
+    /** 화면에 보이는 이상형 묶음을 모두 골랐는지 확인한다. 빈 묶음이 있으면 400 */
+    @Transactional(readOnly = true)
+    public void requireAll(Long userId, ServiceModeCode mode) {
+        PreferenceRules.check(mode, stored(userId), PreferenceRules.GROUPS);
+    }
+
     private PreferenceDto.Preference stored(Long userId) {
         return userIdealRepository.findById(userId).map(UserIdealEntity::getPreference).orElse(PreferenceDto.Preference.NONE);
     }

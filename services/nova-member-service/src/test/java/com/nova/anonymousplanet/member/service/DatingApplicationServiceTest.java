@@ -47,8 +47,9 @@ class DatingApplicationServiceTest {
     private final List<MemberApplicationEntity> saved = new ArrayList<>();
     private final ApplicationItems applicationItems = new ApplicationItems(mock(com.nova.anonymousplanet.member.repository.UserProfileImageRepository.class),
             mock(com.nova.anonymousplanet.member.repository.UserHobbyRepository.class), mock(com.nova.anonymousplanet.member.repository.UserIntroductionRepository.class));
+    private final PreferenceService preferences = mock(PreferenceService.class);
     private final DatingApplicationService service = new DatingApplicationService(accounts, profiles,
-            new ServiceModeService(new ServiceModeProperties(24, 31), profiles, items, CLOCK), items, mock(NotificationService.class), CLOCK, applications, applicationItems, new ReviewerAssigner(accounts, applications, CLOCK));
+            new ServiceModeService(new ServiceModeProperties(24, 31), profiles, items, CLOCK), items, mock(NotificationService.class), CLOCK, applications, applicationItems, new ReviewerAssigner(accounts, applications, CLOCK), preferences);
     private UserProfileEntity profile;
 
     @BeforeEach
@@ -100,5 +101,15 @@ class DatingApplicationServiceTest {
         service.reject(MANAGER, "member", new SignupApprovalDto.RejectRequest("도용", RejectTypeCode.PERMANENT, "확인 요청"));
         assertThat(service.getMine(1L).status()).isEqualTo(ApplicationStatusCode.WAITING);
         assertThat(accounts.signupBlocked).as("소개팅 반려는 가입을 막지 않는다").isEmpty();
+    }
+
+    @Test
+    @DisplayName("이상형을 모두 고르지 않으면 신청할 수 없다")
+    void preferenceRequired() {
+        org.mockito.Mockito.doThrow(new com.nova.anonymousplanet.core.exception.category.BadRequestException(
+                com.nova.anonymousplanet.member.exception.MemberErrorCode.PREFERENCE_INCOMPLETE)).when(preferences).requireAll(1L, com.nova.anonymousplanet.sample.constant.ServiceModeCode.DATE);
+
+        assertThatThrownBy(() -> service.request(1L)).isInstanceOf(com.nova.anonymousplanet.core.exception.category.BadRequestException.class);
+        assertThat(saved).isEmpty();
     }
 }
