@@ -94,7 +94,7 @@ public class AdminMemberActivityService {
         return answers.stream()
                 .map(a -> new AdminMemberActivityDto.SurveyAnswer(
                         questions.containsKey(a.getQuestionId()) ? questions.get(a.getQuestionId()).getQuestion() : null,
-                        a.getChoiceNo(), a.getSurveyDate()))
+                        a.getChoiceNo(), a.getAnswerText(), a.getSurveyDate()))
                 .toList();
     }
 }

@@ -41,6 +41,11 @@ public interface SurveyAnswerRepository extends JpaRepository<SurveyAnswerEntity
             """)
     List<ChoiceCount> countChoices(@Param("questionIds") Collection<Long> questionIds);
 
+    /** 주관식 답. 누가 먼저 답했는지 드러나지 않게 글자 순서로 돌려준다 */
+    @Query(value = "select a.answerText from SurveyAnswerEntity a where a.questionId = :questionId and a.answerText is not null order by a.answerText, a.id",
+            countQuery = "select count(a) from SurveyAnswerEntity a where a.questionId = :questionId and a.answerText is not null")
+    Page<String> findTexts(@Param("questionId") Long questionId, Pageable pageable);
+
     /** 이 중에서 답변이 있는 문항 번호 */
     @Query("select distinct a.questionId from SurveyAnswerEntity a where a.questionId in :questionIds")
     Set<Long> findAnsweredQuestionIds(@Param("questionIds") Collection<Long> questionIds);
@@ -53,11 +58,11 @@ public interface SurveyAnswerRepository extends JpaRepository<SurveyAnswerEntity
             """, countQuery = "select count(a) from SurveyAnswerEntity a where a.userId = :userId")
     Page<Row> findMine(@Param("userId") Long userId, Pageable pageable);
 
-    /** 내가 답한 문항과 답 */
+    /** 내가 답한 객관식 문항과 답. 주관식은 점수에 쓰지 않는다 */
     @Query("""
             select new com.nova.anonymousplanet.member.repository.SurveyAnswerRepository$Row(a, q)
             from SurveyAnswerEntity a join SurveyQuestionEntity q on q.id = a.questionId
-            where a.userId = :userId
+            where a.userId = :userId and a.choiceNo is not null
             """)
     List<Row> findAllMine(@Param("userId") Long userId);
 
@@ -65,7 +70,7 @@ public interface SurveyAnswerRepository extends JpaRepository<SurveyAnswerEntity
     @Query("""
             select new com.nova.anonymousplanet.member.repository.SurveyAnswerRepository$Choice(a.userId, a.questionId, a.choiceNo)
             from SurveyAnswerEntity a
-            where a.userId in :userIds and a.questionId in (select m.questionId from SurveyAnswerEntity m where m.userId = :userId)
+            where a.userId in :userIds and a.choiceNo is not null and a.questionId in (select m.questionId from SurveyAnswerEntity m where m.userId = :userId)
             """)
     List<Choice> findShared(@Param("userId") Long userId, @Param("userIds") Collection<Long> userIds);
 

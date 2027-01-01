@@ -299,7 +299,7 @@ public class SampleDataCreator {
                     LocalDate day = today.minusDays(SURVEY_DAYS - q / SURVEY_PER_DAY);
                     if (!day.isBefore(koreanDate(answerers.get(k).joinedAt()))) {
                         int choice = (k % 3 + ((k + q) % 5 == 4 ? 1 : 0)) % 4 + 1; // 세 가지 성향으로 나누고 가끔 다르게 답한다
-                        surveyAnswerRepository.save(SurveyAnswerEntity.create(answerers.get(k).id(), questions.get(q).getId(), choice, day));
+                        surveyAnswerRepository.save(SurveyAnswerEntity.create(answerers.get(k).id(), questions.get(q).getId(), choice, null, day));
                     }
                 }
             }

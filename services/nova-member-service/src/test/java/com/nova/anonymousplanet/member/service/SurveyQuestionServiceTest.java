@@ -77,7 +77,7 @@ class SurveyQuestionServiceTest {
     }
 
     private static SurveyQuestionDto.SaveRequest request(String question, SurveyQuestionDto.Choice... choices) {
-        return new SurveyQuestionDto.SaveRequest(SurveyCategoryCode.LEISURE, question, "Question", null, null, List.of(choices));
+        return new SurveyQuestionDto.SaveRequest(SurveyCategoryCode.LEISURE, question, "Question", null, null, List.of(choices), null);
     }
 
     private static final SurveyQuestionDto.SaveRequest VALID = request(" 질문 ", choice(" 집 ", "Home"), choice("산", "Mountain"));

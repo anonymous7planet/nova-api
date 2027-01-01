@@ -46,7 +46,7 @@ class SurveyStatisticsServiceTest {
     private static SurveyQuestionEntity question(Long id) {
         SurveyQuestionEntity question = SurveyQuestionEntity.create(new SurveyQuestionDto.SaveRequest(SurveyCategoryCode.MONEY, "질문", "Question", null, null,
                 List.of(new SurveyQuestionDto.Choice("집", "Home", null, null), new SurveyQuestionDto.Choice("산", "Mountain", null, null),
-                        new SurveyQuestionDto.Choice("바다", "Sea", null, null))), 10);
+                        new SurveyQuestionDto.Choice("바다", "Sea", null, null)), null), 10);
         ReflectionTestUtils.setField(question, "id", id);
         return question;
     }
