@@ -43,9 +43,9 @@ class AdminSurveyStatisticsControllerTest {
     @DisplayName("조건 없이도 조회되고, 분류와 공개 여부로 고를 수 있다")
     void search() throws Exception {
         mockMvc.perform(get(PATH)).andExpect(status().isOk());
-        verify(service).getQuestions(new SurveyQuestionDto.SearchRequest(null, null, 0, 20));
+        verify(service).getQuestions(new SurveyQuestionDto.SearchRequest(null, null, null, 0, 20));
         mockMvc.perform(get(PATH + "?category=MONEY&visible=true&page=1&size=5")).andExpect(status().isOk());
-        verify(service).getQuestions(new SurveyQuestionDto.SearchRequest(SurveyCategoryCode.MONEY, true, 1, 5));
+        verify(service).getQuestions(new SurveyQuestionDto.SearchRequest(SurveyCategoryCode.MONEY, true, null, 1, 5));
     }
 
     @ParameterizedTest

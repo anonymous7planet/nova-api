@@ -68,7 +68,7 @@ class AdminMemberServiceTest {
     private final FakeAccountClient accounts = new FakeAccountClient(java.time.Clock.systemUTC());
     private final AdminMemberService service = new AdminMemberService(
             profileRepository, hobbyRepository, mock(com.nova.anonymousplanet.member.repository.UserSpecialtyRepository.class), introductionRepository, imageRepository,
-            accounts, mock(EncryptionProvider.class), java.time.Clock.systemUTC());
+            accounts, mock(EncryptionProvider.class), java.time.Clock.systemUTC(), mock(DatingItemService.class), mock(com.nova.anonymousplanet.member.repository.FriendRequestRepository.class));
 
     private static final UserInfo ADMIN = operator(UserRoleCode.ADMIN);
 

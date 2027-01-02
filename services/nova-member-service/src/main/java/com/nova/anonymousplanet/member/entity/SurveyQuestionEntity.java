@@ -65,6 +65,18 @@ public class SurveyQuestionEntity extends BaseEntity {
     @Column(name = "question_zh", length = 200, comment = "질문 (중국어)")
     private String questionZh;
 
+    @Column(name = "content", length = 200, comment = "내용 (한국어)")
+    private String content;
+
+    @Column(name = "content_en", length = 200, comment = "내용 (영어)")
+    private String contentEn;
+
+    @Column(name = "content_ja", length = 200, comment = "내용 (일본어)")
+    private String contentJa;
+
+    @Column(name = "content_zh", length = 200, comment = "내용 (중국어)")
+    private String contentZh;
+
     @Convert(converter = ChoicesConverter.class)
     @Column(name = "choices", nullable = false, length = 4000, comment = "보기 2~4개 (JSON). 보기 번호는 1부터 차례대로")
     private List<SurveyQuestionDto.Choice> choices;
@@ -102,6 +114,10 @@ public class SurveyQuestionEntity extends BaseEntity {
         this.questionEn = request.questionEn();
         this.questionJa = request.questionJa();
         this.questionZh = request.questionZh();
+        this.content = request.content();
+        this.contentEn = request.contentEn();
+        this.contentJa = request.contentJa();
+        this.contentZh = request.contentZh();
         this.type = request.type();
         this.choices = List.copyOf(request.choices());
     }
@@ -122,6 +138,11 @@ public class SurveyQuestionEntity extends BaseEntity {
     /** 이 언어의 질문. 없으면 한국어 */
     public String questionIn(String lang) {
         return SurveyQuestionDto.inLanguage(lang, question, questionEn, questionJa, questionZh);
+    }
+
+    /** 이 언어의 내용. 없으면 한국어, 한국어도 없으면 null */
+    public String contentIn(String lang) {
+        return SurveyQuestionDto.inLanguage(lang, content, contentEn, contentJa, contentZh);
     }
 
     public boolean isText() {

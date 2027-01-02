@@ -137,7 +137,7 @@
 - 직업 묶음(`job`)에 `companyName`(100자), `companyPublic`(Y/N, 기본 N)이 있습니다. 회사명 없이 `Y`면 400 `MEMBER-400-21`입니다.
 - 학력 묶음(`education`)에 `kindergarten`, `graduateSchool`, `graduateMajor`, `schoolPublic`(Y/N, 기본 N)이 있습니다.
 - 묶음을 저장할 때는 그 묶음의 값을 모두 보냅니다. 빠진 값은 지워집니다.
-- 관심사 묶음(`hobby`)의 `specialties`는 최대 3개이고, 보내지 않으면 그대로입니다. 코드(임시): `COOKING, LANGUAGE, INSTRUMENT, SPORTS, PHOTO, DRAWING, SINGING, DANCE, WRITING, IT`
+- 관심사 묶음(`hobby`)의 `specialties`는 최대 3개이고, 보내지 않으면 그대로입니다. 코드(임시): `COOKING, LANGUAGE, INSTRUMENT, SPORTS, PHOTO, DRAWING, SINGING, DANCE, WRITING, IT` 이름은 `/codes/enums/specialty` 로 받습니다.
 - 다른 회원의 프로필에는 `specialties`가 보이고, `companyName`과 유치원~대학원 이름은 본인이 공개했을 때만 값이 있습니다(아니면 `null`). 전공(`major`, `graduateMajor`)도 학교 공개 설정을 따릅니다.
 
 #### 소개팅 신청
@@ -403,13 +403,13 @@
 | POST | `/api/member/v1/admin/members/{userUuid}/application/open` | 가입 심사 열기 `{editable, applications, changedItems}`. `changedItems`는 지난번 반려 때와 달라진 항목(`PHOTO`, `NICKNAME` 등, 처음 신청이면 `null`). 승인·반려 결과는 회원 이메일로도 보냄. `assignee`는 담당자 "이름(아이디)". **담당자와 최고관리자만 처리**(403 `MEMBER-403-05`), 연 사람은 30분 동안 잠금. 올라온 30일·영구 반려는 관리자 이상 |
 | GET | `/api/member/v1/admin/signup-applications/assignees`, `/dating-applications/assignees` | 담당자 후보 `[{loginId, name, role}]` (최고관리자) |
 | PUT | `/api/member/v1/admin/members/{userUuid}/application/assignee`, `/dating-application/assignee` | 담당자 변경 `{loginId}` (최고관리자). 후보가 아니면 400 `MEMBER-400-24` |
-| GET | `/api/member/v1/admin/members/{userUuid}/activities` | 회원 활동 정보: `preference`, `preferenceRequired`, `signupApplications`, `datingApplications`, `counts`, `reportsMade`, `reportsReceived`, `sanctions`, `inquiries`, `surveyAnswers`(매니저에게는 null). 맞선 회원은 관리자 이상 |
+| GET | `/api/member/v1/admin/members/{userUuid}/activities` | 회원 활동 정보: `preference`, `preferenceRequired`, `signupApplications`, `datingApplications`, `counts`, `reportsMade`, `reportsReceived`, `sanctions`, `inquiries`, `surveyAnswers`(매니저에게는 null. 객관식은 `choiceNo`와 보기 글 `choiceText`). 맞선 회원은 관리자 이상 |
 | GET | `/api/member/v1/admin/members/{userUuid}/status-history` | 상태 이력(최신 순) `[{changedAt, from, to, reason, actorLoginId}]`. 이 기능 이후의 변경만 있음. 맞선 회원은 관리자 이상 |
 | GET | `/api/member/v1/admin/members/{userUuid}/access-days` | 로그인한 날짜(최신 순, 기본 5개씩) `[{date, count, lastAt}]`. 이 기능 이후의 기록만 있음 |
 | GET | `/api/member/v1/admin/members/{userUuid}/access-days/{date}` | 그날의 접속 기록 `[{loggedAt, deviceId, deviceType, appVersion, ipAddress}]`. IP 는 관리자 이상만(매니저 null) |
 | POST | `/api/member/v1/admin/members/{userUuid}/name` | 이름 보기 `{reason}` → `{name}`. 활동 기록에 남음. 맞선 회원은 관리자 이상. 신고·문의·제재 응답의 회원에는 가린 이름 `name` 이 함께 옴 |
 | POST | `/api/auth/v1/admin/users/{userUuid}/password/reset` | 회원 비밀번호 초기화 `{reason}` (관리자 이상). 전체 로그아웃·잠금 해제·메일. 회원은 비밀번호 찾기로 새로 정함 |
-| GET | `/api/member/v1/admin/signup-applications` | 신청 목록 `?status=&appealOnly=&page=&size=` → `{counts, totalElements, content}` |
+| GET | `/api/member/v1/admin/signup-applications` | 신청 목록 `?status=&appealOnly=&assignee=&page=&size=` → `{counts, totalElements, content}`. `assignee`는 `ME`·`NONE`·`OTHER`(건수 `counts`에는 적용 안 됨). 줄의 `inReview`가 true 면 "심사 중" |
 | POST | `/api/member/v1/admin/members/{userUuid}/appeal` | 영구 반려 이의 처리 (관리자 이상). 본문 `{accept}`. 처음 결정한 사람은 불가(최고관리자는 가능) |
 | GET | `/api/member/v1/admin/dating-applications` | 소개팅 신청 목록. 조건·응답은 가입 신청 목록과 같음 |
 | POST | `/api/member/v1/admin/members/{userUuid}/dating-application/{approve, reject, reject/decision, open, appeal}` | 소개팅 심사. 본문·권한은 가입 심사와 같음 |
@@ -431,7 +431,7 @@
 | GET | `/api/member/v1/admin/guest-inquiries?status=&category=&from=&to=&page=&size=` | 비회원 문의 목록 (매니저 이상). 조건은 모두 선택. 한 줄은 `{inquiryId, inquiryNo, category, title, name, status, inquiredAt, answeredAt, overdue}` |
 | GET | `/api/member/v1/admin/guest-inquiries/{inquiryId}` | 비회원 문의 상세 (매니저 이상). 목록의 한 줄에 `email, content, answer, answeredBy` 추가 |
 | POST | `/api/member/v1/admin/guest-inquiries/{inquiryId}/answer` | 비회원 문의 답변 (매니저 이상). `{answer}`(2000자). 응답은 상세와 같음 |
-| GET | `/api/member/v1/admin/survey-questions?category=&visible=&page=&size=` | 맞선 설문 문항 목록 (숨긴 것 포함, 최고관리자). 조건은 모두 선택, 회원에게 묻는 순서 |
+| GET | `/api/member/v1/admin/survey-questions?category=&visible=&type=&page=&size=` | 맞선 설문 문항 목록 (숨긴 것 포함, 최고관리자). 조건은 모두 선택, 회원에게 묻는 순서 |
 | GET | `/api/member/v1/admin/survey-questions/{questionId}` | 설문 문항 상세 (매니저 이상) |
 | POST | `/api/member/v1/admin/survey-questions` | 설문 문항 등록 (관리자 이상). **숨긴 상태로 맨 뒤에** 등록 |
 | PUT | `/api/member/v1/admin/survey-questions/{questionId}` | 설문 문항 수정 (관리자 이상). 순서, 공개 여부, 매칭 설정만 빼고 통째로 바뀜 |
@@ -444,7 +444,7 @@
 | POST | `/api/system/v1/admin/codes` | 공통 코드 추가 (최고관리자). `{codeId, groupCode, parentCodeId, name, nameEn, nameJa, nameZh, sortOrder}` |
 | PUT | `/api/system/v1/admin/codes/{codeId}` | 공통 코드 이름·순서 수정 (최고관리자). `{name, nameEn, nameJa, nameZh, sortOrder}` |
 | PUT | `/api/system/v1/admin/codes/{codeId}/visibility` | 공통 코드 숨김·다시 표시 (최고관리자). `{visible}` |
-| GET | `/api/system/v1/admin/displays?site=&shape=&status=&page=&size=` | 팝업·배너 목록 (매니저 이상). 조건은 모두 선택 |
+| GET | `/api/system/v1/admin/displays?site=&shape=&status=&contentType=&page=&size=` | 팝업·배너 목록 (매니저 이상). 조건은 모두 선택. `contentType`은 `TEXT`(글)·`IMAGE`(이미지) |
 | GET | `/api/system/v1/admin/displays/{displayId}` | 팝업·배너 상세 (매니저 이상) |
 | POST | `/api/system/v1/admin/displays` | 팝업·배너 등록 (관리자 이상). **꺼진 상태로** 등록 |
 | PUT | `/api/system/v1/admin/displays/{displayId}` | 팝업·배너 수정 (관리자 이상). 켜짐 여부만 빼고 통째로 바뀜 |
@@ -476,6 +476,12 @@
 | PUT | `/api/auth/v1/admin/signup-limit` | 가입 인원 제한 변경 (최고관리자) `{maxMale, maxFemale, maxDaily}`. 응답은 조회와 같음 |
 | GET | `/api/member/v1/admin/matching-weights` | 소개 점수 비율 (매니저 이상) `{weightId, hobby, age, region, lifestyle, startedAt}` |
 | PUT | `/api/member/v1/admin/matching-weights` | 소개 점수 비율 변경 (관리자 이상) `{hobby, age, region, lifestyle}`. 응답은 조회와 같음 |
+
+- 회원 목록·상세의 기본 정보에 `introductionState`(`RECEIVING` 받는 중, `INCOMPLETE` 필수 항목 부족, 대상이 아니면 null)와 `acceptRate`(받은 요청 수락률 %, 없으면 null)가 있습니다.
+
+- 반려 요청(가입·소개팅)에 사유 분류 `category`(선택)를 보내면 신청 기록에 남고 `rejectCategory`로 돌려줍니다: `FACE_NOT_VISIBLE`, `NICKNAME`, `INTRODUCTION_SHORT`, `PHOTO_REQUIREMENT`, `INFO_MISMATCH`, `FALSE_INFO`, `CONTACT_AD`, `INAPPROPRIATE_PHOTO`, `STOLEN_PHOTO`, `BANNED_HISTORY`, `FORGED_DOCUMENT`, `MARRIED`, `OTHER`.
+
+- 문항에는 설명 글 `content`·`contentEn`·`contentJa`·`contentZh`(각 200자, 선택)를 넣을 수 있습니다. 앱의 오늘의 설문에는 요청 언어의 `content`(없으면 null)가 나옵니다.
 
 - 회원 통계는 일반 회원만 셉니다. 가입자 수는 가입하고 탈퇴한 사람도 세고, 나머지 숫자는 탈퇴한 회원을 뺍니다. 하루는 한국 시간 0시부터입니다.
 - 매칭 통계는 탈퇴한 회원의 기록도 셉니다. `days`는 오늘을 포함해 `7, 30, 90` 중 하나(기본 30)입니다.

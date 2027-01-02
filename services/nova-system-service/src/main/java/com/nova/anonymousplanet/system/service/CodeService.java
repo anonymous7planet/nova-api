@@ -14,6 +14,7 @@ import com.nova.anonymousplanet.sample.constant.MarriagePlanCode;
 import com.nova.anonymousplanet.sample.constant.MbtiCode;
 import com.nova.anonymousplanet.sample.constant.ReligionCode;
 import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
+import com.nova.anonymousplanet.sample.constant.SpecialtyCode;
 import com.nova.anonymousplanet.sample.constant.SiblingOrderCode;
 import com.nova.anonymousplanet.system.dto.v1.CodeResponse;
 import com.nova.anonymousplanet.system.dto.v1.CommonCodeResponse;
@@ -78,6 +79,7 @@ public class CodeService {
         SYSTEM_CODE_MAP.put("religion", new SystemCodeGroup<>("종교", ReligionCode.values()));
         SYSTEM_CODE_MAP.put("serviceMode", new SystemCodeGroup<>("이용서비스", ServiceModeCode.values()));
         SYSTEM_CODE_MAP.put("siblingOrder", new SystemCodeGroup<>("형제관계", SiblingOrderCode.values()));
+        SYSTEM_CODE_MAP.put("specialty", new SystemCodeGroup<>("특기", SpecialtyCode.values()));
         SYSTEM_CODE_MAP.put("yesNo", new SystemCodeGroup<>("Yes/No", YesNoCode.values()));
     }
 

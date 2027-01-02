@@ -156,17 +156,17 @@ class SignupApprovalServiceTest {
     }
 
     private static SignupApprovalDto.RejectRequest retry(String reason) {
-        return new SignupApprovalDto.RejectRequest(reason, null, null);
+        return new SignupApprovalDto.RejectRequest(reason, null, null, null);
     }
 
     @Test
     @DisplayName("매니저의 영구 반려는 관리자에게 올라가 회원에게는 심사 중이고, 관리자가 결정하면 적용된다")
     void escalateAndDecide() {
         UserInfo admin = operator(UserRoleCode.ADMIN);
-        assertThatThrownBy(() -> service.reject(MANAGER, "member", new SignupApprovalDto.RejectRequest("도용", RejectTypeCode.PERMANENT, " ")))
+        assertThatThrownBy(() -> service.reject(MANAGER, "member", new SignupApprovalDto.RejectRequest("도용", RejectTypeCode.PERMANENT, " ", null)))
                 .isInstanceOf(BadRequestException.class);
 
-        service.reject(MANAGER, "member", new SignupApprovalDto.RejectRequest("도용", RejectTypeCode.PERMANENT, "확인해 주세요"));
+        service.reject(MANAGER, "member", new SignupApprovalDto.RejectRequest("도용", RejectTypeCode.PERMANENT, "확인해 주세요", null));
         assertThat(service.getMyApproval(1L).approval()).isEqualTo(SignupApprovalCode.WAITING);
         assertThatThrownBy(() -> service.approve(MANAGER, "member")).isInstanceOf(ForbiddenException.class);
 

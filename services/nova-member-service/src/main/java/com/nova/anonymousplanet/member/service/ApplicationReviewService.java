@@ -110,6 +110,7 @@ public abstract class ApplicationReviewService {
         RejectTypeCode type = request.type() == null ? RejectTypeCode.RETRY : request.type();
         String reason = request.reason().trim();
         AdminActivityContext.change(stageName() + " 승인", "심사 중", type.getDesc());
+        application.categorize(request.category());
         if (type != RejectTypeCode.RETRY && !operator.isAdminOrAbove()) {
             if (request.opinion() == null || request.opinion().isBlank()) {
                 throw new BadRequestException(MemberErrorCode.APPLICATION_NOTE_REQUIRED);
@@ -190,9 +191,14 @@ public abstract class ApplicationReviewService {
             AdminPermissions.requireAdmin(operator);
         }
         Pageable pageable = PageRequest.of(request.page(), request.size(), Sort.by("id"));
+        SignupApprovalDto.AssigneeFilter filter = request.assignee();
+        boolean any = filter == null;
+        boolean none = filter == SignupApprovalDto.AssigneeFilter.NONE;
+        boolean mine = filter == SignupApprovalDto.AssigneeFilter.ME;
+        boolean others = filter == SignupApprovalDto.AssigneeFilter.OTHER;
         Page<MemberApplicationEntity> page = request.appealOnly()
-                ? applicationRepository.findByStageAndAppealStatus(stage(), AppealStatusCode.WAITING, pageable)
-                : applicationRepository.findByStageAndStatus(stage(), request.status(), pageable);
+                ? applicationRepository.searchAppeals(stage(), AppealStatusCode.WAITING, any, none, mine, others, operator.userId(), pageable)
+                : applicationRepository.search(stage(), request.status(), any, none, mine, others, operator.userId(), pageable);
         Map<ApplicationStatusCode, Long> counts = new EnumMap<>(ApplicationStatusCode.class);
         for (ApplicationStatusCode status : ApplicationStatusCode.values()) {
             counts.put(status, applicationRepository.countByStageAndStatus(stage(), status));
@@ -203,7 +209,7 @@ public abstract class ApplicationReviewService {
         return new SignupApprovalDto.ListResponse(counts, page.getTotalElements(), page.stream()
                 .filter(a -> profiles.containsKey(a.getUserId()))
                 .map(a -> new SignupApprovalDto.Item(profiles.get(a.getUserId()).getUserUuid(), profiles.get(a.getUserId()).getNickname(),
-                        a.getAttemptNo(), a.getStatus(), a.getRejectType(), a.getAppealStatus(), a.getCreatedAt(), names.get(a.getAssigneeId())))
+                        a.getAttemptNo(), a.getStatus(), a.getRejectType(), a.getAppealStatus(), a.getCreatedAt(), names.get(a.getAssigneeId()), a.isInReview(now())))
                 .toList());
     }
 

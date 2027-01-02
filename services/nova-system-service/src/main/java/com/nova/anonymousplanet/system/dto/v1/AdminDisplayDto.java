@@ -159,6 +159,8 @@ public record AdminDisplayDto() {
             DisplayShapeCode shape,
             @Schema(description = "상태 (HIDDEN, SCHEDULED, ACTIVE, ENDED)", example = "ACTIVE")
             DisplayStatusCode status,
+            @Schema(description = "종류 (TEXT: 글, IMAGE: 이미지)", example = "IMAGE")
+            DisplayContentTypeCode contentType,
             @Schema(description = "페이지 번호 (0부터)", example = "0", defaultValue = "0")
             @Min(value = 0, message = "{violation.page.min}")
             Integer page,
@@ -173,12 +175,12 @@ public record AdminDisplayDto() {
         }
 
         public SearchQuery toQuery() {
-            return new SearchQuery(site, shape, status);
+            return new SearchQuery(site, shape, status, contentType);
         }
     }
 
     /** 목록 조건. null 은 조건 없음 */
-    public record SearchQuery(DisplaySiteCode site, DisplayShapeCode shape, DisplayStatusCode status) {
+    public record SearchQuery(DisplaySiteCode site, DisplayShapeCode shape, DisplayStatusCode status, DisplayContentTypeCode contentType) {
     }
 
     @Schema(description = "팝업·배너. 제목·본문·버튼 글자는 HTML 이 아닌 일반 글자이므로 글자로만 보여 준다")

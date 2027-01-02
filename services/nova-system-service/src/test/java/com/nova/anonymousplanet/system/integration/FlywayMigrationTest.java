@@ -208,6 +208,8 @@ class FlywayMigrationTest {
                 mockMvc.perform(get("/v1/admin/displays?site=NOVA_APP&status=" + expected[0]))
                         .andExpect(jsonPath("$..status").value(hasSize(Integer.parseInt(expected[1]))));
             }
+            mockMvc.perform(get("/v1/admin/displays?contentType=IMAGE")).andExpect(jsonPath("$..displayId").value(hasSize(0)));
+            mockMvc.perform(get("/v1/admin/displays?contentType=TEXT&shape=TOP_BANNER&size=2")).andExpect(jsonPath("$..titleEn").value(contains("E6", "E5")));
             mockMvc.perform(get("/v1/admin/displays?shape=TOP_BANNER&size=2")).andExpect(jsonPath("$..titleEn").value(contains("E6", "E5")));
             assertThat(jdbc.queryForList("select distinct created_by from tb_display", Long.class)).containsExactly(7L);
         } finally {

@@ -70,8 +70,8 @@ class AdminDisplayControllerTest {
         send(post("/v1/admin/displays"), VALID, 200);
         send(put("/v1/admin/displays/7"), VALID, 200);
         send(put("/v1/admin/displays/7/visibility"), "{\"visible\":true}", 200);
-        verify(service).getDisplays(new AdminDisplayDto.SearchQuery(DisplaySiteCode.NOVA_APP, DisplayShapeCode.TOP_BANNER, DisplayStatusCode.ACTIVE), 1, 10);
-        verify(service).getDisplays(new AdminDisplayDto.SearchQuery(null, null, null), 0, 20);
+        verify(service).getDisplays(new AdminDisplayDto.SearchQuery(DisplaySiteCode.NOVA_APP, DisplayShapeCode.TOP_BANNER, DisplayStatusCode.ACTIVE, null), 1, 10);
+        verify(service).getDisplays(new AdminDisplayDto.SearchQuery(null, null, null, null), 0, 20);
         verify(service).getDisplay(7L);
         verify(service).create(any(), any());
         verify(service).update(any(), eq(7L), any());
