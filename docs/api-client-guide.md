@@ -263,6 +263,7 @@
 | 웹소켓 | `/api/member/v1/chat-socket` | 채팅 신호 받기. 새 대화와 읽음이 생기면 `{type, roomId}`를 보냄 |
 | GET | `/api/member/v1/notifications?before=&size=&mode=` | 알림함 `{notifications: [{notificationId, type, mode, member, referenceId, read, notifiedAt}], unreadCount, nextBefore}` |
 | POST | `/api/member/v1/notifications/read` | 알림 읽음 처리. `{notificationId, mode}`의 번호까지 모두 읽음 |
+| GET·PUT | `/api/member/v1/notifications/settings` | 알림 받기 설정 `{meeting, friendChat, introduction, notice}` (PUT 은 네 개 모두). 끈 종류는 알림함에도 안 쌓임. 계정 알림은 끌 수 없음 |
 | POST | `/api/member/v1/inquiries` | 고객센터에 문의하기. **`multipart/form-data`**로 `category`, `title`(100자), `content`(2000자), `files`(선택, 3개까지) |
 | GET | `/api/member/v1/inquiries?page=&size=` | 내 문의 목록 (최근 순). 한 줄은 `{inquiryId, category, title, status, inquiredAt, answeredAt}` |
 | GET | `/api/member/v1/inquiries/{inquiryId}` | 내 문의 상세 `{summary, content, files, answer}` |
@@ -313,6 +314,7 @@
   - 보낸 요청의 `status`는 `PENDING`(대기 중), `ACCEPTED`(친구), `ENDED`(종료)입니다. **거절당해도 7일 동안 `PENDING`으로 옵니다.** 거절됐다고 표시하지 마세요.
   - `member`는 소개 카드와 같은 모양입니다. 정지된 회원은 요청과 친구 목록에서 숨기고, 풀리면 다시 나옵니다.
 - 알림함(`/notifications`)은 종류만 주고 문장은 주지 않습니다. `type`을 보고 앱이 언어에 맞게 문장을 만드세요.
+  - `NEW_CHAT`(referenceId=채팅방, member 없음): 방마다 안 읽은 알림 하나. `TODAY_RECOMMENDATION`(오전 9시), `TODAY_SURVEY`(오후 1시)는 전날 것을 지우고 새로 생김. **모르는 `type`은 무시하세요.**
 
   | `type` | 뜻 | `referenceId` |
   |---|---|---|

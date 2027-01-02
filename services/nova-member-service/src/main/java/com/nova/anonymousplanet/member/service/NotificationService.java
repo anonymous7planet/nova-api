@@ -1,5 +1,9 @@
 package com.nova.anonymousplanet.member.service;
 
+import org.springframework.context.ApplicationEventPublisher;
+import com.nova.anonymousplanet.member.repository.UserNotificationSettingRepository;
+import com.nova.anonymousplanet.member.entity.UserNotificationSettingEntity;
+import com.nova.anonymousplanet.member.constant.NotificationCategoryCode;
 import com.nova.anonymousplanet.member.constant.MemberModeCode;
 import com.nova.anonymousplanet.member.constant.NotificationTypeCode;
 import com.nova.anonymousplanet.member.dto.v1.NotificationDto;
@@ -45,6 +49,8 @@ public class NotificationService {
     static final int BATCH = 1_000;
 
     private final UserNotificationRepository userNotificationRepository;
+    private final UserNotificationSettingRepository settingRepository;
+    private final ApplicationEventPublisher eventPublisher;
     private final RecommendationService recommendationService;
     private final Clock clock;
 
@@ -74,10 +80,45 @@ public class NotificationService {
         userNotificationRepository.read(userId, modesOf(mode), notificationId, LocalDateTime.now(clock));
     }
 
-    /** 부르는 쪽의 트랜잭션에 참여한다. 알릴 일이 취소되면 알림도 남지 않는다. 제재·문의·가입 승인 같은 계정 알림은 mode 가 null 이다 */
+    /**
+     * 부르는 쪽의 트랜잭션에 참여한다. 알릴 일이 취소되면 알림도 남지 않는다. 제재·문의·가입 승인 같은 계정 알림은 mode 가 null 이다.
+     * 회원이 끈 묶음의 알림은 만들지 않는다. 새 채팅은 그 방의 안 읽은 알림이 있으면 더 만들지 않는다
+     */
     @Transactional
     public void notify(Long userId, NotificationTypeCode type, MemberModeCode mode, Long actorUserId, Long referenceId) {
+        if (type.getCategory() != null && !settingRepository.findById(userId).map(setting -> setting.isOn(type.getCategory())).orElse(true)) {
+            return;
+        }
+        if (type == NotificationTypeCode.NEW_CHAT
+                && userNotificationRepository.existsByUserIdAndTypeAndReferenceIdAndReadAtIsNull(userId, type, referenceId)) {
+            return;
+        }
         userNotificationRepository.save(UserNotificationEntity.create(userId, type, mode, actorUserId, referenceId, LocalDateTime.now(clock)));
+        eventPublisher.publishEvent(new NotificationCreatedEvent(userId, type, referenceId));
+    }
+
+    /** 채팅방을 읽었다 */
+    @Transactional
+    public void readChat(Long userId, Long roomId) {
+        userNotificationRepository.readReference(userId, NotificationTypeCode.NEW_CHAT, roomId, LocalDateTime.now(clock));
+    }
+
+    @Transactional(readOnly = true)
+    public NotificationDto.Settings getSettings(Long userId) {
+        return toSettings(settingRepository.findById(userId).orElseGet(() -> UserNotificationSettingEntity.create(userId)));
+    }
+
+    @Transactional
+    public NotificationDto.Settings changeSettings(Long userId, NotificationDto.Settings request) {
+        UserNotificationSettingEntity setting = settingRepository.findById(userId)
+                .orElseGet(() -> settingRepository.save(UserNotificationSettingEntity.create(userId)));
+        setting.change(request.meeting(), request.friendChat(), request.introduction(), request.notice());
+        return toSettings(setting);
+    }
+
+    private static NotificationDto.Settings toSettings(UserNotificationSettingEntity setting) {
+        return new NotificationDto.Settings(setting.isOn(NotificationCategoryCode.MEETING), setting.isOn(NotificationCategoryCode.FRIEND_CHAT),
+                setting.isOn(NotificationCategoryCode.INTRODUCTION), setting.isOn(NotificationCategoryCode.NOTICE));
     }
 
     /** 요청이나 제재를 취소했을 때 그 알림을 지운다 */
@@ -116,8 +157,10 @@ public class NotificationService {
     }
 
     private static NotificationDto.NotificationResponse toResponse(UserNotificationEntity notification, Map<Long, RecommendationDto.CardResponse> members) {
+        // 새 채팅 알림에는 상대를 담지 않는다. 상대는 볼 수 없게 됐을 때 알림을 숨기는 데만 쓴다
+        boolean anonymous = notification.getActorUserId() == null || notification.getType() == NotificationTypeCode.NEW_CHAT;
         return new NotificationDto.NotificationResponse(notification.getId(), notification.getType(), notification.getMode(),
-                notification.getActorUserId() == null ? null : members.get(notification.getActorUserId()),
+                anonymous ? null : members.get(notification.getActorUserId()),
                 notification.getReferenceId(), notification.getReadAt() != null, notification.getNotifiedAt());
     }
 }

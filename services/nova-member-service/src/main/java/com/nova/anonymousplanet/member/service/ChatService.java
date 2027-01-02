@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.member.service;
 
+import com.nova.anonymousplanet.member.constant.NotificationTypeCode;
 import com.nova.anonymousplanet.sample.constant.AgeLimits;
 import com.nova.anonymousplanet.member.exception.MemberErrorCode;
 import com.nova.anonymousplanet.member.exception.user.InvalidProfileImageException;
@@ -71,6 +72,7 @@ public class ChatService {
     private final ChatMessageRepository chatMessageRepository;
     private final FriendRequestRepository friendRequestRepository;
     private final UserProfileRepository userProfileRepository;
+    private final NotificationService notificationService;
     private final RecommendationService recommendationService;
     private final EncryptionProvider encryptionProvider;
     private final ProfileImageProcessor imageProcessor;
@@ -170,6 +172,7 @@ public class ChatService {
         ChatMessageEntity saved = chatMessageRepository.save(message);
         room.sent(saved.getId(), saved.getSentAt());
         signal(ChatSignalTypeCode.NEW_MESSAGE, room);
+        notificationService.notify(room.partnerOf(saved.getSenderUserId()), NotificationTypeCode.NEW_CHAT, room.getMode(), saved.getSenderUserId(), room.getId());
         return toResponse(saved.getSenderUserId(), saved);
     }
 
@@ -192,6 +195,7 @@ public class ChatService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void read(Long userId, Long roomId, long messageId) {
         ChatRoomEntity room = requireVisible(userId, roomId, chatRoomRepository.findForUpdate(roomId).orElse(null));
+        notificationService.readChat(userId, roomId);
         if (room.read(userId, messageId)) {
             signal(ChatSignalTypeCode.READ, room);
         }
