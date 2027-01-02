@@ -478,8 +478,8 @@
 | GET | `/api/member/v1/admin/statistics/member-types` | 회원 종류별 현황 `[{type: GENERAL·DATE·MATCH, total, normal, dormantSoon, dormant, suspended, todayStarted, todayStopped, todayWithdrawn}]`. 분석가에게는 5 미만이 `null` |
 | GET | `/api/member/v1/admin/statistics/approvals` | 승인 대기 현황 `[{stage, waiting, overdue, todayApplied, todayApproved, todayRejected}]`. 분석가에게는 5 미만이 `null` |
 | - | `/admin/statistics/matching*` 공통 | `service=DATE\|MATCH`를 붙이면 그 서비스만 셉니다 |
-| GET | `/api/member/v1/admin/statistics/members` | 회원 현황 (분석가 포함 모든 관리자) `{todaySignups, yesterdaySignups, totalMembers, suspendedMembers, recentLoginMembers, genders, ageGroups, serviceModes}` |
-| GET | `/api/member/v1/admin/statistics/signups?days=30` | 일별 가입 추이 (분석가 포함 모든 관리자). `days`는 `7, 30, 90` 중 하나(기본 30). `[{date, count}]`, 오래된 날부터 |
+| GET | `/api/member/v1/admin/statistics/members` | 회원 현황 (분석가 포함 모든 관리자) `{todaySignups, yesterdaySignups, totalMembers, suspendedMembers, recentLoginMembers, genders, ageGroups, serviceModes}`. **분석가에게는 5명보다 적은 수가 `null`**(화면에는 "5명 미만") |
+| GET | `/api/member/v1/admin/statistics/signups?days=30` | 일별 가입 추이 (분석가 포함 모든 관리자). `days`는 `7, 30, 90` 중 하나(기본 30). `[{date, count}]`, 오래된 날부터. 분석가에게는 5명 미만이 `null` |
 | GET | `/api/member/v1/admin/statistics/matching?days=30` | 매칭 현황 (분석가 포함 모든 관리자). `{recommendations, manualRecommendations, friendRequests, scores}` |
 | GET | `/api/member/v1/admin/statistics/matching/daily?days=30` | 일별 매칭 추이 (분석가 포함 모든 관리자). `[{date, recommendations, requests, friends}]`, 오래된 날부터 |
 | GET | `/api/member/v1/admin/statistics/matching/weights?days=30` | 점수 비율별 매칭 결과 (분석가 포함 모든 관리자). `[{weight, recommendations, viewed, requests, friends, viewRate, requestRate, friendRate}]`, 최근 비율부터 |

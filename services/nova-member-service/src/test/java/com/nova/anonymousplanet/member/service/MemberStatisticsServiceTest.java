@@ -105,9 +105,26 @@ class MemberStatisticsServiceTest {
 
         List<DailySignupResponse> result = service("Asia/Seoul").getDailySignups(7);
 
-        assertThat(result).hasSize(7).startsWith(new DailySignupResponse(LocalDate.of(2026, 12, 18), 1))
-                .endsWith(new DailySignupResponse(TODAY, 2));
+        assertThat(result).hasSize(7).startsWith(new DailySignupResponse(LocalDate.of(2026, 12, 18), 1L))
+                .endsWith(new DailySignupResponse(TODAY, 2L));
         assertThat(result.subList(1, 6)).extracting(DailySignupResponse::count).containsOnly(0L);
+    }
+
+    @Test
+    @DisplayName("분석가에게는 5명보다 적은 수를 주지 않고, 다른 관리자에게는 그대로 준다")
+    void maskForAnalyst() {
+        totals(new Totals(10L, 4L, 5L, 10L, 10L, 10L, 10L, 10L, 10L));
+        when(repository.countByGender(WITHDRAWN)).thenReturn(List.of(new GenderCount(GenderCode.MALE, 6L), new GenderCount(GenderCode.FEMALE, 4L)));
+        MemberStatisticsService service = service("UTC");
+
+        MembersResponse analyst = service.getMembers(com.nova.anonymousplanet.core.constant.UserRoleCode.ANALYST);
+
+        assertThat(analyst.suspendedMembers()).isNull();
+        assertThat(analyst.recentLoginMembers()).isEqualTo(5L);
+        assertThat(analyst.genders()).startsWith(count("M", 6), new CountResponse("F", null));
+        assertThat(service.getDailySignups(7, com.nova.anonymousplanet.core.constant.UserRoleCode.ANALYST))
+                .extracting(DailySignupResponse::count).containsOnlyNulls();
+        assertThat(service.getMembers(com.nova.anonymousplanet.core.constant.UserRoleCode.MANAGER).suspendedMembers()).isEqualTo(4L);
     }
 
     private static CountResponse count(String code, long count) {
