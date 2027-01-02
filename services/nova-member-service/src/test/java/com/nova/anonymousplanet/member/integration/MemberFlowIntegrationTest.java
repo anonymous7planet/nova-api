@@ -2651,6 +2651,7 @@ class MemberFlowIntegrationTest {
         assertThat(days.get(3).path("count").asLong()).as("3일 전").isPositive();
         assertThat(days.get(6).path("count").asLong()).as("오늘").isEqualTo(statistics("/members").path("todaySignups").asLong());
 
+        assertThat(asAnalyst("/v1/admin/statistics/members").status()).isEqualTo(200);
         assertThat(asAnalyst("/v1/admin/members").status()).isEqualTo(403);
         assertThat(asAnalyst("/v1/admin/signup-limit").status()).isEqualTo(403);
     }
@@ -2825,7 +2826,8 @@ class MemberFlowIntegrationTest {
     }
 
     private JsonNode statistics(String path) throws Exception {
-        Result result = asAnalyst("/v1/admin/statistics" + path);
+        // 분석가에게는 적은 수가 null 이라, 숫자를 비교할 때는 매니저로 읽는다
+        Result result = asUser("GET", "/v1/admin/statistics" + path, null, 9_005L, "test-manager", Map.of("X-User-Role", "ROLE_MANAGER"));
         assertThat(result.status()).as("통계 응답: %s", result.body()).isEqualTo(200);
         return result.body().path("data");
     }
