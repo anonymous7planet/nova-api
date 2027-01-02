@@ -1214,8 +1214,9 @@ class MemberFlowIntegrationTest {
         assertThat(modes.path("friendEnabled").asBoolean()).isTrue();
         assertThat(modes.path("datingEnabled").asBoolean()).isFalse();
         assertThat(asUser("GET", "/v1/recommendations", null, friendOnlyId, friendOnly, asMember).body().path("data").size()).as("켜지 않은 회원은 소개받지 않는다").isZero();
-        JsonNode cards = asUser("GET", "/v1/recommendations", null, meId, uuidOf(meId), asMember).body().path("data");
-        assertThat(cards.toString()).contains(uuidOf(targetId)).doesNotContain(friendOnly);
+        Result first = asUser("GET", "/v1/recommendations", null, meId, uuidOf(meId), asMember);
+        assertThat(first.status()).as("소개 응답: %s", first.body()).isEqualTo(200);
+        assertThat(first.body().path("data").toString()).as("소개 응답: %s", first.body()).contains(uuidOf(targetId)).doesNotContain(friendOnly);
 
         assertThat(modes.path("requirements").toString()).isEqualTo("[{\"serviceMode\":\"MATCH\",\"missingItems\":[\"ID_PHOTO\",\"PREFERENCE\"]}]");
         assertThat(asUser("PUT", api + "/DATING", Map.of("enabled", true), friendOnlyId, friendOnly, asMember).code()).as("증명사진과 이상형이 없다").isEqualTo("MEMBER-400-14");
