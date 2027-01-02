@@ -444,7 +444,7 @@
 | POST | `/api/system/v1/admin/codes` | 공통 코드 추가 (최고관리자). `{codeId, groupCode, parentCodeId, name, nameEn, nameJa, nameZh, sortOrder}` |
 | PUT | `/api/system/v1/admin/codes/{codeId}` | 공통 코드 이름·순서 수정 (최고관리자). `{name, nameEn, nameJa, nameZh, sortOrder}` |
 | PUT | `/api/system/v1/admin/codes/{codeId}/visibility` | 공통 코드 숨김·다시 표시 (최고관리자). `{visible}` |
-| GET | `/api/system/v1/admin/displays?site=&shape=&status=&page=&size=` | 팝업·배너 목록 (매니저 이상). 조건은 모두 선택 |
+| GET | `/api/system/v1/admin/displays?site=&shape=&status=&contentType=&page=&size=` | 팝업·배너 목록 (매니저 이상). 조건은 모두 선택. `contentType`은 `TEXT`(글)·`IMAGE`(이미지) |
 | GET | `/api/system/v1/admin/displays/{displayId}` | 팝업·배너 상세 (매니저 이상) |
 | POST | `/api/system/v1/admin/displays` | 팝업·배너 등록 (관리자 이상). **꺼진 상태로** 등록 |
 | PUT | `/api/system/v1/admin/displays/{displayId}` | 팝업·배너 수정 (관리자 이상). 켜짐 여부만 빼고 통째로 바뀜 |

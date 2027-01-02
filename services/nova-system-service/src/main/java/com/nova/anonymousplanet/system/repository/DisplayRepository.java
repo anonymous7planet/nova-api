@@ -57,6 +57,9 @@ public interface DisplayRepository extends JpaRepository<DisplayEntity, Long>, J
             if (query.shape() != null) {
                 conditions.add(cb.equal(display.get("shape"), query.shape()));
             }
+            if (query.contentType() != null) {
+                conditions.add(cb.equal(display.get("contentType"), query.contentType()));
+            }
             if (query.status() != null) {
                 Path<LocalDateTime> startAt = display.get("startAt");
                 Path<LocalDateTime> endAt = display.get("endAt");
