@@ -106,6 +106,7 @@ public class WithdrawnMemberPurgeService {
         withdrawnMemberRepository.deleteIdeal(userId);
         withdrawnMemberRepository.deleteSurveyAnswers(userId);
         withdrawnMemberRepository.deleteNotifications(userId);
+        withdrawnMemberRepository.deleteAccessDays(userId);
         withdrawnMemberRepository.deleteNotificationSetting(userId);
         withdrawnMemberRepository.deleteMemos(userId);
         withdrawnMemberRepository.clearMatchingReasons(userId);

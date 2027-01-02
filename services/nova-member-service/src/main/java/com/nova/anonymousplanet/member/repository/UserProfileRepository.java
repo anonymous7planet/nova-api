@@ -43,6 +43,21 @@ public interface UserProfileRepository extends JpaRepository<UserProfileEntity, 
     List<UserProfileEntity> findAllForUpdate(@Param("userIds") Collection<Long> userIds);
 
     /** 이 날까지 태어난 회원을 맞선으로 옮긴다. 승인 대기(NONE)는 승인할 때 정하므로 두고, 이미 맞선이면 건드리지 않는다 */
+    /** 접속하면 미접속 안내와 휴면이 풀린다. 늦게 온 옛 기록은 무시한다 */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update UserProfileEntity p set p.lastAccessAt = :at, p.inactiveNoticeDay = 0, p.inactiveWarnedAt = null, p.dormantAt = null"
+            + " where p.id = :userId and (p.lastAccessAt is null or p.lastAccessAt < :at)")
+    void recordAccess(@Param("userId") Long userId, @Param("at") LocalDateTime at);
+
+    @Modifying
+    @Query(value = "insert ignore into tb_user_access_day (user_id, access_date) values (:userId, :day)", nativeQuery = true)
+    void addAccessDay(@Param("userId") Long userId, @Param("day") LocalDate day);
+
+    /** until 이전에 마지막으로 접속했고 아직 30일 처리를 하지 않은 정상 회원 */
+    @Query("select p.id from UserProfileEntity p where p.lastAccessAt < :until and p.inactiveNoticeDay < 30"
+            + " and p.accountStatus = com.nova.anonymousplanet.core.constant.UserStatusCode.NORMAL")
+    List<Long> findInactive(@Param("until") LocalDateTime until);
+
     /** bornUntil 까지 태어난, 소개팅을 켠 회원 */
     @Query("""
             select p from UserProfileEntity p where p.birthDate <= :bornUntil

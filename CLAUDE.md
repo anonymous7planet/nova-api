@@ -116,7 +116,7 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
     - 이메일·휴대폰·실명은 복사하지 않습니다.
     - member 테스트의 계정은 가짜 클라이언트(`support/FakeAccountClient`, `JdbcAccountClient`와 테스트 전용 계정 표)를 씁니다.
   - 새 회원은 항상 승인받을 때까지 `PENDING`입니다(`MemberSignupService`). 신청·반려·이의 기록은 `tb_member_application`이고, 규칙은 `MemberApplicationEntity`, 흐름은 `SignupApprovalService`에 있습니다. 담당자는 `ReviewerAssigner`가 랜덤으로 정하며, 담당자와 최고관리자만 처리합니다. 영구 반려는 auth의 `signup_blocked_yn`으로 재가입을 막습니다. 로그인은 되므로, 다른 회원을 보거나 연락하는 API를 새로 만들면 `SignupApprovalInterceptor`의 주소 목록에 넣습니다.
-  - 소개팅(`DATE`)은 신청해서 승인받아야 켭니다(`DatingApplicationService`, 공통 심사 흐름은 `ApplicationReviewService`). 신청할 때 이상형 묶음을 모두 골랐는지 확인합니다. 승인 여부는 프로필의 `dating_approved_at`·`dating_ended_at`(끈 지 6개월 안이면 다시 켬)입니다. 맞선 심사는 아직 없습니다.
+  - 소개팅(`DATE`)은 신청해서 승인받아야 켭니다(`DatingApplicationService`, 공통 심사 흐름은 `ApplicationReviewService`). 신청할 때 이상형 묶음을 모두 골랐는지 확인합니다. 승인 여부는 프로필의 `dating_approved_at`·`dating_ended_at`(끈 지 6개월 안이면 다시 켬)입니다. 맞선도 신청해서 승인받아야 켭니다(`MatchApplicationService`, 관리자 이상). 서류·보증금 기능 전까지 신청은 닫혀 있습니다(`nova.member.match-application-open`). 만 31세가 되면 맞선으로 옮기지 않고 소개팅만 끝냅니다(`DatingAgeService`).
   - 모드는 친구찾기(`MemberModeCode.FRIEND`)와 소개팅/맞선(`DATING`)이고 회원이 따로 켭니다(`MemberModeService`). 소개는 소개팅/맞선을 켜고 필수 항목을 다 채운 회원끼리만 합니다. 필수 항목을 바꾸면 `DatingItemService`와 소개 조회 조건 `UserRecommendationRepository.COMPLETE`를 함께 고칩니다.
   - 친구·채팅방·알림은 모드 칸(`mode_code`)으로 나눕니다. 조회·통계에서 `FriendRequestEntity`를 쓰면 모드 조건을 꼭 넣습니다. 친구 삭제는 그 모드만 끝내고 다시 요청할 수 있으며, 차단·신고(`FriendService.separate`)는 두 모드 모두 끝냅니다. 제재·문의 같은 계정 알림은 모드가 `null`입니다.
   - 소개팅/맞선 안에서 소개팅(`ServiceModeCode.DATE`)·맞선(`MATCH`)은 나이로 나눕니다(`ServiceModeService`). 회원끼리 이어 주는 기능은 같은 서비스끼리만 되게 하고, 만 19세 미만은 누구와도 잇지 않습니다.
@@ -181,7 +181,7 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
 - 세션은 Redis 해시 `refresh:{userUuid}`에 저장합니다.
   - 필드는 `deviceId`입니다.
   - 값은 `{userId, refreshToken, deviceId, role, userStatus, issuedAt}` JSON입니다.
-- 재발급(`TokenService.reIssue`)은 **DB를 보지 않고 Redis 세션만 믿습니다.**
+- 재발급(`TokenService.reIssue`)은 **DB를 보지 않고 Redis 세션만 믿습니다.** 하루 한 번만 접속 일시를 기록합니다(`AccessRecorder`, 실패해도 재발급은 됩니다).
   - 리프레시 토큰은 요청 본문으로 받습니다.
 - 계정당 최대 로그인 기기 수는 `nova.auth.jwt.max-device`(기본 5)입니다. 초과하면 `issuedAt`이 가장 오래된 세션을 지웁니다.
 - ⚠️ 회원 상태(정지·탈퇴)나 권한을 바꾸는 코드는 **그 회원의 Redis 세션을 모두 삭제**해야 합니다.

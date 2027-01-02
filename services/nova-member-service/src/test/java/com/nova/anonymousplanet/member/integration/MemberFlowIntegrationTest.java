@@ -524,6 +524,25 @@ class MemberFlowIntegrationTest {
         assertThat(serviceMode(userId)).as("나이 설정이 바뀐 경우").isEqualTo("DATE");
     }
 
+    @Test
+    @DisplayName("접속 기록: 하루 기록은 한 번만 남고, 늦게 온 옛 기록은 무시하며, 오래 접속하지 않은 회원을 찾는다")
+    void accessRecord() throws Exception {
+        assertThat(signup(signupBody("access@example.com", "01011110022", "ci-access")).status()).isEqualTo(200);
+        Long userId = jdbc.queryForObject("select max(user_id) from tb_user_profile", Long.class);
+        java.time.LocalDateTime old = java.time.LocalDateTime.now().minusDays(40);
+        jdbc.update("update tb_user_profile set last_access_at = ?, account_status_code = 'NORMAL', inactive_notice_day = 23 where user_id = ?", old, userId);
+        new org.springframework.transaction.support.TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            assertThat(userProfileRepository.findInactive(java.time.LocalDateTime.now().minusDays(5))).contains(userId);
+            userProfileRepository.recordAccess(userId, old.minusDays(1));
+            userProfileRepository.recordAccess(userId, java.time.LocalDateTime.now());
+            userProfileRepository.addAccessDay(userId, java.time.LocalDate.of(2027, 1, 2));
+            userProfileRepository.addAccessDay(userId, java.time.LocalDate.of(2027, 1, 2));
+            assertThat(userProfileRepository.findInactive(java.time.LocalDateTime.now().minusDays(5))).doesNotContain(userId);
+        });
+        assertThat(jdbc.queryForObject("select inactive_notice_day from tb_user_profile where user_id = ?", Integer.class, userId)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from tb_user_access_day where user_id = ?", Integer.class, userId)).isOne();
+    }
+
     private String serviceMode(Long userId) {
         return jdbc.queryForObject("select service_mode_code from tb_user_profile where user_id = ?", String.class, userId);
     }
@@ -1248,6 +1267,10 @@ class MemberFlowIntegrationTest {
         jdbc.update("delete from tb_user_recommendation where user_id = ?", meId);
         assertThat(asUser("GET", "/v1/recommendations", null, meId, uuidOf(meId), asMember).body().path("data").toString()).contains(uuidOf(targetId), friendOnly);
 
+        jdbc.update("update tb_user_profile set last_access_at = ? where user_id = ?", java.time.LocalDateTime.now().minusDays(8), friendOnlyId);
+        jdbc.update("delete from tb_user_recommendation where user_id = ?", meId);
+        assertThat(asUser("GET", "/v1/recommendations", null, meId, uuidOf(meId), asMember).body().path("data").toString()).as("7일 미접속은 빠진다").doesNotContain(friendOnly);
+        jdbc.update("update tb_user_profile set last_access_at = ? where user_id = ?", java.time.LocalDateTime.now(), friendOnlyId);
         String search = "/v1/admin/members?size=100&serviceMode=MATCH&minAge=48&maxAge=48";
         assertThat(asAdmin("GET", search, null).body().path("data").toString()).contains(uuidOf(targetId), friendOnly);
         assertThat(asUser("PUT", api + "/FRIEND", Map.of("enabled", false), targetId, uuidOf(targetId), asMember).status()).isEqualTo(200);

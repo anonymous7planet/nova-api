@@ -326,6 +326,7 @@
   | `MATCH_APPROVED`, `MATCH_REJECTED` | 맞선 승인·반려 | 없음(`null`) |
   | `DATING_ENDING_SOON`, `DATING_AGE_ENDED` | 만 30세 매달 1일 종료 예정 안내, 만 31세 소개팅 종료 | 없음(`null`) |
   | `CHAT_ENDING`, `CHAT_ENDED` | 소개팅·맞선 대화가 곧 끝남(7일째, 하루 전), 말이 없어 끝남 | 채팅방 번호 |
+  | `INACTIVITY` | 미접속 안내. `referenceId`가 며칠째(5, 7, 23, 30) | 며칠째 |
   | `DATING_APPROVED`, `DATING_REJECTED` | 소개팅 승인·반려. 사유는 `/members/me/dating-application` | 없음(`null`) |
   | `SIGNUP_APPROVED`, `SIGNUP_REJECTED` | 가입 승인·반려. 반려 사유는 `/members/me/approval` | 없음(`null`) |
   | `SANCTIONED` | 제재를 받음. 내용은 `/members/me/sanctions` | 제재 번호 |
