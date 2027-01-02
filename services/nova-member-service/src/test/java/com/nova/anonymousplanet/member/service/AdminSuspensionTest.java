@@ -27,7 +27,7 @@ class AdminSuspensionTest {
     private static final UserInfo ADMIN = operator(UserRoleCode.ADMIN);
 
     private final FakeAccountClient accounts = new FakeAccountClient(CLOCK);
-    private final AdminMemberService service = new AdminMemberService(null, null, null, null, null, accounts, null, CLOCK);
+    private final AdminMemberService service = new AdminMemberService(null, null, null, null, null, accounts, null, CLOCK, null, null);
     private FakeAccount member;
 
     @BeforeEach

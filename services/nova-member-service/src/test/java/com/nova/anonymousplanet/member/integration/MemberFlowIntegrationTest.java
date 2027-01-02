@@ -1283,7 +1283,14 @@ class MemberFlowIntegrationTest {
         jdbc.update("update tb_user_profile set service_mode_code = 'DATE' where user_id = ?", userId);
         String path = "/v1/admin/members/" + uuidOf(userId);
 
-        String masked = asManager("GET", path, null).body().path("data").path("summary").path("name").asString();
+        jdbc.update("update tb_user_profile set dating_enabled_yn = 'N' where user_id = ?", userId);
+        JsonNode summary = asManager("GET", path, null).body().path("data").path("summary");
+        assertThat(summary.path("introductionState").isNull()).as("소개팅을 켜지 않음").isTrue();
+        jdbc.update("update tb_user_profile set dating_enabled_yn = 'Y' where user_id = ?", userId);
+        assertThat(asManager("GET", path, null).body().path("data").path("summary").path("introductionState").asString()).isEqualTo("RECEIVING");
+        jdbc.update("update tb_user_profile set height = null where user_id = ?", userId);
+        assertThat(asManager("GET", path, null).body().path("data").path("summary").path("introductionState").asString()).isEqualTo("INCOMPLETE");
+        String masked = summary.path("name").asString();
         String full = asManager("POST", path + "/name", Map.of("reason", "본인 확인")).body().path("data").path("name").asString();
         assertThat(masked).contains("*");
         assertThat(full).doesNotContain("*").startsWith(masked.substring(0, 1));

@@ -1,5 +1,9 @@
 package com.nova.anonymousplanet.member.service;
 
+import com.nova.anonymousplanet.member.repository.FriendRequestRepository;
+import com.nova.anonymousplanet.member.entity.FriendRequestEntity;
+import com.nova.anonymousplanet.member.constant.MemberModeCode;
+import com.nova.anonymousplanet.member.constant.FriendRequestStatusCode;
 import org.springframework.data.domain.PageImpl;
 import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
 import com.nova.anonymousplanet.sample.region.Regions;
@@ -75,6 +79,10 @@ public class AdminMemberService {
     private final AccountInternalClient accountClient;
     private final EncryptionProvider encryptionProvider;
     private final Clock clock;
+    private final DatingItemService datingItemService;
+    private final FriendRequestRepository friendRequestRepository;
+
+    private static final LocalDateTime EPOCH = LocalDateTime.of(2000, 1, 1, 0, 0);
 
     /** 회원 목록. 정렬을 정하지 않으면 최근 가입 순. 맞선 회원과, 탈퇴 뒤 개인정보를 지운 회원은 관리자 이상에게만 보인다 */
     public NovaPagingResponse<AdminMemberDto.MemberSummary> getMembers(UserInfo operator, AdminMemberDto.SearchRequest request) {
@@ -209,6 +217,23 @@ public class AdminMemberService {
     private AdminMemberDto.MemberSummary toSummary(UserProfileEntity profile, String maskedName) {
         return new AdminMemberDto.MemberSummary(profile.getUserUuid(), profile.getNickname(), maskedName, profile.getAccountStatus(),
                 profile.getUsedServiceMode(), profile.getGender(), profile.getBirthDate(), profile.getJoinedAt(), profile.getLastLoginAt(),
-                profile.getReportCount(), profile.getApproval());
+                profile.getReportCount(), profile.getApproval(), introductionState(profile), profile.isDatingEnabled() ? acceptRate(profile.getId()) : null);
+    }
+
+    private AdminMemberDto.IntroductionState introductionState(UserProfileEntity profile) {
+        if (!profile.isDatingEnabled() || profile.getAccountStatus() != UserStatusCode.NORMAL) {
+            return null;
+        }
+        return datingItemService.findMissing(profile, profile.getServiceMode()).isEmpty()
+                ? AdminMemberDto.IntroductionState.RECEIVING : AdminMemberDto.IntroductionState.INCOMPLETE;
+    }
+
+    private Integer acceptRate(Long userId) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        List<FriendRequestEntity> received = friendRequestRepository.findByModeAndReceiverUserIdAndRequestedAtAfter(MemberModeCode.DATING, userId, EPOCH);
+        long accepted = received.stream().filter(r -> r.getAcceptedAt() != null).count();
+        long total = received.stream().filter(r -> r.getAcceptedAt() != null || r.getRejectedAt() != null
+                || r.getStatus() == FriendRequestStatusCode.PENDING && !r.isAnswerable(now)).count();
+        return total == 0 ? null : (int) Math.round(accepted * 100.0 / total);
     }
 }

@@ -477,6 +477,8 @@
 | GET | `/api/member/v1/admin/matching-weights` | 소개 점수 비율 (매니저 이상) `{weightId, hobby, age, region, lifestyle, startedAt}` |
 | PUT | `/api/member/v1/admin/matching-weights` | 소개 점수 비율 변경 (관리자 이상) `{hobby, age, region, lifestyle}`. 응답은 조회와 같음 |
 
+- 회원 목록·상세의 기본 정보에 `introductionState`(`RECEIVING` 받는 중, `INCOMPLETE` 필수 항목 부족, 대상이 아니면 null)와 `acceptRate`(받은 요청 수락률 %, 없으면 null)가 있습니다.
+
 - 반려 요청(가입·소개팅)에 사유 분류 `category`(선택)를 보내면 신청 기록에 남고 `rejectCategory`로 돌려줍니다: `FACE_NOT_VISIBLE`, `NICKNAME`, `INTRODUCTION_SHORT`, `PHOTO_REQUIREMENT`, `INFO_MISMATCH`, `FALSE_INFO`, `CONTACT_AD`, `INAPPROPRIATE_PHOTO`, `STOLEN_PHOTO`, `BANNED_HISTORY`, `FORGED_DOCUMENT`, `MARRIED`, `OTHER`.
 
 - 문항에는 설명 글 `content`·`contentEn`·`contentJa`·`contentZh`(각 200자, 선택)를 넣을 수 있습니다. 앱의 오늘의 설문에는 요청 언어의 `content`(없으면 null)가 나옵니다.

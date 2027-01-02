@@ -156,9 +156,13 @@ public record AdminMemberDto() {
             @Schema(description = "가입 일시", example = "2026-12-24T09:00:00") LocalDateTime joinedAt,
             @Schema(description = "마지막 로그인 일시 (1시간 단위로 갱신)", example = "2026-12-24T10:00:00") LocalDateTime lastLoginAt,
             @Schema(description = "누적 신고 횟수", example = "0") Integer reportCount,
-            @Schema(description = "가입 승인 상태 코드 (WAITING, REJECTED, APPROVED)", example = "APPROVED") SignupApprovalCode approval
+            @Schema(description = "가입 승인 상태 코드 (WAITING, REJECTED, APPROVED)", example = "APPROVED") SignupApprovalCode approval,
+            @Schema(description = "소개 상태 (RECEIVING: 받는 중, INCOMPLETE: 필수 항목이 모자라 제외). 소개팅/맞선을 켠 정상 회원만, 그 밖에는 null", example = "RECEIVING") IntroductionState introductionState,
+            @Schema(description = "받은 소개팅·맞선 친구 요청의 수락률 (%). 답을 기다리는 요청은 뺀다. 받은 요청이 없거나 소개팅/맞선을 켜지 않았으면 null", example = "40") Integer acceptRate
     ) {
     }
+
+    public enum IntroductionState { RECEIVING, INCOMPLETE }
 
     @Schema(description = "회원 상세")
     public record MemberDetail(
