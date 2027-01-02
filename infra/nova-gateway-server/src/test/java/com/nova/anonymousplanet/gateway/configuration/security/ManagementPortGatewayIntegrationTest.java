@@ -35,6 +35,7 @@ import static org.mockito.Mockito.mock;
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
                 "spring.application.name=test-gateway",
+                "spring.cloud.bus.enabled=false",      // Kafka 가 없어 연결을 시도하지 않게
                 "spring.cloud.config.enabled=false",
                 "eureka.client.enabled=false",
                 "spring.cloud.discovery.enabled=false",
