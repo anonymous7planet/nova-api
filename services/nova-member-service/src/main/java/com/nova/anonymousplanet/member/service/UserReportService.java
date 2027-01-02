@@ -103,7 +103,9 @@ public class UserReportService {
 
     @Transactional(readOnly = true)
     public NovaPagingResponse<ReportDto.ReportSummary> getReports(ReportDto.SearchQuery query, int page, int size) {
-        var rows = userReportRepository.search(query.status(), query.reasonCode(), query.reportedUserUuid(), query.source(), PageRequest.of(page, size));
+        MemberKeyword keyword = MemberKeyword.of(accountClient, query.nickname(), query.name());
+        var rows = userReportRepository.search(query.status(), query.reasonCode(), query.reportedUserUuid(), query.source(),
+                keyword.nickname(), keyword.byName(), keyword.userIds(), PageRequest.of(page, size));
         Map<String, String> names = memberNameService.masked(rows.getContent().stream()
                 .flatMap(row -> Stream.of(row.reportedUuid(), row.reporterUuid())).toList());
         return NovaPagingUtils.from(rows, row -> row.toSummary(names));

@@ -163,6 +163,12 @@ class AuthFlowIntegrationTest {
         }
     }
 
+    @Autowired
+    private com.nova.anonymousplanet.persistence.crypto.EncryptionProvider encryption;
+
+    @Autowired
+    private com.nova.anonymousplanet.auth.service.AdminActivityService adminActivityService;
+
     @MockitoBean
     EmailEventProducer emailEventProducer;
 
@@ -242,7 +248,7 @@ class AuthFlowIntegrationTest {
         Flyway.configure().dataSource(shape).target("44").load().migrate();
         existingJdbc.execute("create table tb_user like " + MYSQL.getDatabaseName() + ".tb_user");
         existingJdbc.execute("create table tb_user_privacy like " + MYSQL.getDatabaseName() + ".tb_user_privacy"); // V2 가 고치는 테이블
-        existingJdbc.execute("alter table tb_user_privacy drop index idx_user_privacy_city_hash, drop column city_hash"); // V29 가 추가하는 칸
+        existingJdbc.execute("alter table tb_user_privacy drop index idx_user_privacy_city_hash, drop column city_hash, drop index idx_user_privacy_name_hash, drop column name_hash"); // V29 가 추가하는 칸
         existingJdbc.execute("create table tb_user_profile like shape_db.tb_user_profile"); // V3 가 고치는 테이블
         existingJdbc.execute("create table tb_profile_image like shape_db.tb_profile_image"); // V41 이 고치는 테이블
         existingJdbc.execute("alter table tb_profile_image drop column id_photo_yn");
@@ -1016,6 +1022,16 @@ class AuthFlowIntegrationTest {
         assertThat(logs.get(1).path("changes").get(0).path("after").asString()).isEqualTo("이용 정지");
         assertThat(logs.get(2).path("action").asString()).isEqualTo("ADMIN_CREATE");
         assertThat(waitForLogs(path + "?loginId=nobody99&action=ADMIN_LOGIN", 1).get(0).path("userUuid").isNull()).isTrue();
+
+        signupAndActivate("named_1@example.com", "01011110329", "ci-named-1");
+        Long namedId = jdbc.queryForObject("select user_id from tb_user order by user_id desc limit 1", Long.class);
+        String namedUuid = jdbc.queryForObject("select user_uuid from tb_user where user_id = ?", String.class, namedId);
+        String realName = encryption.decrypt(jdbc.queryForObject("select name from tb_user_privacy where user_id = ?", String.class, namedId));
+        adminActivityService.record(new com.nova.anonymousplanet.messaging.schema.activity.AdminActivityEvent(java.time.Instant.now(), "other-admin",
+                com.nova.anonymousplanet.core.constant.UserRoleCode.ADMIN, "MEMBER_VIEW", "회원 상세 조회", namedUuid, null, List.of(), "GET", "/v1/admin/members", 200, null, null));
+        String named = "?action=MEMBER_VIEW&name=" + java.net.URLEncoder.encode(realName, StandardCharsets.UTF_8);
+        assertThat(waitForLogs(path + named, 1).get(0).path("target").asString()).isEqualTo(namedUuid);
+        assertThat(asSuper("GET", path + "?name=nobody", null).body().path("data").path("totalElements").asInt()).isZero();
 
         assertThat(asManager("GET", path, null).status()).as("매니저는 볼 수 없음").isEqualTo(403);
         assertThat(asAdmin("GET", path, null).status()).as("관리자도 볼 수 없음").isEqualTo(403);

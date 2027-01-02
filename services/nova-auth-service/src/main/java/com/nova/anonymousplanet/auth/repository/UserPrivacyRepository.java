@@ -38,6 +38,25 @@ public interface UserPrivacyRepository extends Repository<UserPrivacyEntity, Lon
     @Query("update UserPrivacyEntity p set p.cityHash = :hash where p.userId = :userId and p.cityHash is null and p.city = :city")
     void fillCityHash(@Param("userId") Long userId, @Param("city") String city, @Param("hash") String hash);
 
+    /** 이름 해시가 없는 회원 (회원 번호 순) */
+    @Query("""
+            select new com.nova.anonymousplanet.auth.repository.UserPrivacyRepository$Name(p.userId, p.name)
+            from UserPrivacyEntity p where p.userId > :afterId and p.nameHash is null order by p.userId
+            """)
+    List<Name> findWithoutNameHash(@Param("afterId") Long afterId, Limit limit);
+
+    @Transactional
+    @Modifying
+    @Query("update UserPrivacyEntity p set p.nameHash = :hash where p.userId = :userId and p.nameHash is null")
+    void fillNameHash(@Param("userId") Long userId, @Param("hash") String hash);
+
+    /** 이름이 정확히 같은 회원의 번호 */
+    @Query("select p.userId from UserPrivacyEntity p where p.nameHash = :hash")
+    List<Long> findUserIdsByNameHash(@Param("hash") String hash);
+
+    record Name(Long userId, String name) {
+    }
+
     record City(Long userId, String city) {
     }
 }

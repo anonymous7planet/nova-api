@@ -78,7 +78,7 @@ class UserAccountServiceTest {
         user = UserEntity.createUser("uuid-7", HASH, "phone-hash", null, "encoded-old", LoginProviderCode.LOCAL, UserRoleCode.USER,
                 YesNoCode.YES, YesNoCode.YES, YesNoCode.NO, YesNoCode.NO);
         user.registerPrivacy(new com.nova.anonymousplanet.auth.dto.v1.command.UserAuthCommand.UserPrivacyCommand(
-                "enc-email", "enc-phone", null, "enc-name", "enc-city", "hash-city", "enc-district"));
+                "enc-email", "enc-phone", null, "enc-name", "hash-name", "enc-city", "hash-city", "enc-district"));
         lenient().when(userRepository.findById(7L)).thenReturn(Optional.of(user));
         lenient().when(encryptionProvider.decrypt(any())).thenAnswer(invocation -> "dec:" + invocation.getArgument(0));
     }

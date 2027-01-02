@@ -53,14 +53,14 @@ class MemberAccountServiceTest {
     private final EncryptionProvider encryption = mock(EncryptionProvider.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final EntityManager entityManager = mock(EntityManager.class);
-    private final MemberAccountService service = new MemberAccountService(mock(LoginHistoryService.class), mock(UserStatusHistoryService.class), users, mock(UserAuthService.class), mock(TokenService.class), encryption, events, entityManager);
+    private final MemberAccountService service = new MemberAccountService(mock(LoginHistoryService.class), mock(UserStatusHistoryService.class), users, mock(com.nova.anonymousplanet.auth.repository.UserPrivacyRepository.class), mock(UserAuthService.class), mock(TokenService.class), encryption, events, entityManager);
     private UserEntity user;
 
     @BeforeEach
     void setUp() {
         user = UserEntity.builder().id(1L).uuid("member").role(UserRoleCode.USER).status(UserStatusCode.NORMAL)
                 .emailHash("email").phoneNumberHash("phone").ciHash("ci").password("encoded").build();
-        user.registerPrivacy(new UserAuthCommand.UserPrivacyCommand("enc:user@example.com", "enc:01012345678", null, "enc:홍길동", "enc:서울", "hash", "enc:강남구"));
+        user.registerPrivacy(new UserAuthCommand.UserPrivacyCommand("enc:user@example.com", "enc:01012345678", null, "enc:홍길동", "hash-name", "enc:서울", "hash", "enc:강남구"));
         when(users.findForUpdate(1L)).thenReturn(Optional.of(user));
         when(users.findById(1L)).thenReturn(Optional.of(user));
         when(encryption.decrypt(anyString())).thenAnswer(call -> call.<String>getArgument(0).substring(4));

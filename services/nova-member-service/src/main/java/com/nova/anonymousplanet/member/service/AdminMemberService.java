@@ -94,6 +94,10 @@ public class AdminMemberService {
         if (operator == null || !operator.isAdminOrAbove()) {
             condition = condition.and(MemberSpecifications.notPurged()).and(MemberSpecifications.notMatchMember());
         }
+        if (request.name() != null && !request.name().isBlank()) {
+            List<Long> named = accountClient.findByName(new AccountInternalDto.NameRequest(request.name())).userIds();
+            condition = condition.and(named.isEmpty() ? (profile, criteria, cb) -> cb.disjunction() : MemberSpecifications.hasIdIn(named));
+        }
         var profiles = userProfileRepository.findAll(condition, PageRequest.of(request.page(), request.size(), request.sort().getSort()));
         Map<Long, String> names = maskedNames(profiles.getContent());
         return NovaPagingUtils.from(profiles, profile -> toSummary(profile, names));

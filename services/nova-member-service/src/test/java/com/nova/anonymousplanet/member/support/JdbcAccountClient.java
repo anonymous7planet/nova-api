@@ -238,6 +238,14 @@ public class JdbcAccountClient implements AccountInternalClient {
     }
 
     @Override
+    public AccountInternalDto.UserIds findByName(AccountInternalDto.NameRequest request) {
+        return new AccountInternalDto.UserIds(jdbc.queryForList("select * from tb_user_privacy").stream()
+                .filter(row -> request.name().strip().equals(decrypt(row, "name")))
+                .map(row -> ((Number) row.get("user_id")).longValue())
+                .toList());
+    }
+
+    @Override
     public AccountInternalDto.UserIds findByContact(AccountInternalDto.ContactRequest request) {
         String value = request.contact().trim();
         String hash = encryption.hashForSearch(value.contains("@") ? value : value.replaceAll("[-\\s]", ""));

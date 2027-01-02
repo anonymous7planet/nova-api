@@ -108,8 +108,9 @@ public class UserSanctionService {
     }
 
     @Transactional(readOnly = true)
-    public NovaPagingResponse<SanctionDto.SanctionResponse> getSanctions(String userUuid, SanctionTypeCode type, int page, int size) {
-        var rows = userSanctionRepository.search(userUuid, type, PageRequest.of(page, size));
+    public NovaPagingResponse<SanctionDto.SanctionResponse> getSanctions(String userUuid, SanctionTypeCode type, String nickname, String name, int page, int size) {
+        MemberKeyword keyword = MemberKeyword.of(accountClient, nickname, name);
+        var rows = userSanctionRepository.search(userUuid, type, keyword.nickname(), keyword.byName(), keyword.userIds(), PageRequest.of(page, size));
         Map<Long, String> loginIds = accountClient.getLoginIds(rows.stream().map(UserSanctionRepository.Row::cancelledBy).filter(Objects::nonNull).distinct().toList()).names();
         Map<String, String> names = memberNameService.masked(rows.getContent().stream().map(UserSanctionRepository.Row::userUuid).toList());
         return NovaPagingUtils.from(rows, row -> SanctionDto.SanctionResponse.from(row, row.cancelledBy() == null ? null : loginIds.get(row.cancelledBy()),

@@ -695,6 +695,13 @@ class MemberFlowIntegrationTest {
         assertThat(memberUuids("?nickname=" + java.net.URLEncoder.encode("는%원", java.nio.charset.StandardCharsets.UTF_8))).as("% 도 글자 그대로").isEmpty();
         assertThat(memberUuids("?size=1")).as("최근 가입 순").containsExactly(uuid);
 
+        String realName = realName(uuid);
+        String named = "?name=" + java.net.URLEncoder.encode(realName, java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(memberUuids(named)).as("이름은 전체가 같아야 한다").contains(uuid);
+        assertThat(memberUuids("?name=" + java.net.URLEncoder.encode(realName.substring(1), java.nio.charset.StandardCharsets.UTF_8))).isEmpty();
+        Result internal = post("/internal/v1/members/search-nickname", Map.of(), Map.of());
+        assertThat(internal.status()).as("본문이 틀리면 실패").isNotEqualTo(200);
+
         for (String contact : List.of("target_1@example.com", "010-1111-0091")) {
             Result found = asManager("POST", "/v1/admin/members/search", Map.of("contact", contact));
             assertThat(found.body().path("data").size()).as(contact).isEqualTo(1);
@@ -959,6 +966,18 @@ class MemberFlowIntegrationTest {
         Result mine = asUser("GET", "/v1/members/me/sanctions", null, targetId, targetUuid, asMember);
         assertThat(mine.body().path("data").path("sanctions").size()).as("취소한 것은 뺀다: %s", mine.body()).isEqualTo(2);
         assertThat(asManager("GET", "/v1/admin/sanctions?userUuid=" + targetUuid, null).body().path("data").path("totalElements").asInt()).isEqualTo(3);
+
+        String nickname = jdbc.queryForObject("select nickname from tb_user_profile where user_uuid = ?", String.class, targetUuid);
+        String keyword = "nickname=" + java.net.URLEncoder.encode(nickname, java.nio.charset.StandardCharsets.UTF_8);
+        String realName = realName(targetUuid);
+        String name = "name=" + java.net.URLEncoder.encode(realName, java.nio.charset.StandardCharsets.UTF_8);
+        for (String adminList : List.of("/v1/admin/sanctions", "/v1/admin/reports")) {
+            for (String condition : List.of(keyword, name, keyword + "&" + name)) {
+                assertThat(asManager("GET", adminList + "?" + condition, null).body().path("data").path("totalElements").asInt()).as(adminList + " " + condition).isPositive();
+            }
+            assertThat(asManager("GET", adminList + "?name=nobody", null).body().path("data").path("totalElements").asInt()).isZero();
+            assertThat(asManager("GET", adminList + "?nickname=%25%25%25", null).body().path("data").path("totalElements").asInt()).isZero();
+        }
     }
 
     /** 접수된 신고를 위협으로 검토하고 확정한 뒤 받은 제재 */
@@ -2605,6 +2624,10 @@ class MemberFlowIntegrationTest {
         }
         assertThat(logs.size()).isEqualTo(count);
         return logs;
+    }
+
+    private String realName(String userUuid) {
+        return encryptionProvider.decrypt(jdbc.queryForObject("select v.name from tb_user_privacy v join tb_user u on u.user_id = v.user_id where u.user_uuid = ?", String.class, userUuid));
     }
 
     private List<String> memberUuids(String query) throws Exception {

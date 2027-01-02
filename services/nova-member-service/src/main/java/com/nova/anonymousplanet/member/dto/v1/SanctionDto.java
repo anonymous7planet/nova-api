@@ -40,6 +40,12 @@ public record SanctionDto() {
             String userUuid,
             @Schema(description = "제재 종류 (WARNING, SUSPENSION, PERMANENT_REVIEW, PERMANENT)", example = "PERMANENT_REVIEW")
             SanctionTypeCode type,
+            @Schema(description = "제재받은 회원의 닉네임 (일부만 입력해도 된다)", example = "별빛")
+            @Size(max = 20, message = "{violation.nicknameKeyword.size}")
+            String nickname,
+            @Schema(description = "제재받은 회원의 이름 (전체가 정확히 같아야 한다)", example = "홍길동")
+            @Size(max = 50, message = "{violation.nameKeyword.size}")
+            String name,
             @Schema(description = "페이지 번호 (0부터)", example = "0", defaultValue = "0")
             @Min(value = 0, message = "{violation.page.min}")
             Integer page,

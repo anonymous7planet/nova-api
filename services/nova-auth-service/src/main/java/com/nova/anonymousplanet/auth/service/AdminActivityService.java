@@ -49,6 +49,7 @@ public class AdminActivityService implements AdminActivityRecorder {
     private final AdminActivityLogRepository adminActivityLogRepository;
     private final UserRepository userRepository;
     private final Clock clock;
+    private final ActivityMemberSearch memberSearch;
 
     /** 관리자의 요청만 남긴다. 일반 회원과 누구인지 알 수 없는 요청은 남기지 않는다 */
     @Override
@@ -105,14 +106,14 @@ public class AdminActivityService implements AdminActivityRecorder {
     public NovaPagingResponse<AdminActivityDto.ActivityResponse> getActivities(UserInfo operator, AdminActivityDto.SearchQuery query, int page, int size) {
         AdminPermissions.requireSuperAdmin(operator);
         return NovaPagingUtils.from(
-                adminActivityLogRepository.findAll(AdminActivityLogRepository.matches(query), PageRequest.of(page, size, NEWEST_FIRST)),
+                adminActivityLogRepository.findAll(AdminActivityLogRepository.matches(query, memberSearch.targets(query)), PageRequest.of(page, size, NEWEST_FIRST)),
                 AdminActivityDto.ActivityResponse::from);
     }
 
     /** 활동 기록 CSV. 조용히 잘린 파일을 주지 않도록 최대 건수를 넘으면 400 (AUTH-400-11) */
     public byte[] exportCsv(UserInfo operator, AdminActivityDto.SearchQuery query) {
         AdminPermissions.requireSuperAdmin(operator);
-        Page<AdminActivityLogEntity> found = adminActivityLogRepository.findAll(AdminActivityLogRepository.matches(query),
+        Page<AdminActivityLogEntity> found = adminActivityLogRepository.findAll(AdminActivityLogRepository.matches(query, memberSearch.targets(query)),
                 PageRequest.of(0, EXPORT_MAX, NEWEST_FIRST));
         if (found.getTotalElements() > EXPORT_MAX) {
             throw new ActivityExportTooLargeException();

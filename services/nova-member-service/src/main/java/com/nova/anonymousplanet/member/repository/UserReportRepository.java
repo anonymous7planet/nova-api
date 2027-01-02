@@ -16,6 +16,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -50,13 +51,16 @@ public interface UserReportRepository extends JpaRepository<UserReportEntity, Lo
               and (:reasonCode is null or r.reasonCode = :reasonCode)
               and (:reportedUserUuid is null or reported.userUuid = :reportedUserUuid)
               and (:source is null or r.source = :source)
+              and (:nickname is null or reported.nickname like :nickname escape '!')
+              and (:byName = false or reported.id in :userIds)
             """;
 
     /** 관리자 목록. 나중에 접수한 것부터 */
     @Query(value = SELECT_ROW + CONDITION + " order by r.id desc",
             countQuery = "select count(r) from UserReportEntity r join UserProfileEntity reported on reported.id = r.reportedUserId " + CONDITION)
     Page<Row> search(@Param("status") ReportStatusCode status, @Param("reasonCode") ReportReasonCode reasonCode,
-                     @Param("reportedUserUuid") String reportedUserUuid, @Param("source") ReportSourceCode source, Pageable pageable);
+                     @Param("reportedUserUuid") String reportedUserUuid, @Param("source") ReportSourceCode source,
+                     @Param("nickname") String nickname, @Param("byName") boolean byName, @Param("userIds") Collection<Long> userIds, Pageable pageable);
 
     @Query(SELECT_ROW + " where r.id = :reportId")
     Optional<Row> findRow(@Param("reportId") Long reportId);

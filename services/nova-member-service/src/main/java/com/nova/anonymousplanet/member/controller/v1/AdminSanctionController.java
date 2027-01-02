@@ -49,7 +49,7 @@ public class AdminSanctionController {
     @GetMapping
     public ResponseEntity<NovaResponse<NovaPagingResponse<SanctionDto.SanctionResponse>>> getSanctions(
             @ParameterObject @ModelAttribute @Valid SanctionDto.SearchRequest request) {
-        return ResponseEntity.ok(NovaResponse.success(userSanctionService.getSanctions(request.userUuid(), request.type(), request.page(), request.size())));
+        return ResponseEntity.ok(NovaResponse.success(userSanctionService.getSanctions(request.userUuid(), request.type(), request.nickname(), request.name(), request.page(), request.size())));
     }
 
     @Operation(summary = "제재 취소",

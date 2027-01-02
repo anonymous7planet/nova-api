@@ -158,7 +158,7 @@ public class UserAuthService {
                 user.registerIdentity(command.birthDate(), command.gender());
                 // 암호화한 개인정보 연결
                 user.registerPrivacy(new UserAuthCommand.UserPrivacyCommand(
-                        encryptedEmail, encryptedPhoneNumber, encryptedCi, encryptedName, encryptedCity, encryptionProvider.hashForSearch(command.city()), encryptedDistrict));
+                        encryptedEmail, encryptedPhoneNumber, encryptedCi, encryptedName, encryptionProvider.hashForSearch(command.name().strip()), encryptedCity, encryptionProvider.hashForSearch(command.city()), encryptedDistrict));
 
                 // 저장 시도
                 userRepository.save(user);
@@ -442,7 +442,7 @@ public class UserAuthService {
         UserEntity admin = UserEntity.createAdminUser(uuid, loginId, passwordEncoder.encode(password), role);
         admin.registerPrivacy(new UserAuthCommand.UserPrivacyCommand(
                 encryptionProvider.encrypt(noContact), encryptionProvider.encrypt(noContact), null,
-                encryptionProvider.encrypt(name), encryptionProvider.encrypt("-"), encryptionProvider.hashForSearch("-"), encryptionProvider.encrypt("-")));
+                encryptionProvider.encrypt(name), encryptionProvider.hashForSearch(name.strip()), encryptionProvider.encrypt("-"), encryptionProvider.hashForSearch("-"), encryptionProvider.encrypt("-")));
         return admin;
     }
 

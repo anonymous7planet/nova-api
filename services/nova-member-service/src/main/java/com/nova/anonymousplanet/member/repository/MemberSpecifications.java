@@ -113,6 +113,15 @@ public final class MemberSpecifications {
     }
 
     /** 맞선 회원을 뺀다. 맞선 회원 목록은 관리자 이상만 본다 */
+    public static Specification<UserProfileEntity> nicknameContains(String nickname) {
+        return (profile, criteria, cb) -> cb.like(profile.get("nickname"), containsPattern(nickname), ESCAPE);
+    }
+
+    /** {@code like ... escape '!'} 에 넣을 "들어 있는" 모양 */
+    public static String containsPattern(String value) {
+        return "%" + escapeLike(value.trim()) + "%";
+    }
+
     public static Specification<UserProfileEntity> notMatchMember() {
         return (profile, criteria, cb) -> cb.not(usesDating(profile, cb, ServiceModeCode.MATCH));
     }

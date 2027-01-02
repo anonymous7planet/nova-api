@@ -90,7 +90,10 @@ public record AdminMemberDto() {
             @Schema(description = "한 페이지의 개수 (1~100)", example = "20", defaultValue = "20")
             @Min(value = 1, message = "{violation.pageSize.range}")
             @Max(value = 100, message = "{violation.pageSize.range}")
-            Integer size
+            Integer size,
+            @Schema(description = "이름 (전체가 정확히 같아야 한다)", example = "홍길동")
+            @Size(max = 50, message = "{violation.nameKeyword.size}")
+            String name
     ) {
         public SearchRequest {
             city = city == null || city.isBlank() ? null : city.trim();
