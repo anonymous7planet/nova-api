@@ -63,3 +63,8 @@ return ResponseEntity.ok(NovaResponse.success(dto));
 ## 테스트
 
 `src/test/java/.../core/configuration/*AutoConfigurationTest`
+
+## 메시지 함수 자동 찾기 끄기
+
+`StreamFunctionEnvironmentPostProcessor`가 `spring.cloud.stream.function.autodetect=false`를 기본값으로 넣습니다.
+Kafka 에 연결할 함수는 `spring.cloud.function.definition`에 적은 것만 씁니다(Spring Cloud Bus 는 스스로 적습니다).

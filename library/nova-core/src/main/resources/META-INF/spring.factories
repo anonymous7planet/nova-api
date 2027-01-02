@@ -1,2 +1,3 @@
 org.springframework.boot.EnvironmentPostProcessor=\
-com.nova.anonymousplanet.core.swagger.SwaggerGuardEnvironmentPostProcessor
+com.nova.anonymousplanet.core.swagger.SwaggerGuardEnvironmentPostProcessor,\
+com.nova.anonymousplanet.core.stream.StreamFunctionEnvironmentPostProcessor
