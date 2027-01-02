@@ -30,6 +30,8 @@ public enum ReportReasonCode implements BaseEnum<String> {
     THREAT("THREAT", "위협", 3),
     SEXUAL_HARASSMENT("SEXUAL_HARASSMENT", "성희롱", 3),
     FAKE_PROFILE("FAKE_PROFILE", "가짜 프로필", 2),
+    MONEY_SCAM("MONEY_SCAM", "금전 요구·사기", 3),
+    SOLICITATION("SOLICITATION", "영업·종교 권유", 2),
     OTHER("OTHER", "기타", 0)
     ;
 

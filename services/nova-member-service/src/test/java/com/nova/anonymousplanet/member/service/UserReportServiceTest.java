@@ -187,7 +187,7 @@ class UserReportServiceTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"SPAM, , 1", "ABUSE, 3, 1", "FAKE_PROFILE, , 2", "THREAT, , 3", "SEXUAL_HARASSMENT, , 3", "OTHER, 2, 2"})
+    @CsvSource({"SPAM, , 1", "ABUSE, 3, 1", "FAKE_PROFILE, , 2", "THREAT, , 3", "SEXUAL_HARASSMENT, , 3", "MONEY_SCAM, , 3", "SOLICITATION, , 2", "OTHER, 2, 2"})
     @DisplayName("1차 인정: 신고 사유가 아니라 검토자가 정한 위반 항목으로 점수를 정하고, 아직 제재하지 않는다")
     void review(ReportReasonCode violation, Integer points, int expected) {
         UserReportEntity report = received(ReportReasonCode.SPAM);

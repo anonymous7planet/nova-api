@@ -557,7 +557,7 @@
 - 이메일·휴대폰은 주소에 넣지 말고 `/members/search`의 본문으로 보내세요(주소는 접속 로그에 남음). 전체가 정확히 같아야 하고, 없으면 빈 배열입니다. 실명으로는 찾을 수 없습니다.
 - 회원의 실명·이메일·휴대폰은 `홍*동`처럼 가린 값입니다. 상세의 `info`는 내 정보(`/members/me`)와 모양이 같습니다. 탈퇴 후 같은 정보로 다시 가입한 예전 계정은 이메일·휴대폰이 `null`입니다.
 - 회원을 정지하면 모든 기기에서 바로 로그아웃되고, 로그인하면 비밀번호가 맞을 때만 403 `AUTH-403-04`입니다. 해제하면 쓰던 비밀번호로 로그인합니다. 매니저는 조회만 할 수 있습니다(정지·해제는 403). 없거나 탈퇴한 회원은 404 `AUTH-404-01`입니다.
-- 신고 사유(`reasonCode`)는 `SPAM`(스팸·광고), `ABUSE`(욕설·비속어), `THREAT`(위협), `SEXUAL_HARASSMENT`(성희롱), `FAKE_PROFILE`(가짜 프로필), `OTHER`(기타)입니다. `OTHER`는 `description`이 필수입니다(없으면 400 `MEMBER-400-03`).
+- 신고 사유(`reasonCode`)는 `SPAM`(스팸·광고), `ABUSE`(욕설·비속어), `THREAT`(위협), `SEXUAL_HARASSMENT`(성희롱), `FAKE_PROFILE`(가짜 프로필), `MONEY_SCAM`(금전 요구·사기), `SOLICITATION`(영업·종교 권유), `OTHER`(기타)입니다. `OTHER`는 `description`이 필수입니다(없으면 400 `MEMBER-400-03`).
   - 증거 파일(`files`)은 **1~5개 필수**이고 개당 10MB까지입니다. 이미지(jpg·png·gif·webp·heic), 음성(mp3·m4a·wav·ogg·aac·amr), 영상(mp4·mov·3gp·webm), pdf, txt만 받습니다. 개수가 틀리면 400 `MEMBER-400-06`, 받을 수 없는 파일이면 400 `MEMBER-400-07`, 너무 크면 `COMMON-413-00`입니다. `Content-Type`은 직접 정하지 말고 `FormData`로 보냅니다.
   - 관리자 상세의 `files`는 `[{fileId, fileName, image, size, url}]`입니다. `image`가 `true`면 이미지로 보여 주고, 모든 파일에 내려받기 버튼을 둡니다. 둘 다 `url`을 토큰과 함께 `fetch`로 받아 `URL.createObjectURL(blob)`으로 쓰고, 내려받는 이름은 `fileName`입니다. heic는 브라우저가 보여 주지 못해 `image`가 `false`입니다. 없는 파일은 404 `MEMBER-404-04`입니다.
   - 신고하면 두 사람의 **최근 대화 50개까지** 증거로 함께 저장되어 관리자가 볼 수 있습니다. 신고 화면에 이 내용을 안내해 주세요. 증거 파일은 여전히 필요합니다.
