@@ -186,7 +186,7 @@ class FlywayMigrationTest {
                 mockMvc.perform(post("/v1/admin/displays").contentType(MediaType.APPLICATION_JSON).content("""
                         {"body":{"site":"NOVA_APP","shape":"%s","audience":"%s","title":"T%d & <b>","titleEn":"E%d","content":"첫 줄\\n\\"둘째\\" 줄","contentEn":"C",
                         "buttonText":"보기","buttonTextEn":"See","linkUrl":"/a?x=1&y=2","startAt":"%s","endAt":"%s","sortOrder":%d}}"""
-                        .formatted(r[1], r[2], i, i, format.format((LocalDateTime) r[3]), format.format((LocalDateTime) r[4]), r[0]))).andExpect(status().isOk());
+                        .formatted(r[1], r[2], i, i, format.format((LocalDateTime) r[3]), format.format((LocalDateTime) r[4]), (int) r[0] + 1))).andExpect(status().isOk());
             }
             mockMvc.perform(get("/v1/displays?site=NOVA_APP")).andExpect(jsonPath("$..popups[*]").isEmpty()); // 처음에는 꺼져 있다
             for (Long id : jdbc.queryForList("select display_id from tb_display", Long.class)) {

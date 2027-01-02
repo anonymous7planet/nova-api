@@ -112,10 +112,10 @@ public record AdminDisplayDto() {
             @Schema(description = "종료 일시 (한국 시간). 이 시각부터 보이지 않는다", example = "2026-12-31 18:00:00")
             @NotNull(message = "{violation.display.period.required}")
             LocalDateTime endAt,
-            @Schema(description = "순서 (0~9999). 작은 수가 먼저 나온다", example = "1")
+            @Schema(description = "순서 (1~10). 작은 수가 먼저 나온다. 같으면 최근에 등록한 것이 먼저", example = "1")
             @NotNull(message = "{violation.code.sortOrder.required}")
-            @Min(value = 0, message = "{violation.code.sortOrder.range}")
-            @Max(value = 9999, message = "{violation.code.sortOrder.range}")
+            @Min(value = 1, message = "{violation.display.sortOrder.range}")
+            @Max(value = 10, message = "{violation.display.sortOrder.range}")
             Integer sortOrder,
             @Schema(description = "종류 (TEXT: 글, IMAGE: 이미지). 비우면 글. 만든 뒤에는 바꿀 수 없다. 이미지 종류는 본문·버튼을 저장하지 않는다", example = "TEXT")
             DisplayContentTypeCode contentType
