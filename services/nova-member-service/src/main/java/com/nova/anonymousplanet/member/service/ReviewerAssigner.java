@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.member.service;
 
+import com.nova.anonymousplanet.member.constant.ApplicationStageCode;
 import com.nova.anonymousplanet.client.account.AccountInternalClient;
 import com.nova.anonymousplanet.client.account.AccountInternalDto;
 import com.nova.anonymousplanet.core.constant.UserRoleCode;
@@ -48,7 +49,7 @@ public class ReviewerAssigner {
     /** 새 신청의 담당자. 뽑을 사람이 없거나 auth 를 부르지 못하면 비워 두고 {@link #reassign()} 이 다시 정한다 */
     void assignNew(MemberApplicationEntity application) {
         try {
-            application.assign(pick(reviewers()), LocalDateTime.now(clock));
+            application.assign(pick(reviewers(), application.getStage()), LocalDateTime.now(clock));
         } catch (RuntimeException e) {
             log.warn("담당자를 정하지 못함 userId={}", application.getUserId(), e);
         }
@@ -66,7 +67,7 @@ public class ReviewerAssigner {
         Set<Long> active = reviewers.stream().map(AccountInternalDto.Reviewer::userId).collect(Collectors.toSet());
         for (MemberApplicationEntity application : open) {
             if (application.getAssigneeId() == null || !active.contains(application.getAssigneeId())) {
-                Long next = pick(reviewers);
+                Long next = pick(reviewers, application.getStage());
                 if (next != null || application.getAssigneeId() != null) {
                     application.assign(next, LocalDateTime.now(clock));
                     log.info("담당자 재배정 userId={}, assigneeId={}", application.getUserId(), next);
@@ -75,8 +76,9 @@ public class ReviewerAssigner {
         }
     }
 
-    private static Long pick(List<AccountInternalDto.Reviewer> reviewers) {
-        List<Long> pool = reviewers.stream().filter(r -> r.role() != UserRoleCode.SYSTEM).map(AccountInternalDto.Reviewer::userId).toList();
+    /** 맞선은 관리자만 심사한다 */
+    private static Long pick(List<AccountInternalDto.Reviewer> reviewers, ApplicationStageCode stage) {
+        List<Long> pool = reviewers.stream().filter(r -> stage == ApplicationStageCode.MATCH ? r.role() == UserRoleCode.ADMIN : r.role() != UserRoleCode.SYSTEM).map(AccountInternalDto.Reviewer::userId).toList();
         return pool.isEmpty() ? null : pool.get(ThreadLocalRandom.current().nextInt(pool.size()));
     }
 }

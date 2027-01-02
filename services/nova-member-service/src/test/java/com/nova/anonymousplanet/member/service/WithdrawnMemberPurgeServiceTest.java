@@ -142,6 +142,7 @@ class WithdrawnMemberPurgeServiceTest {
         Set<String> kept = Set.of("id", "serviceMode", "friendEnabled", "datingEnabled", "gender",
                 "userUuid", "accountStatus", "lastLoginAt", "joinedAt", "withdrawnAt", "reportCount", // 계정 표에도 남는 기록
                 "statusChangedAt", "addressChangedAt", // 메시지 순서를 가리는 값 (개인정보 아님)
+                "lastAccessAt", "inactiveNoticeDay", "inactiveWarnedAt", "dormantAt", // 접속 기록 (개인정보 아님)
                 "companyPublic", "schoolPublic"); // 비울 수 없는 칸이라 비공개(N)로 되돌린다
         for (Field field : UserProfileEntity.class.getDeclaredFields()) {
             if (!Modifier.isStatic(field.getModifiers()) && !kept.contains(field.getName())) {

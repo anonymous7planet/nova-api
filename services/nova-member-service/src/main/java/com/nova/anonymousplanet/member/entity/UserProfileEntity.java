@@ -216,6 +216,9 @@ public class UserProfileEntity extends BaseEntity implements Persistable<Long>, 
     @Column(name = "dating_approved_at", comment = "소개팅 승인 일시. 승인받지 않았으면 null")
     private LocalDateTime datingApprovedAt;
 
+    @Column(name = "match_approved_at", comment = "맞선 승인 일시. 승인받지 않았으면 null")
+    private LocalDateTime matchApprovedAt;
+
     @Column(name = "dating_ended_at", comment = "소개팅을 끈 일시. 켜져 있으면 null")
     private LocalDateTime datingEndedAt;
 
@@ -233,6 +236,46 @@ public class UserProfileEntity extends BaseEntity implements Persistable<Long>, 
     @Column(name = "rejected_at", comment = "가입 반려 일시 (반려 중일 때만)")
     private LocalDateTime rejectedAt;
 
+
+    @Column(name = "last_access_at", comment = "마지막 접속 일시")
+    private LocalDateTime lastAccessAt;
+
+    @Column(name = "inactive_notice_day", nullable = false, comment = "마지막으로 보낸 미접속 안내")
+    private int inactiveNoticeDay;
+
+    @Column(name = "inactive_warned_at", comment = "23일 안내를 보낸 일시")
+    private LocalDateTime inactiveWarnedAt;
+
+    @Column(name = "dormant_at", comment = "휴면이 된 일시")
+    private LocalDateTime dormantAt;
+
+    @PrePersist
+    void startAccess() {
+        if (lastAccessAt == null) {
+            lastAccessAt = LocalDateTime.now();
+        }
+    }
+
+    /** 미접속 안내를 보냈다 */
+    public void noticedInactive(int day, LocalDateTime now) {
+        this.inactiveNoticeDay = day;
+        if (day == 23) {
+            this.inactiveWarnedAt = now;
+        }
+    }
+
+    /** 30일 미접속: 소개팅·맞선을 끝내고, 일반회원은 휴면이 된다. 맞선은 다시 하려면 새로 심사받는다 */
+    public void expireInactive(LocalDateTime now) {
+        if (isDatingEnabled()) {
+            if (serviceMode == ServiceModeCode.MATCH) {
+                this.matchApprovedAt = null;
+            }
+            stopDating(now);
+        } else {
+            this.dormantAt = now;
+        }
+        noticedInactive(30, now);
+    }
 
     /**
      * 정적 팩토리 메서드 (Command 객체를 받아 생성)
@@ -441,6 +484,31 @@ public class UserProfileEntity extends BaseEntity implements Persistable<Long>, 
         changeMode(MemberModeCode.DATING, true);
     }
 
+    public boolean isMatchApproved() {
+        return matchApprovedAt != null;
+    }
+
+    /** 맞선 승인 기록만 남긴다 */
+    public void markMatchApproved(LocalDateTime now) {
+        this.matchApprovedAt = now;
+    }
+
+    /** 맞선 신청 승인: 맞선을 고른 상태로 모드를 켠다. 보증금(F-07)이 생기면 납부 뒤에 켠다 */
+    public void approveMatch(LocalDateTime now) {
+        markMatchApproved(now);
+        selectMode(ServiceModeCode.MATCH, ServiceModeCode.MATCH);
+        changeMode(MemberModeCode.DATING, true);
+    }
+
+    /** 소개팅을 멈춘다(맞선 신청, 만 31세). 친구찾기는 켠다 */
+    public void stopDating(LocalDateTime now) {
+        if (isDatingEnabled()) {
+            endDating(now);
+            changeMode(MemberModeCode.DATING, false);
+        }
+        changeMode(MemberModeCode.FRIEND, true);
+    }
+
     public void endDating(LocalDateTime now) {
         this.datingEndedAt = now;
     }
@@ -523,6 +591,7 @@ public class UserProfileEntity extends BaseEntity implements Persistable<Long>, 
         this.siblingOrder = null;
         this.selectedMode = null;
         this.datingApprovedAt = null;
+        this.matchApprovedAt = null;
         this.datingEndedAt = null;
         this.rejectedReason = null;
         this.rejectedAt = null;

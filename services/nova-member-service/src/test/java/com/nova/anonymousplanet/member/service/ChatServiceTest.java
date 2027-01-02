@@ -264,14 +264,14 @@ class ChatServiceTest {
         assertThat(service.getRooms(1L, MemberModeCode.DATING)).as("카드가 없는 상대").isEmpty();
 
         when(recommendationService.getCards(1L, List.of(2L))).thenReturn(Map.of(2L, card));
-        assertThat(service.getRooms(1L, MemberModeCode.DATING)).containsExactly(new ChatDto.RoomResponse(ROOM, MemberModeCode.DATING, card, null, NOW.minusDays(1), 0, false));
+        assertThat(service.getRooms(1L, MemberModeCode.DATING)).containsExactly(new ChatDto.RoomResponse(ROOM, MemberModeCode.DATING, card, null, NOW.minusDays(1), 0, false, null, false));
 
         room.sent(6L, NOW);
         when(messages.findAllById(List.of(6L))).thenReturn(messages(6));
         when(messages.countUnread(1L, List.of(ROOM))).thenReturn(List.of(new ChatMessageRepository.Unread(ROOM, 2L)));
         when(requests.findFriends(eq(MemberModeCode.DATING), eq(1L), any())).thenReturn(List.of(friend));
         assertThat(service.getRooms(1L, MemberModeCode.DATING)).containsExactly(new ChatDto.RoomResponse(ROOM, MemberModeCode.DATING, card,
-                new ChatDto.MessageResponse(6L, false, "글6", null, NOW), NOW, 2, true));
+                new ChatDto.MessageResponse(6L, false, "글6", null, NOW), NOW, 2, true, NOW.plusDays(13), true));
     }
 
     @Test

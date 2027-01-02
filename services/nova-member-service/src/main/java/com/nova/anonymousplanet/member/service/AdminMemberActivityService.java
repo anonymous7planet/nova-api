@@ -59,6 +59,7 @@ public class AdminMemberActivityService {
                 profile.getUsedServiceMode() != null,
                 applications(userId, ApplicationStageCode.SIGNUP),
                 applications(userId, ApplicationStageCode.DATING),
+                applications(userId, ApplicationStageCode.MATCH),
                 new AdminMemberActivityDto.Counts(recommendationRepository.countByUserId(userId),
                         friendRequestRepository.countByRequesterUserId(userId), friendRequestRepository.countByReceiverUserId(userId),
                         friendRequestRepository.countFriends(userId, FriendRequestStatusCode.ACCEPTED), blockRepository.countByUserId(userId)),

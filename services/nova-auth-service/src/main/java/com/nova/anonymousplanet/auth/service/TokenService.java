@@ -58,6 +58,7 @@ public class TokenService {
 
     private final JwtTokenProvider tokenProvider;
     private final JwtRefreshTokenStore tokenStore;
+    private final AccessRecorder accessRecorder;
 
     // 설정값이 숫자만 있으면 밀리초로 해석된다. (예: 900000 = 15분)
     @Value("${nova.auth.jwt.access-token.expiration}")
@@ -119,9 +120,10 @@ public class TokenService {
         // validate 직후 세션이 삭제(로그아웃·강제 로그아웃)될 수 있으므로 값이 없으면 401로 처리
         RefreshTokenStoreDto.GetResponse storeData = tokenStore.get(new RefreshTokenStoreDto.GetRequest(owner.userUuid(), owner.deviceId()))
                 .orElseThrow(TokenException::new);
-        return new TokenDto.ReIssueResponse(generateToken(
-            new TokenDto.IssueRequest(storeData.userId(), owner.userUuid(), owner.deviceId(), storeData.userRole(), storeData.userStatus())
-        ));
+        TokenDto.IssueResponse token = generateToken(
+                new TokenDto.IssueRequest(storeData.userId(), owner.userUuid(), owner.deviceId(), storeData.userRole(), storeData.userStatus()));
+        accessRecorder.record(storeData.userId());
+        return new TokenDto.ReIssueResponse(token);
     }
 
     /**

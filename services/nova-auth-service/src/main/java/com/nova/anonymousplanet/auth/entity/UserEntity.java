@@ -306,6 +306,11 @@ public class UserEntity extends BaseEntity implements Serializable {
         this.updateLastLogin();
     }
 
+    /** 직접 로그인하지 않은 접속(토큰 재발급)을 기록한다 */
+    public void recordAccess(LocalDateTime now) {
+        this.lastLoginAt = now;
+    }
+
     /**
      * 마지막 로그인 시간 갱신 (부하 방지를 위해 1시간 단위 업데이트 권장)
      */

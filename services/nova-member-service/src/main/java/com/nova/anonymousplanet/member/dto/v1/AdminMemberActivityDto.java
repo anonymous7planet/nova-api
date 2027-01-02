@@ -29,6 +29,7 @@ public record AdminMemberActivityDto() {
             @Schema(description = "이상형이 필수인 회원(소개팅·맞선)인지") boolean preferenceRequired,
             @Schema(description = "가입 승인 기록 (최신 순)") List<SignupApprovalDto.ApplicationResponse> signupApplications,
             @Schema(description = "소개팅 승인 기록 (최신 순)") List<SignupApprovalDto.ApplicationResponse> datingApplications,
+            @Schema(description = "맞선 승인 기록 (최신 순)") List<SignupApprovalDto.ApplicationResponse> matchApplications,
             @Schema(description = "소개·친구 횟수") Counts counts,
             @Schema(description = "이 회원이 한 신고") List<Report> reportsMade,
             @Schema(description = "이 회원이 받은 신고") List<Report> reportsReceived,

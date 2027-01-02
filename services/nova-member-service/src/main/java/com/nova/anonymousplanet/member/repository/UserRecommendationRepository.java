@@ -68,6 +68,7 @@ public interface UserRecommendationRepository extends JpaRepository<UserRecommen
             where p.gender = :gender and p.serviceMode = :mode and p.datingEnabled = com.nova.anonymousplanet.core.constant.YesNoCode.YES and p.accountStatus = :status and p.id <> :userId
               and (:bornAfter is null or p.birthDate > :bornAfter)
               and p.birthDate <= :bornUntil
+              and (p.lastAccessAt is null or p.lastAccessAt > local datetime - 7 day)
               and not exists (select 1 from FriendRequestEntity f
                               where f.mode = com.nova.anonymousplanet.member.constant.MemberModeCode.DATING
                                 and ((f.requesterUserId = :userId and f.receiverUserId = p.id) or (f.requesterUserId = p.id and f.receiverUserId = :userId)))

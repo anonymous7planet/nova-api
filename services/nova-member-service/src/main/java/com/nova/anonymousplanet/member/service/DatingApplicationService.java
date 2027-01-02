@@ -59,6 +59,10 @@ public class DatingApplicationService extends ApplicationReviewService {
                 || resolve(profile) != ServiceModeCode.DATE) {
             throw new ConflictException(MemberErrorCode.DATING_APPLICATION_NOT_ALLOWED);
         }
+        if (applicationRepository.findFirstByUserIdAndStageOrderByIdDesc(userId, ApplicationStageCode.MATCH)
+                .filter(MemberApplicationEntity::isOpen).isPresent()) {
+            throw new ConflictException(MemberErrorCode.APPLICATION_UNDER_REVIEW);
+        }
         MemberModeService.requireDatable(profile.getGender());
         datingItemService.requireComplete(profile, ServiceModeCode.DATE);
         preferenceService.requireAll(userId, ServiceModeCode.DATE);

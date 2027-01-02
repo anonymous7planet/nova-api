@@ -95,4 +95,8 @@ public interface WithdrawnMemberRepository extends Repository<UserProfileEntity,
     @Modifying
     @Query("delete from SurveyAnswerEntity a where a.userId = :userId")
     void deleteSurveyAnswers(@Param("userId") Long userId);
+
+    @Modifying
+    @Query(value = "delete from tb_user_access_day where user_id = :userId", nativeQuery = true)
+    void deleteAccessDays(@Param("userId") Long userId);
 }

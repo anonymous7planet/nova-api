@@ -273,7 +273,8 @@ public abstract class ApplicationReviewService {
         if (!application.isOpen()) {
             throw new ConflictException(MemberErrorCode.APPLICATION_CLOSED);
         }
-        AccountInternalDto.Reviewer next = assigner.reviewers().stream().filter(r -> r.loginId().equals(loginId)).findFirst()
+        AccountInternalDto.Reviewer next = assigner.reviewers().stream().filter(r -> r.loginId().equals(loginId))
+                .filter(r -> stage() != ApplicationStageCode.MATCH || r.role() != UserRoleCode.MANAGER).findFirst()
                 .orElseThrow(() -> new BadRequestException(MemberErrorCode.ASSIGNEE_NOT_AVAILABLE));
         AdminActivityContext.change(stageName() + " 담당자", names().get(application.getAssigneeId()), display(next));
         application.assign(next.userId(), now());

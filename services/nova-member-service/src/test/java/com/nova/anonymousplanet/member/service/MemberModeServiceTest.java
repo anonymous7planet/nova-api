@@ -55,6 +55,7 @@ class MemberModeServiceTest {
     private final DatingItemService items = mock(DatingItemService.class);
     private final MemberModeService service = new MemberModeService(profiles, new ServiceModeService(new ServiceModeProperties(24, 31), profiles, items,
             Clock.fixed(Instant.parse("2026-12-26T00:00:00Z"), ZoneOffset.UTC)), items,
+            mock(com.nova.anonymousplanet.member.repository.MemberApplicationRepository.class),
             Clock.fixed(Instant.parse("2026-12-26T00:00:00Z"), ZoneOffset.UTC));
     private static final List<MemberModeDto.RequirementResponse> NOTHING_MISSING = List.of(
             new MemberModeDto.RequirementResponse(DATE, List.of()), new MemberModeDto.RequirementResponse(MATCH, List.of()));
@@ -112,7 +113,9 @@ class MemberModeServiceTest {
     @Test
     @DisplayName("켜면서 서비스를 고를 수 있고, 나이에 맞지 않으면 켜지지 않는다")
     void chooseService() {
-        member(2000, GenderCode.MALE);
+        UserProfileEntity approved = member(2000, GenderCode.MALE);
+        assertRejected(new MemberModeDto.ChangeRequest(true, MATCH), MemberErrorCode.MATCH_APPLICATION_REQUIRED);
+        approved.markMatchApproved(java.time.LocalDateTime.of(2026, 12, 1, 0, 0));
         assertThat(service.change(1L, DATING, new MemberModeDto.ChangeRequest(true, MATCH)).serviceMode()).isEqualTo(MATCH);
 
         UserProfileEntity young = member(2005, GenderCode.MALE);

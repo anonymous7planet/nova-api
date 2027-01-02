@@ -5,6 +5,7 @@ import com.nova.anonymousplanet.messaging.event.NovaEvent;
 import com.nova.anonymousplanet.messaging.schema.account.AccountAddressChangedEvent;
 import com.nova.anonymousplanet.messaging.schema.account.AccountLoggedInEvent;
 import com.nova.anonymousplanet.messaging.schema.account.AccountStatusChangedEvent;
+import java.time.ZoneId;
 import lombok.RequiredArgsConstructor;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
@@ -33,6 +34,10 @@ public class AccountEventConsumer {
     public void onLoggedIn(NovaEvent<AccountLoggedInEvent> event) {
         AccountLoggedInEvent e = event.payload();
         userProfileRepository.copyLastLogin(e.userId(), e.lastLoginAt());
+        userProfileRepository.recordAccess(e.userId(), e.lastLoginAt());
+        // 일시는 서버 시간대로 온다. 하루는 한국 시간으로 센다
+        userProfileRepository.addAccessDay(e.userId(),
+                e.lastLoginAt().atZone(ZoneId.systemDefault()).withZoneSameInstant(ZoneId.of("Asia/Seoul")).toLocalDate());
     }
 
     @Transactional

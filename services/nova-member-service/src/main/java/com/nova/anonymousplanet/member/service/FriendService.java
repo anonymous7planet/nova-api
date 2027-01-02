@@ -151,6 +151,12 @@ public class FriendService {
         end(List.of(mode), userId, findMember(targetUuid), List.of(FriendRequestStatusCode.ACCEPTED));
     }
 
+    /** 말이 없어 끝낼 때. 친구 삭제와 같아 다시 요청할 수 있다 */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void endSilentDating(Long userId, Long otherUserId) {
+        end(List.of(MemberModeCode.DATING), userId, otherUserId, List.of(FriendRequestStatusCode.ACCEPTED));
+    }
+
     /** 신고가 생긴 곳. 소개팅/맞선에서 이어진 적이 있으면 신고한 회원의 이용 서비스, 아니면 친구찾기 */
     @Transactional(readOnly = true)
     public ReportSourceCode sourceBetween(Long reporterId, Long reportedId) {
@@ -178,6 +184,8 @@ public class FriendService {
         ChatRoomEntity room = findRoom(request.getMode(), request.getRequesterUserId(), request.getReceiverUserId());
         if (room == null) {
             room = chatRoomRepository.save(ChatRoomEntity.open(request.getMode(), request.getRequesterUserId(), request.getReceiverUserId(), now));
+        } else {
+            room.restartSilence(now);
         }
         notificationService.notify(request.getRequesterUserId(), NotificationTypeCode.FRIEND_ACCEPTED, request.getMode(), request.getReceiverUserId(), room.getId());
     }

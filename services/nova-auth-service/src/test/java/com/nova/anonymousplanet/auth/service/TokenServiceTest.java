@@ -60,6 +60,9 @@ class TokenServiceTest {
     @Mock
     private JwtRefreshTokenStore tokenStore;
 
+    @Mock
+    private AccessRecorder accessRecorder;
+
     @InjectMocks
     private TokenService tokenService;
 
