@@ -826,7 +826,7 @@ class AuthFlowIntegrationTest {
 
         Result rejoin = signup("bye@example.com", "01011110055", "ci-bye");
         assertThat(rejoin.status()).isEqualTo(403);
-        assertThat(rejoin.code()).isEqualTo("AUTH-403-01");
+        assertThat(rejoin.code()).as("기간이 지나면 가입할 수 있으면 날짜를 알려 준다").isEqualTo("AUTH-403-10");
     }
 
     @Test

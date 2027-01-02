@@ -142,6 +142,9 @@ public class UserSanctionService {
         List<UserSanctionEntity> remaining = userSanctionRepository.findByUserIdAndCancelledAtIsNullOrderByIdAsc(user.userId()).stream()
                 .filter(other -> !other.isCancelled()).toList();
         remaining.stream().filter(other -> other.getId() > sanctionId).forEach(other -> recalculate(other, remaining));
+        if (permanent) {
+            accountClient.unblockSignup(user.userId());
+        }
 
         // 기간이 없는 정지는 이 영구 정지로 생긴 것만 되돌린다 (관리자가 따로 건 정지는 그대로)
         boolean bySanction = user.suspendedUntil() != null || (permanent && Objects.equals(user.suspendedAt(), sanction.getPermanentAt()));
@@ -188,6 +191,7 @@ public class UserSanctionService {
         if (permanent) {
             LocalDateTime now = LocalDateTime.now(clock);
             sanction.makePermanent(now);
+            accountClient.blockSignup(user.userId()); // 탈퇴하고 기다려도 다시 가입할 수 없다
             if (user.status() != UserStatusCode.WITHDRAWN) {
                 userSanctionRepository.flush();
                 accountClient.suspend(user.userId(), new AccountInternalDto.SuspendRequest("영구 정지: " + sanction.getViolationCode().getDesc(), now, null));

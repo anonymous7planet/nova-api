@@ -197,12 +197,14 @@ class UserSanctionServiceTest {
         service.decidePermanent(SUPER, 1L, true);
         assertThat(sanction.getType()).isEqualTo(SanctionTypeCode.PERMANENT);
         assertThat(member.getSuspendedUntil()).as("기간 없음").isNull();
+        assertThat(accounts.signupBlocked).as("영구 정지는 재가입도 막는다").hasSize(1);
         assertError(() -> service.decidePermanent(SUPER, 1L, false), MemberErrorCode.SANCTION_NOT_CHANGEABLE);
 
         assertThatThrownBy(() -> service.cancel(ADMIN, 1L, "사유")).isInstanceOf(ForbiddenException.class);
         assertThat(member.getStatus()).isEqualTo(UserStatusCode.SUSPENDED);
         service.cancel(SUPER, 1L, "사유");
         assertThat(member.getStatus()).isEqualTo(UserStatusCode.NORMAL);
+        assertThat(accounts.signupBlocked).isEmpty();
     }
 
     @Test

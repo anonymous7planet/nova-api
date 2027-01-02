@@ -2,7 +2,6 @@ package com.nova.anonymousplanet.member.configuration.properties;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-import java.time.Duration;
 import java.time.LocalDate;
 import java.time.Period;
 
@@ -22,10 +21,10 @@ import java.time.Period;
 @ConfigurationProperties(prefix = "nova.auth.withdrawal")
 public record WithdrawalProperties(
         /*
-         * 탈퇴 후 이 기간이 지나면 같은 이메일·휴대폰·CI로 다시 가입할 수 있다 (예: 30d).
+         * 탈퇴 후 이 기간이 지나면 같은 이메일·휴대폰·CI로 다시 가입할 수 있다 (예: 6m = 6개월. Period 이므로 m 은 "개월"이다).
          * 비우면(기본) 다시 가입할 수 없다.
          */
-        Duration rejoinAfter,
+        Period rejoinAfter,
         /*
          * 탈퇴 후 이 기간이 지나면 개인정보를 지운다 (예: 6m = 6개월). 되돌릴 수 없으므로 비우면(기본) 지우지 않는다.
          * 잘못 적어 방금 탈퇴한 회원까지 지우지 않도록 30일보다 짧으면 시작하지 않는다
