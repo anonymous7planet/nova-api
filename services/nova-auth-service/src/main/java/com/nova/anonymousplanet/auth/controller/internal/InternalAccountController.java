@@ -70,6 +70,11 @@ public class InternalAccountController {
         return accountClient.getDetail(userId);
     }
 
+    @PostMapping("/search-name")
+    public AccountInternalDto.UserIds findByName(@RequestBody AccountInternalDto.NameRequest request) {
+        return accountClient.findByName(request);
+    }
+
     @GetMapping("/reviewers")
     public AccountInternalDto.Reviewers getReviewers() {
         return accountClient.getReviewers();

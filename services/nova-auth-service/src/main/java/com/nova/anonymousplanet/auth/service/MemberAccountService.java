@@ -54,6 +54,7 @@ public class MemberAccountService {
     private final LoginHistoryService loginHistoryService;
     private final UserStatusHistoryService statusHistory;
     private final UserRepository userRepository;
+    private final com.nova.anonymousplanet.auth.repository.UserPrivacyRepository userPrivacyRepository;
     private final UserAuthService userAuthService;
     private final TokenService tokenService;
     private final EncryptionProvider encryptionProvider;
@@ -212,6 +213,12 @@ public class MemberAccountService {
     @Transactional(readOnly = true)
     public List<UserLoginHistoryEntity> getAccessLogs(Long userId, LocalDate date) {
         return loginHistoryService.findByDate(userId, date);
+    }
+
+    /** 이름이 정확히 같은 회원의 번호. 암호화해 저장하므로 해시로 비교하고, 일부만으로는 찾을 수 없다 */
+    @Transactional(readOnly = true)
+    public List<Long> findIdsByName(String name) {
+        return userPrivacyRepository.findUserIdsByNameHash(encryptionProvider.hashForSearch(name.strip()));
     }
 
     /** 이메일 또는 휴대폰 번호가 정확히 같은 회원의 번호. 암호화해 저장하므로 해시로 비교하고, 일부만으로는 찾을 수 없다 */

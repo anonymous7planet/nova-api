@@ -46,6 +46,12 @@ public record AdminActivityDto() {
             @Schema(description = "끝 날짜 (포함)", example = "2026-12-31")
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
             LocalDate to,
+            @Schema(description = "대상 회원의 닉네임 (일부만 입력해도 된다)", example = "별빛")
+            @Size(max = 20, message = "{violation.nicknameKeyword.size}")
+            String nickname,
+            @Schema(description = "대상 회원의 이름 (전체가 정확히 같아야 한다)", example = "홍길동")
+            @Size(max = 50, message = "{violation.nameKeyword.size}")
+            String name,
             @Schema(description = "페이지 번호 (0부터)", example = "0", defaultValue = "0")
             @Min(value = 0, message = "{violation.page.min}")
             Integer page,
@@ -60,7 +66,7 @@ public record AdminActivityDto() {
         }
 
         public SearchQuery toQuery() {
-            return new SearchQuery(loginId, action, target, from, to);
+            return new SearchQuery(loginId, action, target, from, to, nickname, name);
         }
     }
 
@@ -80,16 +86,29 @@ public record AdminActivityDto() {
             LocalDate from,
             @Schema(description = "끝 날짜 (포함)", example = "2026-12-31")
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-            LocalDate to
+            LocalDate to,
+            @Schema(description = "대상 회원의 닉네임 (일부만 입력해도 된다)", example = "별빛")
+            @Size(max = 20, message = "{violation.nicknameKeyword.size}")
+            String nickname,
+            @Schema(description = "대상 회원의 이름 (전체가 정확히 같아야 한다)", example = "홍길동")
+            @Size(max = 50, message = "{violation.nameKeyword.size}")
+            String name
     ) {
         public SearchQuery toQuery() {
-            return new SearchQuery(loginId, action, target, from, to);
+            return new SearchQuery(loginId, action, target, from, to, nickname, name);
         }
     }
 
     /** 조회 조건 (모두 선택). 빈 값은 조건 없음으로 보고, 관리자 아이디는 소문자로 맞춘다 */
-    public record SearchQuery(String loginId, String action, String target, LocalDate from, LocalDate to) {
+    public record SearchQuery(String loginId, String action, String target, LocalDate from, LocalDate to, String nickname, String name) {
+
+        public SearchQuery(String loginId, String action, String target, LocalDate from, LocalDate to) {
+            this(loginId, action, target, from, to, null, null);
+        }
+
         public SearchQuery {
+            nickname = blankToNull(nickname);
+            name = blankToNull(name);
             loginId = blankToNull(loginId);
             loginId = loginId == null ? null : loginId.toLowerCase(Locale.ROOT);
             action = blankToNull(action);

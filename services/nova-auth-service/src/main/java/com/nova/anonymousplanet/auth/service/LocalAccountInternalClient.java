@@ -113,6 +113,11 @@ public class LocalAccountInternalClient implements AccountInternalClient {
     }
 
     @Override
+    public AccountInternalDto.UserIds findByName(AccountInternalDto.NameRequest request) {
+        return new AccountInternalDto.UserIds(memberAccountService.findIdsByName(request.name()));
+    }
+
+    @Override
     public AccountInternalDto.UserIds findByContact(AccountInternalDto.ContactRequest request) {
         return new AccountInternalDto.UserIds(memberAccountService.findMemberIdsByContact(request.contact()));
     }

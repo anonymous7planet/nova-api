@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -39,6 +40,11 @@ public interface AdminActivityLogRepository extends JpaRepository<AdminActivityL
 
     /** 조회 조건. null 인 조건은 쓰지 않는다 */
     static Specification<AdminActivityLogEntity> matches(AdminActivityDto.SearchQuery query) {
+        return matches(query, null);
+    }
+
+    /** @param memberTargets 닉네임·이름으로 찾은 회원 uuid. null 이면 조건 없음, 비어 있으면 맞는 기록이 없다 */
+    static Specification<AdminActivityLogEntity> matches(AdminActivityDto.SearchQuery query, Collection<String> memberTargets) {
         return (log, criteria, cb) -> {
             List<Predicate> conditions = new ArrayList<>();
             if (query.loginId() != null) {
@@ -49,6 +55,9 @@ public interface AdminActivityLogRepository extends JpaRepository<AdminActivityL
             }
             if (query.target() != null) {
                 conditions.add(cb.equal(log.get("target"), query.target()));
+            }
+            if (memberTargets != null) {
+                conditions.add(memberTargets.isEmpty() ? cb.disjunction() : log.get("target").in(memberTargets));
             }
             Path<LocalDateTime> occurredAt = log.get("occurredAt");
             if (query.from() != null) {

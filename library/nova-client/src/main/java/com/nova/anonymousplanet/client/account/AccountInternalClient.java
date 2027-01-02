@@ -83,6 +83,10 @@ public interface AccountInternalClient {
     @PostMapping("/search")
     AccountInternalDto.UserIds findByContact(@RequestBody AccountInternalDto.ContactRequest request);
 
+    /** 이름(전체)이 정확히 같은 회원 */
+    @PostMapping("/search-name")
+    AccountInternalDto.UserIds findByName(@RequestBody AccountInternalDto.NameRequest request);
+
     /** 정지하고 모든 기기에서 바로 로그아웃한다. 둘 중 하나라도 실패하면 정지도 취소된다 */
     @PostMapping("/{userId}/suspend")
     void suspend(@PathVariable("userId") Long userId, @RequestBody AccountInternalDto.SuspendRequest request);

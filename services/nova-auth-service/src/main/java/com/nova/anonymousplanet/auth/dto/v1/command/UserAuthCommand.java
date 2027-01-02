@@ -51,6 +51,7 @@ public record UserAuthCommand() {
             String phoneNumber,// 암호화
             String ci,         // 암호화
             String name,       // 암호화
+            String nameHash,   // 검색용 해시
             String city,       // 암호화
             String cityHash,   // 검색용 해시
             String district    // 암호화

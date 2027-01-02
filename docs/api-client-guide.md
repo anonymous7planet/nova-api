@@ -394,7 +394,7 @@
 | PUT | `/api/auth/v1/admin/accounts/{loginId}/role` | 다른 관리자 권한 변경 (최고관리자만). 본문 `{role}` |
 | DELETE | `/api/auth/v1/admin/accounts/{loginId}` | 다른 관리자 삭제 (최고관리자만). 본문 없음 |
 | POST | `/api/auth/v1/admin/me/withdraw` | 관리자 본인 탈퇴 (관리자 토큰 필요). `{password, reason(선택)}` |
-| GET | `/api/member/v1/admin/members` | 회원 목록. 조건(모두 선택) `nickname, status, gender, serviceMode, memberType, approval, joinedFrom, joinedTo, minAge, maxAge, city, reported, lastLoginFrom, lastLoginTo, inactiveDays, dormant, sort, page(0부터), size(기본 20, 최대 100)` |
+| GET | `/api/member/v1/admin/members` | 회원 목록. `nickname`은 일부 일치, `name`은 이름 전체 일치. 조건(모두 선택) `nickname, name, status, gender, serviceMode, memberType, approval, joinedFrom, joinedTo, minAge, maxAge, city, reported, lastLoginFrom, lastLoginTo, inactiveDays, dormant, sort, page(0부터), size(기본 20, 최대 100)` |
 | POST | `/api/member/v1/admin/members/search` | 이메일·휴대폰으로 회원 찾기. 본문 `{contact}`, 응답은 목록 한 줄의 배열 |
 | GET | `/api/member/v1/admin/members/{userUuid}` | 회원 상세 `{summary, suspendedReason, suspendedAt, suspendedUntil, withdrawnAt, purgedAt, rejectedReason, rejectedAt, info, images}`. `purgedAt`이 있으면 개인정보를 지운 탈퇴 회원 |
 | GET | `/api/member/v1/admin/members/{userUuid}/memos?page=&size=` | 회원 메모 목록 (매니저 이상, 최근 순). 한 줄은 `{memoId, content, writtenBy, writtenAt, deletable}` |
@@ -424,14 +424,14 @@
 | POST | `/api/member/v1/admin/members/{userUuid}/dating-application/{approve, reject, reject/decision, open, appeal}` | 소개팅 심사. 본문·권한은 가입 심사와 같음 |
 | GET·POST | `/api/member/v1/admin/match-applications`, `/members/{userUuid}/match-application/…` | 맞선 심사. 모양은 소개팅과 같고 **관리자 이상**(매니저 403). 담당자는 관리자 중에서 뽑음 |
 | GET | `/api/member/v1/admin/todos` | 지금 처리할 일의 개수 (매니저 이상). 처리할 수 없는 일은 항목이 없음 `{receivedReports, reviewedReports, waitingApprovals, permanentReviews, unansweredInquiries, unansweredGuestInquiries, applications}`. `applications`는 `[{stage, waiting, overdue, targetHours, processedToday}]`(`SIGNUP`, `DATING`, 관리자 이상은 `MATCH`) |
-| GET | `/api/member/v1/admin/reports?status=&reasonCode=&reportedUserUuid=&source=&page=&size=` | 신고 목록 (매니저 이상). 조건은 모두 선택. `source`는 `FRIEND`·`DATE`·`MATCH` |
+| GET | `/api/member/v1/admin/reports?status=&reasonCode=&reportedUserUuid=&nickname=&name=&source=&page=&size=` | 신고 목록 (매니저 이상). 조건은 모두 선택. `nickname`(일부)·`name`(전체)은 신고당한 회원. `source`는 `FRIEND`·`DATE`·`MATCH` |
 | GET | `/api/member/v1/admin/reports/{reportId}` | 신고 상세. 내용, 증거 파일, 1차 검토, 2차 확인, 받은 제재, 증거를 지운 일시(`evidencePurgedAt`) (매니저 이상) |
 | GET | `/api/member/v1/admin/reports/{reportId}/files/{fileId}` | 신고 증거 파일 (매니저 이상). 응답 본문이 파일 |
 | GET | `/api/member/v1/admin/reports/{reportId}/messages` | 신고된 대화 (매니저 이상) `[{messageId, fromReported, content, imageUrl, sentAt}]` |
 | GET | `/api/member/v1/admin/reports/{reportId}/messages/{messageId}/image` | 신고된 대화의 사진 (매니저 이상). 응답 본문이 JPEG 파일 |
 | POST | `/api/member/v1/admin/reports/{reportId}/handle` | 신고 1차 검토 (매니저 이상). `{accepted, memo, violationCode, points, sameIncidentReportId, source}`. `source`(선택)는 신고 출처를 바로잡을 때 |
 | POST | `/api/member/v1/admin/reports/{reportId}/confirm` | 신고 2차 확인 (관리자 이상, 1차 검토한 사람은 안 됨). `{approved, memo, serious}`. `serious: true`면 바로 기간 없이 정지하고 최고관리자가 영구 정지를 결정 |
-| GET | `/api/member/v1/admin/sanctions?userUuid=&type=&page=&size=` | 제재 목록 (매니저 이상). 조건은 모두 선택 |
+| GET | `/api/member/v1/admin/sanctions?userUuid=&nickname=&name=&type=&page=&size=` | 제재 목록 (매니저 이상). 조건은 모두 선택. `nickname`(일부)·`name`(전체)은 제재받은 회원 |
 | POST | `/api/member/v1/admin/sanctions/{sanctionId}/cancel` | 제재 취소 (관리자 이상, 영구 정지는 최고관리자만). `{reason}` |
 | POST | `/api/member/v1/admin/sanctions/{sanctionId}/permanent` | 영구 정지 결정 (최고관리자만). `{permanent, reason}` |
 | GET | `/api/member/v1/admin/inquiries?status=&category=&from=&to=&page=&size=` | 고객센터 문의 목록 (매니저 이상). 조건은 모두 선택. 한 줄은 `{inquiry, member, overdue}` |
@@ -473,7 +473,7 @@
 | PUT | `/api/system/v1/admin/faqs/{faqId}` | FAQ 수정 (관리자 이상). 공개 여부만 빼고 통째로 바뀜 |
 | PUT | `/api/system/v1/admin/faqs/{faqId}/visibility` | FAQ 숨김·공개 (관리자 이상). `{visible}` |
 | DELETE | `/api/system/v1/admin/faqs/{faqId}` | FAQ 삭제 (관리자 이상). 공개 중이어도 바로 지워지고 되돌릴 수 없음 |
-| GET | `/api/auth/v1/admin/activity-logs` | 관리자 활동 기록 (최고관리자만). 조건(모두 선택) `loginId, action, target, from, to, page(0부터), size(기본 20, 최대 100)` |
+| GET | `/api/auth/v1/admin/activity-logs` | 관리자 활동 기록 (최고관리자만). 조건(모두 선택) `loginId, action, target, nickname, name, from, to, page(0부터), size(기본 20, 최대 100)`. `nickname`(일부)·`name`(전체)은 대상 회원 |
 | GET | `/api/auth/v1/admin/activity-logs/export` | 활동 기록 CSV 파일 (최고관리자만). 조건은 조회와 같고 `page`·`size`는 없음 |
 | GET | `/api/member/v1/admin/statistics/friend` | 친구찾기 통계 `{activeMembers, genders, ageGroups, inactiveEnded}`. 5 미만은 `null`("5명 미만") |
 | GET | `/api/member/v1/admin/statistics/reviews?days=30` | 심사 통계 `[{stage, approved, rejected, approvalRate, averageHours, rejectCategories, waiting, overdue}]`. 5 미만은 `null` |

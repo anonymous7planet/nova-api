@@ -76,7 +76,7 @@ public class SampleAccountCreator {
             String noContact = encryptionProvider.encrypt(UserEntity.noContact(uuid));
             UserEntity admin = UserEntity.createAdminUser(uuid, loginId, encodedPassword, role);
             admin.registerPrivacy(new UserAuthCommand.UserPrivacyCommand(noContact, noContact, null,
-                    encryptionProvider.encrypt("샘플 " + role.getDesc()), encryptionProvider.encrypt("-"),
+                    encryptionProvider.encrypt("샘플 " + role.getDesc()), encryptionProvider.hashForSearch("샘플 " + role.getDesc()), encryptionProvider.encrypt("-"),
                     encryptionProvider.hashForSearch("-"), encryptionProvider.encrypt("-")));
             userRepository.save(admin);
         });

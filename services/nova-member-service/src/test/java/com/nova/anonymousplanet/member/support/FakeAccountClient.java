@@ -189,6 +189,11 @@ public class FakeAccountClient implements AccountInternalClient {
     }
 
     @Override
+    public AccountInternalDto.UserIds findByName(AccountInternalDto.NameRequest request) {
+        return new AccountInternalDto.UserIds(List.of());
+    }
+
+    @Override
     public AccountInternalDto.UserIds findByContact(AccountInternalDto.ContactRequest request) {
         return new AccountInternalDto.UserIds(contacts.getOrDefault(request.contact(), List.of()));
     }

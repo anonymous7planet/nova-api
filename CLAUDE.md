@@ -113,7 +113,7 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
     - 계정의 상태·마지막 로그인·사는 곳을 바꾸는 auth 코드는 같은 트랜잭션에서 `AccountEvent`를 올립니다. `AccountEventProducer`가 Kafka(`AccountTopic`)로 보내고 member의 `AccountEventConsumer`가 사본을 맞춥니다(늦게 온 옛 메시지는 무시). 프로필을 새로 만든 직후에는 `NewProfileAccountSync`가 auth에서 한 번 더 읽습니다.
     - member는 정지·신고 횟수·관리자 아이디처럼 계정이 필요한 일을 `nova-client`의 `AccountInternalClient`(HTTP)로만 합니다. auth 안에서는 `LocalAccountInternalClient`가 처리합니다. 계정을 바꾸는 호출은 트랜잭션의 마지막에 두고, 동시 처리를 막을 때는 프로필 행을 잠급니다.
     - member가 켜진 직후 30초쯤은 auth의 서비스 목록에 없어 내부 API가 거절될 수 있습니다. 켜질 때 auth를 부르는 코드는 다시 시도해야 합니다.
-    - 이메일·휴대폰·실명은 복사하지 않습니다.
+    - 이메일·휴대폰·실명은 복사하지 않습니다. 이름으로 찾을 때는 `AccountInternalClient.findByName`(auth 의 `name_hash`, 전체 일치)을 씁니다.
     - member 테스트의 계정은 가짜 클라이언트(`support/FakeAccountClient`, `JdbcAccountClient`와 테스트 전용 계정 표)를 씁니다.
   - 새 회원은 항상 승인받을 때까지 `PENDING`입니다(`MemberSignupService`). 신청·반려·이의 기록은 `tb_member_application`이고, 규칙은 `MemberApplicationEntity`, 흐름은 `SignupApprovalService`에 있습니다. 담당자는 `ReviewerAssigner`가 랜덤으로 정하며, 담당자와 최고관리자만 처리합니다. 영구 반려는 auth의 `signup_blocked_yn`으로 재가입을 막습니다. 로그인은 되므로, 다른 회원을 보거나 연락하는 API를 새로 만들면 `SignupApprovalInterceptor`의 주소 목록에 넣습니다.
   - 소개팅(`DATE`)은 신청해서 승인받아야 켭니다(`DatingApplicationService`, 공통 심사 흐름은 `ApplicationReviewService`). 신청할 때 이상형 묶음을 모두 골랐는지 확인합니다. 승인 여부는 프로필의 `dating_approved_at`·`dating_ended_at`(끈 지 6개월 안이면 다시 켬)입니다. 맞선도 신청해서 승인받아야 켭니다(`MatchApplicationService`, 관리자 이상). 서류·보증금 기능 전까지 신청은 닫혀 있습니다(`nova.member.match-application-open`). 만 31세가 되면 맞선으로 옮기지 않고 소개팅만 끝냅니다(`DatingAgeService`).
@@ -154,7 +154,8 @@ Gradle Wrapper를 사용합니다(Bash `./gradlew`, PowerShell `.\gradlew.bat`).
    - 서비스는 JWT를 직접 파싱하지 않습니다.
 4. `NovaFeignInterceptor`가 서비스 간 Feign 호출에도 같은 헤더를 전파합니다.
    - 서비스끼리만 쓰는 API는 `/internal/v{n}/**`에 만들고 `@Hidden`을 붙입니다. 게이트웨이(`ServiceManagementBlockFilter`, 404)와 서비스(`InternalApiInterceptor`, 403)가 밖에서 온 요청을 막습니다.
-   - 내부 API의 요청·응답 record와 Feign 인터페이스는 `nova-client`에 두고 양쪽이 함께 씁니다(예: `client.account`). 응답의 가장 바깥 타입에는 `InternalPayload`를 붙입니다. 붙이지 않으면 HTML 특수문자가 두 번 바뀝니다. `NovaRequest`로 감싸지 않습니다.
+   - 내부 API의 요청·응답 record와 Feign 인터페이스는 `nova-client`에 두고 양쪽이 함께 씁니다(예: `client.account`, `client.member`). 응답의 가장 바깥 타입에는 `InternalPayload`를 붙입니다. 붙이지 않으면 HTML 특수문자가 두 번 바뀝니다. `NovaRequest`로 감싸지 않습니다.
+   - auth 가 member 를 부르는 것은 활동 기록의 닉네임 검색(`MemberInternalClient`) 하나입니다. Feign 클라이언트는 MVC 설정을 거쳐 만들어지므로, 활동 기록처럼 MVC 설정이 쓰는 빈에서는 `ObjectProvider`로 받습니다.
    - 다른 서비스가 계정을 바꿀 때는 `AccountInternalClient`를 씁니다. 자기 DB 저장을 끝낸 뒤 트랜잭션의 마지막에 부르고, 실패하면 예외를 잡지 않아 함께 취소되게 합니다.
 5. `/v1/admin/**`는 `NovaAdminAccessInterceptor`가 검사합니다.
    - 사용자 정보가 없으면 401입니다.

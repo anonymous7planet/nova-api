@@ -54,7 +54,7 @@ class AdminSanctionControllerTest {
         mockMvc.perform(get("/v1/members/me/sanctions")).andExpect(status().isOk());
         send("/v1/admin/sanctions/7/cancel", "{\"reason\":\"" + "가".repeat(200) + "\"}", 200);
         send("/v1/admin/sanctions/7/permanent", "{\"permanent\":false,\"reason\":\"기간 정지로 충분\"}", 200);
-        verify(service).getSanctions("u", SanctionTypeCode.PERMANENT_REVIEW, 1, 100);
+        verify(service).getSanctions("u", SanctionTypeCode.PERMANENT_REVIEW, null, null, 1, 100);
         verify(service).cancel(any(), eq(7L), any());
         verify(service).decidePermanent(any(), eq(7L), eq(false));
     }

@@ -11,6 +11,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -36,12 +37,14 @@ public interface UserSanctionRepository extends JpaRepository<UserSanctionEntity
             from UserSanctionEntity s
             join UserProfileEntity p on p.id = s.userId
             """;
-    String CONDITION = " where (:userUuid is null or p.userUuid = :userUuid) and (:type is null or s.type = :type) ";
+    String CONDITION = " where (:userUuid is null or p.userUuid = :userUuid) and (:type is null or s.type = :type) "
+            + "and (:nickname is null or p.nickname like :nickname escape '!') and (:byName = false or p.id in :userIds) ";
 
     /** 관리자 목록. 나중에 받은 것부터 (취소한 것도 나온다) */
     @Query(value = SELECT_ROW + CONDITION + " order by s.id desc",
             countQuery = "select count(s) from UserSanctionEntity s join UserProfileEntity p on p.id = s.userId " + CONDITION)
-    Page<Row> search(@Param("userUuid") String userUuid, @Param("type") SanctionTypeCode type, Pageable pageable);
+    Page<Row> search(@Param("userUuid") String userUuid, @Param("type") SanctionTypeCode type,
+                     @Param("nickname") String nickname, @Param("byName") boolean byName, @Param("userIds") Collection<Long> userIds, Pageable pageable);
 
     @Query(SELECT_ROW + " where s.id = :sanctionId")
     Optional<Row> findRow(@Param("sanctionId") Long sanctionId);

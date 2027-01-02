@@ -23,7 +23,9 @@ import java.io.Serializable;
  * ==============================================
  */
 @Entity
-@Table(name = "tb_user_privacy", indexes = @Index(name = "idx_user_privacy_city_hash", columnList = "city_hash"))
+@Table(name = "tb_user_privacy", indexes = {
+        @Index(name = "idx_user_privacy_city_hash", columnList = "city_hash"),
+        @Index(name = "idx_user_privacy_name_hash", columnList = "name_hash")})
 @Getter
 @NoArgsConstructor(access = lombok.AccessLevel.PROTECTED)
 @Builder
@@ -51,6 +53,9 @@ public class UserPrivacyEntity extends BaseEntity {
     @Column(nullable = false, length = 512, comment = "실명")
     private String name; // 실명
 
+    @Column(name = "name_hash", length = 100, comment = "실명 해시 (검색용)")
+    private String nameHash;
+
     @Column(nullable = false, comment = "거주 시/도(암호화)")
     private String city;
 
@@ -72,6 +77,7 @@ public class UserPrivacyEntity extends BaseEntity {
         privacy.phoneNumber = command.phoneNumber();
         privacy.ci = command.ci();
         privacy.name = command.name();
+        privacy.nameHash = command.nameHash();
         privacy.city = command.city();
         privacy.cityHash = command.cityHash();
         privacy.district = command.district();

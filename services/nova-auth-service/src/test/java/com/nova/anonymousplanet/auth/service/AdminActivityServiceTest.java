@@ -61,7 +61,7 @@ class AdminActivityServiceTest {
 
     private final AdminActivityLogRepository logs = mock(AdminActivityLogRepository.class);
     private final UserRepository users = mock(UserRepository.class);
-    private final AdminActivityService service = new AdminActivityService(logs, users, NOW);
+    private final AdminActivityService service = new AdminActivityService(logs, users, NOW, mock(ActivityMemberSearch.class));
 
     private static UserInfo user(UserRoleCode role) {
         return new UserInfo(1L, "uuid", role, UserStatusCode.NORMAL, "10.0.0.1");

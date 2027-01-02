@@ -69,6 +69,19 @@ public final class AccountInternalDto {
     public record UserIds(List<Long> userIds) implements InternalPayload {
     }
 
+    /** 이름 전체. 주소(URL)에 남지 않게 본문으로 보낸다 */
+    public record NameRequest(String name) {
+
+        public NameRequest {
+            Objects.requireNonNull(name, "name");
+        }
+
+        @Override
+        public String toString() {
+            return "NameRequest[***]";
+        }
+    }
+
     public record AddressRequest(String city, String district) {
 
         public AddressRequest {
