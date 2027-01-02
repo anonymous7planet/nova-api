@@ -32,6 +32,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -163,27 +164,27 @@ class UserReportServiceTest {
         org.springframework.test.util.ReflectionTestUtils.setField(report, "id", 5L);
         when(reports.findForHandling(5L)).thenReturn(Optional.of(report));
         when(reports.findRow(5L)).thenReturn(Optional.of(new UserReportRepository.Row(5L, ReportStatusCode.RECEIVED, reason, null, null, null, "확인함", 9L,
-                "target", "상대", UserStatusCode.NORMAL, 1, "me", "나", UserStatusCode.NORMAL, 0, 2L, null, null, null, null, null, null, null)));
+                "target", "상대", UserStatusCode.NORMAL, 1, "me", "나", UserStatusCode.NORMAL, 0, 2L, null, null, null, null, null, null, null, com.nova.anonymousplanet.member.constant.ReportSourceCode.FRIEND)));
         return report;
     }
 
     private static ReportDto.HandleRequest accept(ReportReasonCode violation, Integer points, Long sameIncident) {
-        return new ReportDto.HandleRequest(true, " 확인함 ", violation, points, sameIncident);
+        return new ReportDto.HandleRequest(true, " 확인함 ", violation, points, sameIncident, null);
     }
 
     @Test
     @DisplayName("1차 기각: 이유와 검토한 사람을 남기고 끝나며, 다시 신고할 수 있다")
     void reject() {
         UserReportEntity report = received(ReportReasonCode.ABUSE);
-        service.handle(MANAGER, 5L, new ReportDto.HandleRequest(false, " 확인함 ", null, null, null));
+        service.handle(MANAGER, 5L, new ReportDto.HandleRequest(false, " 확인함 ", null, null, null, null));
         assertThat(report.getStatus()).isEqualTo(ReportStatusCode.REJECTED);
         assertThat(report.getHandledMemo()).isEqualTo("확인함");
         assertThat(report.getHandledBy()).isEqualTo(9L);
         assertThat(report.getHandledAt()).isEqualTo(LocalDateTime.of(2026, 12, 24, 10, 0));
         assertThat(report.getOpenKey()).isNull();
         assertError(() -> service.handle(MANAGER, 5L, accept(ReportReasonCode.ABUSE, null, null)), MemberErrorCode.REPORT_ALREADY_HANDLED);
-        assertError(() -> service.confirm(ADMIN, 5L, new ReportDto.ConfirmRequest(true, "확인")), MemberErrorCode.REPORT_ALREADY_HANDLED);
-        verify(sanctions, never()).apply(any());
+        assertError(() -> service.confirm(ADMIN, 5L, new ReportDto.ConfirmRequest(true, "확인", null)), MemberErrorCode.REPORT_ALREADY_HANDLED);
+        verify(sanctions, never()).apply(any(), anyBoolean());
     }
 
     @ParameterizedTest
@@ -196,7 +197,7 @@ class UserReportServiceTest {
         assertThat(report.getViolationCode()).isEqualTo(violation);
         assertThat(report.getViolationPoints()).isEqualTo(expected);
         assertThat(report.getOpenKey()).as("끝날 때까지 다시 신고할 수 없다").isNotNull();
-        verify(sanctions, never()).apply(any());
+        verify(sanctions, never()).apply(any(), anyBoolean());
         assertError(() -> service.handle(MANAGER, 5L, accept(violation, points, null)), MemberErrorCode.REPORT_ALREADY_HANDLED);
     }
 
@@ -223,10 +224,10 @@ class UserReportServiceTest {
         }
         when(reports.findById(4L)).thenReturn(Optional.of(valid));
         service.handle(MANAGER, 5L, accept(ReportReasonCode.SPAM, null, 4L));
-        service.confirm(ADMIN, 5L, new ReportDto.ConfirmRequest(true, "확인"));
+        service.confirm(ADMIN, 5L, new ReportDto.ConfirmRequest(true, "확인", null));
         assertThat(report.getStatus()).isEqualTo(ReportStatusCode.ACCEPTED);
         assertThat(report.getViolationPoints()).isZero();
-        verify(sanctions, never()).apply(any());
+        verify(sanctions, never()).apply(any(), anyBoolean());
     }
 
     private static UserReportEntity confirmed(UserReportEntity report, Long sameIncident) {
@@ -239,21 +240,33 @@ class UserReportServiceTest {
     @DisplayName("2차 확인: 1차 검토한 사람과 매니저는 할 수 없고, 다른 관리자가 확정하면 제재한다")
     void confirm() {
         UserReportEntity report = received(ReportReasonCode.ABUSE);
-        ReportDto.ConfirmRequest approve = new ReportDto.ConfirmRequest(true, " 증거 확인 ");
+        ReportDto.ConfirmRequest approve = new ReportDto.ConfirmRequest(true, " 증거 확인 ", null);
         assertError(() -> service.confirm(ADMIN, 5L, approve), MemberErrorCode.REPORT_NOT_REVIEWED);
         UserInfo sameAdmin = new UserInfo(9L, "admin2", UserRoleCode.SYSTEM, UserStatusCode.NORMAL, "10.0.0.1");
         service.handle(sameAdmin, 5L, accept(ReportReasonCode.ABUSE, null, null));
         assertError(() -> service.confirm(sameAdmin, 5L, approve), MemberErrorCode.REPORT_SAME_REVIEWER);
         assertThatThrownBy(() -> service.confirm(MANAGER, 5L, approve))
                 .isInstanceOf(com.nova.anonymousplanet.core.exception.category.ForbiddenException.class);
-        verify(sanctions, never()).apply(any());
+        verify(sanctions, never()).apply(any(), anyBoolean());
 
         service.confirm(ADMIN, 5L, approve);
         assertThat(report.getStatus()).isEqualTo(ReportStatusCode.ACCEPTED);
         assertThat(report.getConfirmedMemo()).isEqualTo("증거 확인");
         assertThat(report.getConfirmedBy()).isEqualTo(8L);
         assertThat(report.getOpenKey()).isNull();
-        verify(sanctions).apply(report);
+        verify(sanctions).apply(report, false);
+    }
+
+    @Test
+    @DisplayName("1차 검토에서 신고 출처를 바로잡고, 2차에서 심각한 위반으로 확정하면 바로 제재한다")
+    void sourceAndSerious() {
+        UserReportEntity report = received(ReportReasonCode.THREAT);
+        service.handle(MANAGER, 5L, new ReportDto.HandleRequest(true, "맞선에서 생긴 일", ReportReasonCode.THREAT, null, null,
+                com.nova.anonymousplanet.member.constant.ReportSourceCode.MATCH));
+        assertThat(report.getSource()).isEqualTo(com.nova.anonymousplanet.member.constant.ReportSourceCode.MATCH);
+
+        service.confirm(ADMIN, 5L, new ReportDto.ConfirmRequest(true, "확인", true));
+        verify(sanctions).apply(report, true);
     }
 
     @Test
@@ -261,11 +274,11 @@ class UserReportServiceTest {
     void sendBack() {
         UserReportEntity report = received(ReportReasonCode.ABUSE);
         service.handle(MANAGER, 5L, accept(ReportReasonCode.ABUSE, null, null));
-        service.confirm(ADMIN, 5L, new ReportDto.ConfirmRequest(false, "증거 부족"));
+        service.confirm(ADMIN, 5L, new ReportDto.ConfirmRequest(false, "증거 부족", null));
         assertThat(report.getStatus()).isEqualTo(ReportStatusCode.RECEIVED);
         assertThat(report.getConfirmedMemo()).isEqualTo("증거 부족");
         assertThat(report.getOpenKey()).isNotNull();
-        verify(sanctions, never()).apply(any());
+        verify(sanctions, never()).apply(any(), anyBoolean());
 
         service.handle(MANAGER, 5L, accept(ReportReasonCode.SPAM, null, null));
         assertThat(report.getStatus()).isEqualTo(ReportStatusCode.REVIEWED);

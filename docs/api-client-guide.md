@@ -416,13 +416,13 @@
 | GET | `/api/member/v1/admin/dating-applications` | 소개팅 신청 목록. 조건·응답은 가입 신청 목록과 같음 |
 | POST | `/api/member/v1/admin/members/{userUuid}/dating-application/{approve, reject, reject/decision, open, appeal}` | 소개팅 심사. 본문·권한은 가입 심사와 같음 |
 | GET | `/api/member/v1/admin/todos` | 지금 처리할 일의 개수 (매니저 이상). 처리할 수 없는 일은 항목이 없음 `{receivedReports, reviewedReports, waitingApprovals, permanentReviews, unansweredInquiries, unansweredGuestInquiries}` |
-| GET | `/api/member/v1/admin/reports?status=&reasonCode=&reportedUserUuid=&page=&size=` | 신고 목록 (매니저 이상). 조건은 모두 선택 |
+| GET | `/api/member/v1/admin/reports?status=&reasonCode=&reportedUserUuid=&source=&page=&size=` | 신고 목록 (매니저 이상). 조건은 모두 선택. `source`는 `FRIEND`·`DATE`·`MATCH` |
 | GET | `/api/member/v1/admin/reports/{reportId}` | 신고 상세. 내용, 증거 파일, 1차 검토, 2차 확인, 받은 제재, 증거를 지운 일시(`evidencePurgedAt`) (매니저 이상) |
 | GET | `/api/member/v1/admin/reports/{reportId}/files/{fileId}` | 신고 증거 파일 (매니저 이상). 응답 본문이 파일 |
 | GET | `/api/member/v1/admin/reports/{reportId}/messages` | 신고된 대화 (매니저 이상) `[{messageId, fromReported, content, imageUrl, sentAt}]` |
 | GET | `/api/member/v1/admin/reports/{reportId}/messages/{messageId}/image` | 신고된 대화의 사진 (매니저 이상). 응답 본문이 JPEG 파일 |
-| POST | `/api/member/v1/admin/reports/{reportId}/handle` | 신고 1차 검토 (매니저 이상). `{accepted, memo, violationCode, points, sameIncidentReportId}` |
-| POST | `/api/member/v1/admin/reports/{reportId}/confirm` | 신고 2차 확인 (관리자 이상, 1차 검토한 사람은 안 됨). `{approved, memo}` |
+| POST | `/api/member/v1/admin/reports/{reportId}/handle` | 신고 1차 검토 (매니저 이상). `{accepted, memo, violationCode, points, sameIncidentReportId, source}`. `source`(선택)는 신고 출처를 바로잡을 때 |
+| POST | `/api/member/v1/admin/reports/{reportId}/confirm` | 신고 2차 확인 (관리자 이상, 1차 검토한 사람은 안 됨). `{approved, memo, serious}`. `serious: true`면 바로 기간 없이 정지하고 최고관리자가 영구 정지를 결정 |
 | GET | `/api/member/v1/admin/sanctions?userUuid=&type=&page=&size=` | 제재 목록 (매니저 이상). 조건은 모두 선택 |
 | POST | `/api/member/v1/admin/sanctions/{sanctionId}/cancel` | 제재 취소 (관리자 이상, 영구 정지는 최고관리자만). `{reason}` |
 | POST | `/api/member/v1/admin/sanctions/{sanctionId}/permanent` | 영구 정지 결정 (최고관리자만). `{permanent, reason}` |

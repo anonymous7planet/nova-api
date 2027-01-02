@@ -1,5 +1,8 @@
 package com.nova.anonymousplanet.member.service;
 
+import com.nova.anonymousplanet.member.entity.UserProfileEntity;
+import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
+import com.nova.anonymousplanet.member.constant.ReportSourceCode;
 import com.nova.anonymousplanet.member.constant.MemberModeCode;
 import com.nova.anonymousplanet.member.constant.NotificationTypeCode;
 import com.nova.anonymousplanet.member.exception.MemberErrorCode;
@@ -146,6 +149,19 @@ public class FriendService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void unfriend(Long userId, MemberModeCode mode, String targetUuid) {
         end(List.of(mode), userId, findMember(targetUuid), List.of(FriendRequestStatusCode.ACCEPTED));
+    }
+
+    /** 신고가 생긴 곳. 소개팅/맞선에서 이어진 적이 있으면 신고한 회원의 이용 서비스, 아니면 친구찾기 */
+    @Transactional(readOnly = true)
+    public ReportSourceCode sourceBetween(Long reporterId, Long reportedId) {
+        boolean dating = findRoom(MemberModeCode.DATING, reporterId, reportedId) != null
+                || !friendRequestRepository.findBetween(MemberModeCode.DATING, reporterId, reportedId).isEmpty()
+                || userRecommendationRepository.findByUserIdAndTargetUserId(reporterId, reportedId).isPresent();
+        if (!dating) {
+            return ReportSourceCode.FRIEND;
+        }
+        return userProfileRepository.findById(reporterId).map(UserProfileEntity::getServiceMode).orElse(null) == ServiceModeCode.MATCH
+                ? ReportSourceCode.MATCH : ReportSourceCode.DATE;
     }
 
     /** 차단하거나 신고했을 때. 두 모드 모두에서 대기 중인 요청과 친구 관계를 모두 끝내고, 채팅방을 닫고, 서로의 알림을 지운다. 차단을 풀어도 다시 열리지 않는다 */

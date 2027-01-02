@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.member.service;
 
+import com.nova.anonymousplanet.core.constant.YesNoCode;
 import com.nova.anonymousplanet.member.repository.UserProfileRepository;
 import com.nova.anonymousplanet.client.account.AccountInternalDto;
 import com.nova.anonymousplanet.client.account.AccountInternalClient;
@@ -63,23 +64,33 @@ public class UserSanctionService {
      */
     @Transactional
     public void apply(UserReportEntity report) {
+        apply(report, false);
+    }
+
+    /** @param serious 심각한 위반. 점수와 관계없이 바로 정지하고 최고관리자의 결정을 기다린다 */
+    @Transactional
+    public void apply(UserReportEntity report, boolean serious) {
         AccountInternalDto.State user = lockMember(report.getReportedUserId());
         LocalDateTime now = LocalDateTime.now(clock);
         int total = Math.toIntExact(currentPoints(user.userId()) + report.getViolationPoints());
         SanctionPolicy policy = SanctionPolicy.of(total);
-        LocalDateTime endsAt = policy.endsAt(now);
+        LocalDateTime endsAt = serious ? null : policy.endsAt(now);
+        SanctionTypeCode type = serious ? SanctionTypeCode.PERMANENT_REVIEW : policy.type();
         UserSanctionEntity sanction = userSanctionRepository.save(UserSanctionEntity.builder()
                 .userId(user.userId()).reportId(report.getId())
                 .violationCode(report.getViolationCode()).points(report.getViolationPoints()).totalPoints(total)
-                .type(policy.type()).startedAt(now).endsAt(endsAt)
+                .type(type).startedAt(now).endsAt(endsAt).serious(serious ? YesNoCode.YES : YesNoCode.NO)
                 .build());
         notificationService.notify(user.userId(), NotificationTypeCode.SANCTIONED, null, null, sanction.getId());
         AdminActivityContext.change("위반 점수", String.valueOf(total - report.getViolationPoints()), String.valueOf(total));
-        if (endsAt != null && canExtend(user, endsAt)) {
+        boolean suspendNow = serious ? user.status() != UserStatusCode.WITHDRAWN
+                && !(user.status() == UserStatusCode.SUSPENDED && user.suspendedUntil() == null)
+                : endsAt != null && canExtend(user, endsAt);
+        if (suspendNow) {
             userSanctionRepository.flush(); // 계정 변경 전에 제재 저장이 되는지 먼저 확인한다
             accountClient.suspend(user.userId(), new AccountInternalDto.SuspendRequest(report.getViolationCode().getDesc(), now, endsAt));
         }
-        log.info("회원 제재 userUuid={}, reportId={}, type={}, totalPoints={}", user.userUuid(), report.getId(), policy.type(), total);
+        log.info("회원 제재 userUuid={}, reportId={}, type={}, totalPoints={}", user.userUuid(), report.getId(), type, total);
     }
 
     /** 탈퇴한 회원은 두고, 기간이 없거나 더 긴 정지를 짧게 바꾸지 않는다 */
@@ -131,7 +142,8 @@ public class UserSanctionService {
             throw new ConflictException(MemberErrorCode.SANCTION_NOT_CHANGEABLE);
         }
         boolean permanent = sanction.getType() == SanctionTypeCode.PERMANENT;
-        if (permanent) {
+        boolean seriousPending = sanction.isSeriousPending();
+        if (permanent || seriousPending) {
             AdminPermissions.requireSuperAdmin(operator);
         }
         LocalDateTime now = LocalDateTime.now(clock);
@@ -147,7 +159,8 @@ public class UserSanctionService {
         }
 
         // 기간이 없는 정지는 이 영구 정지로 생긴 것만 되돌린다 (관리자가 따로 건 정지는 그대로)
-        boolean bySanction = user.suspendedUntil() != null || (permanent && Objects.equals(user.suspendedAt(), sanction.getPermanentAt()));
+        boolean bySanction = user.suspendedUntil() != null || (permanent && Objects.equals(user.suspendedAt(), sanction.getPermanentAt()))
+                || (seriousPending && Objects.equals(user.suspendedAt(), sanction.getStartedAt()));
         if (user.status() == UserStatusCode.SUSPENDED && bySanction) {
             userSanctionRepository.flush();
             restore(user.userId(), remaining, now);
@@ -156,7 +169,7 @@ public class UserSanctionService {
     }
 
     private static void recalculate(UserSanctionEntity target, List<UserSanctionEntity> remaining) {
-        if (target.getType() == SanctionTypeCode.PERMANENT) {
+        if (target.getType() == SanctionTypeCode.PERMANENT || target.isSeriousPending()) {
             return; // 최고관리자가 결정한 것이라 자동으로 바꾸지 않는다
         }
         LocalDateTime since = target.getStartedAt().minusYears(SanctionPolicy.POINT_YEARS);
@@ -196,6 +209,8 @@ public class UserSanctionService {
                 userSanctionRepository.flush();
                 accountClient.suspend(user.userId(), new AccountInternalDto.SuspendRequest("영구 정지: " + sanction.getViolationCode().getDesc(), now, null));
             }
+        } else if (sanction.isSeriousPending()) {
+            dismissSerious(user, sanction);
         } else {
             sanction.keepSuspension();
         }
@@ -203,10 +218,24 @@ public class UserSanctionService {
         return getSanction(sanctionId);
     }
 
-    /** 영구 정지한 회원은 최고관리자만 풀 수 있다 */
+    /** 심각한 위반으로 건 기간 없는 정지를 풀고, 남은 제재가 있으면 그 기간으로 줄인다 */
+    private void dismissSerious(AccountInternalDto.State user, UserSanctionEntity sanction) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        boolean suspendedByThis = user.status() == UserStatusCode.SUSPENDED && user.suspendedUntil() == null
+                && Objects.equals(user.suspendedAt(), sanction.getStartedAt());
+        SanctionPolicy policy = SanctionPolicy.of(sanction.getTotalPoints());
+        SanctionTypeCode type = policy.type() == SanctionTypeCode.PERMANENT_REVIEW ? SanctionTypeCode.SUSPENSION : policy.type();
+        sanction.dismissSerious(type, policy.endsAt(sanction.getStartedAt()));
+        if (suspendedByThis) {
+            userSanctionRepository.flush();
+            restore(user.userId(), userSanctionRepository.findByUserIdAndCancelledAtIsNullOrderByIdAsc(user.userId()), now);
+        }
+    }
+
+    /** 영구 정지했거나 심각한 위반으로 결정을 기다리는 회원은 최고관리자만 풀 수 있다 */
     @Transactional(readOnly = true)
     public void checkResumable(UserInfo operator, String userUuid) {
-        if (userSanctionRepository.existsActive(userUuid, SanctionTypeCode.PERMANENT)) {
+        if (userSanctionRepository.existsActive(userUuid, SanctionTypeCode.PERMANENT) || userSanctionRepository.existsSeriousPending(userUuid)) {
             AdminPermissions.requireSuperAdmin(operator);
         }
     }

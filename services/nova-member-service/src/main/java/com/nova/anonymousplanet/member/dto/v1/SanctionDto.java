@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.member.dto.v1;
 
+import com.nova.anonymousplanet.core.constant.YesNoCode;
 import com.nova.anonymousplanet.member.constant.ReportReasonCode;
 import com.nova.anonymousplanet.member.constant.SanctionTypeCode;
 import com.nova.anonymousplanet.member.entity.UserSanctionEntity;
@@ -91,11 +92,13 @@ public record SanctionDto() {
             @Schema(description = "취소 일시. 취소하지 않았으면 null", example = "2026-12-26 10:00:00") LocalDateTime cancelledAt,
             @JsonSerialize(using = PlainTextSerializer.class)
             @Schema(description = "취소 사유. 글자로만 보여 준다", example = "증거를 다시 확인한 결과 위반이 아님") String cancelReason,
-            @Schema(description = "취소한 관리자 아이디", example = "planet01") String cancelledByLoginId
+            @Schema(description = "취소한 관리자 아이디", example = "planet01") String cancelledByLoginId,
+            @Schema(description = "심각한 위반으로 바로 정지한 제재인지", example = "false") boolean serious
     ) {
         public static SanctionResponse from(UserSanctionRepository.Row row, String cancelledByLoginId, String name) {
             return new SanctionResponse(row.sanctionId(), row.userUuid(), row.nickname(), name, row.reportId(), row.violationCode(), row.points(),
-                    row.totalPoints(), row.type(), row.startedAt(), row.endsAt(), row.cancelledAt(), row.cancelReason(), cancelledByLoginId);
+                    row.totalPoints(), row.type(), row.startedAt(), row.endsAt(), row.cancelledAt(), row.cancelReason(), cancelledByLoginId,
+                    row.serious() == YesNoCode.YES);
         }
     }
 

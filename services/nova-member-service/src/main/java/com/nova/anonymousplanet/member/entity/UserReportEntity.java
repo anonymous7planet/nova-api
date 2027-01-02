@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.member.entity;
 
+import com.nova.anonymousplanet.member.constant.ReportSourceCode;
 import com.nova.anonymousplanet.member.constant.ReportReasonCode;
 import com.nova.anonymousplanet.member.constant.ReportStatusCode;
 import com.nova.anonymousplanet.persistence.common.BaseEntity;
@@ -92,6 +93,14 @@ public class UserReportEntity extends BaseEntity {
 
     @Column(name = "evidence_purged_at", comment = "신고 내용과 증거를 지운 일시 (보관 기간이 지남)")
     private LocalDateTime evidencePurgedAt;
+
+    /** 두 사람이 이어진 곳으로 접수할 때 정하고, 틀렸으면 1차 검토에서 고친다 */
+    @Column(name = "source_code", nullable = false, length = 10, comment = "신고 출처 (FRIEND, DATE, MATCH)")
+    private ReportSourceCode source = ReportSourceCode.FRIEND;
+
+    public void changeSource(ReportSourceCode source) {
+        this.source = source;
+    }
 
     public static UserReportEntity create(Long reporterUserId, Long reportedUserId, ReportReasonCode reasonCode, String description) {
         UserReportEntity report = new UserReportEntity();

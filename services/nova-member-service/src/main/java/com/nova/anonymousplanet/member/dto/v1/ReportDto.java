@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.member.dto.v1;
 
+import com.nova.anonymousplanet.member.constant.ReportSourceCode;
 import com.nova.anonymousplanet.member.constant.ReportReasonCode;
 import com.nova.anonymousplanet.member.constant.ReportStatusCode;
 import com.nova.anonymousplanet.member.entity.UserReportFileEntity;
@@ -69,7 +70,9 @@ public record ReportDto() {
             @Max(value = 3, message = "{violation.report.points.range}")
             Integer points,
             @Schema(description = "같은 사건으로 먼저 확정한 신고 번호 (선택). 넣으면 확정해도 점수를 더하지 않는다", example = "1")
-            Long sameIncidentReportId
+            Long sameIncidentReportId,
+            @Schema(description = "신고 출처가 틀렸을 때 바로잡는 값 (FRIEND: 친구찾기, DATE: 소개팅, MATCH: 맞선). 이유는 memo 에 적는다. 비우면 그대로", example = "DATE")
+            ReportSourceCode source
     ) implements ActivityReason {
 
         /** 활동 기록의 사유 칸에 남는다 */
@@ -87,7 +90,9 @@ public record ReportDto() {
             @Schema(description = "확인 의견 또는 돌려보내는 이유 (최대 1000자)", example = "증거 확인함")
             @NotBlank(message = "{violation.report.memo.required}")
             @Size(max = 1000, message = "{violation.report.memo.size}")
-            String memo
+            String memo,
+            @Schema(description = "심각한 위반(위협·폭력, 성범죄, 실제 금전 피해 사기, 미성년자 관련). true 로 확정하면 바로 이용이 정지되고 최고관리자가 영구 정지를 결정한다", example = "false")
+            Boolean serious
     ) implements ActivityReason {
 
         @Override
@@ -105,6 +110,8 @@ public record ReportDto() {
             @Schema(description = "신고당한 회원 uuid", example = "0f8fad5b-d9cb-469f-a165-70867728950e")
             @Size(max = 40)
             String reportedUserUuid,
+            @Schema(description = "신고 출처 (FRIEND, DATE, MATCH)", example = "DATE")
+            ReportSourceCode source,
             @Schema(description = "페이지 번호 (0부터)", example = "0", defaultValue = "0")
             @Min(value = 0, message = "{violation.page.min}")
             Integer page,
@@ -119,12 +126,12 @@ public record ReportDto() {
         }
 
         public SearchQuery toQuery() {
-            return new SearchQuery(status, reasonCode, reportedUserUuid);
+            return new SearchQuery(status, reasonCode, reportedUserUuid, source);
         }
     }
 
     /** 목록 조건. null 은 조건 없음 */
-    public record SearchQuery(ReportStatusCode status, ReportReasonCode reasonCode, String reportedUserUuid) {
+    public record SearchQuery(ReportStatusCode status, ReportReasonCode reasonCode, String reportedUserUuid, ReportSourceCode source) {
     }
 
     @Schema(description = "신고 목록의 한 줄")
@@ -135,7 +142,8 @@ public record ReportDto() {
             @Schema(description = "신고당한 회원") Member reported,
             @Schema(description = "신고한 회원") Member reporter,
             @Schema(description = "접수 일시", example = "2026-12-24 10:00:00") LocalDateTime reportedAt,
-            @Schema(description = "1차 검토 일시. 검토 전이면 null", example = "2026-12-24 11:00:00") LocalDateTime handledAt
+            @Schema(description = "1차 검토 일시. 검토 전이면 null", example = "2026-12-24 11:00:00") LocalDateTime handledAt,
+            @Schema(description = "신고 출처 (FRIEND: 친구찾기, DATE: 소개팅, MATCH: 맞선)", example = "DATE") ReportSourceCode source
     ) {
     }
 

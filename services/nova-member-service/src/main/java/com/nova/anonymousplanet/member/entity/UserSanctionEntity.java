@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.member.entity;
 
+import com.nova.anonymousplanet.core.constant.YesNoCode;
 import com.nova.anonymousplanet.member.constant.ReportReasonCode;
 import com.nova.anonymousplanet.member.constant.SanctionTypeCode;
 import com.nova.anonymousplanet.persistence.common.BaseEntity;
@@ -79,6 +80,22 @@ public class UserSanctionEntity extends BaseEntity {
 
     @Column(name = "cancel_reason", length = 200, comment = "제재 취소 사유")
     private String cancelReason;
+
+    /** 심각한 위반이라 점수와 관계없이 바로 정지한 제재 */
+    @Builder.Default
+    @Column(name = "serious_yn", nullable = false, updatable = false, length = 1, comment = "심각한 위반 여부")
+    private YesNoCode serious = YesNoCode.NO;
+
+    /** 심각한 위반으로 정지한 채 최고관리자의 결정을 기다리는 중인지 */
+    public boolean isSeriousPending() {
+        return serious == YesNoCode.YES && type == SanctionTypeCode.PERMANENT_REVIEW && cancelledAt == null;
+    }
+
+    /** 심각한 위반이 아니라서 영구 정지하지 않는다. 점수에 맞는 정지로 바꾼다 */
+    public void dismissSerious(SanctionTypeCode type, LocalDateTime endsAt) {
+        this.type = type;
+        this.endsAt = endsAt;
+    }
 
     public boolean isCancelled() {
         return cancelledAt != null;

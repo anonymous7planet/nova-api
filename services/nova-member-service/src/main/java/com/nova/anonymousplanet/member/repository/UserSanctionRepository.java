@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.member.repository;
 
+import com.nova.anonymousplanet.core.constant.YesNoCode;
 import com.nova.anonymousplanet.member.constant.ReportReasonCode;
 import com.nova.anonymousplanet.member.constant.SanctionTypeCode;
 import com.nova.anonymousplanet.member.entity.UserSanctionEntity;
@@ -31,7 +32,7 @@ public interface UserSanctionRepository extends JpaRepository<UserSanctionEntity
     String SELECT_ROW = """
             select new com.nova.anonymousplanet.member.repository.UserSanctionRepository$Row(
                 s.id, p.userUuid, p.nickname, s.reportId, s.violationCode, s.points, s.totalPoints, s.type,
-                s.startedAt, s.endsAt, s.cancelledAt, s.cancelReason, s.cancelledBy)
+                s.startedAt, s.endsAt, s.cancelledAt, s.cancelReason, s.cancelledBy, s.serious)
             from UserSanctionEntity s
             join UserProfileEntity p on p.id = s.userId
             """;
@@ -68,9 +69,18 @@ public interface UserSanctionRepository extends JpaRepository<UserSanctionEntity
             """)
     boolean existsActive(@Param("userUuid") String userUuid, @Param("type") SanctionTypeCode type);
 
+    /** 심각한 위반으로 정지한 채 최고관리자의 결정을 기다리는 제재가 있는지 */
+    @Query("""
+            select count(s) > 0 from UserSanctionEntity s join UserProfileEntity p on p.id = s.userId
+            where p.userUuid = :userUuid and s.cancelledAt is null
+              and s.serious = com.nova.anonymousplanet.core.constant.YesNoCode.YES
+              and s.type = com.nova.anonymousplanet.member.constant.SanctionTypeCode.PERMANENT_REVIEW
+            """)
+    boolean existsSeriousPending(@Param("userUuid") String userUuid);
+
     record Row(Long sanctionId, String userUuid, String nickname, Long reportId, ReportReasonCode violationCode, Integer points,
                Integer totalPoints, SanctionTypeCode type, LocalDateTime startedAt, LocalDateTime endsAt, LocalDateTime cancelledAt,
-               String cancelReason, Long cancelledBy) {
+               String cancelReason, Long cancelledBy, YesNoCode serious) {
     }
 
     List<UserSanctionEntity> findByUserIdOrderByIdDesc(Long userId);

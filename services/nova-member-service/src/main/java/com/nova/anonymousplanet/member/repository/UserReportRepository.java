@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.member.repository;
 
+import com.nova.anonymousplanet.member.constant.ReportSourceCode;
 import com.nova.anonymousplanet.member.constant.ReportReasonCode;
 import com.nova.anonymousplanet.member.constant.ReportStatusCode;
 import com.nova.anonymousplanet.member.dto.v1.ReportDto;
@@ -38,7 +39,7 @@ public interface UserReportRepository extends JpaRepository<UserReportEntity, Lo
                 r.id, r.status, r.reasonCode, r.description, r.createdAt, r.handledAt, r.handledMemo, r.handledBy,
                 reported.userUuid, reported.nickname, reported.accountStatus, reported.reportCount,
                 reporter.userUuid, reporter.nickname, reporter.accountStatus, reporter.reportCount,
-                r.reportedUserId, r.violationCode, r.violationPoints, r.sameIncidentReportId, r.confirmedMemo, r.confirmedBy, r.confirmedAt, r.evidencePurgedAt)
+                r.reportedUserId, r.violationCode, r.violationPoints, r.sameIncidentReportId, r.confirmedMemo, r.confirmedBy, r.confirmedAt, r.evidencePurgedAt, r.source)
             from UserReportEntity r
             join UserProfileEntity reported on reported.id = r.reportedUserId
             join UserProfileEntity reporter on reporter.id = r.reporterUserId
@@ -48,13 +49,14 @@ public interface UserReportRepository extends JpaRepository<UserReportEntity, Lo
             where (:status is null or r.status = :status)
               and (:reasonCode is null or r.reasonCode = :reasonCode)
               and (:reportedUserUuid is null or reported.userUuid = :reportedUserUuid)
+              and (:source is null or r.source = :source)
             """;
 
     /** 관리자 목록. 나중에 접수한 것부터 */
     @Query(value = SELECT_ROW + CONDITION + " order by r.id desc",
             countQuery = "select count(r) from UserReportEntity r join UserProfileEntity reported on reported.id = r.reportedUserId " + CONDITION)
     Page<Row> search(@Param("status") ReportStatusCode status, @Param("reasonCode") ReportReasonCode reasonCode,
-                     @Param("reportedUserUuid") String reportedUserUuid, Pageable pageable);
+                     @Param("reportedUserUuid") String reportedUserUuid, @Param("source") ReportSourceCode source, Pageable pageable);
 
     @Query(SELECT_ROW + " where r.id = :reportId")
     Optional<Row> findRow(@Param("reportId") Long reportId);
@@ -74,13 +76,13 @@ public interface UserReportRepository extends JpaRepository<UserReportEntity, Lo
                String reportedUuid, String reportedNickname, UserStatusCode reportedStatus, Integer reportedCount,
                String reporterUuid, String reporterNickname, UserStatusCode reporterStatus, Integer reporterCount,
                Long reportedUserId, ReportReasonCode violationCode, Integer violationPoints, Long sameIncidentReportId,
-               String confirmedMemo, Long confirmedBy, LocalDateTime confirmedAt, LocalDateTime evidencePurgedAt) {
+               String confirmedMemo, Long confirmedBy, LocalDateTime confirmedAt, LocalDateTime evidencePurgedAt, ReportSourceCode source) {
 
         public ReportDto.ReportSummary toSummary(java.util.Map<String, String> names) {
             return new ReportDto.ReportSummary(reportId, status, reasonCode,
                     new ReportDto.Member(reportedUuid, reportedNickname, names.get(reportedUuid), reportedStatus, reportedCount),
                     new ReportDto.Member(reporterUuid, reporterNickname, names.get(reporterUuid), reporterStatus, reporterCount),
-                    reportedAt, handledAt);
+                    reportedAt, handledAt, source);
         }
 
         public ReportDto.ReportDetail toDetail(String handledByLoginId, String confirmedByLoginId, List<ReportDto.FileResponse> files, long chatMessageCount,
