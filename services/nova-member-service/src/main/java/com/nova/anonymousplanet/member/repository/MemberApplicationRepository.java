@@ -42,4 +42,10 @@ public interface MemberApplicationRepository extends JpaRepository<MemberApplica
     List<MemberApplicationEntity> findByStatusIn(Collection<ApplicationStatusCode> statuses);
 
     long countByStageAndStatus(ApplicationStageCode stage, ApplicationStatusCode status);
+
+    long countByStageAndStatusIn(ApplicationStageCode stage, Collection<ApplicationStatusCode> statuses);
+
+    long countByStageAndStatusInAndCreatedAtBefore(ApplicationStageCode stage, Collection<ApplicationStatusCode> statuses, java.time.LocalDateTime before);
+
+    long countByStageAndStatusInAndDecidedAtGreaterThanEqual(ApplicationStageCode stage, Collection<ApplicationStatusCode> statuses, java.time.LocalDateTime since);
 }
