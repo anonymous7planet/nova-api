@@ -97,6 +97,13 @@ public final class MemberSpecifications {
             if (query.lastLoginTo() != null) {
                 conditions.add(cb.lessThan(lastLoginAt, query.lastLoginTo().plusDays(1).atStartOfDay()));
             }
+            if (query.accessedBefore() != null) {
+                conditions.add(cb.lessThan(profile.<LocalDateTime>get("lastAccessAt"), query.accessedBefore().atStartOfDay()));
+            }
+            if (query.dormant() != null) {
+                Path<LocalDateTime> dormantAt = profile.get("dormantAt");
+                conditions.add(query.dormant() ? cb.isNotNull(dormantAt) : cb.isNull(dormantAt));
+            }
             return cb.and(conditions.toArray(Predicate[]::new));
         };
     }

@@ -1256,6 +1256,14 @@ class MemberFlowIntegrationTest {
         assertThat(asUser("PUT", "/v1/members/me/preference", datePreference, friendOnlyId, friendOnly, asMember).status()).isEqualTo(200);
         assertThat(asUser("POST", application, null, friendOnlyId, friendOnly, asMember).body().path("data").path("status").asString()).isEqualTo("WAITING");
         assertThat(asAdmin("GET", "/v1/admin/dating-applications", null).body().path("data").path("content").get(0).path("userUuid").asString()).isEqualTo(friendOnly);
+        String inactive = "/v1/admin/members?inactiveDays=23&dormant=false";
+        assertThat(asAdmin("GET", inactive, null).body().path("data").path("totalElements").asInt()).isZero();
+        jdbc.update("update tb_user_profile set last_access_at = date_sub(now(), interval 24 day) where user_id = ?", friendOnlyId);
+        JsonNode idle = asAdmin("GET", inactive, null).body().path("data").path("content").get(0);
+        assertThat(idle.path("userUuid").asString()).isEqualTo(friendOnly);
+        assertThat(idle.path("lastAccessAt").asString()).isNotBlank();
+        assertThat(asAdmin("GET", "/v1/admin/members?dormant=true", null).body().path("data").path("totalElements").asInt()).isZero();
+        jdbc.update("update tb_user_profile set last_access_at = now() where user_id = ?", friendOnlyId);
         assertThat(asSuper("POST", "/v1/admin/members/" + friendOnly + "/dating-application/approve", null).status()).isEqualTo(200);
         assertThat(asUser("GET", api, null, friendOnlyId, friendOnly, asMember).body().path("data").path("datingEnabled").asBoolean()).isTrue();
         assertThat(asUser("PUT", api + "/DATING", Map.of("enabled", false), friendOnlyId, friendOnly, asMember).status()).isEqualTo(200);

@@ -393,7 +393,7 @@
 | PUT | `/api/auth/v1/admin/accounts/{loginId}/role` | 다른 관리자 권한 변경 (최고관리자만). 본문 `{role}` |
 | DELETE | `/api/auth/v1/admin/accounts/{loginId}` | 다른 관리자 삭제 (최고관리자만). 본문 없음 |
 | POST | `/api/auth/v1/admin/me/withdraw` | 관리자 본인 탈퇴 (관리자 토큰 필요). `{password, reason(선택)}` |
-| GET | `/api/member/v1/admin/members` | 회원 목록. 조건(모두 선택) `nickname, status, gender, serviceMode, memberType, approval, joinedFrom, joinedTo, minAge, maxAge, city, reported, lastLoginFrom, lastLoginTo, sort, page(0부터), size(기본 20, 최대 100)` |
+| GET | `/api/member/v1/admin/members` | 회원 목록. 조건(모두 선택) `nickname, status, gender, serviceMode, memberType, approval, joinedFrom, joinedTo, minAge, maxAge, city, reported, lastLoginFrom, lastLoginTo, inactiveDays, dormant, sort, page(0부터), size(기본 20, 최대 100)` |
 | POST | `/api/member/v1/admin/members/search` | 이메일·휴대폰으로 회원 찾기. 본문 `{contact}`, 응답은 목록 한 줄의 배열 |
 | GET | `/api/member/v1/admin/members/{userUuid}` | 회원 상세 `{summary, suspendedReason, suspendedAt, suspendedUntil, withdrawnAt, purgedAt, rejectedReason, rejectedAt, info, images}`. `purgedAt`이 있으면 개인정보를 지운 탈퇴 회원 |
 | GET | `/api/member/v1/admin/members/{userUuid}/memos?page=&size=` | 회원 메모 목록 (매니저 이상, 최근 순). 한 줄은 `{memoId, content, writtenBy, writtenAt, deletable}` |
@@ -485,7 +485,8 @@
 | GET | `/api/member/v1/admin/matching-weights` | 소개 점수 비율 (매니저 이상) `{weightId, hobby, age, region, lifestyle, startedAt}` |
 | PUT | `/api/member/v1/admin/matching-weights` | 소개 점수 비율 변경 (관리자 이상) `{hobby, age, region, lifestyle}`. 응답은 조회와 같음 |
 
-- 회원 목록·상세의 기본 정보에 `introductionState`(`RECEIVING` 받는 중, `INCOMPLETE` 필수 항목 부족, 대상이 아니면 null)와 `acceptRate`(받은 요청 수락률 %, 없으면 null)가 있습니다.
+- 회원 목록·상세의 기본 정보에 `introductionState`(`RECEIVING` 받는 중, `INACTIVE` 7일 이상 미접속, `INCOMPLETE` 필수 항목 부족, 대상이 아니면 null)와 `acceptRate`(받은 요청 수락률 %, 없으면 null)가 있습니다.
+- 목록·상세에 `lastAccessAt`(마지막 접속)과 `dormantAt`(휴면이면 일시)가 있습니다. 조건 `inactiveDays=5|7|23|30`(그 날수 이상 미접속), `dormant=true|false`. "휴면 예정"은 `inactiveDays=23&dormant=false`.
 
 - 반려 요청(가입·소개팅)에 사유 분류 `category`(선택)를 보내면 신청 기록에 남고 `rejectCategory`로 돌려줍니다: `FACE_NOT_VISIBLE`, `NICKNAME`, `INTRODUCTION_SHORT`, `PHOTO_REQUIREMENT`, `INFO_MISMATCH`, `FALSE_INFO`, `CONTACT_AD`, `INAPPROPRIATE_PHOTO`, `STOLEN_PHOTO`, `BANNED_HISTORY`, `FORGED_DOCUMENT`, `MARRIED`, `OTHER`.
 
@@ -566,7 +567,7 @@
 - 회원 목록은 정렬을 정하지 않으면 최근 가입 순이고 한 줄은 `{userUuid, nickname, name, status, serviceMode, gender, birthDate, joinedAt, lastLoginAt, reportCount}`입니다. `joinedFrom`·`joinedTo`는 `2026-12-24` 모양이고 그날을 포함합니다. 닉네임은 일부만 보내도 됩니다. `serviceMode`는 소개팅/맞선을 켠 회원만 `DATE`·`MATCH`이고, 켜지 않은 회원은 `null`입니다. 검색 조건도 같은 기준입니다.
   - `minAge`·`maxAge`는 만 나이(0~120)이고 그 나이를 포함합니다. `city`는 사는 시/도이고 **가입할 때 보내는 `city`와 똑같은 값**이어야 찾습니다(긴 이름 `서울특별시`·`서울시`는 `서울`로 바꿔 찾음).
   - `reported`가 `true`면 신고받은 적 있는 회원, `false`면 없는 회원입니다. 기각된 신고도 셉니다.
-  - `lastLoginFrom`·`lastLoginTo`는 **직접 로그인한** 날짜이고 그날을 포함합니다. 자동 로그인(토큰 재발급)은 세지 않고, 로그인한 적 없는 회원은 이 조건을 쓰면 빠집니다.
+  - `lastLoginFrom`·`lastLoginTo`는 **로그인한** 날짜이고 그날을 포함합니다. 자동 로그인(토큰 재발급)도 하루 한 번 기록하고, 로그인한 적 없는 회원은 이 조건을 쓰면 빠집니다.
   - `sort`는 `JOINED`(최근 가입 순, 기본), `LAST_LOGIN`(최근 로그인 순), `REPORT_COUNT`(신고 많은 순)입니다. 다른 값은 400입니다.
 - 이메일·휴대폰은 주소에 넣지 말고 `/members/search`의 본문으로 보내세요(주소는 접속 로그에 남음). 전체가 정확히 같아야 하고, 없으면 빈 배열입니다. 실명으로는 찾을 수 없습니다.
 - 회원의 실명·이메일·휴대폰은 `홍*동`처럼 가린 값입니다. 상세의 `info`는 내 정보(`/members/me`)와 모양이 같습니다. 탈퇴 후 같은 정보로 다시 가입한 예전 계정은 이메일·휴대폰이 `null`입니다.
