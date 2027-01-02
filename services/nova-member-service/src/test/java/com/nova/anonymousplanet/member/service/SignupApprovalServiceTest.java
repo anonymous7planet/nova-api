@@ -217,6 +217,18 @@ class SignupApprovalServiceTest {
     }
 
     @Test
+    @DisplayName("심사 상세에 같은 본인인증의 과거 계정과 그 신청 기록을 보여 준다")
+    void pastAccounts() {
+        accounts.pastAccounts.put(1L, List.of(new com.nova.anonymousplanet.client.account.AccountInternalDto.PastAccount(
+                77L, java.time.LocalDateTime.of(2026, 1, 1, 0, 0), java.time.LocalDateTime.of(2026, 2, 1, 0, 0))));
+
+        var past = service.review(MANAGER, "member").pastAccounts();
+
+        assertThat(past).singleElement().satisfies(account -> assertThat(account.withdrawnAt()).isNotNull());
+        org.mockito.Mockito.verify(applications).findByUserIdOrderByIdDesc(77L);
+    }
+
+    @Test
     @DisplayName("담당자는 최고관리자를 뺀 심사자 중에서 정하고, 담당자와 최고관리자만 처리한다")
     void onlyAssigneeOrSuperAdmin() {
         accounts.reviewers.add(reviewer(1000L, "root", UserRoleCode.SYSTEM));

@@ -18,6 +18,8 @@ public interface MemberApplicationRepository extends JpaRepository<MemberApplica
 
     Optional<MemberApplicationEntity> findFirstByUserIdAndStageOrderByIdDesc(Long userId, ApplicationStageCode stage);
 
+    List<MemberApplicationEntity> findByUserIdOrderByIdDesc(Long userId);
+
     List<MemberApplicationEntity> findByUserIdAndStageOrderByIdDesc(Long userId, ApplicationStageCode stage);
 
     /** 담당자 조건. any 가 true 면 모두, 아니면 none(없음)·mine(나)·others(다른 관리자) 중 참인 것 */

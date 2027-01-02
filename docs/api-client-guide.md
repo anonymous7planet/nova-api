@@ -485,6 +485,8 @@
 | GET | `/api/member/v1/admin/matching-weights` | 소개 점수 비율 (매니저 이상) `{weightId, hobby, age, region, lifestyle, startedAt}` |
 | PUT | `/api/member/v1/admin/matching-weights` | 소개 점수 비율 변경 (관리자 이상) `{hobby, age, region, lifestyle}`. 응답은 조회와 같음 |
 
+- 심사 상세의 `pastAccounts`: 같은 본인인증으로 만들었던 다른 계정의 `{joinedAt, withdrawnAt, applications}`. 없으면 빈 목록. 이 기능 전에 재가입한 계정은 나오지 않습니다.
+
 - 회원 목록·상세의 기본 정보에 `introductionState`(`RECEIVING` 받는 중, `INACTIVE` 7일 이상 미접속, `INCOMPLETE` 필수 항목 부족, 대상이 아니면 null)와 `acceptRate`(받은 요청 수락률 %, 없으면 null)가 있습니다.
 - 목록·상세에 `lastAccessAt`(마지막 접속)과 `dormantAt`(휴면이면 일시)가 있습니다. 조건 `inactiveDays=5|7|23|30`(그 날수 이상 미접속), `dormant=true|false`. "휴면 예정"은 `inactiveDays=23&dormant=false`.
 

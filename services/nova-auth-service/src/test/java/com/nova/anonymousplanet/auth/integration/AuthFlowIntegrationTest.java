@@ -845,6 +845,8 @@ class AuthFlowIntegrationTest {
                 Integer.class, oldId, oldId)).isEqualTo(1);
         assertThat(jdbc.queryForObject("select email_hash from tb_user where user_id = ?", String.class, oldId)).isEqualTo("released:" + oldUuid);
         assertThat(jdbc.queryForObject("select ci_hash from tb_user where user_id = ?", String.class, oldId)).isNull();
+        Long newId = jdbc.queryForObject("select max(user_id) from tb_user", Long.class);
+        assertThat(userRepository.findPastAccounts(newId)).extracting(com.nova.anonymousplanet.auth.entity.UserEntity::getId).containsExactly(oldId);
         assertThat(jdbc.queryForObject("select status_code from tb_user where user_id = ?", String.class, oldId)).isEqualTo("WITHDRAWN");
         assertThat(login("again@example.com", "phone").status()).as("새 계정으로 로그인").isEqualTo(200);
     }

@@ -57,10 +57,12 @@ public abstract class ApplicationReviewService {
     protected final Clock clock;
     private final ApplicationItems items;
     private final ReviewerAssigner assigner;
+    private final AccountInternalClient pastAccountClient;
 
     protected ApplicationReviewService(UserProfileRepository userProfileRepository, MemberApplicationRepository applicationRepository,
                                        NotificationService notificationService, Clock clock,
-                                       ApplicationItems items, ReviewerAssigner assigner) {
+                                       ApplicationItems items, ReviewerAssigner assigner, AccountInternalClient pastAccountClient) {
+        this.pastAccountClient = pastAccountClient;
         this.userProfileRepository = userProfileRepository;
         this.applicationRepository = applicationRepository;
         this.notificationService = notificationService;
@@ -176,7 +178,8 @@ public abstract class ApplicationReviewService {
         }
         List<MemberApplicationEntity> history = applicationRepository.findByUserIdAndStageOrderByIdDesc(profile.getId(), stage());
         return new SignupApprovalDto.ReviewResponse(editable, history.stream().map(SignupApprovalDto.ApplicationResponse::from).toList(),
-                changedItems(profile, history), history.isEmpty() ? null : names().get(history.getFirst().getAssigneeId()));
+                changedItems(profile, history), history.isEmpty() ? null : names().get(history.getFirst().getAssigneeId()),
+                pastAccounts(profile.getId()));
     }
 
     /** 지난번 반려 때와 달라진 항목. 다시 신청한 적이 없거나 지난 기록에 해시가 없으면 null */
@@ -314,6 +317,13 @@ public abstract class ApplicationReviewService {
     }
 
     /** 프로필 행을 먼저 잠가, 두 관리자가 동시에 눌러도 하나씩 처리한다 */
+    private List<SignupApprovalDto.PastAccountResponse> pastAccounts(Long userId) {
+        return pastAccountClient.getPastAccounts(userId).accounts().stream()
+                .map(past -> new SignupApprovalDto.PastAccountResponse(past.joinedAt(), past.withdrawnAt(),
+                        applicationRepository.findByUserIdOrderByIdDesc(past.userId()).stream().map(SignupApprovalDto.ApplicationResponse::from).toList()))
+                .toList();
+    }
+
     private UserProfileEntity findForReview(String userUuid) {
         UserProfileEntity profile = userProfileRepository.findByUserUuidForUpdate(userUuid).orElseThrow(UserNotFoundException::new);
         requireReviewable(profile);

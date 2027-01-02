@@ -45,6 +45,11 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
 
     Optional<UserEntity> findByPhoneNumberHash(String phoneNumberHash);
 
+    /** 같은 본인인증으로 만들었던 다른 계정 (먼저 만든 것부터). 재가입으로 비운 CI 도 찾는다 */
+    @Query("select other from UserEntity me, UserEntity other where me.id = :userId and other.id <> me.id"
+            + " and coalesce(other.ciHash, other.releasedCiHash) = coalesce(me.ciHash, me.releasedCiHash) order by other.id")
+    List<UserEntity> findPastAccounts(@Param("userId") Long userId);
+
     Optional<UserEntity> findByUuid(String uuid);
 
     /** 아이디가 있는 해당 권한·상태의 계정 수 (예: 로그인할 수 있는 최고관리자 수) */

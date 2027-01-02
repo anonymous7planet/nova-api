@@ -67,6 +67,9 @@ public class UserEntity extends BaseEntity implements Serializable {
     @Column(name = "ci_hash", unique = true, length = 100, comment = "CI 해시 (중복가입 방지용, 없을 수 있음)")
     private String ciHash; // 본인인증을 하지 않는 계정(관리자, 일부 소셜)은 null. 값이 있으면 중복될 수 없다
 
+    @Column(name = "released_ci_hash", length = 100, comment = "재가입으로 비운 CI 해시 (같은 본인인증의 과거 기록 조회용)")
+    private String releasedCiHash;
+
     @Column(name = "password", length = 300, comment = "비밀번호 (BCrypt 암호화, 소셜로그인시 null 가능)")
     private String password;
 
@@ -368,6 +371,9 @@ public class UserEntity extends BaseEntity implements Serializable {
         String released = releasedValue();
         this.emailHash = released;
         this.phoneNumberHash = released;
+        if (this.ciHash != null) {
+            this.releasedCiHash = this.ciHash;
+        }
         this.ciHash = null;
         if (this.privacy != null) {
             this.privacy.releaseIdentity(released);

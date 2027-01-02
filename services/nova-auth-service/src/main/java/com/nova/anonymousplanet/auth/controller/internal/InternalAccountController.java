@@ -85,6 +85,11 @@ public class InternalAccountController {
         return accountClient.getStatusHistory(userId);
     }
 
+    @GetMapping("/{userId}/past-accounts")
+    public AccountInternalDto.PastAccounts getPastAccounts(@PathVariable Long userId) {
+        return accountClient.getPastAccounts(userId);
+    }
+
     @GetMapping("/{userId}/name")
     public AccountInternalDto.Names getName(@PathVariable Long userId) {
         return accountClient.getName(userId);
