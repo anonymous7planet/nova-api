@@ -143,6 +143,15 @@ public record AdminMemberDto() {
     ) {
     }
 
+    @Schema(description = "모드 끝내기 요청")
+    public record EndModeRequest(
+            @NotBlank(message = "{violation.suspendReason.required}")
+            @Size(max = 200, message = "{violation.suspendReason.size}")
+            @Schema(description = "이유 (최대 200자). 활동 기록에 남고 회원에게는 보이지 않는다", example = "소개팅 목적에 맞지 않는 이용", requiredMode = Schema.RequiredMode.REQUIRED)
+            String reason
+    ) implements com.nova.anonymousplanet.security.activity.ActivityReason {
+    }
+
     @Schema(description = "회원 정지 요청")
     public record SuspendRequest(
             @NotBlank(message = "{violation.suspendReason.required}")
