@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.member.service;
 
+import com.nova.anonymousplanet.member.repository.ChatRoomRepository;
+import com.nova.anonymousplanet.member.entity.ChatRoomEntity;
 import com.nova.anonymousplanet.member.entity.FriendRequestEntity;
 import com.nova.anonymousplanet.member.constant.LastActiveCode;
 import com.nova.anonymousplanet.sample.region.Regions;
@@ -100,6 +102,7 @@ public class RecommendationService {
     private final DatingItemService datingItemService;
     private final EncryptionProvider encryptionProvider;
     private final Clock clock;
+    private final ChatRoomRepository chatRoomRepository;
 
     /** 오늘 소개된 회원. 자동 소개 3명 뒤에 관리자가 이어 준 회원이 붙는다. 소개할 회원이 모자라면 3명보다 적다. 소개한 뒤 정지·탈퇴했거나 차단·신고한 회원은 빠진다 */
     @Transactional
@@ -119,7 +122,8 @@ public class RecommendationService {
         Long targetId = userProfileRepository.findIdByUserUuid(targetUuid).orElseThrow(UserNotFoundException::new);
         LocalDateTime now = LocalDateTime.now(clock);
         Optional<UserRecommendationEntity> recommendation = recommendationRepository.findByUserIdAndTargetUserId(userId, targetId);
-        boolean connected = friendRequestRepository.findBetween(MemberModeCode.DATING, userId, targetId).stream()
+        List<FriendRequestEntity> requests = friendRequestRepository.findBetween(MemberModeCode.DATING, userId, targetId);
+        boolean connected = requests.stream()
                 .anyMatch(r -> r.getStatus() == FriendRequestStatusCode.ACCEPTED || (r.getReceiverUserId().equals(userId) && r.isAnswerable(now)));
         if (recommendation.isEmpty() && !connected) {
             throw new UserNotFoundException();
@@ -129,6 +133,10 @@ public class RecommendationService {
             throw new UserNotFoundException();
         }
         recommendation.ifPresent(r -> r.markViewed(now));
+        ChatRoomEntity room = chatRoomRepository.findByUser1IdAndUser2Id(Math.min(userId, targetId), Math.max(userId, targetId)).stream()
+                .filter(r -> r.getMode() == MemberModeCode.DATING).findFirst().orElse(null);
+        boolean canRequest = !FriendRequestRules.isSent(userId, requests, room)
+                && (room != null || recommendation.isPresent() || FriendRequestRules.awaited(requests, now).isPresent());
 
         UserProfileEntity target = userProfileRepository.findById(targetId).orElseThrow(UserNotFoundException::new);
         // 소득과 결혼·가족은 맞선 회원끼리만 본다. 소개된 뒤 한쪽이 소개팅으로 바꿨으면 보이지 않는다
@@ -150,7 +158,7 @@ public class RecommendationService {
                 schools ? target.getMajor() : null, schools ? target.getGraduateMajor() : null,
                 RecommendationDto.BasicInfoResponse.from(target), matchedConditions(userId, target),
                 answerRate(friendRequestRepository.findByModeAndReceiverUserIdAndRequestedAtAfter(MemberModeCode.DATING, targetId, now.minusDays(ANSWER_RATE_DAYS)), now),
-                target.getDatingApprovedAt() != null);
+                target.getDatingApprovedAt() != null, canRequest);
     }
 
     /**

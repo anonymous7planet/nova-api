@@ -1446,12 +1446,14 @@ class MemberFlowIntegrationTest {
         assertThat(asUser("GET", api, null, meId, me, asMember).status()).as("방향이 없으면 400").isEqualTo(400);
         assertThat(asUser("POST", api, Map.of("userUuid", other), meId, me, asMember).code()).as("소개 전").isEqualTo("MEMBER-404-01");
         introduce(meId, otherId);
+        assertThat(asUser("GET", "/v1/recommendations/" + other, null, meId, me, asMember).body().path("data").path("canRequest").asBoolean()).as("소개받음").isTrue();
 
         List<Integer> statuses = together(List.of(
                 () -> asUser("POST", api, Map.of("userUuid", other), meId, me, asMember),
                 () -> asUser("POST", api, Map.of("userUuid", other), meId, me, asMember),
                 () -> asUser("POST", api, Map.of("userUuid", other), meId, me, asMember)));
         assertThat(statuses).containsExactlyInAnyOrder(200, 409, 409);
+        assertThat(asUser("GET", "/v1/recommendations/" + other, null, meId, me, asMember).body().path("data").path("canRequest").asBoolean()).as("이미 보냄").isFalse();
 
         JsonNode received = asUser("GET", api + "?direction=RECEIVED", null, otherId, other, asMember).body().path("data");
         assertThat(received.size()).as("받은 목록: %s", received).isEqualTo(1);

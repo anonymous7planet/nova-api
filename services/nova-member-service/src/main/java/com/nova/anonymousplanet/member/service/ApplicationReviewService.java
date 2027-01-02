@@ -219,8 +219,14 @@ public abstract class ApplicationReviewService {
         UserProfileEntity profile = findForReview(userUuid);
         MemberApplicationEntity application = current(profile);
         AdminActivityContext.change("반려 이의", "확인 대기", accept ? "받아들임" : "받아들이지 않음");
-        // 다른 관리자가 있는지는 member 가 알 수 없어, 자기 결정을 다시 보는 것은 최고관리자만 허용한다
-        application.decideAppeal(accept, operator.userId(), operator.userRole() != UserRoleCode.SYSTEM, now());
+        // 처음 결정한 사람은 다른 관리자가 본다. 다른 관리자·최고관리자가 없는 최고관리자만 스스로 처리하고 기록에 남긴다
+        boolean self = operator.userId().equals(application.getDecidedBy());
+        boolean alone = self && operator.userRole() == UserRoleCode.SYSTEM && assigner.reviewers().stream()
+                .noneMatch(r -> !r.userId().equals(operator.userId()) && (r.role() == UserRoleCode.SYSTEM || r.role() == UserRoleCode.ADMIN));
+        application.decideAppeal(accept, operator.userId(), !alone, now());
+        if (alone) {
+            AdminActivityContext.change("이의 처리자", "처음 결정한 관리자", "본인 (다른 관리자 없음)");
+        }
         if (accept) {
             onAppealAccepted(profile);
         } else {

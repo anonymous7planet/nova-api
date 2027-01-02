@@ -79,7 +79,7 @@ class UserSanctionServiceTest {
         when(sanctions.sumPoints(eq(2L), any())).thenAnswer(call -> saved.stream()
                 .filter(s -> !s.isCancelled() && s.getStartedAt().isAfter(call.getArgument(1))).mapToLong(UserSanctionEntity::getPoints).sum());
         when(sanctions.findRow(anyLong())).thenReturn(Optional.of(new UserSanctionRepository.Row(1L, "member", null, 1L, ReportReasonCode.ABUSE, 1, 1,
-                SanctionTypeCode.WARNING, NOW, null, null, null, null)));
+                SanctionTypeCode.WARNING, NOW, null, null, null, null, com.nova.anonymousplanet.core.constant.YesNoCode.NO)));
     }
 
     private static UserInfo operator(UserRoleCode role) {
@@ -91,6 +91,45 @@ class UserSanctionServiceTest {
         report.review(violation, points, null, "근거", 9L, NOW);
         service.apply(report);
         return saved.getLast();
+    }
+
+    private UserSanctionEntity applySerious() {
+        UserReportEntity report = UserReportEntity.create(1L, 2L, ReportReasonCode.THREAT, null);
+        report.review(ReportReasonCode.THREAT, 3, null, "근거", 9L, NOW);
+        service.apply(report, true);
+        return saved.getLast();
+    }
+
+    @Test
+    @DisplayName("심각한 위반은 첫 신고라도 바로 기간 없이 정지하고 최고관리자만 결정·취소한다")
+    void serious() {
+        UserSanctionEntity sanction = applySerious();
+        assertThat(sanction.getType()).isEqualTo(SanctionTypeCode.PERMANENT_REVIEW);
+        assertThat(member.getStatus()).isEqualTo(UserStatusCode.SUSPENDED);
+        assertThat(member.getSuspendedUntil()).isNull();
+        assertThatThrownBy(() -> service.cancel(ADMIN, 1L, "사유")).isInstanceOf(ForbiddenException.class);
+
+        service.decidePermanent(SUPER, 1L, true);
+        assertThat(sanction.getType()).isEqualTo(SanctionTypeCode.PERMANENT);
+        assertThat(accounts.signupBlocked).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("심각한 위반이 아니라고 결정하면 점수에 맞는 제재로 바뀌고 정지가 풀린다")
+    void dismissSerious() {
+        UserSanctionEntity sanction = applySerious();
+        service.decidePermanent(SUPER, 1L, false);
+        assertThat(sanction.getType()).isEqualTo(SanctionTypeCode.SUSPENSION);
+        assertThat(sanction.getEndsAt()).isEqualTo(NOW.plusDays(15));
+        assertThat(member.getSuspendedUntil()).isEqualTo(NOW.plusDays(15));
+    }
+
+    @Test
+    @DisplayName("심각한 위반 제재를 최고관리자가 취소하면 정지가 풀린다")
+    void cancelSerious() {
+        applySerious();
+        service.cancel(SUPER, 1L, "사유");
+        assertThat(member.getStatus()).isEqualTo(UserStatusCode.NORMAL);
     }
 
     private static void assertError(ThrowingCallable call, MemberErrorCode expected) {
@@ -197,12 +236,14 @@ class UserSanctionServiceTest {
         service.decidePermanent(SUPER, 1L, true);
         assertThat(sanction.getType()).isEqualTo(SanctionTypeCode.PERMANENT);
         assertThat(member.getSuspendedUntil()).as("기간 없음").isNull();
+        assertThat(accounts.signupBlocked).as("영구 정지는 재가입도 막는다").hasSize(1);
         assertError(() -> service.decidePermanent(SUPER, 1L, false), MemberErrorCode.SANCTION_NOT_CHANGEABLE);
 
         assertThatThrownBy(() -> service.cancel(ADMIN, 1L, "사유")).isInstanceOf(ForbiddenException.class);
         assertThat(member.getStatus()).isEqualTo(UserStatusCode.SUSPENDED);
         service.cancel(SUPER, 1L, "사유");
         assertThat(member.getStatus()).isEqualTo(UserStatusCode.NORMAL);
+        assertThat(accounts.signupBlocked).isEmpty();
     }
 
     @Test

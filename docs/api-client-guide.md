@@ -178,6 +178,7 @@
 
 - 서버 설정 `nova.auth.signup.email-verification-required`가 `true`일 때만 확인증이 필수입니다(기본 `false`). 없거나 만료됐거나 다른 이메일의 것이면 `AUTH-400-10`이고, 처음부터 다시 인증합니다.
 - 이미 가입한 이메일이면 `AUTH-409-01`, 탈퇴 후 다시 가입할 수 없는 이메일이면 `AUTH-403-01`, 가입 자리가 없으면 `AUTH-409-05`·`AUTH-409-06`이고 메일을 보내지 않습니다.
+  - 재가입 대기 기간이 설정돼 있고 아직 지나지 않았으면 `AUTH-403-10`이며, 메시지에 다시 가입할 수 있는 일시가 들어 있습니다. 영구 정지·영구 반려는 `AUTH-403-01`입니다.
 - 번호 오류와 요청 횟수 제한은 아래 "비밀번호 찾기"와 같습니다(`AUTH-400-04`, `AUTH-400-05`, `AUTH-429-01`).
 - 가입이 다른 이유(휴대폰 중복 등)로 실패하면 확인증은 그대로 남아 있어, 고쳐서 다시 보내면 됩니다.
 
@@ -238,6 +239,7 @@
 - 이름·휴대폰·생년월일·성별·이메일은 바꿀 수 없습니다(보내도 무시). 다른 회원과 같은 닉네임이면 409 `MEMBER-409-01`.
 - 비밀번호를 바꾸면 **다른 기기는 모두 로그아웃**되고, 응답 `data.tokenInfo`의 새 토큰으로 이 기기의 로그인을 이어 갑니다(저장된 토큰을 바꿔 두세요).
 - 탈퇴: 바로 상태가 탈퇴로 바뀌고 **모든 기기가 로그아웃**됩니다(저장된 토큰을 지우세요). 이후 로그인은 410 `AUTH-410-01`, 같은 이메일·휴대폰·CI로 가입하면 403 `AUTH-403-01`. 재가입 허용 기간은 서버 설정 `nova.auth.withdrawal.rejoin-after`(예: `30d`, 비우면 재가입 불가)로 정합니다.
+  - 재가입 대기 기간이 설정돼 있고 아직 지나지 않았으면 `AUTH-403-10`이며, 메시지에 다시 가입할 수 있는 일시가 들어 있습니다. 영구 정지·영구 반려는 `AUTH-403-01`입니다.
   - 서버 설정 `nova.auth.withdrawal.purge-after`(예: `6m` = 6개월, 비우면 지우지 않음)가 지나면 매일 새벽에 이름·연락처·프로필·사진·채팅·알림·문의·설문 답변을 **되돌릴 수 없게 지웁니다**. 그 뒤에는 같은 정보로 새로 가입할 수 있습니다. 단, 영구 정지이거나 제재 점수가 유효하면(2년) 가입할 수 없습니다. 신고 기록과 증거는 남습니다.
 - 비밀번호 오류: 지금 비밀번호가 틀리면 `AUTH-400-06`(로그인 실패 횟수에 들어가 5번이면 `AUTH-423-01`), 새 비밀번호가 지금과 같으면 `AUTH-400-07`.
 
@@ -246,7 +248,7 @@
 | 메서드 | 주소 | 내용 |
 |---|---|---|
 | GET | `/api/member/v1/recommendations` | 오늘 소개된 회원. 보통 3명이고 더 많을 수 있음 `[{userUuid, nickname, age, city, mainImage, commonHobbies, score, similarCategories, lastActive}]`. `lastActive`는 `TODAY`·`WITHIN_3_DAYS`·`WITHIN_WEEK`, 더 오래됐으면 null |
-| GET | `/api/member/v1/recommendations/{userUuid}` | 소개된 회원의 프로필 `{summary, images, hobbies, introductions, educationLevel, religion, matchInfo, basicInfo, matchedConditions, answerRate, photoReviewed}`. `basicInfo`는 `{height, bodyType, mbti, bloodType, jobCategory, smoker, drinker}`(없으면 null), `matchedConditions`는 내 이상형 조건 중 맞는 수(조건이 없으면 null), `answerRate`는 최근 90일 친구 요청에 답한 비율 %(5개 미만이면 null) |
+| GET | `/api/member/v1/recommendations/{userUuid}` | 소개된 회원의 프로필 `{summary, images, hobbies, introductions, educationLevel, religion, matchInfo, basicInfo, matchedConditions, answerRate, photoReviewed, canRequest}`. `basicInfo`는 `{height, bodyType, mbti, bloodType, jobCategory, smoker, drinker}`(없으면 null), `matchedConditions`는 내 이상형 조건 중 맞는 수(조건이 없으면 null), `answerRate`는 최근 90일 친구 요청에 답한 비율 %(5개 미만이면 null), `canRequest`는 지금 친구 요청을 보낼 수 있는지(false면 버튼을 막으세요. 이유는 알려 주지 않음) |
 | POST | `/api/member/v1/friend-requests` | 친구 요청 보내기. `{userUuid, mode}` → `{requestId, status}` |
 | GET | `/api/member/v1/friend-requests?direction=&mode=` | 친구 요청 목록. `RECEIVED`(받은 것) 또는 `SENT`(보낸 것) `[{requestId, mode, member, status, requestedAt, expiresAt}]` |
 | POST | `/api/member/v1/friend-requests/{requestId}/accept` | 수락 (받은 사람) |
@@ -410,17 +412,17 @@
 | POST | `/api/member/v1/admin/members/{userUuid}/name` | 이름 보기 `{reason}` → `{name}`. 활동 기록에 남음. 맞선 회원은 관리자 이상. 신고·문의·제재 응답의 회원에는 가린 이름 `name` 이 함께 옴 |
 | POST | `/api/auth/v1/admin/users/{userUuid}/password/reset` | 회원 비밀번호 초기화 `{reason}` (관리자 이상). 전체 로그아웃·잠금 해제·메일. 회원은 비밀번호 찾기로 새로 정함 |
 | GET | `/api/member/v1/admin/signup-applications` | 신청 목록 `?status=&appealOnly=&assignee=&page=&size=` → `{counts, totalElements, content}`. `assignee`는 `ME`·`NONE`·`OTHER`(건수 `counts`에는 적용 안 됨). 줄의 `inReview`가 true 면 "심사 중" |
-| POST | `/api/member/v1/admin/members/{userUuid}/appeal` | 영구 반려 이의 처리 (관리자 이상). 본문 `{accept}`. 처음 결정한 사람은 불가(최고관리자는 가능) |
+| POST | `/api/member/v1/admin/members/{userUuid}/appeal` | 영구 반려 이의 처리 (관리자 이상). 본문 `{accept}`. 처음 결정한 사람은 불가(다른 관리자·최고관리자가 없는 최고관리자만 가능) |
 | GET | `/api/member/v1/admin/dating-applications` | 소개팅 신청 목록. 조건·응답은 가입 신청 목록과 같음 |
 | POST | `/api/member/v1/admin/members/{userUuid}/dating-application/{approve, reject, reject/decision, open, appeal}` | 소개팅 심사. 본문·권한은 가입 심사와 같음 |
 | GET | `/api/member/v1/admin/todos` | 지금 처리할 일의 개수 (매니저 이상). 처리할 수 없는 일은 항목이 없음 `{receivedReports, reviewedReports, waitingApprovals, permanentReviews, unansweredInquiries, unansweredGuestInquiries}` |
-| GET | `/api/member/v1/admin/reports?status=&reasonCode=&reportedUserUuid=&page=&size=` | 신고 목록 (매니저 이상). 조건은 모두 선택 |
+| GET | `/api/member/v1/admin/reports?status=&reasonCode=&reportedUserUuid=&source=&page=&size=` | 신고 목록 (매니저 이상). 조건은 모두 선택. `source`는 `FRIEND`·`DATE`·`MATCH` |
 | GET | `/api/member/v1/admin/reports/{reportId}` | 신고 상세. 내용, 증거 파일, 1차 검토, 2차 확인, 받은 제재, 증거를 지운 일시(`evidencePurgedAt`) (매니저 이상) |
 | GET | `/api/member/v1/admin/reports/{reportId}/files/{fileId}` | 신고 증거 파일 (매니저 이상). 응답 본문이 파일 |
 | GET | `/api/member/v1/admin/reports/{reportId}/messages` | 신고된 대화 (매니저 이상) `[{messageId, fromReported, content, imageUrl, sentAt}]` |
 | GET | `/api/member/v1/admin/reports/{reportId}/messages/{messageId}/image` | 신고된 대화의 사진 (매니저 이상). 응답 본문이 JPEG 파일 |
-| POST | `/api/member/v1/admin/reports/{reportId}/handle` | 신고 1차 검토 (매니저 이상). `{accepted, memo, violationCode, points, sameIncidentReportId}` |
-| POST | `/api/member/v1/admin/reports/{reportId}/confirm` | 신고 2차 확인 (관리자 이상, 1차 검토한 사람은 안 됨). `{approved, memo}` |
+| POST | `/api/member/v1/admin/reports/{reportId}/handle` | 신고 1차 검토 (매니저 이상). `{accepted, memo, violationCode, points, sameIncidentReportId, source}`. `source`(선택)는 신고 출처를 바로잡을 때 |
+| POST | `/api/member/v1/admin/reports/{reportId}/confirm` | 신고 2차 확인 (관리자 이상, 1차 검토한 사람은 안 됨). `{approved, memo, serious}`. `serious: true`면 바로 기간 없이 정지하고 최고관리자가 영구 정지를 결정 |
 | GET | `/api/member/v1/admin/sanctions?userUuid=&type=&page=&size=` | 제재 목록 (매니저 이상). 조건은 모두 선택 |
 | POST | `/api/member/v1/admin/sanctions/{sanctionId}/cancel` | 제재 취소 (관리자 이상, 영구 정지는 최고관리자만). `{reason}` |
 | POST | `/api/member/v1/admin/sanctions/{sanctionId}/permanent` | 영구 정지 결정 (최고관리자만). `{permanent, reason}` |
@@ -591,6 +593,7 @@
   - `site`: `NOVA_APP`(Nova앱), `NOVA_WEB`(Nova 광고 사이트). 공지사항·FAQ도 같은 값을 씁니다. 사이트마다 자기 값으로 조회하면 그 사이트 것만 옵니다. `shape`: `CENTER_POPUP`(가운데 팝업), `BOTTOM_POPUP`(아래 팝업), `TOP_BANNER`(띠 배너). `audience`: `ALL`(전체), `GUEST`(로그인 전), `MEMBER`(로그인 후)
   - `status`: `HIDDEN`(꺼짐), `SCHEDULED`(예약), `ACTIVE`(노출 중), `ENDED`(종료). 서버가 켜짐 여부와 기간으로 계산합니다.
   - 제목(100자)은 한국어·영어 필수, 본문(1,000자)은 팝업만 한국어·영어 필수입니다. 일본어·중국어는 비우면 한국어로 보입니다. HTML은 쓸 수 없고 본문에 줄바꿈만 됩니다.
+  - `sortOrder`는 **1~10**입니다. 작은 수가 먼저이고, 같으면 최근에 등록한 것이 먼저입니다. 범위 밖으로 저장돼 있던 것은 수정할 때 1~10으로 바꿔야 합니다.
   - 버튼(30자)은 선택입니다. 쓰려면 한국어·영어 글자와 `linkUrl`을 모두 넣습니다. 링크는 `/`로 시작하는 사이트 안의 주소나 `https://` 주소만 됩니다.
   - 일시는 **한국 시간** `2026-12-24 10:00:00` 모양입니다. 시작 시각부터 보이고 종료 시각에 내려갑니다. 삭제는 없고 끄기만 있습니다.
   - 오류: 종료가 시작보다 늦지 않음 400 `SYSTEM-400-03`, 팝업 본문 없음 400 `SYSTEM-400-04`, 버튼 일부만 입력 400 `SYSTEM-400-05`, 없는 번호 404 `SYSTEM-404-03`

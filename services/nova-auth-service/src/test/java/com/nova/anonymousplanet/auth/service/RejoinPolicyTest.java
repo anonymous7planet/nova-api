@@ -13,7 +13,7 @@ import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
 
 import java.time.Clock;
-import java.time.Duration;
+import java.time.Period;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.Period;
@@ -63,17 +63,20 @@ class RejoinPolicyTest {
     @Test
     @DisplayName("기간을 정하면 그 기간이 지난 뒤에만 허용한다 (딱 그 시각부터 허용)")
     void allowedAfterPeriod() {
-        RejoinPolicy policy = new RejoinPolicy(new WithdrawalProperties(Duration.ofDays(30), null), NOW);
+        RejoinPolicy policy = new RejoinPolicy(new WithdrawalProperties(Period.ofDays(30), null), NOW);
 
         assertThatThrownBy(() -> policy.checkCanRejoin(withdrawnAt(LocalDateTime.of(2026, 11, 23, 0, 0, 1))))
-                .isInstanceOf(RejoinRestrictedException.class);
+                .isInstanceOfSatisfying(RejoinRestrictedException.class, e -> {
+                    assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.REJOIN_RESTRICTED_UNTIL);
+                    assertThat(e.getMessageArgs()).containsExactly("2026-12-23 00:00");
+                });
         assertThatCode(() -> policy.checkCanRejoin(withdrawnAt(LocalDateTime.of(2026, 11, 22, 0, 0)))).doesNotThrowAnyException();
     }
 
     @Test
     @DisplayName("가입 영구 반려 계정은 기간이 지나도 막고, 해시를 풀지 않는다")
     void signupBlocked() {
-        RejoinPolicy policy = new RejoinPolicy(new WithdrawalProperties(Duration.ofDays(30), null), NOW);
+        RejoinPolicy policy = new RejoinPolicy(new WithdrawalProperties(Period.ofDays(30), null), NOW);
         UserEntity user = withdrawnAt(LocalDateTime.of(2000, 1, 1, 0, 0));
         user.changeSignupBlock(true);
 
@@ -85,7 +88,7 @@ class RejoinPolicyTest {
     @Test
     @DisplayName("탈퇴 일시가 없으면 막는다")
     void noWithdrawnAt() {
-        RejoinPolicy policy = new RejoinPolicy(new WithdrawalProperties(Duration.ofDays(1), null), NOW);
+        RejoinPolicy policy = new RejoinPolicy(new WithdrawalProperties(Period.ofDays(1), null), NOW);
 
         assertThatThrownBy(() -> policy.checkCanRejoin(withdrawnAt(null))).isInstanceOf(RejoinRestrictedException.class);
     }
@@ -97,8 +100,11 @@ class RejoinPolicyTest {
                 .isNull();
         assertThat(new Binder(new MapConfigurationPropertySource(Map.of("nova.auth.withdrawal.rejoin-after", "30d")))
                 .bindOrCreate("nova.auth.withdrawal", WithdrawalProperties.class).rejoinAfter())
-                .isEqualTo(Duration.ofDays(30));
-        assertThatThrownBy(() -> new WithdrawalProperties(Duration.ZERO, null)).isInstanceOf(IllegalArgumentException.class);
+                .isEqualTo(Period.ofDays(30));
+        assertThat(new Binder(new MapConfigurationPropertySource(Map.of("nova.auth.withdrawal.rejoin-after", "6m")))
+                .bindOrCreate("nova.auth.withdrawal", WithdrawalProperties.class).rejoinAfter())
+                .as("m 은 분이 아니라 개월").isEqualTo(Period.ofMonths(6));
+        assertThatThrownBy(() -> new WithdrawalProperties(Period.ZERO, null)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

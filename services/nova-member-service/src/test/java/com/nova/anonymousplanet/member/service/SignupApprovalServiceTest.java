@@ -186,6 +186,21 @@ class SignupApprovalServiceTest {
     }
 
     @Test
+    @DisplayName("처음 결정한 최고관리자는 다른 관리자가 있으면 이의를 처리할 수 없고, 없으면 처리한다")
+    void appealBySameSuperAdmin() {
+        UserInfo root = operator(UserRoleCode.SYSTEM);
+        service.reject(root, "member", new SignupApprovalDto.RejectRequest("도용", RejectTypeCode.PERMANENT, null, null));
+        service.appeal(1L, "본인 사진입니다");
+        accounts.reviewers.add(reviewer(2000L, "other", UserRoleCode.ADMIN));
+        assertThatThrownBy(() -> service.decideAppeal(root, "member", true)).isInstanceOf(ConflictException.class);
+
+        accounts.reviewers.clear();
+        accounts.reviewers.add(reviewer(2001L, "clerk", UserRoleCode.MANAGER)); // 매니저는 이의를 볼 수 없어 세지 않는다
+        service.decideAppeal(root, "member", true);
+        assertThat(user.getStatus()).isEqualTo(UserStatusCode.NORMAL);
+    }
+
+    @Test
     @DisplayName("다시 신청하면 심사 상세에 지난번 반려 때와 달라진 항목을 보여 주고, 결과를 메일로도 부탁한다")
     void changedItemsAndMail() {
         when(applications.findByUserIdAndStageOrderByIdDesc(any(), any())).thenAnswer(call -> saved.reversed());

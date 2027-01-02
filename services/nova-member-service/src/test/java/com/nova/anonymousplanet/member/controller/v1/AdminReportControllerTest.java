@@ -69,8 +69,8 @@ class AdminReportControllerTest {
         mockMvc.perform(get("/v1/admin/reports/7")).andExpect(status().isOk());
         send("/v1/admin/reports/7/handle", "{\"accepted\":false,\"memo\":\"" + "가".repeat(1000) + "\"}", 200);
         send("/v1/admin/reports/7/confirm", "{\"approved\":true,\"memo\":\"확인\"}", 200);
-        verify(service).getReports(new ReportDto.SearchQuery(null, null, null), 0, 20);
-        verify(service).getReports(new ReportDto.SearchQuery(ReportStatusCode.RECEIVED, ReportReasonCode.SPAM, "u"), 1, 100);
+        verify(service).getReports(new ReportDto.SearchQuery(null, null, null, null), 0, 20);
+        verify(service).getReports(new ReportDto.SearchQuery(ReportStatusCode.RECEIVED, ReportReasonCode.SPAM, "u", null), 1, 100);
         verify(service).getReport(7L);
         verify(service).handle(any(), eq(7L), any());
         verify(service).confirm(any(), eq(7L), any());

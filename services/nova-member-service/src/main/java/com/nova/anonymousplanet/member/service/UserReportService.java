@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.member.service;
 
+import com.nova.anonymousplanet.member.constant.ReportSourceCode;
 import java.util.stream.Stream;
 import java.util.Objects;
 import com.nova.anonymousplanet.client.account.AccountInternalClient;
@@ -82,10 +83,13 @@ public class UserReportService {
         if (userReportRepository.existsByOpenKey(UserReportEntity.openKey(reporterUserId, reported.getId()))) {
             throw new ConflictException(MemberErrorCode.REPORT_ALREADY_RECEIVED);
         }
-        UserReportEntity report;
+        UserReportEntity report = UserReportEntity.create(reporterUserId, reported.getId(), request.reasonCode(), request.description());
+        ReportSourceCode source = friendService.sourceBetween(reporterUserId, reported.getId()); // 갈라놓기 전에 확인한다
+        if (source != null) {
+            report.changeSource(source);
+        }
         try {
-            report = userReportRepository.saveAndFlush(
-                    UserReportEntity.create(reporterUserId, reported.getId(), request.reasonCode(), request.description()));
+            report = userReportRepository.saveAndFlush(report);
         } catch (DataIntegrityViolationException e) { // 확인과 저장 사이에 같은 신고가 먼저 저장된 경우
             throw new ConflictException(MemberErrorCode.REPORT_ALREADY_RECEIVED);
         }
@@ -99,7 +103,7 @@ public class UserReportService {
 
     @Transactional(readOnly = true)
     public NovaPagingResponse<ReportDto.ReportSummary> getReports(ReportDto.SearchQuery query, int page, int size) {
-        var rows = userReportRepository.search(query.status(), query.reasonCode(), query.reportedUserUuid(), PageRequest.of(page, size));
+        var rows = userReportRepository.search(query.status(), query.reasonCode(), query.reportedUserUuid(), query.source(), PageRequest.of(page, size));
         Map<String, String> names = memberNameService.masked(rows.getContent().stream()
                 .flatMap(row -> Stream.of(row.reportedUuid(), row.reporterUuid())).toList());
         return NovaPagingUtils.from(rows, row -> row.toSummary(names));
@@ -125,6 +129,10 @@ public class UserReportService {
         String before = report.getStatus().getDesc();
         LocalDateTime now = LocalDateTime.now(clock);
         String memo = request.memo().trim();
+        if (request.source() != null && request.source() != report.getSource()) {
+            AdminActivityContext.change("신고 출처", report.getSource().getDesc(), request.source().getDesc());
+            report.changeSource(request.source());
+        }
         if (request.accepted()) {
             report.review(request.violationCode(), points(report, request), request.sameIncidentReportId(), memo, operator.userId(), now);
         } else {
@@ -167,8 +175,10 @@ public class UserReportService {
         }
         String before = report.getStatus().getDesc();
         report.confirm(request.approved(), request.memo().trim(), operator.userId(), LocalDateTime.now(clock));
-        if (request.approved() && report.getSameIncidentReportId() == null) {
-            userSanctionService.apply(report);
+        boolean serious = request.approved() && Boolean.TRUE.equals(request.serious());
+        // 심각한 위반은 같은 사건으로 묶었어도 바로 정지한다
+        if (request.approved() && (serious || report.getSameIncidentReportId() == null)) {
+            userSanctionService.apply(report, serious);
         }
         return changed(report, before);
     }

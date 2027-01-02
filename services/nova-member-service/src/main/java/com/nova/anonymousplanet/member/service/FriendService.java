@@ -1,5 +1,8 @@
 package com.nova.anonymousplanet.member.service;
 
+import com.nova.anonymousplanet.member.entity.UserProfileEntity;
+import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
+import com.nova.anonymousplanet.member.constant.ReportSourceCode;
 import com.nova.anonymousplanet.member.constant.MemberModeCode;
 import com.nova.anonymousplanet.member.constant.NotificationTypeCode;
 import com.nova.anonymousplanet.member.exception.MemberErrorCode;
@@ -25,10 +28,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 
@@ -77,16 +78,10 @@ public class FriendService {
         FriendRequestEntity mine = requests.stream().filter(r -> r.getRequesterUserId().equals(userId)).findFirst().orElse(null);
         // 채팅방은 친구가 될 때 생기므로, 있으면 친구였던 사이다. 차단·신고하면 닫힌다
         ChatRoomEntity room = findRoom(mode, userId, targetId);
-        LocalDateTime deletedAt = room == null ? null
-                : requests.stream().map(FriendRequestEntity::getEndedAt).filter(Objects::nonNull).max(Comparator.naturalOrder()).orElse(null);
-        boolean sentBeforeDelete = mine != null && deletedAt != null && mine.getRequestedAt().isBefore(deletedAt);
-        if (requests.stream().anyMatch(r -> r.getStatus() == FriendRequestStatusCode.ACCEPTED)
-                || room != null && room.getClosedAt() != null
-                || mine != null && !sentBeforeDelete) {
+        if (FriendRequestRules.isSent(userId, requests, room)) {
             throw new ConflictException(MemberErrorCode.FRIEND_REQUEST_ALREADY_SENT);
         }
-        FriendRequestEntity theirs = requests.stream()
-                .filter(r -> r.getStatus() != FriendRequestStatusCode.ENDED && r.isAwaited(now)).findFirst().orElse(null);
+        FriendRequestEntity theirs = FriendRequestRules.awaited(requests, now).orElse(null);
         if (theirs != null) {
             becomeFriends(theirs, now);
             return new FriendDto.CreateResponse(theirs.getId(), theirs.getStatus());
@@ -154,6 +149,19 @@ public class FriendService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void unfriend(Long userId, MemberModeCode mode, String targetUuid) {
         end(List.of(mode), userId, findMember(targetUuid), List.of(FriendRequestStatusCode.ACCEPTED));
+    }
+
+    /** 신고가 생긴 곳. 소개팅/맞선에서 이어진 적이 있으면 신고한 회원의 이용 서비스, 아니면 친구찾기 */
+    @Transactional(readOnly = true)
+    public ReportSourceCode sourceBetween(Long reporterId, Long reportedId) {
+        boolean dating = findRoom(MemberModeCode.DATING, reporterId, reportedId) != null
+                || !friendRequestRepository.findBetween(MemberModeCode.DATING, reporterId, reportedId).isEmpty()
+                || userRecommendationRepository.findByUserIdAndTargetUserId(reporterId, reportedId).isPresent();
+        if (!dating) {
+            return ReportSourceCode.FRIEND;
+        }
+        return userProfileRepository.findById(reporterId).map(UserProfileEntity::getServiceMode).orElse(null) == ServiceModeCode.MATCH
+                ? ReportSourceCode.MATCH : ReportSourceCode.DATE;
     }
 
     /** 차단하거나 신고했을 때. 두 모드 모두에서 대기 중인 요청과 친구 관계를 모두 끝내고, 채팅방을 닫고, 서로의 알림을 지운다. 차단을 풀어도 다시 열리지 않는다 */

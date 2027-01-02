@@ -39,8 +39,9 @@ public class RejoinPolicy {
         if (withdrawn.isSignupBlocked() || properties.rejoinAfter() == null || withdrawn.getWithdrawnAt() == null) {
             throw new RejoinRestrictedException();
         }
-        if (LocalDateTime.now(clock).isBefore(withdrawn.getWithdrawnAt().plus(properties.rejoinAfter()))) {
-            throw new RejoinRestrictedException();
+        LocalDateTime rejoinableAt = withdrawn.getWithdrawnAt().plus(properties.rejoinAfter());
+        if (LocalDateTime.now(clock).isBefore(rejoinableAt)) {
+            throw new RejoinRestrictedException(rejoinableAt);
         }
     }
 }

@@ -102,7 +102,8 @@ public record RecommendationDto() {
             @Schema(description = "기본 정보") BasicInfoResponse basicInfo,
             @Schema(description = "내가 정한 이상형 조건 중 상대가 맞는 수. 정한 조건이 없으면 null", example = "3") Integer matchedConditions,
             @Schema(description = "최근 90일 동안 받은 소개팅·맞선 친구 요청에 답한 비율 (%). 5개보다 적으면 null", example = "80") Integer answerRate,
-            @Schema(description = "소개팅 승인 심사(사진 확인)를 받았는지", example = "true") boolean photoReviewed
+            @Schema(description = "소개팅 승인 심사(사진 확인)를 받았는지", example = "true") boolean photoReviewed,
+            @Schema(description = "지금 이 회원에게 소개팅·맞선 친구 요청을 보낼 수 있는지. 보낼 수 없는 이유는 알려 주지 않는다", example = "true") boolean canRequest
     ) {
     }
 }
