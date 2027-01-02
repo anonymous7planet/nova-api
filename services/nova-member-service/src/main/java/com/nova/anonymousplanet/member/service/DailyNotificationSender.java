@@ -75,7 +75,8 @@ public class DailyNotificationSender {
             if (userIds.isEmpty()) {
                 break;
             }
-            List<Long> batch = userIds;
+            // 조건 조회(exists 여러 개)가 MySQL 에서 가끔 같은 회원을 여러 줄로 돌려준다
+            List<Long> batch = userIds.stream().distinct().toList();
             transactionTemplate.executeWithoutResult(status -> {
                 userNotificationRepository.deleteType(batch, type);
                 batch.forEach(userId -> notificationService.notify(userId, type, MemberModeCode.DATING, null, null));
