@@ -4,6 +4,7 @@ import com.nova.anonymousplanet.core.exception.category.ConflictException;
 import com.nova.anonymousplanet.member.constant.AppealStatusCode;
 import com.nova.anonymousplanet.member.constant.ApplicationStageCode;
 import com.nova.anonymousplanet.member.constant.ApplicationStatusCode;
+import com.nova.anonymousplanet.member.constant.RejectCategoryCode;
 import com.nova.anonymousplanet.member.constant.RejectTypeCode;
 import com.nova.anonymousplanet.member.exception.MemberErrorCode;
 import com.nova.anonymousplanet.persistence.common.BaseEntity;
@@ -62,6 +63,9 @@ public class MemberApplicationEntity extends BaseEntity {
 
     @Column(name = "reason", length = 200)
     private String reason;
+
+    @Column(name = "reject_category_code", length = 30)
+    private RejectCategoryCode rejectCategory;
 
     @Column(name = "manager_opinion", length = 500)
     private String managerOpinion;
@@ -173,6 +177,7 @@ public class MemberApplicationEntity extends BaseEntity {
         finish(ApplicationStatusCode.APPROVED, operatorId, now);
         this.rejectType = null;
         this.reason = null;
+        this.rejectCategory = null;
     }
 
     public void reject(RejectTypeCode type, String reason, Long operatorId, LocalDateTime now) {
@@ -181,6 +186,10 @@ public class MemberApplicationEntity extends BaseEntity {
         this.reason = reason;
         this.reapplyAvailableOn = type == RejectTypeCode.DAYS30 ? now.toLocalDate().plusDays(REAPPLY_DAYS) : null;
         finish(ApplicationStatusCode.REJECTED, operatorId, now);
+    }
+
+    public void categorize(RejectCategoryCode category) {
+        this.rejectCategory = category;
     }
 
     public void keepItemHashes(String itemHashes) {

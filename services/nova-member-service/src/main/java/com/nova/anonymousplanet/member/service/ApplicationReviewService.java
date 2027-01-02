@@ -110,6 +110,7 @@ public abstract class ApplicationReviewService {
         RejectTypeCode type = request.type() == null ? RejectTypeCode.RETRY : request.type();
         String reason = request.reason().trim();
         AdminActivityContext.change(stageName() + " 승인", "심사 중", type.getDesc());
+        application.categorize(request.category());
         if (type != RejectTypeCode.RETRY && !operator.isAdminOrAbove()) {
             if (request.opinion() == null || request.opinion().isBlank()) {
                 throw new BadRequestException(MemberErrorCode.APPLICATION_NOTE_REQUIRED);

@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.member.dto.v1;
 
+import com.nova.anonymousplanet.member.constant.RejectCategoryCode;
 import java.util.Map;
 import java.util.List;
 import java.time.LocalDate;
@@ -43,7 +44,9 @@ public record SignupApprovalDto() {
             String reason,
             @Schema(description = "반려 종류. 없으면 RETRY(바로 재신청). 매니저가 DAYS30·PERMANENT 를 고르면 관리자에게 올라간다", example = "RETRY") RejectTypeCode type,
             @Size(max = 500, message = "{violation.managerOpinion.size}")
-            @Schema(description = "관리자에게 올릴 때의 의견 (최대 500자). 매니저가 30일·영구를 고르면 필수", example = "다른 사람 사진으로 보입니다") String opinion
+            @Schema(description = "관리자에게 올릴 때의 의견 (최대 500자). 매니저가 30일·영구를 고르면 필수", example = "다른 사람 사진으로 보입니다") String opinion,
+            @Schema(description = "반려 사유 분류 (FACE_NOT_VISIBLE, NICKNAME, INTRODUCTION_SHORT, PHOTO_REQUIREMENT, INFO_MISMATCH, FALSE_INFO, CONTACT_AD, "
+                    + "INAPPROPRIATE_PHOTO, STOLEN_PHOTO, BANNED_HISTORY, FORGED_DOCUMENT, MARRIED, OTHER)", example = "FACE_NOT_VISIBLE") RejectCategoryCode category
     ) implements ActivityReason {
     }
 
@@ -114,6 +117,7 @@ public record SignupApprovalDto() {
             @Schema(description = "몇 번째 신청인지", example = "2") int attemptNo,
             @Schema(description = "상태", example = "ESCALATED") ApplicationStatusCode status,
             @Schema(description = "반려 종류", example = "PERMANENT") RejectTypeCode rejectType,
+            @Schema(description = "반려 사유 분류") RejectCategoryCode rejectCategory,
             @JsonSerialize(using = PlainTextSerializer.class) @Schema(description = "반려 사유") String reason,
             @JsonSerialize(using = PlainTextSerializer.class) @Schema(description = "매니저 의견") String managerOpinion,
             @JsonSerialize(using = PlainTextSerializer.class) @Schema(description = "관리자 결정 이유") String decisionNote,
@@ -123,7 +127,7 @@ public record SignupApprovalDto() {
             @Schema(description = "이의 상태") AppealStatusCode appealStatus
     ) {
         public static ApplicationResponse from(MemberApplicationEntity a) {
-            return new ApplicationResponse(a.getAttemptNo(), a.getStatus(), a.getRejectType(), a.getReason(), a.getManagerOpinion(),
+            return new ApplicationResponse(a.getAttemptNo(), a.getStatus(), a.getRejectType(), a.getRejectCategory(), a.getReason(), a.getManagerOpinion(),
                     a.getDecisionNote(), a.getCreatedAt(), a.getDecidedAt(), a.getAppealContent(), a.getAppealStatus());
         }
     }

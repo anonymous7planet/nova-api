@@ -2707,7 +2707,8 @@ class MemberFlowIntegrationTest {
             assertThat(opened.path("content").get(0).path("inReview").asBoolean()).isTrue();
             assertThat(asUser("GET", "/v1/admin/signup-applications?assignee=NONE", null, 9_005L, "test-manager", managerRole).body().path("data").path("totalElements").asLong()).isZero();
             assertThat(asUser("GET", "/v1/admin/signup-applications?assignee=OTHER", null, 9_005L, "test-manager", managerRole).body().path("data").path("totalElements").asLong()).isZero();
-            assertThat(asUser("POST", member + "/reject", Map.of("reason", "도용", "type", "PERMANENT", "opinion", "확인 요청"), 9_005L, "test-manager", managerRole).status()).isEqualTo(200);
+            assertThat(asUser("POST", member + "/reject", Map.of("reason", "도용", "type", "PERMANENT", "opinion", "확인 요청", "category", "STOLEN_PHOTO"), 9_005L, "test-manager", managerRole).status()).isEqualTo(200);
+            assertThat(jdbc.queryForObject("select reject_category_code from tb_member_application where status_code = 'ESCALATED' order by application_id desc limit 1", String.class)).isEqualTo("STOLEN_PHOTO");
             JsonNode list = asAdmin("GET", "/v1/admin/signup-applications?status=ESCALATED", null).body().path("data");
             assertThat(list.path("content").get(0).path("userUuid").asString()).isEqualTo(uuid);
             assertThat(list.path("counts").path("ESCALATED").asInt()).isEqualTo(1);
