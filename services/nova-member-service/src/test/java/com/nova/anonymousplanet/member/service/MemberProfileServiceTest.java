@@ -310,6 +310,17 @@ class MemberProfileServiceTest {
     }
 
     @Test
+    @DisplayName("프로필 만들기: 같은 요청이 동시에 와서 닉네임 확인 때 내 프로필이 이미 저장됐으면 닉네임 중복이 아니라 409(MEMBER-409-18)")
+    void createdWhileChecking() {
+        account(UserStatusCode.NORMAL, GenderCode.MALE);
+        when(profileRepository.existsById(7L)).thenReturn(false, true);
+        when(profileRepository.existsByNickname("별빛여행자")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.createProfile(7L, createRequest(null))).isInstanceOfSatisfying(ConflictException.class,
+                e -> assertThat(e.getErrorCode()).isEqualTo(MemberErrorCode.PROFILE_ALREADY_EXISTS));
+    }
+
+    @Test
     @DisplayName("프로필 만들기: 이미 있으면 409(MEMBER-409-18), 닉네임이 겹치면 409 이고 프로필도 사진도 저장하지 않는다")
     void createRejected() {
         account(UserStatusCode.NORMAL, GenderCode.MALE);
