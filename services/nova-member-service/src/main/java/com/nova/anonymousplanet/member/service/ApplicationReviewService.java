@@ -124,6 +124,7 @@ public abstract class ApplicationReviewService {
         } else {
             application.reject(type, reason, operator.userId(), now());
             application.keepItemHashes(items.hashes(profile));
+            keepPhotos(application, type);
             onReject(profile, reason);
             if (type == RejectTypeCode.PERMANENT) {
                 onPermanentReject(profile);
@@ -159,6 +160,7 @@ public abstract class ApplicationReviewService {
                 RejectTypeCode type = request.decision() == SignupApprovalDto.Decision.CHANGE ? request.type() : application.getRejectType();
                 application.reject(type, application.getReason(), operator.userId(), now());
                 application.keepItemHashes(items.hashes(profile));
+                keepPhotos(application, type);
                 onReject(profile, application.getReason());
                 if (type == RejectTypeCode.PERMANENT) {
                 onPermanentReject(profile);
@@ -179,7 +181,7 @@ public abstract class ApplicationReviewService {
         List<MemberApplicationEntity> history = applicationRepository.findByUserIdAndStageOrderByIdDesc(profile.getId(), stage());
         return new SignupApprovalDto.ReviewResponse(editable, history.stream().map(SignupApprovalDto.ApplicationResponse::from).toList(),
                 changedItems(profile, history), history.isEmpty() ? null : names().get(history.getFirst().getAssigneeId()),
-                pastAccounts(profile.getId()));
+                pastAccounts(profile.getId()), previousPhotos(history));
     }
 
     /** 지난번 반려 때와 달라진 항목. 다시 신청한 적이 없거나 지난 기록에 해시가 없으면 null */
@@ -242,9 +244,25 @@ public abstract class ApplicationReviewService {
             application = apply(profile.getId(), application);
         }
         application.approve(operator.userId(), now());
+        items.releasePhotos(profile.getId(), stage());
         AdminActivityContext.change(stageName() + " 승인", "심사 중", "승인");
         onApprove(profile);
         log.info("{} 승인 userUuid={}, operatorUuid={}", stageName(), profile.getUserUuid(), operator.userUuid());
+    }
+
+    /** 영구 반려는 다시 심사하지 않으므로 남기지 않는다 */
+    private void keepPhotos(MemberApplicationEntity application, RejectTypeCode type) {
+        if (type == RejectTypeCode.PERMANENT) {
+            items.releasePhotos(application.getUserId(), stage());
+        } else {
+            items.keepPhotos(application);
+        }
+    }
+
+    /** 이전 심사에서 남긴 사진 파일 이름 (최근 반려의 것) */
+    private List<String> previousPhotos(List<MemberApplicationEntity> history) {
+        return history.stream().map(MemberApplicationEntity::keptPhotos).filter(keys -> !keys.isEmpty()).findFirst().orElse(List.of())
+                .stream().map(key -> key.substring(key.indexOf('/') + 1)).toList();
     }
 
     /** 올라온 반려는 관리자 이상, 그 밖에는 담당자와 최고관리자만 */

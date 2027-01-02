@@ -66,7 +66,7 @@ class WithdrawnMemberPurgeServiceTest {
     private FakeAccount user;
 
     private WithdrawnMemberPurgeService service(Period purgeAfter) {
-        return new WithdrawnMemberPurgeService(withdrawn, accounts, mock(UserProfileRepository.class), images, mock(UserHobbyRepository.class), mock(com.nova.anonymousplanet.member.repository.UserSpecialtyRepository.class),
+        return new WithdrawnMemberPurgeService(withdrawn, accounts, mock(UserProfileRepository.class), images, mock(com.nova.anonymousplanet.member.repository.MemberApplicationRepository.class), mock(UserHobbyRepository.class), mock(com.nova.anonymousplanet.member.repository.UserSpecialtyRepository.class),
                 mock(UserIntroductionRepository.class), storage, entityManager, new WithdrawalProperties(null, purgeAfter), CLOCK);
     }
 

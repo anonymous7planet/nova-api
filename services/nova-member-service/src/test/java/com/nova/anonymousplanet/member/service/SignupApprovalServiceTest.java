@@ -63,7 +63,8 @@ class SignupApprovalServiceTest {
     private final List<MemberApplicationEntity> saved = new ArrayList<>();
     private final MemberApplicationRepository applications = mock(MemberApplicationRepository.class);
     private final ApplicationItems items = new ApplicationItems(mock(com.nova.anonymousplanet.member.repository.UserProfileImageRepository.class),
-            mock(com.nova.anonymousplanet.member.repository.UserHobbyRepository.class), mock(com.nova.anonymousplanet.member.repository.UserIntroductionRepository.class));
+            mock(com.nova.anonymousplanet.member.repository.UserHobbyRepository.class), mock(com.nova.anonymousplanet.member.repository.UserIntroductionRepository.class),
+            mock(com.nova.anonymousplanet.member.repository.MemberApplicationRepository.class), mock(com.nova.anonymousplanet.member.storage.FileStorage.class));
     private final SignupApprovalService service = new SignupApprovalService(accounts, profiles,
             new ServiceModeService(new ServiceModeProperties(24, 31), profiles, mock(DatingItemService.class), CLOCK), notifications, CLOCK, applications, items, new ReviewerAssigner(accounts, applications, CLOCK));
     private FakeAccount user;

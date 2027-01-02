@@ -1,5 +1,11 @@
 package com.nova.anonymousplanet.member.service;
 
+import java.util.stream.Collectors;
+import java.util.Set;
+import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
+import com.nova.anonymousplanet.security.permission.AdminPermissions;
+import com.nova.anonymousplanet.security.context.UserInfo;
+import com.nova.anonymousplanet.member.repository.MemberApplicationRepository;
 import com.nova.anonymousplanet.member.exception.MemberErrorCode;
 import com.nova.anonymousplanet.member.exception.token.NotFoundTokenException;
 import com.nova.anonymousplanet.member.exception.user.InvalidProfileImageException;
@@ -59,6 +65,7 @@ public class ProfileImageService {
     private final UserProfileImageRepository imageRepository;
     private final ProfileImageProcessor imageProcessor;
     private final FileStorage fileStorage;
+    private final MemberApplicationRepository applicationRepository;
 
     /**
      * 사진 전체 교체. 보낸 순서가 노출 순서이고 첫 장이 대표 사진이다.
@@ -92,7 +99,10 @@ public class ProfileImageService {
         }
 
         List<UserProfileImageEntity> old = imageRepository.findByUserIdOrderBySortOrderAsc(userId);
-        List<String> oldKeys = old.stream().map(UserProfileImageEntity::getImageUrl).toList();
+        // 반려 때의 사진은 다시 심사할 때 비교하므로 파일을 남긴다
+        Set<String> kept = applicationRepository.findByUserIdAndPhotoKeysNotNull(userId).stream()
+                .flatMap(application -> application.keptPhotos().stream()).collect(Collectors.toSet());
+        List<String> oldKeys = old.stream().map(UserProfileImageEntity::getImageUrl).filter(key -> !kept.contains(key)).toList();
         boolean inTransaction = registerCleanup(oldKeys, newKeys);
         List<UserProfileImageEntity> saved;
         try {
@@ -146,6 +156,21 @@ public class ProfileImageService {
         }
         String key = userUuid + "/" + fileName;
         if (!imageRepository.existsByImageUrl(key)) {
+            throw new ProfileImageNotFoundException();
+        }
+        return fileStorage.load(key).orElseThrow(ProfileImageNotFoundException::new);
+    }
+
+    /** 지난 반려 때의 사진. 심사용이라 관리자만 부른다. 남겨 둔 파일만 준다 */
+    @Transactional(readOnly = true)
+    public byte[] loadPrevious(UserInfo operator, String userUuid, String fileName) {
+        UserProfileEntity profile = userProfileRepository.findByUserUuid(userUuid).orElseThrow(UserNotFoundException::new);
+        if (profile.getUsedServiceMode() == ServiceModeCode.MATCH) {
+            AdminPermissions.requireAdmin(operator);
+        }
+        String key = userUuid + "/" + fileName;
+        if (!FILE_NAME.matcher(fileName).matches() || applicationRepository.findByUserIdAndPhotoKeysNotNull(profile.getId()).stream()
+                .noneMatch(application -> application.keptPhotos().contains(key))) {
             throw new ProfileImageNotFoundException();
         }
         return fileStorage.load(key).orElseThrow(ProfileImageNotFoundException::new);

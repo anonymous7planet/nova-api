@@ -1,5 +1,13 @@
 package com.nova.anonymousplanet.member.service;
 
+import java.util.LinkedHashSet;
+import java.util.Set;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionSynchronization;
+import com.nova.anonymousplanet.member.constant.ApplicationStageCode;
+import com.nova.anonymousplanet.member.entity.MemberApplicationEntity;
+import com.nova.anonymousplanet.member.repository.MemberApplicationRepository;
+import com.nova.anonymousplanet.member.storage.FileStorage;
 import com.nova.anonymousplanet.member.entity.UserProfileEntity;
 import com.nova.anonymousplanet.member.repository.UserHobbyRepository;
 import com.nova.anonymousplanet.member.repository.UserIntroductionRepository;
@@ -30,6 +38,7 @@ import java.util.stream.Collectors;
  * 2027-01-01      Jinhong Min      최초 생성
  * ==============================================
  */
+@lombok.extern.slf4j.Slf4j
 @Component
 @RequiredArgsConstructor
 class ApplicationItems {
@@ -37,6 +46,43 @@ class ApplicationItems {
     private final UserProfileImageRepository imageRepository;
     private final UserHobbyRepository hobbyRepository;
     private final UserIntroductionRepository introductionRepository;
+    private final MemberApplicationRepository applicationRepository;
+    private final FileStorage fileStorage;
+
+    /** 반려한 신청에 지금 사진을 남긴다. 같은 단계에서 전에 남긴 것은 푼다 */
+    void keepPhotos(MemberApplicationEntity application) {
+        releasePhotos(application.getUserId(), application.getStage());
+        application.keepPhotos(imageRepository.findByUserIdOrderBySortOrderAsc(application.getUserId()).stream()
+                .map(image -> image.getImageUrl()).toList());
+    }
+
+    /** 남긴 사진을 푼다. 더는 쓰지 않는 파일은 저장이 확정된 뒤에 지운다 */
+    void releasePhotos(Long userId, ApplicationStageCode stage) {
+        List<MemberApplicationEntity> kept = applicationRepository.findByUserIdAndPhotoKeysNotNull(userId);
+        Set<String> unused = new LinkedHashSet<>();
+        kept.stream().filter(a -> a.getStage() == stage).forEach(a -> {
+            unused.addAll(a.keptPhotos());
+            a.keepPhotos(null);
+        });
+        kept.forEach(a -> unused.removeAll(a.keptPhotos()));
+        imageRepository.findByUserIdOrderBySortOrderAsc(userId).forEach(image -> unused.remove(image.getImageUrl()));
+        if (!unused.isEmpty() && TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    unused.forEach(ApplicationItems.this::deleteQuietly);
+                }
+            });
+        }
+    }
+
+    private void deleteQuietly(String key) {
+        try {
+            fileStorage.delete(key);
+        } catch (RuntimeException e) {
+            log.warn("프로필 사진 파일 삭제 실패 key={}", key, e);
+        }
+    }
 
     /** {@code NICKNAME=ab12..;PHOTO=..} 모양. 값은 남기지 않는다 */
     String hashes(UserProfileEntity p) {

@@ -50,6 +50,7 @@ public class WithdrawnMemberPurgeService {
     private final AccountInternalClient accountClient;
     private final UserProfileRepository userProfileRepository;
     private final UserProfileImageRepository userProfileImageRepository;
+    private final com.nova.anonymousplanet.member.repository.MemberApplicationRepository memberApplicationRepository;
     private final UserHobbyRepository userHobbyRepository;
     private final UserSpecialtyRepository userSpecialtyRepository;
     private final UserIntroductionRepository userIntroductionRepository;
@@ -99,6 +100,10 @@ public class WithdrawnMemberPurgeService {
         List<UserProfileImageEntity> images = userProfileImageRepository.findByUserIdOrderBySortOrderAsc(userId);
         List<String> files = new ArrayList<>(images.stream().map(UserProfileImageEntity::getImageUrl).toList());
         userProfileImageRepository.deleteAll(images);
+        memberApplicationRepository.findByUserIdAndPhotoKeysNotNull(userId).forEach(application -> {
+            application.keptPhotos().stream().filter(key -> !files.contains(key)).forEach(files::add);
+            application.keepPhotos(null);
+        });
         userProfileRepository.findForUpdate(userId).ifPresent(UserProfileEntity::purge); // 잠가야 그 사이에 관리자가 새 메모를 쓰지 못한다
         userHobbyRepository.deleteAllByUserId(userId);
         userSpecialtyRepository.deleteAllByUserId(userId);
