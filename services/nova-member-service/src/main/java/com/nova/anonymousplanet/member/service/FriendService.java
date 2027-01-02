@@ -25,10 +25,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 
@@ -77,16 +75,10 @@ public class FriendService {
         FriendRequestEntity mine = requests.stream().filter(r -> r.getRequesterUserId().equals(userId)).findFirst().orElse(null);
         // 채팅방은 친구가 될 때 생기므로, 있으면 친구였던 사이다. 차단·신고하면 닫힌다
         ChatRoomEntity room = findRoom(mode, userId, targetId);
-        LocalDateTime deletedAt = room == null ? null
-                : requests.stream().map(FriendRequestEntity::getEndedAt).filter(Objects::nonNull).max(Comparator.naturalOrder()).orElse(null);
-        boolean sentBeforeDelete = mine != null && deletedAt != null && mine.getRequestedAt().isBefore(deletedAt);
-        if (requests.stream().anyMatch(r -> r.getStatus() == FriendRequestStatusCode.ACCEPTED)
-                || room != null && room.getClosedAt() != null
-                || mine != null && !sentBeforeDelete) {
+        if (FriendRequestRules.isSent(userId, requests, room)) {
             throw new ConflictException(MemberErrorCode.FRIEND_REQUEST_ALREADY_SENT);
         }
-        FriendRequestEntity theirs = requests.stream()
-                .filter(r -> r.getStatus() != FriendRequestStatusCode.ENDED && r.isAwaited(now)).findFirst().orElse(null);
+        FriendRequestEntity theirs = FriendRequestRules.awaited(requests, now).orElse(null);
         if (theirs != null) {
             becomeFriends(theirs, now);
             return new FriendDto.CreateResponse(theirs.getId(), theirs.getStatus());
