@@ -104,8 +104,11 @@ public class ChatService {
 
         return visible.stream().map(room -> {
             ChatMessageEntity last = lastMessages.get(room.getLastMessageId());
+            boolean friend = friends.contains(room.partnerOf(userId));
+            boolean ending = friend && room.getMode() == MemberModeCode.DATING;
             return new ChatDto.RoomResponse(room.getId(), room.getMode(), cards.get(room.partnerOf(userId)), last == null ? null : toResponse(userId, last),
-                    room.getLastActiveAt(), unread.getOrDefault(room.getId(), 0L), friends.contains(room.partnerOf(userId)));
+                    room.getLastActiveAt(), unread.getOrDefault(room.getId(), 0L), friend,
+                    ending ? room.getEndsAt() : null, ending && room.isTurnOf(userId));
         }).toList();
     }
 
@@ -121,8 +124,10 @@ public class ChatService {
                 : chatMessageRepository.findByRoomIdAndIdLessThanOrderByIdDesc(roomId, request.before() == null ? Long.MAX_VALUE : request.before(), limit);
         boolean hasMore = found.size() > request.size();
         List<ChatMessageEntity> page = hasMore ? found.subList(0, request.size()) : found;
+        boolean friend = isFriend(userId, room);
+        boolean ending = friend && room.getMode() == MemberModeCode.DATING;
         return new ChatDto.MessagesResponse((newer ? page : page.reversed()).stream().map(message -> toResponse(userId, message)).toList(),
-                hasMore, room.readByPartnerOf(userId), isFriend(userId, room));
+                hasMore, room.readByPartnerOf(userId), friend, ending ? room.getEndsAt() : null, ending && room.isTurnOf(userId));
     }
 
     /** 채팅방을 잠가 대화 번호 순서와 저장되는 순서를 맞춘다. 어긋나면 새 대화 확인(after)이 대화를 빠뜨린다 */
@@ -171,6 +176,7 @@ public class ChatService {
     private ChatDto.MessageResponse save(ChatRoomEntity room, ChatMessageEntity message) {
         ChatMessageEntity saved = chatMessageRepository.save(message);
         room.sent(saved.getId(), saved.getSentAt());
+        room.spoke(saved.getSenderUserId(), saved.getSentAt());
         signal(ChatSignalTypeCode.NEW_MESSAGE, room);
         notificationService.notify(room.partnerOf(saved.getSenderUserId()), NotificationTypeCode.NEW_CHAT, room.getMode(), saved.getSenderUserId(), room.getId());
         return toResponse(saved.getSenderUserId(), saved);

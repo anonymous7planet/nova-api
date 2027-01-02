@@ -257,8 +257,8 @@
 | DELETE | `/api/member/v1/friend-requests/{requestId}` | 요청 취소 (보낸 사람) |
 | GET | `/api/member/v1/friends?mode=` | 친구 목록 `[{mode, member, friendsSince}]` |
 | DELETE | `/api/member/v1/friends/{userUuid}?mode=` | 친구 삭제 (이 모드만) |
-| GET | `/api/member/v1/chat-rooms?mode=` | 채팅방 목록 `[{roomId, mode, member, lastMessage, lastActiveAt, unreadCount, sendable}]` |
-| GET | `/api/member/v1/chat-rooms/{roomId}/messages?before=&after=&size=` | 대화 보기와 새 대화 확인 `{messages, hasMore, partnerReadMessageId, sendable}` |
+| GET | `/api/member/v1/chat-rooms?mode=` | 채팅방 목록 `[{roomId, mode, member, lastMessage, lastActiveAt, unreadCount, sendable, endsAt, myTurn}]`. `endsAt`은 소개팅·맞선에서 친구인 동안만(말이 없으면 끝나는 시각), `myTurn`은 내가 답할 차례 |
+| GET | `/api/member/v1/chat-rooms/{roomId}/messages?before=&after=&size=` | 대화 보기와 새 대화 확인 `{messages, hasMore, partnerReadMessageId, sendable, endsAt, myTurn}` |
 | POST | `/api/member/v1/chat-rooms/{roomId}/messages` | 보내기. `{content}` → `{messageId, mine, content, imageUrl, sentAt}` |
 | POST | `/api/member/v1/chat-rooms/{roomId}/images` | 사진 보내기. **`multipart/form-data`**로 `file` 한 장. 응답은 보내기와 같음 |
 | GET | `/api/member/v1/chat-rooms/{roomId}/messages/{messageId}/image` | 대화의 사진 보기. 응답 본문이 JPEG 파일 |
@@ -325,6 +325,7 @@
   | `FRIEND_ACCEPTED` | 내 요청이 수락됨 | 채팅방 번호 |
   | `MATCH_APPROVED`, `MATCH_REJECTED` | 맞선 승인·반려 | 없음(`null`) |
   | `DATING_ENDING_SOON`, `DATING_AGE_ENDED` | 만 30세 매달 1일 종료 예정 안내, 만 31세 소개팅 종료 | 없음(`null`) |
+  | `CHAT_ENDING`, `CHAT_ENDED` | 소개팅·맞선 대화가 곧 끝남(7일째, 하루 전), 말이 없어 끝남 | 채팅방 번호 |
   | `DATING_APPROVED`, `DATING_REJECTED` | 소개팅 승인·반려. 사유는 `/members/me/dating-application` | 없음(`null`) |
   | `SIGNUP_APPROVED`, `SIGNUP_REJECTED` | 가입 승인·반려. 반려 사유는 `/members/me/approval` | 없음(`null`) |
   | `SANCTIONED` | 제재를 받음. 내용은 `/members/me/sanctions` | 제재 번호 |

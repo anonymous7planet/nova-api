@@ -66,12 +66,31 @@ public class ChatRoomEntity extends BaseEntity {
     @Column(name = "closed_at", comment = "차단·신고로 닫힌 일시. 닫히면 양쪽 모두 볼 수 없다")
     private LocalDateTime closedAt;
 
+    /** 한 명이라도 이 기간 동안 말이 없으면 소개팅·맞선 대화가 끝난다 (F-13) */
+    public static final int SILENT_DAYS = 14;
+
+    @Column(name = "user1_spoke_at", comment = "user1 이 마지막으로 보낸 일시")
+    private LocalDateTime user1SpokeAt;
+
+    @Column(name = "user2_spoke_at", comment = "user2 가 마지막으로 보낸 일시")
+    private LocalDateTime user2SpokeAt;
+
+    @Column(name = "silent_since", nullable = false, comment = "말이 없는 기간을 세기 시작한 일시")
+    private LocalDateTime silentSince;
+
+    @Column(name = "week_warned_at", comment = "7일째 알림을 보낸 일시")
+    private LocalDateTime weekWarnedAt;
+
+    @Column(name = "last_warned_at", comment = "하루 전 알림을 보낸 일시")
+    private LocalDateTime lastWarnedAt;
+
     public static ChatRoomEntity open(MemberModeCode mode, Long userId, Long otherUserId, LocalDateTime now) {
         ChatRoomEntity room = new ChatRoomEntity();
         room.mode = mode;
         room.user1Id = Math.min(userId, otherUserId);
         room.user2Id = Math.max(userId, otherUserId);
         room.lastActiveAt = now;
+        room.silentSince = now;
         return room;
     }
 
@@ -92,6 +111,55 @@ public class ChatRoomEntity extends BaseEntity {
     public void sent(Long messageId, LocalDateTime now) {
         lastMessageId = messageId;
         lastActiveAt = now;
+    }
+
+    /** 두 사람의 마지막 말 중 더 오래된 쪽부터 센다. 한 사람이라도 아직 말하지 않았으면 친구가 된 때부터다 */
+    public void spoke(Long userId, LocalDateTime now) {
+        if (user1Id.equals(userId)) {
+            user1SpokeAt = now;
+        } else {
+            user2SpokeAt = now;
+        }
+        if (user1SpokeAt == null || user2SpokeAt == null) {
+            return;
+        }
+        LocalDateTime older = user1SpokeAt.isBefore(user2SpokeAt) ? user1SpokeAt : user2SpokeAt;
+        if (older.isAfter(silentSince)) {
+            silentSince = older;
+            weekWarnedAt = null;
+            lastWarnedAt = null;
+        }
+    }
+
+    /** (다시) 친구가 되었다 */
+    public void restartSilence(LocalDateTime now) {
+        user1SpokeAt = null;
+        user2SpokeAt = null;
+        silentSince = now;
+        weekWarnedAt = null;
+        lastWarnedAt = null;
+    }
+
+    /** 끝나는 일시. 하루 전 알림이 늦었으면 알린 지 하루 뒤다 */
+    public LocalDateTime getEndsAt() {
+        LocalDateTime ends = silentSince.plusDays(SILENT_DAYS);
+        return lastWarnedAt != null && lastWarnedAt.plusDays(1).isAfter(ends) ? lastWarnedAt.plusDays(1) : ends;
+    }
+
+    /** 이 회원이 말할 차례인지 (상대보다 오래 말이 없었는지) */
+    public boolean isTurnOf(Long userId) {
+        LocalDateTime mine = user1Id.equals(userId) ? user1SpokeAt : user2SpokeAt;
+        LocalDateTime partners = user1Id.equals(userId) ? user2SpokeAt : user1SpokeAt;
+        return mine == null || partners != null && mine.isBefore(partners);
+    }
+
+    public void warnedWeek(LocalDateTime now) {
+        weekWarnedAt = now;
+    }
+
+    public void warnedLast(LocalDateTime now) {
+        weekWarnedAt = weekWarnedAt == null ? now : weekWarnedAt;
+        lastWarnedAt = now;
     }
 
     /** 여기까지 읽음. 뒤로 돌아가지 않고, 마지막 대화보다 큰 번호는 마지막 대화까지로 본다. 더 읽은 것이 있으면 true */

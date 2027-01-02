@@ -94,7 +94,9 @@ public record ChatDto() {
             @Schema(description = "대화. 항상 오래된 것부터") List<MessageResponse> messages,
             @Schema(description = "같은 방향(지난 대화 또는 새 대화)으로 더 있는지", example = "false") boolean hasMore,
             @Schema(description = "상대가 읽은 마지막 대화 번호. 아직 없으면 0", example = "149") long partnerReadMessageId,
-            @Schema(description = "보낼 수 있는지. 친구를 삭제했으면 false", example = "true") boolean sendable
+            @Schema(description = "보낼 수 있는지. 친구를 삭제했으면 false", example = "true") boolean sendable,
+            @Schema(description = "말이 없으면 대화가 끝나는 일시. 소개팅·맞선에서 친구인 동안만") LocalDateTime endsAt,
+            @Schema(description = "내가 답할 차례인지. endsAt 이 없으면 false") boolean myTurn
     ) {
     }
 
@@ -115,7 +117,9 @@ public record ChatDto() {
             @Schema(description = "마지막 대화. 아직 없으면 null") MessageResponse lastMessage,
             @Schema(description = "마지막 대화 일시. 아직 없으면 친구가 된 일시", example = "2026-12-25 10:00:00") LocalDateTime lastActiveAt,
             @Schema(description = "안 읽은 대화 수", example = "3") long unreadCount,
-            @Schema(description = "보낼 수 있는지. 친구를 삭제했으면 false", example = "true") boolean sendable
+            @Schema(description = "보낼 수 있는지. 친구를 삭제했으면 false", example = "true") boolean sendable,
+            @Schema(description = "말이 없으면 대화가 끝나는 일시. 소개팅·맞선에서 친구인 동안만", example = "2027-01-08 10:00:00") LocalDateTime endsAt,
+            @Schema(description = "내가 답할 차례인지. endsAt 이 없으면 false", example = "true") boolean myTurn
     ) {
     }
 }
