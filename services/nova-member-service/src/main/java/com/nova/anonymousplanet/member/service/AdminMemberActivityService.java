@@ -94,7 +94,11 @@ public class AdminMemberActivityService {
         return answers.stream()
                 .map(a -> new AdminMemberActivityDto.SurveyAnswer(
                         questions.containsKey(a.getQuestionId()) ? questions.get(a.getQuestionId()).getQuestion() : null,
-                        a.getChoiceNo(), a.getAnswerText(), a.getSurveyDate()))
+                        a.getChoiceNo(), choiceText(questions.get(a.getQuestionId()), a.getChoiceNo()), a.getAnswerText(), a.getSurveyDate()))
                 .toList();
+    }
+
+    private static String choiceText(SurveyQuestionEntity question, Integer choiceNo) {
+        return question == null || choiceNo == null || choiceNo > question.getChoices().size() ? null : question.getChoices().get(choiceNo - 1).text();
     }
 }

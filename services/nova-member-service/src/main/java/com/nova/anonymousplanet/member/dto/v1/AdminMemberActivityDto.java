@@ -86,6 +86,7 @@ public record AdminMemberActivityDto() {
     public record SurveyAnswer(
             @JsonSerialize(using = PlainTextSerializer.class) @Schema(description = "문항") String question,
             @Schema(description = "고른 번호. 주관식이면 null") Integer choiceNo,
+            @JsonSerialize(using = PlainTextSerializer.class) @Schema(description = "고른 보기 글 (한국어). 주관식이면 null") String choiceText,
             @JsonSerialize(using = PlainTextSerializer.class) @Schema(description = "주관식 답. 객관식이면 null") String answerText,
             @Schema(description = "답한 날") LocalDate answeredOn
     ) {

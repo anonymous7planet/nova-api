@@ -1304,7 +1304,13 @@ class MemberFlowIntegrationTest {
         assertThat(manager.path("signupApplications").isArray()).isTrue();
         assertThat(manager.path("counts").path("friends").asLong()).isZero();
         assertThat(manager.path("surveyAnswers").isArray()).isFalse();
-        assertThat(asAdmin("GET", path + "/activities", null).body().path("data").path("surveyAnswers").isArray()).isTrue();
+        long question = asAdmin("POST", "/v1/admin/survey-questions", Map.of("category", "MONEY", "question", "질문", "questionEn", "Q",
+                "choices", List.of(Map.of("text", "아낀다", "textEn", "a"), Map.of("text", "쓴다", "textEn", "b")))).body().path("data").path("questionId").asLong();
+        jdbc.update("insert into tb_survey_answer (user_id, question_id, choice_no, survey_date) values (?, ?, 2, '2026-01-01')", userId, question);
+        JsonNode answers = asAdmin("GET", path + "/activities", null).body().path("data").path("surveyAnswers");
+        assertThat(answers.get(0).path("choiceText").asString()).isEqualTo("쓴다");
+        jdbc.update("delete from tb_survey_answer where question_id = ?", question);
+        jdbc.update("delete from tb_survey_question where question_id = ?", question);
 
         jdbc.update("update tb_user_profile set service_mode_code = 'MATCH', dating_enabled_yn = 'Y' where user_id = ?", userId);
         assertThat(asManager("GET", path, null).status()).isEqualTo(403);

@@ -403,7 +403,7 @@
 | POST | `/api/member/v1/admin/members/{userUuid}/application/open` | 가입 심사 열기 `{editable, applications, changedItems}`. `changedItems`는 지난번 반려 때와 달라진 항목(`PHOTO`, `NICKNAME` 등, 처음 신청이면 `null`). 승인·반려 결과는 회원 이메일로도 보냄. `assignee`는 담당자 "이름(아이디)". **담당자와 최고관리자만 처리**(403 `MEMBER-403-05`), 연 사람은 30분 동안 잠금. 올라온 30일·영구 반려는 관리자 이상 |
 | GET | `/api/member/v1/admin/signup-applications/assignees`, `/dating-applications/assignees` | 담당자 후보 `[{loginId, name, role}]` (최고관리자) |
 | PUT | `/api/member/v1/admin/members/{userUuid}/application/assignee`, `/dating-application/assignee` | 담당자 변경 `{loginId}` (최고관리자). 후보가 아니면 400 `MEMBER-400-24` |
-| GET | `/api/member/v1/admin/members/{userUuid}/activities` | 회원 활동 정보: `preference`, `preferenceRequired`, `signupApplications`, `datingApplications`, `counts`, `reportsMade`, `reportsReceived`, `sanctions`, `inquiries`, `surveyAnswers`(매니저에게는 null). 맞선 회원은 관리자 이상 |
+| GET | `/api/member/v1/admin/members/{userUuid}/activities` | 회원 활동 정보: `preference`, `preferenceRequired`, `signupApplications`, `datingApplications`, `counts`, `reportsMade`, `reportsReceived`, `sanctions`, `inquiries`, `surveyAnswers`(매니저에게는 null. 객관식은 `choiceNo`와 보기 글 `choiceText`). 맞선 회원은 관리자 이상 |
 | GET | `/api/member/v1/admin/members/{userUuid}/status-history` | 상태 이력(최신 순) `[{changedAt, from, to, reason, actorLoginId}]`. 이 기능 이후의 변경만 있음. 맞선 회원은 관리자 이상 |
 | GET | `/api/member/v1/admin/members/{userUuid}/access-days` | 로그인한 날짜(최신 순, 기본 5개씩) `[{date, count, lastAt}]`. 이 기능 이후의 기록만 있음 |
 | GET | `/api/member/v1/admin/members/{userUuid}/access-days/{date}` | 그날의 접속 기록 `[{loggedAt, deviceId, deviceType, appVersion, ipAddress}]`. IP 는 관리자 이상만(매니저 null) |
