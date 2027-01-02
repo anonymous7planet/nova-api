@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.member.service;
 
+import com.nova.anonymousplanet.core.constant.UserRoleCode;
 import com.nova.anonymousplanet.member.dto.v1.MemberStatisticsDto;
 import com.nova.anonymousplanet.member.repository.MemberStatisticsRepository;
 import com.nova.anonymousplanet.core.constant.BaseEnum;
@@ -43,6 +44,34 @@ public class MemberStatisticsService {
 
     private final MemberStatisticsRepository memberStatisticsRepository;
     private final Clock clock;
+
+    /** 이보다 적은 수는 분석가에게 보여 주지 않는다 (ADM-R4). 누구인지 짐작할 수 있어서다 */
+    private static final long SMALL = 5;
+
+    /** 분석가가 보는 회원 현황. 적은 수는 null 이다 */
+    public MemberStatisticsDto.MembersResponse getMembers(UserRoleCode viewer) {
+        MemberStatisticsDto.MembersResponse members = getMembers();
+        if (viewer != UserRoleCode.ANALYST) {
+            return members;
+        }
+        return new MemberStatisticsDto.MembersResponse(mask(members.todaySignups()), mask(members.yesterdaySignups()), mask(members.totalMembers()),
+                mask(members.suspendedMembers()), mask(members.recentLoginMembers()),
+                mask(members.genders()), mask(members.ageGroups()), mask(members.serviceModes()));
+    }
+
+    public List<MemberStatisticsDto.DailySignupResponse> getDailySignups(int days, UserRoleCode viewer) {
+        List<MemberStatisticsDto.DailySignupResponse> signups = getDailySignups(days);
+        return viewer != UserRoleCode.ANALYST ? signups
+                : signups.stream().map(s -> new MemberStatisticsDto.DailySignupResponse(s.date(), mask(s.count()))).toList();
+    }
+
+    private static Long mask(Long count) {
+        return count < SMALL ? null : count;
+    }
+
+    private static List<MemberStatisticsDto.CountResponse> mask(List<MemberStatisticsDto.CountResponse> counts) {
+        return counts.stream().map(c -> new MemberStatisticsDto.CountResponse(c.code(), mask(c.count()))).toList();
+    }
 
     /** 회원 현황 */
     public MemberStatisticsDto.MembersResponse getMembers() {

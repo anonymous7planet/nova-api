@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.member.controller.v1;
 
+import com.nova.anonymousplanet.security.context.UserContext;
 import com.nova.anonymousplanet.member.dto.v1.MemberStatisticsDto;
 import com.nova.anonymousplanet.member.service.MemberStatisticsService;
 import com.nova.anonymousplanet.core.model.response.NovaResponse;
@@ -30,7 +31,7 @@ import java.util.List;
  * 2026-12-24      Jinhong Min      최초 생성
  * ==============================================
  */
-@Tag(name = "관리자 - 회원 통계", description = "대시보드에 보여 줄 회원 숫자. 분석가를 포함한 모든 관리자가 볼 수 있다")
+@Tag(name = "관리자 - 회원 통계", description = "대시보드에 보여 줄 회원 숫자. 분석가를 포함한 모든 관리자가 볼 수 있다. 분석가에게는 5명보다 적은 수를 null 로 준다")
 @RestController
 @RequestMapping("/v1/admin/statistics")
 @RequiredArgsConstructor
@@ -43,7 +44,7 @@ public class AdminMemberStatisticsController {
     @AdminActivity(code = "MEMBER_STATISTICS_VIEW", name = "회원 통계 조회")
     @GetMapping("/members")
     public ResponseEntity<NovaResponse<MemberStatisticsDto.MembersResponse>> getMembers() {
-        return ResponseEntity.ok(NovaResponse.success(memberStatisticsService.getMembers()));
+        return ResponseEntity.ok(NovaResponse.success(memberStatisticsService.getMembers(UserContext.getUserInfo().userRole())));
     }
 
     @Operation(summary = "일별 가입 추이 조회",
@@ -52,6 +53,6 @@ public class AdminMemberStatisticsController {
     @GetMapping("/signups")
     public ResponseEntity<NovaResponse<List<MemberStatisticsDto.DailySignupResponse>>> getDailySignups(
             @ParameterObject @ModelAttribute @Valid MemberStatisticsDto.SignupsRequest request) {
-        return ResponseEntity.ok(NovaResponse.success(memberStatisticsService.getDailySignups(Integer.parseInt(request.days()))));
+        return ResponseEntity.ok(NovaResponse.success(memberStatisticsService.getDailySignups(Integer.parseInt(request.days()), UserContext.getUserInfo().userRole())));
     }
 }
