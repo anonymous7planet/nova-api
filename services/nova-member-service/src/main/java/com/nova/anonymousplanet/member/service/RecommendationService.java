@@ -203,7 +203,7 @@ public class RecommendationService {
     public List<Candidate> findManualCandidates(UserProfileEntity me, Long targetId) {
         PreferenceDto.Preference wanted = userIdealRepository.findById(me.getId()).map(UserIdealEntity::getPreference).orElse(PreferenceDto.Preference.NONE);
         List<UserProfileEntity> profiles = recommendationRepository.findManualCandidates(me.getId(), me.getServiceMode(), opposite(me.getGender()),
-                UserStatusCode.NORMAL, bornAfter(wanted), bornUntil(wanted), targetId, Limit.of(CANDIDATE_LIMIT));
+                UserStatusCode.NORMAL, bornAfter(wanted), bornUntil(wanted), targetId, Limit.of(CANDIDATE_LIMIT)).stream().distinct().toList();
         Map<Long, PreferenceDto.Preference> theirs = userIdealRepository.findAllById(profiles.stream().map(UserProfileEntity::getId).toList()).stream()
                 .collect(Collectors.toMap(UserIdealEntity::getUserId, UserIdealEntity::getPreference));
         int myAge = age(me.getBirthDate());
