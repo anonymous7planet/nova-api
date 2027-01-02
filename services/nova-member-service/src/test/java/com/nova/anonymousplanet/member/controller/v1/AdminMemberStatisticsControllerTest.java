@@ -28,11 +28,22 @@ class AdminMemberStatisticsControllerTest {
             .setControllerAdvice(new RestExceptionHandler())
             .build();
 
+    @org.junit.jupiter.api.BeforeEach
+    void login() {
+        com.nova.anonymousplanet.security.context.UserContext.setUserInfo(new com.nova.anonymousplanet.security.context.UserInfo(
+                1L, "admin", com.nova.anonymousplanet.core.constant.UserRoleCode.ADMIN, com.nova.anonymousplanet.core.constant.UserStatusCode.NORMAL, "127.0.0.1"));
+    }
+
+    @org.junit.jupiter.api.AfterEach
+    void logout() {
+        com.nova.anonymousplanet.security.context.UserContext.clear();
+    }
+
     @Test
     @DisplayName("회원 현황을 돌려준다")
     void members() throws Exception {
-        when(service.getMembers()).thenReturn(new MemberStatisticsDto.MembersResponse(7, 5, 73, 1, 40,
-                List.of(new MemberStatisticsDto.CountResponse("M", 32)), List.of(), List.of()));
+        when(service.getMembers(com.nova.anonymousplanet.core.constant.UserRoleCode.ADMIN)).thenReturn(new MemberStatisticsDto.MembersResponse(7L, 5L, 73L, 1L, 40L,
+                List.of(new MemberStatisticsDto.CountResponse("M", 32L)), List.of(), List.of()));
 
         mockMvc.perform(get("/v1/admin/statistics/members")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.todaySignups").value(7))
@@ -44,10 +55,10 @@ class AdminMemberStatisticsControllerTest {
     @DisplayName("기간을 보내지 않으면 30일이고, 7·90일도 고를 수 있다")
     void days() throws Exception {
         mockMvc.perform(get("/v1/admin/statistics/signups")).andExpect(status().isOk());
-        verify(service).getDailySignups(30);
+        verify(service).getDailySignups(30, com.nova.anonymousplanet.core.constant.UserRoleCode.ADMIN);
         for (int days : new int[]{7, 90}) {
             mockMvc.perform(get("/v1/admin/statistics/signups?days=" + days)).andExpect(status().isOk());
-            verify(service).getDailySignups(days);
+            verify(service).getDailySignups(days, com.nova.anonymousplanet.core.constant.UserRoleCode.ADMIN);
         }
     }
 
