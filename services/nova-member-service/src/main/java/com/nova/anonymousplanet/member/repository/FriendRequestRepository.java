@@ -61,6 +61,8 @@ public interface FriendRequestRepository extends JpaRepository<FriendRequestEnti
     record Users(Long requesterUserId, Long receiverUserId) {
     }
 
+    List<FriendRequestEntity> findByModeAndReceiverUserIdAndRequestedAtAfter(MemberModeCode mode, Long receiverUserId, LocalDateTime since);
+
     long countByRequesterUserId(Long requesterUserId);
 
     long countByReceiverUserId(Long receiverUserId);

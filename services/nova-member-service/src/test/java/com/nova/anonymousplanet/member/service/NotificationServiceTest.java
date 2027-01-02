@@ -56,7 +56,7 @@ class NotificationServiceTest {
     }
 
     private static RecommendationDto.CardResponse card(String uuid) {
-        return new RecommendationDto.CardResponse(uuid, uuid, 30, "서울", null, List.of(), 50, List.of());
+        return new RecommendationDto.CardResponse(uuid, uuid, 30, "서울", null, List.of(), 50, List.of(), null);
     }
 
     @Test

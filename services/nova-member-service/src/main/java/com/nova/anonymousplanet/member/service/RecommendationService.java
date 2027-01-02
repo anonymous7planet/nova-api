@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.member.service;
 
+import com.nova.anonymousplanet.member.entity.FriendRequestEntity;
+import com.nova.anonymousplanet.member.constant.LastActiveCode;
 import com.nova.anonymousplanet.sample.region.Regions;
 import com.nova.anonymousplanet.member.repository.UserSpecialtyRepository;
 import com.nova.anonymousplanet.member.entity.UserSpecialtyEntity;
@@ -80,6 +82,9 @@ public class RecommendationService {
     private static final int CANDIDATE_LIMIT = 500;
     /** 이상형을 정한 회원에게 무작위 한 명을 뽑을 범위. 조건에 많이 맞는 회원부터 이만큼 */
     static final int RANDOM_RANGE = 20;
+    /** 답한 비율을 세는 기간과, 보여 주기 위한 최소 요청 수 */
+    private static final int ANSWER_RATE_DAYS = 90;
+    private static final int ANSWER_RATE_MIN_COUNT = 5;
     private static final ZoneId DAY_ZONE = ZoneId.of("Asia/Seoul");
 
     private final UserRecommendationRepository recommendationRepository;
@@ -142,7 +147,10 @@ public class RecommendationService {
                 schools ? target.getKindergarten() : null, schools ? target.getElementarySchool() : null,
                 schools ? target.getMiddleSchool() : null, schools ? target.getHighSchool() : null,
                 schools ? target.getUniversity() : null, schools ? target.getGraduateSchool() : null,
-                schools ? target.getMajor() : null, schools ? target.getGraduateMajor() : null);
+                schools ? target.getMajor() : null, schools ? target.getGraduateMajor() : null,
+                RecommendationDto.BasicInfoResponse.from(target), matchedConditions(userId, target),
+                answerRate(friendRequestRepository.findByModeAndReceiverUserIdAndRequestedAtAfter(MemberModeCode.DATING, targetId, now.minusDays(ANSWER_RATE_DAYS)), now),
+                target.getDatingApprovedAt() != null);
     }
 
     /**
@@ -257,6 +265,23 @@ public class RecommendationService {
         return wanted == null || ((wanted.minAge() == null || age >= wanted.minAge()) && (wanted.maxAge() == null || age <= wanted.maxAge()));
     }
 
+    private Integer matchedConditions(Long userId, UserProfileEntity target) {
+        PreferenceDto.Preference wanted = userIdealRepository.findById(userId).map(UserIdealEntity::getPreference).orElse(PreferenceDto.Preference.NONE);
+        if (PreferenceDto.Preference.NONE.equals(wanted)) {
+            return null;
+        }
+        ServiceModeCode mode = userProfileRepository.findById(userId).orElseThrow(UserNotFoundException::new).getServiceMode();
+        return PreferenceMatch.count(mode, wanted, target, hobbiesOf(List.of(target.getId())).getOrDefault(target.getId(), Set.of()), regionOf(target).city());
+    }
+
+    /** 받은 요청 중 수락이나 거절로 답한 비율. 아직 답할 수 있는 요청과, 답하기 전에 취소·차단된 요청은 세지 않는다 */
+    static Integer answerRate(List<FriendRequestEntity> received, LocalDateTime now) {
+        long answered = received.stream().filter(r -> r.getAcceptedAt() != null || r.getRejectedAt() != null).count();
+        long expired = received.stream().filter(r -> r.getStatus() == FriendRequestStatusCode.PENDING && !r.isAnswerable(now)).count();
+        long total = answered + expired;
+        return total < ANSWER_RATE_MIN_COUNT ? null : (int) Math.round(answered * 100.0 / total);
+    }
+
     private List<RecommendationDto.CardResponse> toCards(Long userId, List<UserRecommendationEntity> recommendations) {
         Map<Long, RecommendationDto.CardResponse> cards = getCards(userId, recommendations.stream().map(UserRecommendationEntity::getTargetUserId).toList());
         return recommendations.stream().map(r -> cards.get(r.getTargetUserId())).filter(Objects::nonNull).toList();
@@ -283,7 +308,8 @@ public class RecommendationService {
                         regionOf(target).city(),
                         images.get(target.getId()),
                         hobbies.getOrDefault(target.getId(), Set.of()).stream().filter(mine::contains).sorted().toList(),
-                        scores.get(target.getId()), surveys.getOrDefault(target.getId(), SurveyMatch.NONE).similar())));
+                        scores.get(target.getId()), surveys.getOrDefault(target.getId(), SurveyMatch.NONE).similar(),
+                        lastActive(target.getLastLoginAt()))));
     }
 
     /** 정지·탈퇴하지 않았고 차단·신고한 사이도 아닌지 */
@@ -321,6 +347,10 @@ public class RecommendationService {
 
     private LocalDate today() {
         return LocalDate.now(clock.withZone(DAY_ZONE));
+    }
+
+    private LastActiveCode lastActive(LocalDateTime lastLoginAt) {
+        return LastActiveCode.of(lastLoginAt == null ? null : lastLoginAt.atZone(clock.getZone()).withZoneSameInstant(DAY_ZONE).toLocalDate(), today());
     }
 
     /** 이성만 소개한다. 성별이 기타이거나 없으면 소개하지 않는다 */
