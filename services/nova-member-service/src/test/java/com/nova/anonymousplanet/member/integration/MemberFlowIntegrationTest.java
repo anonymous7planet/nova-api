@@ -2704,6 +2704,8 @@ class MemberFlowIntegrationTest {
                 types.get(0).path("normal").asLong() + types.get(0).path("suspended").asLong()
                         + types.get(0).path("dormant").asLong() + types.get(0).path("dormantSoon").asLong());
         assertThat(statistics("/approvals").size()).isEqualTo(3);
+        assertThat(statistics("/reviews?days=30").size()).isEqualTo(3);
+        assertThat(statistics("/friend").path("genders").size()).isEqualTo(3);
         jdbc.update("delete from tb_friend_request where requester_user_id = 990000");
         jdbc.update("delete from tb_user_recommendation where user_id = 990000");
     }

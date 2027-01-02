@@ -473,6 +473,8 @@
 | DELETE | `/api/system/v1/admin/faqs/{faqId}` | FAQ 삭제 (관리자 이상). 공개 중이어도 바로 지워지고 되돌릴 수 없음 |
 | GET | `/api/auth/v1/admin/activity-logs` | 관리자 활동 기록 (최고관리자만). 조건(모두 선택) `loginId, action, target, from, to, page(0부터), size(기본 20, 최대 100)` |
 | GET | `/api/auth/v1/admin/activity-logs/export` | 활동 기록 CSV 파일 (최고관리자만). 조건은 조회와 같고 `page`·`size`는 없음 |
+| GET | `/api/member/v1/admin/statistics/friend` | 친구찾기 통계 `{activeMembers, genders, ageGroups, inactiveEnded}`. 5 미만은 `null`("5명 미만") |
+| GET | `/api/member/v1/admin/statistics/reviews?days=30` | 심사 통계 `[{stage, approved, rejected, approvalRate, averageHours, rejectCategories, waiting, overdue}]`. 5 미만은 `null` |
 | GET | `/api/member/v1/admin/statistics/member-types` | 회원 종류별 현황 `[{type: GENERAL·DATE·MATCH, total, normal, dormantSoon, dormant, suspended, todayStarted, todayStopped, todayWithdrawn}]`. 분석가에게는 5 미만이 `null` |
 | GET | `/api/member/v1/admin/statistics/approvals` | 승인 대기 현황 `[{stage, waiting, overdue, todayApplied, todayApproved, todayRejected}]`. 분석가에게는 5 미만이 `null` |
 | - | `/admin/statistics/matching*` 공통 | `service=DATE\|MATCH`를 붙이면 그 서비스만 셉니다 |
