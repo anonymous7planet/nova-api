@@ -245,8 +245,8 @@
 
 | 메서드 | 주소 | 내용 |
 |---|---|---|
-| GET | `/api/member/v1/recommendations` | 오늘 소개된 회원. 보통 3명이고 더 많을 수 있음 `[{userUuid, nickname, age, city, mainImage, commonHobbies, score, similarCategories}]` |
-| GET | `/api/member/v1/recommendations/{userUuid}` | 소개된 회원의 프로필 `{summary, images, hobbies, introductions, educationLevel, religion, matchInfo}` |
+| GET | `/api/member/v1/recommendations` | 오늘 소개된 회원. 보통 3명이고 더 많을 수 있음 `[{userUuid, nickname, age, city, mainImage, commonHobbies, score, similarCategories, lastActive}]`. `lastActive`는 `TODAY`·`WITHIN_3_DAYS`·`WITHIN_WEEK`, 더 오래됐으면 null |
+| GET | `/api/member/v1/recommendations/{userUuid}` | 소개된 회원의 프로필 `{summary, images, hobbies, introductions, educationLevel, religion, matchInfo, basicInfo, matchedConditions, answerRate, photoReviewed}`. `basicInfo`는 `{height, bodyType, mbti, bloodType, jobCategory, smoker, drinker}`(없으면 null), `matchedConditions`는 내 이상형 조건 중 맞는 수(조건이 없으면 null), `answerRate`는 최근 90일 친구 요청에 답한 비율 %(5개 미만이면 null) |
 | POST | `/api/member/v1/friend-requests` | 친구 요청 보내기. `{userUuid, mode}` → `{requestId, status}` |
 | GET | `/api/member/v1/friend-requests?direction=&mode=` | 친구 요청 목록. `RECEIVED`(받은 것) 또는 `SENT`(보낸 것) `[{requestId, mode, member, status, requestedAt, expiresAt}]` |
 | POST | `/api/member/v1/friend-requests/{requestId}/accept` | 수락 (받은 사람) |

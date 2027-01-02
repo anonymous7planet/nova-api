@@ -1366,6 +1366,23 @@ class MemberFlowIntegrationTest {
         assertThat(both.path("educationLevel").asString()).isEqualTo("UNIVERSITY");
         assertThat(both.path("religion").asString()).isNotEmpty();
         assertThat(both.path("matchInfo").path("incomeRange").asString()).isNotEmpty();
+        // 기본 정보·접속 표시·답한 비율. 요청 5개 중 4개에 답하면 80
+        assertThat(both.path("basicInfo").has("jobCategory")).isTrue();
+        assertThat(both.path("answerRate").isNull()).as("요청이 5개보다 적으면 보이지 않는다").isTrue();
+        // 마지막 로그인은 계정의 사본이라 확인한 뒤 되돌린다
+        Object lastLogin = jdbc.queryForObject("select last_login_at from tb_user_profile where user_id = ?", Object.class, targetId);
+        jdbc.update("update tb_user_profile set last_login_at = ?, height = 175 where user_id = ?", java.time.LocalDateTime.now(), targetId);
+        for (int i = 1; i <= 5; i++) {
+            jdbc.update("insert into tb_friend_request (mode_code, requester_user_id, receiver_user_id, status_code, requested_at, rejected_at) values ('DATING', ?, ?, ?, ?, ?)",
+                    -i, targetId, i < 5 ? "REJECTED" : "PENDING", java.time.LocalDateTime.now().minusDays(20), i < 5 ? java.time.LocalDateTime.now() : null);
+        }
+        JsonNode trusted = asUser("GET", path, null, meId, uuidOf(meId), asMember).body().path("data");
+        assertThat(trusted.path("answerRate").asInt()).isEqualTo(80);
+        assertThat(trusted.path("summary").path("lastActive").asString()).isEqualTo("TODAY");
+        assertThat(trusted.path("basicInfo").path("height").asInt()).isEqualTo(175);
+        jdbc.update("delete from tb_friend_request where receiver_user_id = ?", targetId);
+        jdbc.update("update tb_user_profile set last_login_at = ? where user_id = ?", lastLogin, targetId);
+
         // 회사명·학교는 본인이 공개했을 때만 보인다. 특기는 본인이 저장한다
         assertThat(both.path("companyName").isNull()).isTrue();
         Map<String, String> targetMember = Map.of("X-User-Role", "ROLE_USER");
