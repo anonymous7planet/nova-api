@@ -39,7 +39,7 @@ public record ReportDto() {
             @NotBlank(message = "{violation.report.target.required}")
             @Size(max = 40, message = "{violation.report.target.size}")
             String reportedUserUuid,
-            @Schema(description = "사유 (SPAM: 스팸·광고, ABUSE: 욕설·비속어, THREAT: 위협, SEXUAL_HARASSMENT: 성희롱, FAKE_PROFILE: 가짜 프로필, OTHER: 기타)", example = "ABUSE")
+            @Schema(description = "사유 (SPAM: 스팸·광고, ABUSE: 욕설·비속어, THREAT: 위협, SEXUAL_HARASSMENT: 성희롱, FAKE_PROFILE: 가짜 프로필, MONEY_SCAM: 금전 요구·사기, SOLICITATION: 영업·종교 권유, OTHER: 기타)", example = "ABUSE")
             @NotNull(message = "{violation.report.reason.required}")
             ReportReasonCode reasonCode,
             @Schema(description = "자세한 내용 (최대 1000자). 사유가 OTHER 면 필수", example = "채팅에서 계속 욕설을 합니다.")
@@ -100,7 +100,7 @@ public record ReportDto() {
     public record SearchRequest(
             @Schema(description = "처리 상태 (RECEIVED, REVIEWED, ACCEPTED, REJECTED)", example = "RECEIVED")
             ReportStatusCode status,
-            @Schema(description = "사유 (SPAM, ABUSE, THREAT, SEXUAL_HARASSMENT, FAKE_PROFILE, OTHER)", example = "ABUSE")
+            @Schema(description = "사유 (SPAM, ABUSE, THREAT, SEXUAL_HARASSMENT, FAKE_PROFILE, MONEY_SCAM, SOLICITATION, OTHER)", example = "ABUSE")
             ReportReasonCode reasonCode,
             @Schema(description = "신고당한 회원 uuid", example = "0f8fad5b-d9cb-469f-a165-70867728950e")
             @Size(max = 40)
