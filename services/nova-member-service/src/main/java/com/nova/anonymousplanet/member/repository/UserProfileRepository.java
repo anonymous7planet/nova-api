@@ -43,6 +43,22 @@ public interface UserProfileRepository extends JpaRepository<UserProfileEntity, 
     List<UserProfileEntity> findAllForUpdate(@Param("userIds") Collection<Long> userIds);
 
     /** 이 날까지 태어난 회원을 맞선으로 옮긴다. 승인 대기(NONE)는 승인할 때 정하므로 두고, 이미 맞선이면 건드리지 않는다 */
+    /** bornUntil 까지 태어난, 소개팅을 켠 회원 */
+    @Query("""
+            select p from UserProfileEntity p where p.birthDate <= :bornUntil
+              and p.datingEnabled = com.nova.anonymousplanet.core.constant.YesNoCode.YES
+              and p.serviceMode = com.nova.anonymousplanet.sample.constant.ServiceModeCode.DATE
+            """)
+    List<UserProfileEntity> findDatingBornUntil(@Param("bornUntil") LocalDate bornUntil);
+
+    /** 태어난 날이 (after, until] 인 소개팅 회원 */
+    @Query("""
+            select p from UserProfileEntity p where p.birthDate > :after and p.birthDate <= :until
+              and p.datingEnabled = com.nova.anonymousplanet.core.constant.YesNoCode.YES
+              and p.serviceMode = com.nova.anonymousplanet.sample.constant.ServiceModeCode.DATE
+            """)
+    List<UserProfileEntity> findDatingBornBetween(@Param("after") LocalDate after, @Param("until") LocalDate until);
+
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""
             update UserProfileEntity p set p.serviceMode = com.nova.anonymousplanet.sample.constant.ServiceModeCode.MATCH

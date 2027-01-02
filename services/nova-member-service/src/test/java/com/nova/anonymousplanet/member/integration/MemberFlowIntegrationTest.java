@@ -1242,7 +1242,7 @@ class MemberFlowIntegrationTest {
         assertThat(asUser("PUT", api + "/DATING", Map.of("enabled", false), friendOnlyId, friendOnly, asMember).status()).isEqualTo(200);
         assertThat(asUser("PUT", api + "/DATING", Map.of("enabled", true), friendOnlyId, friendOnly, asMember).status()).isEqualTo(200);
         assertThat(asUser("PUT", api + "/DATING", Map.of("enabled", false), friendOnlyId, friendOnly, asMember).status()).isEqualTo(200);
-        jdbc.update("update tb_user_profile set birthDate = ?, service_mode_code = 'MATCH', selected_mode = null where user_id = ?", original, friendOnlyId);
+        jdbc.update("update tb_user_profile set birthDate = ?, service_mode_code = 'MATCH', selected_mode = null, match_approved_at = now() where user_id = ?", original, friendOnlyId);
         assertThat(asUser("PUT", api + "/DATING", Map.of("enabled", true), friendOnlyId, friendOnly, asMember).body().path("data").path("serviceMode").asString()).isEqualTo("MATCH");
         assertThat(asUser("PUT", "/v1/members/me/preference", fullPreference(Map.of()), friendOnlyId, friendOnly, asMember).status()).isEqualTo(200);
         jdbc.update("delete from tb_user_recommendation where user_id = ?", meId);

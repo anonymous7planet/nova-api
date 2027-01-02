@@ -1,5 +1,8 @@
 package com.nova.anonymousplanet.member.service;
 
+import com.nova.anonymousplanet.member.constant.ApplicationStageCode;
+import com.nova.anonymousplanet.member.entity.MemberApplicationEntity;
+import com.nova.anonymousplanet.member.repository.MemberApplicationRepository;
 import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
 import com.nova.anonymousplanet.core.exception.category.ConflictException;
 import java.time.LocalDateTime;
@@ -37,6 +40,7 @@ public class MemberModeService {
     private final UserProfileRepository userProfileRepository;
     private final ServiceModeService serviceModeService;
     private final DatingItemService datingItemService;
+    private final MemberApplicationRepository applicationRepository;
     private final Clock clock;
 
     @Transactional(readOnly = true)
@@ -53,11 +57,19 @@ public class MemberModeService {
                 serviceModeService.change(userId, request.serviceMode());
             }
             if (!profile.isDatingEnabled()) {
+                if (applicationRepository.findFirstByUserIdAndStageOrderByIdDesc(userId, ApplicationStageCode.MATCH)
+                        .filter(MemberApplicationEntity::isOpen).isPresent()) {
+                    throw new ConflictException(MemberErrorCode.APPLICATION_UNDER_REVIEW); // 신청 취소만 할 수 있다
+                }
                 if (serviceModeService.resolve(profile.getBirthDate(), profile.getSelectedMode()) == ServiceModeCode.DATE
                         && !profile.canUseDating(LocalDateTime.now(clock))) {
                     throw new ConflictException(MemberErrorCode.DATING_APPLICATION_REQUIRED); // 신청해서 승인받아야 한다
                 }
                 datingItemService.requireComplete(profile, serviceModeService.resolve(profile.getBirthDate(), profile.getSelectedMode()));
+                if (serviceModeService.resolve(profile.getBirthDate(), profile.getSelectedMode()) == ServiceModeCode.MATCH
+                        && !profile.isMatchApproved()) {
+                    throw new ConflictException(MemberErrorCode.MATCH_APPLICATION_REQUIRED);
+                }
             }
         }
         if (!request.enabled() && !(mode == MemberModeCode.FRIEND ? profile.isDatingEnabled() : profile.isFriendEnabled())) {

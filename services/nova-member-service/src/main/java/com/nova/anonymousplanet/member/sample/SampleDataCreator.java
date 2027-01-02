@@ -231,6 +231,9 @@ public class SampleDataCreator {
         UserProfileEntity profile = UserProfileEntity.create(account, profileOf(i, birthDate));
         profile.selectMode(mode, serviceModeService.resolve(birthDate, mode));
         profile.changeMode(MemberModeCode.DATING, true);
+        if (profile.getServiceMode() == ServiceModeCode.MATCH) {
+            profile.markMatchApproved(joinedAt);
+        }
         profile.changeMode(MemberModeCode.FRIEND, i % 3 != 2);
         if (i >= NORMAL_COUNT && i < SANCTIONED_FROM) {
             profile.waitForApproval();

@@ -150,6 +150,7 @@
 | POST | `/api/member/v1/members/me/dating-application` | 신청. 본문 없음. 사진 3장(증명사진 1장) 등 필수 항목이 비면 400 `MEMBER-400-14`, 이상형 묶음을 모두 고르지 않았으면 400 `MEMBER-400-22` |
 | DELETE | `/api/member/v1/members/me/dating-application` | 심사 중인 신청 취소 |
 | POST | `/api/member/v1/members/me/dating-application/appeal` | 영구 반려 이의 `{content}` |
+| GET·POST·DELETE | `/api/member/v1/members/me/match-application` | 맞선 신청 상태·신청·취소. 응답·이의(`/appeal`)는 소개팅과 같음. 신청하면 소개팅이 바로 멈춤. **서류·보증금 기능 전까지 신청은 닫혀 있음**(409 `MEMBER-409-30`). 승인 없이 맞선을 켜면 409 `MEMBER-409-29`, 심사 중에 소개팅/맞선을 켜면 409 `MEMBER-409-31` |
 
 - `approved`가 `true`면 신청 없이 `PUT /members/me/modes/DATING`으로 켭니다(끈 지 6개월 안). `false`인데 켜면 409 `MEMBER-409-27`입니다.
 - 신청할 수 없는 상태(가입 승인 전, 이미 승인, 맞선 나이)면 409 `MEMBER-409-26`입니다.
@@ -322,6 +323,8 @@
   |---|---|---|
   | `FRIEND_REQUEST_RECEIVED` | 친구 요청을 받음 | 친구 요청 번호 |
   | `FRIEND_ACCEPTED` | 내 요청이 수락됨 | 채팅방 번호 |
+  | `MATCH_APPROVED`, `MATCH_REJECTED` | 맞선 승인·반려 | 없음(`null`) |
+  | `DATING_ENDING_SOON`, `DATING_AGE_ENDED` | 만 30세 매달 1일 종료 예정 안내, 만 31세 소개팅 종료 | 없음(`null`) |
   | `DATING_APPROVED`, `DATING_REJECTED` | 소개팅 승인·반려. 사유는 `/members/me/dating-application` | 없음(`null`) |
   | `SIGNUP_APPROVED`, `SIGNUP_REJECTED` | 가입 승인·반려. 반려 사유는 `/members/me/approval` | 없음(`null`) |
   | `SANCTIONED` | 제재를 받음. 내용은 `/members/me/sanctions` | 제재 번호 |
@@ -415,6 +418,7 @@
 | POST | `/api/member/v1/admin/members/{userUuid}/appeal` | 영구 반려 이의 처리 (관리자 이상). 본문 `{accept}`. 처음 결정한 사람은 불가(다른 관리자·최고관리자가 없는 최고관리자만 가능) |
 | GET | `/api/member/v1/admin/dating-applications` | 소개팅 신청 목록. 조건·응답은 가입 신청 목록과 같음 |
 | POST | `/api/member/v1/admin/members/{userUuid}/dating-application/{approve, reject, reject/decision, open, appeal}` | 소개팅 심사. 본문·권한은 가입 심사와 같음 |
+| GET·POST | `/api/member/v1/admin/match-applications`, `/members/{userUuid}/match-application/…` | 맞선 심사. 모양은 소개팅과 같고 **관리자 이상**(매니저 403). 담당자는 관리자 중에서 뽑음 |
 | GET | `/api/member/v1/admin/todos` | 지금 처리할 일의 개수 (매니저 이상). 처리할 수 없는 일은 항목이 없음 `{receivedReports, reviewedReports, waitingApprovals, permanentReviews, unansweredInquiries, unansweredGuestInquiries}` |
 | GET | `/api/member/v1/admin/reports?status=&reasonCode=&reportedUserUuid=&source=&page=&size=` | 신고 목록 (매니저 이상). 조건은 모두 선택. `source`는 `FRIEND`·`DATE`·`MATCH` |
 | GET | `/api/member/v1/admin/reports/{reportId}` | 신고 상세. 내용, 증거 파일, 1차 검토, 2차 확인, 받은 제재, 증거를 지운 일시(`evidencePurgedAt`) (매니저 이상) |

@@ -12,10 +12,7 @@ import com.nova.anonymousplanet.core.exception.category.BadRequestException;
 import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import org.springframework.context.event.EventListener;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -91,16 +88,15 @@ public class ServiceModeService {
                 && !profile.canUseDating(LocalDateTime.now(clock))) {
             throw new ConflictException(MemberErrorCode.DATING_APPLICATION_REQUIRED); // 맞선으로 켠 뒤 소개팅으로 바꾸는 우회를 막는다
         }
+        if (profile.isDatingEnabled() && resolved == ServiceModeCode.MATCH && profile.getServiceMode() != ServiceModeCode.MATCH
+                && !profile.isMatchApproved()) {
+            throw new ConflictException(MemberErrorCode.MATCH_APPLICATION_REQUIRED);
+        }
         profile.selectMode(selected, resolved);
         return toResponse(profile);
     }
 
-    /**
-     * 생일이 지나 나이 구간이 바뀐 회원을 옮긴다. 둘 다 쓸 수 있는 나이는 그대로 둔다.
-     * 서버가 시작될 때도 해서, 이 기능 전에 가입한 회원과 나이 설정을 바꾼 경우까지 맞춘다. 여러 번 해도 결과가 같다.
-     */
-    @Scheduled(cron = "0 1 0 * * *", zone = "Asia/Seoul")
-    @EventListener(ApplicationReadyEvent.class)
+    /** 나이 구간이 바뀐 회원의 서비스 표시를 맞춘다. 켜 둔 소개팅을 끝내는 일은 {@link DatingAgeService} 가 먼저 한다. 여러 번 해도 결과가 같다 */
     @Transactional
     public void moveByAge() {
         LocalDate today = today();

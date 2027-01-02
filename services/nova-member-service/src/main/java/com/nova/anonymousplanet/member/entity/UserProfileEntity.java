@@ -216,6 +216,9 @@ public class UserProfileEntity extends BaseEntity implements Persistable<Long>, 
     @Column(name = "dating_approved_at", comment = "소개팅 승인 일시. 승인받지 않았으면 null")
     private LocalDateTime datingApprovedAt;
 
+    @Column(name = "match_approved_at", comment = "맞선 승인 일시. 승인받지 않았으면 null")
+    private LocalDateTime matchApprovedAt;
+
     @Column(name = "dating_ended_at", comment = "소개팅을 끈 일시. 켜져 있으면 null")
     private LocalDateTime datingEndedAt;
 
@@ -441,6 +444,31 @@ public class UserProfileEntity extends BaseEntity implements Persistable<Long>, 
         changeMode(MemberModeCode.DATING, true);
     }
 
+    public boolean isMatchApproved() {
+        return matchApprovedAt != null;
+    }
+
+    /** 맞선 승인 기록만 남긴다 */
+    public void markMatchApproved(LocalDateTime now) {
+        this.matchApprovedAt = now;
+    }
+
+    /** 맞선 신청 승인: 맞선을 고른 상태로 모드를 켠다. 보증금(F-07)이 생기면 납부 뒤에 켠다 */
+    public void approveMatch(LocalDateTime now) {
+        markMatchApproved(now);
+        selectMode(ServiceModeCode.MATCH, ServiceModeCode.MATCH);
+        changeMode(MemberModeCode.DATING, true);
+    }
+
+    /** 소개팅을 멈춘다(맞선 신청, 만 31세). 친구찾기는 켠다 */
+    public void stopDating(LocalDateTime now) {
+        if (isDatingEnabled()) {
+            endDating(now);
+            changeMode(MemberModeCode.DATING, false);
+        }
+        changeMode(MemberModeCode.FRIEND, true);
+    }
+
     public void endDating(LocalDateTime now) {
         this.datingEndedAt = now;
     }
@@ -523,6 +551,7 @@ public class UserProfileEntity extends BaseEntity implements Persistable<Long>, 
         this.siblingOrder = null;
         this.selectedMode = null;
         this.datingApprovedAt = null;
+        this.matchApprovedAt = null;
         this.datingEndedAt = null;
         this.rejectedReason = null;
         this.rejectedAt = null;
