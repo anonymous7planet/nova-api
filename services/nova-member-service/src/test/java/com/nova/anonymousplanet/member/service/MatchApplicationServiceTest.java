@@ -58,7 +58,8 @@ class MatchApplicationServiceTest {
     private final MemberApplicationRepository applications = mock(MemberApplicationRepository.class);
     private final List<MemberApplicationEntity> saved = new ArrayList<>();
     private final ApplicationItems applicationItems = new ApplicationItems(mock(com.nova.anonymousplanet.member.repository.UserProfileImageRepository.class),
-            mock(com.nova.anonymousplanet.member.repository.UserHobbyRepository.class), mock(com.nova.anonymousplanet.member.repository.UserIntroductionRepository.class));
+            mock(com.nova.anonymousplanet.member.repository.UserHobbyRepository.class), mock(com.nova.anonymousplanet.member.repository.UserIntroductionRepository.class),
+            mock(com.nova.anonymousplanet.member.repository.MemberApplicationRepository.class), mock(com.nova.anonymousplanet.member.storage.FileStorage.class));
     private final PreferenceService preferences = mock(PreferenceService.class);
     private final MatchApplicationService service = new MatchApplicationService(accounts, profiles,
             new ServiceModeService(new ServiceModeProperties(24, 31), profiles, items, CLOCK), items, mock(NotificationService.class), CLOCK, applications, applicationItems, new ReviewerAssigner(accounts, applications, CLOCK), preferences, true);

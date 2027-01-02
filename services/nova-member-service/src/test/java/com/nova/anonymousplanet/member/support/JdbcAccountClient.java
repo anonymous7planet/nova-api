@@ -198,6 +198,11 @@ public class JdbcAccountClient implements AccountInternalClient {
     }
 
     @Override
+    public AccountInternalDto.PastAccounts getPastAccounts(Long userId) {
+        return new AccountInternalDto.PastAccounts(java.util.List.of());
+    }
+
+    @Override
     public AccountInternalDto.StatusHistory getStatusHistory(Long userId) {
         return new AccountInternalDto.StatusHistory(java.util.List.of(new AccountInternalDto.StatusChange(
                 java.time.LocalDateTime.of(2027, 1, 1, 10, 0), null, com.nova.anonymousplanet.core.constant.UserStatusCode.PENDING, null, null)));

@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.member.service;
 
+import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
 import com.nova.anonymousplanet.member.constant.FriendRequestStatusCode;
 import com.nova.anonymousplanet.member.dto.v1.MatchingStatisticsDto;
 import com.nova.anonymousplanet.member.dto.v1.MatchingWeightDto;
@@ -47,15 +48,20 @@ public class MatchingStatisticsService {
 
     /** 오늘까지 days 일의 매칭 현황 */
     public MatchingStatisticsDto.SummaryResponse getSummary(int days) {
+        return getSummary(days, null);
+    }
+
+    /** service 가 있으면 그 서비스(소개팅·맞선)의 것만 센다 */
+    public MatchingStatisticsDto.SummaryResponse getSummary(int days, ServiceModeCode service) {
         LocalDate from = from(days);
-        List<MatchingStatisticsRepository.ScoreCount> scores = matchingStatisticsRepository.countByScore(from, false);
+        List<MatchingStatisticsRepository.ScoreCount> scores = matchingStatisticsRepository.countByScore(from, false, service);
 
         MatchingStatisticsRepository.RequestCount requests = matchingStatisticsRepository.countRequests(
                 startOf(from), LocalDateTime.now(clock).minusDays(FriendRequestEntity.VALID_DAYS),
-                FriendRequestStatusCode.PENDING, FriendRequestStatusCode.REJECTED, FriendRequestStatusCode.CANCELLED, FriendRequestStatusCode.ENDED);
+                FriendRequestStatusCode.PENDING, FriendRequestStatusCode.REJECTED, FriendRequestStatusCode.CANCELLED, FriendRequestStatusCode.ENDED, service);
 
         return new MatchingStatisticsDto.SummaryResponse(
-                toRecommendation(scores), toRecommendation(matchingStatisticsRepository.countByScore(from, true)),
+                toRecommendation(scores), toRecommendation(matchingStatisticsRepository.countByScore(from, true, service)),
                 new MatchingStatisticsDto.FriendRequestResponse(requests.total(), requests.accepted(), requests.rejected(), requests.pending(),
                         requests.expired(), requests.cancelled(), requests.separated(),
                         rate(requests.accepted(), requests.total() - requests.pending())),
@@ -71,12 +77,17 @@ public class MatchingStatisticsService {
 
     /** 오늘까지 days 일의 날짜별 수. 오래된 날부터이고, 기록이 없는 날은 0이다 */
     public List<MatchingStatisticsDto.DailyResponse> getDaily(int days) {
+        return getDaily(days, null);
+    }
+
+    /** service 가 있으면 그 서비스(소개팅·맞선)의 것만 센다 */
+    public List<MatchingStatisticsDto.DailyResponse> getDaily(int days, ServiceModeCode service) {
         LocalDate from = from(days);
         LocalDateTime since = startOf(from);
-        Map<LocalDate, Long> recommendations = matchingStatisticsRepository.countRecommendationsByDay(from).stream()
+        Map<LocalDate, Long> recommendations = matchingStatisticsRepository.countRecommendationsByDay(from, service).stream()
                 .collect(Collectors.toMap(MatchingStatisticsRepository.DailyCount::date, MatchingStatisticsRepository.DailyCount::count));
-        Map<LocalDate, Long> requests = byKoreanDay(matchingStatisticsRepository.countRequestsByHour(since));
-        Map<LocalDate, Long> friends = byKoreanDay(matchingStatisticsRepository.countFriendsByHour(since));
+        Map<LocalDate, Long> requests = byKoreanDay(matchingStatisticsRepository.countRequestsByHour(since, service));
+        Map<LocalDate, Long> friends = byKoreanDay(matchingStatisticsRepository.countFriendsByHour(since, service));
         return from.datesUntil(from.plusDays(days))
                 .map(date -> new MatchingStatisticsDto.DailyResponse(date,
                         recommendations.getOrDefault(date, 0L), requests.getOrDefault(date, 0L), friends.getOrDefault(date, 0L)))
@@ -85,7 +96,12 @@ public class MatchingStatisticsService {
 
     /** 오늘까지 days 일의 소개를 점수 비율별로 센다. 비율을 바꾸기 전과 후를 비교할 때 쓴다 */
     public List<MatchingStatisticsDto.WeightResponse> getByWeight(int days) {
-        return matchingStatisticsRepository.countByWeight(from(days)).stream()
+        return getByWeight(days, null);
+    }
+
+    /** service 가 있으면 그 서비스(소개팅·맞선)의 것만 센다 */
+    public List<MatchingStatisticsDto.WeightResponse> getByWeight(int days, ServiceModeCode service) {
+        return matchingStatisticsRepository.countByWeight(from(days), service).stream()
                 .map(row -> new MatchingStatisticsDto.WeightResponse(MatchingWeightDto.WeightResponse.from(row.weight()),
                         row.recommendations(), row.viewed(), row.requests(), row.friends(),
                         rate(row.viewed(), row.recommendations()), rate(row.requests(), row.recommendations()), rate(row.friends(), row.recommendations())))

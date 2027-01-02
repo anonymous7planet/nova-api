@@ -72,6 +72,13 @@ public class LocalAccountInternalClient implements AccountInternalClient {
     }
 
     @Override
+    public AccountInternalDto.PastAccounts getPastAccounts(Long userId) {
+        return new AccountInternalDto.PastAccounts(memberAccountService.getPastAccounts(userId).stream()
+                .map(user -> new AccountInternalDto.PastAccount(user.getId(), user.getCreatedAt(), user.getWithdrawnAt()))
+                .toList());
+    }
+
+    @Override
     public AccountInternalDto.StatusHistory getStatusHistory(Long userId) {
         var changes = memberAccountService.getStatusHistory(userId);
         Map<Long, String> actors = memberAccountService.getLoginIds(changes.stream().map(change -> change.getActorUserId()).filter(Objects::nonNull).distinct().toList());

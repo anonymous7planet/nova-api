@@ -59,10 +59,12 @@ public abstract class ApplicationReviewService {
     protected final Clock clock;
     private final ApplicationItems items;
     private final ReviewerAssigner assigner;
+    private final AccountInternalClient pastAccountClient;
 
     protected ApplicationReviewService(UserProfileRepository userProfileRepository, MemberApplicationRepository applicationRepository,
                                        NotificationService notificationService, Clock clock,
-                                       ApplicationItems items, ReviewerAssigner assigner) {
+                                       ApplicationItems items, ReviewerAssigner assigner, AccountInternalClient pastAccountClient) {
+        this.pastAccountClient = pastAccountClient;
         this.userProfileRepository = userProfileRepository;
         this.applicationRepository = applicationRepository;
         this.notificationService = notificationService;
@@ -126,6 +128,7 @@ public abstract class ApplicationReviewService {
         } else {
             application.reject(type, reason, operator.userId(), now());
             application.keepItemHashes(items.hashes(profile));
+            keepPhotos(application, type);
             onReject(profile, reason);
             if (type == RejectTypeCode.PERMANENT) {
                 onPermanentReject(profile);
@@ -161,6 +164,7 @@ public abstract class ApplicationReviewService {
                 RejectTypeCode type = request.decision() == SignupApprovalDto.Decision.CHANGE ? request.type() : application.getRejectType();
                 application.reject(type, application.getReason(), operator.userId(), now());
                 application.keepItemHashes(items.hashes(profile));
+                keepPhotos(application, type);
                 onReject(profile, application.getReason());
                 if (type == RejectTypeCode.PERMANENT) {
                 onPermanentReject(profile);
@@ -180,7 +184,8 @@ public abstract class ApplicationReviewService {
         }
         List<MemberApplicationEntity> history = applicationRepository.findByUserIdAndStageOrderByIdDesc(profile.getId(), stage());
         return new SignupApprovalDto.ReviewResponse(editable, history.stream().map(SignupApprovalDto.ApplicationResponse::from).toList(),
-                changedItems(profile, history), history.isEmpty() ? null : names().get(history.getFirst().getAssigneeId()));
+                changedItems(profile, history), history.isEmpty() ? null : names().get(history.getFirst().getAssigneeId()),
+                pastAccounts(profile.getId()), previousPhotos(history));
     }
 
     /** 지난번 반려 때와 달라진 항목. 다시 신청한 적이 없거나 지난 기록에 해시가 없으면 null */
@@ -249,9 +254,25 @@ public abstract class ApplicationReviewService {
             application = apply(profile.getId(), application);
         }
         application.approve(operator.userId(), now());
+        items.releasePhotos(profile.getId(), stage());
         AdminActivityContext.change(stageName() + " 승인", "심사 중", "승인");
         onApprove(profile);
         log.info("{} 승인 userUuid={}, operatorUuid={}", stageName(), profile.getUserUuid(), operator.userUuid());
+    }
+
+    /** 영구 반려는 다시 심사하지 않으므로 남기지 않는다 */
+    private void keepPhotos(MemberApplicationEntity application, RejectTypeCode type) {
+        if (type == RejectTypeCode.PERMANENT) {
+            items.releasePhotos(application.getUserId(), stage());
+        } else {
+            items.keepPhotos(application);
+        }
+    }
+
+    /** 이전 심사에서 남긴 사진 파일 이름 (최근 반려의 것) */
+    private List<String> previousPhotos(List<MemberApplicationEntity> history) {
+        return history.stream().map(MemberApplicationEntity::keptPhotos).filter(keys -> !keys.isEmpty()).findFirst().orElse(List.of())
+                .stream().map(key -> key.substring(key.indexOf('/') + 1)).toList();
     }
 
     /** 올라온 반려는 관리자 이상, 그 밖에는 담당자와 최고관리자만 */
@@ -328,6 +349,13 @@ public abstract class ApplicationReviewService {
     }
 
     /** 프로필 행을 먼저 잠가, 두 관리자가 동시에 눌러도 하나씩 처리한다 */
+    private List<SignupApprovalDto.PastAccountResponse> pastAccounts(Long userId) {
+        return pastAccountClient.getPastAccounts(userId).accounts().stream()
+                .map(past -> new SignupApprovalDto.PastAccountResponse(past.joinedAt(), past.withdrawnAt(),
+                        applicationRepository.findByUserIdOrderByIdDesc(past.userId()).stream().map(SignupApprovalDto.ApplicationResponse::from).toList()))
+                .toList();
+    }
+
     private UserProfileEntity findForReview(String userUuid) {
         UserProfileEntity profile = userProfileRepository.findByUserUuidForUpdate(userUuid).orElseThrow(UserNotFoundException::new);
         requireReviewable(profile);

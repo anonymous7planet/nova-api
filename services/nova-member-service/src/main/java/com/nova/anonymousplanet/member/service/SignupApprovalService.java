@@ -65,7 +65,7 @@ public class SignupApprovalService extends ApplicationReviewService {
     public SignupApprovalService(AccountInternalClient accountClient, UserProfileRepository userProfileRepository,
                                  ServiceModeService serviceModeService, NotificationService notificationService, Clock clock,
                                  MemberApplicationRepository applicationRepository, ApplicationItems items, ReviewerAssigner assigner) {
-        super(userProfileRepository, applicationRepository, notificationService, clock, items, assigner);
+        super(userProfileRepository, applicationRepository, notificationService, clock, items, assigner, accountClient);
         this.accountClient = accountClient;
         this.serviceModeService = serviceModeService;
     }

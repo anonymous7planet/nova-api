@@ -217,12 +217,16 @@ public class AdminMemberService {
     private AdminMemberDto.MemberSummary toSummary(UserProfileEntity profile, String maskedName) {
         return new AdminMemberDto.MemberSummary(profile.getUserUuid(), profile.getNickname(), maskedName, profile.getAccountStatus(),
                 profile.getUsedServiceMode(), profile.getGender(), profile.getBirthDate(), profile.getJoinedAt(), profile.getLastLoginAt(),
-                profile.getReportCount(), profile.getApproval(), introductionState(profile), profile.isDatingEnabled() ? acceptRate(profile.getId()) : null);
+                profile.getLastAccessAt(), profile.getDormantAt(), profile.getReportCount(), profile.getApproval(), introductionState(profile), profile.isDatingEnabled() ? acceptRate(profile.getId()) : null);
     }
 
     private AdminMemberDto.IntroductionState introductionState(UserProfileEntity profile) {
         if (!profile.isDatingEnabled() || profile.getAccountStatus() != UserStatusCode.NORMAL) {
             return null;
+        }
+        // 소개에서 빼는 기준과 같다 (UserRecommendationRepository)
+        if (profile.getLastAccessAt() != null && !profile.getLastAccessAt().isAfter(LocalDateTime.now(clock).minusDays(7))) {
+            return AdminMemberDto.IntroductionState.INACTIVE;
         }
         return datingItemService.findMissing(profile, profile.getServiceMode()).isEmpty()
                 ? AdminMemberDto.IntroductionState.RECEIVING : AdminMemberDto.IntroductionState.INCOMPLETE;

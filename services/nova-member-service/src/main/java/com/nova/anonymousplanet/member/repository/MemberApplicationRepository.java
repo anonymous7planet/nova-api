@@ -19,6 +19,11 @@ public interface MemberApplicationRepository extends JpaRepository<MemberApplica
 
     Optional<MemberApplicationEntity> findFirstByUserIdAndStageOrderByIdDesc(Long userId, ApplicationStageCode stage);
 
+    List<MemberApplicationEntity> findByUserIdOrderByIdDesc(Long userId);
+
+    /** 반려 때의 사진을 남겨 둔 신청 */
+    List<MemberApplicationEntity> findByUserIdAndPhotoKeysNotNull(Long userId);
+
     List<MemberApplicationEntity> findByUserIdAndStageOrderByIdDesc(Long userId, ApplicationStageCode stage);
 
     /** 담당자 조건. any 가 true 면 모두, 아니면 none(없음)·mine(나)·others(다른 관리자) 중 참인 것 */
@@ -45,4 +50,12 @@ public interface MemberApplicationRepository extends JpaRepository<MemberApplica
     List<MemberApplicationEntity> findByStatusIn(Collection<ApplicationStatusCode> statuses);
 
     long countByStageAndStatus(ApplicationStageCode stage, ApplicationStatusCode status);
+
+    long countByStageAndStatusIn(ApplicationStageCode stage, Collection<ApplicationStatusCode> statuses);
+
+    long countByStageAndStatusInAndCreatedAtBefore(ApplicationStageCode stage, Collection<ApplicationStatusCode> statuses, java.time.LocalDateTime before);
+
+    long countByStageAndStatusInAndDecidedAtGreaterThanEqual(ApplicationStageCode stage, Collection<ApplicationStatusCode> statuses, java.time.LocalDateTime since);
+
+    long countByStageAndCreatedAtGreaterThanEqual(ApplicationStageCode stage, java.time.LocalDateTime since);
 }

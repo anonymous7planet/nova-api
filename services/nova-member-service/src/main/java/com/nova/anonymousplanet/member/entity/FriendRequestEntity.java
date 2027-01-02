@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.member.entity;
 
+import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
 import com.nova.anonymousplanet.member.constant.FriendRequestStatusCode;
 import com.nova.anonymousplanet.member.constant.MemberModeCode;
 import com.nova.anonymousplanet.persistence.common.BaseEntity;
@@ -137,5 +138,14 @@ public class FriendRequestEntity extends BaseEntity {
             status = FriendRequestStatusCode.CANCELLED;
         }
         cancelledAt = now;
+    }
+
+    @Column(name = "service_mode_code", length = 10, comment = "요청할 때의 서비스 (DATE, MATCH). 친구찾기는 비어 있음")
+    private ServiceModeCode serviceMode;
+
+    /** 요청할 때의 서비스를 남긴다. 매칭 통계를 나눌 때 쓴다 */
+    public FriendRequestEntity inService(ServiceModeCode serviceMode) {
+        this.serviceMode = serviceMode;
+        return this;
     }
 }

@@ -25,7 +25,10 @@ public record MatchingStatisticsDto() {
     public record PeriodRequest(
             @Schema(description = "오늘을 포함한 기간 (7, 30, 90일 중 하나)", example = "30", defaultValue = "30")
             @Pattern(regexp = "7|30|90", message = "{violation.statisticsDays.choice}")
-            String days
+            String days,
+            @Schema(description = "DATE(소개팅)나 MATCH(맞선)만 볼 때. 없으면 둘 다", example = "DATE")
+            @Pattern(regexp = "DATE|MATCH", message = "{violation.statisticsService.choice}")
+            String service
     ) {
         public PeriodRequest {
             days = days == null || days.isEmpty() ? "30" : days;

@@ -128,6 +128,7 @@ class UserEntityTest {
         assertEquals("released:11111111-2222-3333-4444-555555555555", user.getEmailHash());
         assertEquals(user.getEmailHash(), user.getPhoneNumberHash());
         assertNull(user.getCiHash());
+        assertEquals("ci-hash", user.getReleasedCiHash());
         assertTrue(user.getEmailHash().length() <= 100);
     }
 

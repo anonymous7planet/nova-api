@@ -191,6 +191,11 @@ public class MemberAccountService {
         return statusHistory.find(userId);
     }
 
+    @Transactional(readOnly = true)
+    public List<UserEntity> getPastAccounts(Long userId) {
+        return userRepository.findPastAccounts(userId);
+    }
+
     /** 회원 번호 → 이름. 개인정보를 지운 회원은 들어 있지 않다 */
     @Transactional(readOnly = true)
     public Map<Long, String> getNames(Collection<Long> userIds) {

@@ -146,6 +146,14 @@ public final class AccountInternalDto {
     public record StatusChange(LocalDateTime changedAt, UserStatusCode from, UserStatusCode to, String reason, String actorLoginId) {
     }
 
+    /** 같은 본인인증으로 만들었던 다른 계정 */
+    public record PastAccounts(List<PastAccount> accounts) implements InternalPayload {
+    }
+
+    /** @param withdrawnAt 탈퇴 일시. 탈퇴하지 않았으면 null */
+    public record PastAccount(Long userId, LocalDateTime joinedAt, LocalDateTime withdrawnAt) {
+    }
+
     /** 접속한 날짜 (최근 날짜부터) */
     public record AccessDays(List<AccessDay> days, long totalDays) implements InternalPayload {
     }

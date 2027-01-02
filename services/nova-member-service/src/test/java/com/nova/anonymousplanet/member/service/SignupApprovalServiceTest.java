@@ -63,7 +63,8 @@ class SignupApprovalServiceTest {
     private final List<MemberApplicationEntity> saved = new ArrayList<>();
     private final MemberApplicationRepository applications = mock(MemberApplicationRepository.class);
     private final ApplicationItems items = new ApplicationItems(mock(com.nova.anonymousplanet.member.repository.UserProfileImageRepository.class),
-            mock(com.nova.anonymousplanet.member.repository.UserHobbyRepository.class), mock(com.nova.anonymousplanet.member.repository.UserIntroductionRepository.class));
+            mock(com.nova.anonymousplanet.member.repository.UserHobbyRepository.class), mock(com.nova.anonymousplanet.member.repository.UserIntroductionRepository.class),
+            mock(com.nova.anonymousplanet.member.repository.MemberApplicationRepository.class), mock(com.nova.anonymousplanet.member.storage.FileStorage.class));
     private final SignupApprovalService service = new SignupApprovalService(accounts, profiles,
             new ServiceModeService(new ServiceModeProperties(24, 31), profiles, mock(DatingItemService.class), CLOCK), notifications, CLOCK, applications, items, new ReviewerAssigner(accounts, applications, CLOCK));
     private FakeAccount user;
@@ -214,6 +215,18 @@ class SignupApprovalServiceTest {
 
         service.approve(MANAGER, "member");
         assertThat(accounts.reviewMails).containsExactly("1:false:사유", "1:true:null");
+    }
+
+    @Test
+    @DisplayName("심사 상세에 같은 본인인증의 과거 계정과 그 신청 기록을 보여 준다")
+    void pastAccounts() {
+        accounts.pastAccounts.put(1L, List.of(new com.nova.anonymousplanet.client.account.AccountInternalDto.PastAccount(
+                77L, java.time.LocalDateTime.of(2026, 1, 1, 0, 0), java.time.LocalDateTime.of(2026, 2, 1, 0, 0))));
+
+        var past = service.review(MANAGER, "member").pastAccounts();
+
+        assertThat(past).singleElement().satisfies(account -> assertThat(account.withdrawnAt()).isNotNull());
+        org.mockito.Mockito.verify(applications).findByUserIdOrderByIdDesc(77L);
     }
 
     @Test

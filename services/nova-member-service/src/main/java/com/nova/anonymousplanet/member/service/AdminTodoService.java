@@ -1,5 +1,14 @@
 package com.nova.anonymousplanet.member.service;
 
+import java.util.List;
+import java.util.Arrays;
+import java.time.ZoneId;
+import java.time.LocalDateTime;
+import java.time.LocalDate;
+import java.time.Clock;
+import com.nova.anonymousplanet.member.constant.ApplicationStatusCode;
+import com.nova.anonymousplanet.member.constant.ApplicationStageCode;
+import com.nova.anonymousplanet.member.repository.MemberApplicationRepository;
 import com.nova.anonymousplanet.member.constant.ReportStatusCode;
 import com.nova.anonymousplanet.member.constant.SanctionTypeCode;
 import com.nova.anonymousplanet.member.constant.SignupApprovalCode;
@@ -42,6 +51,12 @@ public class AdminTodoService {
     private final UserSanctionRepository userSanctionRepository;
     private final InquiryRepository inquiryRepository;
     private final GuestInquiryRepository guestInquiryRepository;
+    private final MemberApplicationRepository applicationRepository;
+    private final Clock clock;
+
+    private static final ZoneId DAY_ZONE = ZoneId.of("Asia/Seoul");
+    private static final List<ApplicationStatusCode> WAITING_STATUSES = List.of(ApplicationStatusCode.WAITING, ApplicationStatusCode.ESCALATED);
+    private static final List<ApplicationStatusCode> DECIDED_STATUSES = List.of(ApplicationStatusCode.APPROVED, ApplicationStatusCode.REJECTED);
 
     /** 권한이 모자라 처리할 수 없는 일은 세지 않고 null 로 둔다. 기준은 신고 확정(UserReportService)·영구 정지(UserSanctionService)와 같다 */
     @Transactional(readOnly = true)
@@ -52,6 +67,24 @@ public class AdminTodoService {
                 userProfileRepository.count(MemberSpecifications.matches(WAITING)),
                 operator.isSuperAdmin() ? userSanctionRepository.countByTypeAndCancelledAtIsNull(SanctionTypeCode.PERMANENT_REVIEW) : null,
                 inquiryRepository.countByAnsweredAtIsNull(),
-                guestInquiryRepository.countByAnsweredAtIsNull());
+                guestInquiryRepository.countByAnsweredAtIsNull(),
+                applications(operator));
+    }
+
+    /** 목표 시간: 가입·소개팅 24시간, 맞선 3일 (ADM-R). 오늘은 한국 시간 0시부터다 */
+    private List<AdminTodoDto.StageTodo> applications(UserInfo operator) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        LocalDateTime today = LocalDate.now(clock.withZone(DAY_ZONE)).atStartOfDay(DAY_ZONE).withZoneSameInstant(clock.getZone()).toLocalDateTime();
+        return Arrays.stream(ApplicationStageCode.values())
+                .filter(stage -> stage != ApplicationStageCode.MATCH || operator.isAdminOrAbove())
+                .map(stage -> {
+                    int targetHours = stage == ApplicationStageCode.MATCH ? 72 : 24;
+                    return new AdminTodoDto.StageTodo(stage,
+                            applicationRepository.countByStageAndStatusIn(stage, WAITING_STATUSES),
+                            applicationRepository.countByStageAndStatusInAndCreatedAtBefore(stage, WAITING_STATUSES, now.minusHours(targetHours)),
+                            targetHours,
+                            applicationRepository.countByStageAndStatusInAndDecidedAtGreaterThanEqual(stage, DECIDED_STATUSES, today));
+                })
+                .toList();
     }
 }

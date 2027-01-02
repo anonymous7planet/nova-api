@@ -255,7 +255,7 @@ class AuthFlowIntegrationTest {
                 + " drop column user_uuid, drop column account_status_code, drop column last_login_at, drop column joined_at, drop column withdrawn_at," // V42 가 추가하는 칸 (인덱스도 함께 지워진다)
                 + " drop column report_count, drop column city, drop column city_hash, drop column district");
         existingJdbc.execute("alter table tb_user drop index uk_user_login_id, drop column login_id, drop column password_change_required_yn,"
-                + " drop column suspended_reason, drop column suspended_at, drop column suspended_until, drop column purged_at, drop column birth_date, drop column gender, drop column signup_blocked_yn, drop index idx_user_created_at, drop index idx_user_report_count"); // V6·V7·V8·V17·V27·V29 가 추가하는 칸, V13 이 추가하는 인덱스
+                + " drop column suspended_reason, drop column suspended_at, drop column suspended_until, drop column purged_at, drop column birth_date, drop column gender, drop column signup_blocked_yn, drop column released_ci_hash, drop index idx_user_created_at, drop index idx_user_report_count"); // V6·V7·V8·V17·V27·V29 가 추가하는 칸, V13 이 추가하는 인덱스
         existingJdbc.update("insert into tb_user (email_hash, phone_number_hash, user_uuid, active_yn, location_agreed_yn, marketing_agreed_yn,"
                 + " privacy_agreed_yn, terms_agreed_yn, login_provider, report_count, role_code, status_code)"
                 + " values ('old-email', 'old-phone', 'old-uuid', 'Y', 'Y', 'N', 'Y', 'Y', 'LOCAL', 0, 'USER', 'NORMAL')");
@@ -845,6 +845,8 @@ class AuthFlowIntegrationTest {
                 Integer.class, oldId, oldId)).isEqualTo(1);
         assertThat(jdbc.queryForObject("select email_hash from tb_user where user_id = ?", String.class, oldId)).isEqualTo("released:" + oldUuid);
         assertThat(jdbc.queryForObject("select ci_hash from tb_user where user_id = ?", String.class, oldId)).isNull();
+        Long newId = jdbc.queryForObject("select max(user_id) from tb_user", Long.class);
+        assertThat(userRepository.findPastAccounts(newId)).extracting(com.nova.anonymousplanet.auth.entity.UserEntity::getId).containsExactly(oldId);
         assertThat(jdbc.queryForObject("select status_code from tb_user where user_id = ?", String.class, oldId)).isEqualTo("WITHDRAWN");
         assertThat(login("again@example.com", "phone").status()).as("새 계정으로 로그인").isEqualTo(200);
     }

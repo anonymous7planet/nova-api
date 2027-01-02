@@ -102,7 +102,7 @@ class AdminMemberServiceTest {
                 .thenAnswer(call -> new PageImpl<>(List.of(profile), call.getArgument(1), 41));
 
         NovaPagingResponse<AdminMemberDto.MemberSummary> result =
-                service.getMembers(ADMIN, new AdminMemberDto.SearchRequest(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 2, 20));
+                service.getMembers(ADMIN, new AdminMemberDto.SearchRequest(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 2, 20));
 
         assertThat(result.totalElements()).isEqualTo(41);
         assertThat(result.page()).isEqualTo(2);
@@ -112,6 +112,24 @@ class AdminMemberServiceTest {
             assertThat(member.status()).isEqualTo(UserStatusCode.NORMAL);
         });
         assertThat(pageable.getValue().getSort().getOrderFor("id").isDescending()).isTrue();
+    }
+
+    @Test
+    @DisplayName("목록: 소개팅을 켠 회원이 7일 이상 접속하지 않으면 소개 상태가 INACTIVE 다")
+    void inactiveIntroductionState() {
+        UserProfileEntity idle = org.springframework.beans.BeanUtils.instantiateClass(UserProfileEntity.class);
+        org.springframework.test.util.ReflectionTestUtils.setField(idle, "id", 5L);
+        idle.approveDating(java.time.LocalDateTime.now());
+        org.springframework.test.util.ReflectionTestUtils.setField(idle, "datingEnabled", com.nova.anonymousplanet.core.constant.YesNoCode.YES);
+        org.springframework.test.util.ReflectionTestUtils.setField(idle, "accountStatus", UserStatusCode.NORMAL);
+        org.springframework.test.util.ReflectionTestUtils.setField(idle, "lastAccessAt", java.time.LocalDateTime.now().minusDays(8));
+        when(profileRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(new PageImpl<>(List.of(idle)));
+
+        NovaPagingResponse<AdminMemberDto.MemberSummary> result =
+                service.getMembers(ADMIN, new AdminMemberDto.SearchRequest(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 0, 20));
+
+        assertThat(result.content()).singleElement()
+                .satisfies(member -> assertThat(member.introductionState()).isEqualTo(AdminMemberDto.IntroductionState.INACTIVE));
     }
 
     @ParameterizedTest(name = "{0} → 빼기 {1}")
@@ -132,7 +150,7 @@ class AdminMemberServiceTest {
     private boolean excludesPurged(UserInfo operator) {
         ArgumentCaptor<Specification<UserProfileEntity>> condition = ArgumentCaptor.forClass(Specification.class);
         when(profileRepository.findAll(condition.capture(), any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
-        service.getMembers(operator, new AdminMemberDto.SearchRequest(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 0, 20));
+        service.getMembers(operator, new AdminMemberDto.SearchRequest(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 0, 20));
 
         Root<UserProfileEntity> root = mock(Root.class);
         Path<Object> city = mock(Path.class);
@@ -217,7 +235,7 @@ class AdminMemberServiceTest {
     @DisplayName("맞선 회원만 찾는 것은 관리자 이상만 할 수 있다")
     void matchMembersNeedAdmin(UserRoleCode role, com.nova.anonymousplanet.member.constant.MemberTypeCode type,
                                com.nova.anonymousplanet.sample.constant.ServiceModeCode mode) {
-        AdminMemberDto.SearchRequest request = new AdminMemberDto.SearchRequest(null, null, null, mode, type, null, null, null, null, null, null, null, null, null, null, null, null);
+        AdminMemberDto.SearchRequest request = new AdminMemberDto.SearchRequest(null, null, null, mode, type, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
         when(profileRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
 
         assertThatThrownBy(() -> service.getMembers(operator(role), request)).isInstanceOf(com.nova.anonymousplanet.core.exception.category.ForbiddenException.class);

@@ -76,6 +76,12 @@ public record AdminMemberDto() {
             @Schema(description = "마지막 로그인 날짜 끝 (포함)", example = "2026-12-31")
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
             LocalDate lastLoginTo,
+            @Schema(description = "이 날수 이상 접속하지 않은 회원 (화면은 5, 7, 23, 30)", example = "23")
+            @Min(value = 1, message = "{violation.member.inactiveDays.range}")
+            @Max(value = 365, message = "{violation.member.inactiveDays.range}")
+            Integer inactiveDays,
+            @Schema(description = "휴면 여부 (true: 휴면만, false: 휴면 아닌 회원만)", example = "false")
+            Boolean dormant,
             @Schema(description = "정렬 (JOINED: 최근 가입 순, LAST_LOGIN: 최근 로그인 순, REPORT_COUNT: 신고 많은 순)", example = "JOINED", defaultValue = "JOINED")
             MemberSortCode sort,
             @Schema(description = "페이지 번호 (0부터)", example = "0", defaultValue = "0")
@@ -109,6 +115,7 @@ public record AdminMemberDto() {
                     .bornAfter(maxAge == null ? null : today.minusYears(maxAge + 1L))
                     .bornUntil(minAge == null ? null : today.minusYears(minAge))
                     .cityHash(cityHash).reported(reported).lastLoginFrom(lastLoginFrom).lastLoginTo(lastLoginTo)
+                    .accessedBefore(inactiveDays == null ? null : today.minusDays(inactiveDays - 1L)).dormant(dormant)
                     .build();
         }
     }
@@ -118,12 +125,13 @@ public record AdminMemberDto() {
      *
      * @param bornAfter 이 날짜보다 뒤에 태어난 회원 (그날은 빼고)
      * @param bornUntil 이 날짜까지 태어난 회원 (그날 포함)
+     * @param accessedBefore 마지막 접속이 이 날짜보다 앞인 회원 (그날은 빼고)
      */
     @Builder
     public record SearchQuery(String nickname, UserStatusCode status, GenderCode gender, ServiceModeCode serviceMode, MemberTypeCode memberType,
                               SignupApprovalCode approval, LocalDate joinedFrom, LocalDate joinedTo,
                               LocalDate bornAfter, LocalDate bornUntil, String cityHash, Boolean reported,
-                              LocalDate lastLoginFrom, LocalDate lastLoginTo) {
+                              LocalDate lastLoginFrom, LocalDate lastLoginTo, LocalDate accessedBefore, Boolean dormant) {
     }
 
     @Schema(description = "이메일·휴대폰으로 회원 찾기 요청")
@@ -164,14 +172,16 @@ public record AdminMemberDto() {
             @Schema(description = "생년월일", example = "1990-01-01") LocalDate birthDate,
             @Schema(description = "가입 일시", example = "2026-12-24T09:00:00") LocalDateTime joinedAt,
             @Schema(description = "마지막 로그인 일시 (1시간 단위로 갱신)", example = "2026-12-24T10:00:00") LocalDateTime lastLoginAt,
+            @Schema(description = "마지막 접속 일시 (자동 로그인 포함, 하루 한 번 갱신)", example = "2026-12-24T10:00:00") LocalDateTime lastAccessAt,
+            @Schema(description = "휴면이 된 일시. 휴면이 아니면 null. 로그인하면 풀린다", example = "2027-01-25T10:00:00") LocalDateTime dormantAt,
             @Schema(description = "누적 신고 횟수", example = "0") Integer reportCount,
             @Schema(description = "가입 승인 상태 코드 (WAITING, REJECTED, APPROVED)", example = "APPROVED") SignupApprovalCode approval,
-            @Schema(description = "소개 상태 (RECEIVING: 받는 중, INCOMPLETE: 필수 항목이 모자라 제외). 소개팅/맞선을 켠 정상 회원만, 그 밖에는 null", example = "RECEIVING") IntroductionState introductionState,
+            @Schema(description = "소개 상태 (RECEIVING: 받는 중, INACTIVE: 7일 이상 접속하지 않아 제외, INCOMPLETE: 필수 항목이 모자라 제외). 소개팅/맞선을 켠 정상 회원만, 그 밖에는 null", example = "RECEIVING") IntroductionState introductionState,
             @Schema(description = "받은 소개팅·맞선 친구 요청의 수락률 (%). 답을 기다리는 요청은 뺀다. 받은 요청이 없거나 소개팅/맞선을 켜지 않았으면 null", example = "40") Integer acceptRate
     ) {
     }
 
-    public enum IntroductionState { RECEIVING, INCOMPLETE }
+    public enum IntroductionState { RECEIVING, INACTIVE, INCOMPLETE }
 
     @Schema(description = "회원 상세")
     public record MemberDetail(

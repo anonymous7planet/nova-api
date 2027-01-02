@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.member.controller.v1;
 
+import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
 import com.nova.anonymousplanet.member.dto.v1.MatchingStatisticsDto;
 import com.nova.anonymousplanet.member.service.MatchingStatisticsService;
 import com.nova.anonymousplanet.core.model.response.NovaResponse;
@@ -44,7 +45,8 @@ public class AdminMatchingStatisticsController {
     @GetMapping
     public ResponseEntity<NovaResponse<MatchingStatisticsDto.SummaryResponse>> getSummary(
             @ParameterObject @ModelAttribute @Valid MatchingStatisticsDto.PeriodRequest request) {
-        return ResponseEntity.ok(NovaResponse.success(matchingStatisticsService.getSummary(Integer.parseInt(request.days()))));
+        return ResponseEntity.ok(NovaResponse.success(request.service() == null ? matchingStatisticsService.getSummary(Integer.parseInt(request.days()))
+                : matchingStatisticsService.getSummary(Integer.parseInt(request.days()), ServiceModeCode.valueOf(request.service()))));
     }
 
     @Operation(summary = "일별 매칭 추이 조회",
@@ -53,7 +55,8 @@ public class AdminMatchingStatisticsController {
     @GetMapping("/daily")
     public ResponseEntity<NovaResponse<List<MatchingStatisticsDto.DailyResponse>>> getDaily(
             @ParameterObject @ModelAttribute @Valid MatchingStatisticsDto.PeriodRequest request) {
-        return ResponseEntity.ok(NovaResponse.success(matchingStatisticsService.getDaily(Integer.parseInt(request.days()))));
+        return ResponseEntity.ok(NovaResponse.success(request.service() == null ? matchingStatisticsService.getDaily(Integer.parseInt(request.days()))
+                : matchingStatisticsService.getDaily(Integer.parseInt(request.days()), ServiceModeCode.valueOf(request.service()))));
     }
 
     @Operation(summary = "점수 비율별 매칭 결과 조회",
@@ -62,6 +65,7 @@ public class AdminMatchingStatisticsController {
     @GetMapping("/weights")
     public ResponseEntity<NovaResponse<List<MatchingStatisticsDto.WeightResponse>>> getByWeight(
             @ParameterObject @ModelAttribute @Valid MatchingStatisticsDto.PeriodRequest request) {
-        return ResponseEntity.ok(NovaResponse.success(matchingStatisticsService.getByWeight(Integer.parseInt(request.days()))));
+        return ResponseEntity.ok(NovaResponse.success(request.service() == null ? matchingStatisticsService.getByWeight(Integer.parseInt(request.days()))
+                : matchingStatisticsService.getByWeight(Integer.parseInt(request.days()), ServiceModeCode.valueOf(request.service()))));
     }
 }

@@ -151,6 +151,14 @@ public class FakeAccountClient implements AccountInternalClient {
         return names(fullNames, java.util.List.of(userId));
     }
 
+    /** 테스트에서 채운다 */
+    public final java.util.Map<Long, java.util.List<AccountInternalDto.PastAccount>> pastAccounts = new java.util.HashMap<>();
+
+    @Override
+    public AccountInternalDto.PastAccounts getPastAccounts(Long userId) {
+        return new AccountInternalDto.PastAccounts(pastAccounts.getOrDefault(userId, java.util.List.of()));
+    }
+
     @Override
     public AccountInternalDto.StatusHistory getStatusHistory(Long userId) {
         return new AccountInternalDto.StatusHistory(java.util.List.of(new AccountInternalDto.StatusChange(

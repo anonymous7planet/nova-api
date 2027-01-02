@@ -77,6 +77,10 @@ public class MemberApplicationEntity extends BaseEntity {
     @Column(name = "item_hashes", length = 1000)
     private String itemHashes;
 
+    /** 반려할 때의 사진 파일. 다음 심사에서 이전 사진을 보여 주고, 승인되면 지운다 */
+    @Column(name = "photo_keys", length = 2000)
+    private String photoKeys;
+
     @Column(name = "reapply_available_on")
     private LocalDate reapplyAvailableOn;
 
@@ -190,6 +194,14 @@ public class MemberApplicationEntity extends BaseEntity {
 
     public void categorize(RejectCategoryCode category) {
         this.rejectCategory = category;
+    }
+
+    public void keepPhotos(java.util.List<String> keys) {
+        this.photoKeys = keys == null || keys.isEmpty() ? null : String.join("\n", keys);
+    }
+
+    public java.util.List<String> keptPhotos() {
+        return photoKeys == null ? java.util.List.of() : java.util.List.of(photoKeys.split("\n"));
     }
 
     public void keepItemHashes(String itemHashes) {

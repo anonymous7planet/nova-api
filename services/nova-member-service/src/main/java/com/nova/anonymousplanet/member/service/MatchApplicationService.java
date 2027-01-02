@@ -53,7 +53,7 @@ public class MatchApplicationService extends ApplicationReviewService {
                                    MemberApplicationRepository applicationRepository, ApplicationItems items, ReviewerAssigner assigner,
                                    PreferenceService preferenceService,
                                    @Value("${nova.member.match-application-open:false}") boolean open) {
-        super(userProfileRepository, applicationRepository, notificationService, clock, items, assigner);
+        super(userProfileRepository, applicationRepository, notificationService, clock, items, assigner, accountClient);
         this.accountClient = accountClient;
         this.serviceModeService = serviceModeService;
         this.datingItemService = datingItemService;

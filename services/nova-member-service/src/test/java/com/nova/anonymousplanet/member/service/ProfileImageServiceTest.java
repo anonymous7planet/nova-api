@@ -69,7 +69,8 @@ class ProfileImageServiceTest {
     @BeforeEach
     void setUp() {
         storage = new LocalFileStorage(root);
-        service = new ProfileImageService(profileRepository, imageRepository, new ProfileImageProcessor(1280, 0.8f), storage);
+        service = new ProfileImageService(profileRepository, imageRepository, new ProfileImageProcessor(1280, 0.8f), storage,
+                org.mockito.Mockito.mock(com.nova.anonymousplanet.member.repository.MemberApplicationRepository.class));
         profile(false);
         when(imageRepository.saveAll(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
     }

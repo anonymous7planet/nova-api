@@ -39,7 +39,7 @@ public class DatingApplicationService extends ApplicationReviewService {
                                     NotificationService notificationService, Clock clock,
                                     MemberApplicationRepository applicationRepository, ApplicationItems items, ReviewerAssigner assigner,
                                     PreferenceService preferenceService) {
-        super(userProfileRepository, applicationRepository, notificationService, clock, items, assigner);
+        super(userProfileRepository, applicationRepository, notificationService, clock, items, assigner, accountClient);
         this.accountClient = accountClient;
         this.serviceModeService = serviceModeService;
         this.datingItemService = datingItemService;

@@ -111,7 +111,17 @@ public record SignupApprovalDto() {
             @Schema(description = "신청 기록 (최근 것부터)") List<ApplicationResponse> applications,
             @Schema(description = "지난번 반려 때와 달라진 항목. NICKNAME, REGION, PHOTO, HOBBY, INTRODUCTION, HEIGHT, BODY_TYPE, MBTI, BLOOD_TYPE, JOB, INCOME, "
                     + "EDUCATION, COMPANY, RELIGION, SMOKING, DRINKING, FAMILY. 처음 신청이거나 비교할 기록이 없으면 null", example = "[\"PHOTO\"]") List<String> changedItems,
-            @Schema(description = "담당자 \"이름(아이디)\". 없으면 null", example = "홍길동(manager01)") String assignee
+            @Schema(description = "담당자 \"이름(아이디)\". 없으면 null", example = "홍길동(manager01)") String assignee,
+            @Schema(description = "같은 본인인증으로 만들었던 다른 계정의 기록. 없으면 빈 목록") List<PastAccountResponse> pastAccounts,
+            @Schema(description = "지난 반려 때의 사진 파일 이름. /v1/admin/members/{userUuid}/previous-images/{fileName} 로 본다. 없으면 빈 목록") List<String> previousPhotos
+    ) {
+    }
+
+    @Schema(description = "같은 본인인증의 과거 계정")
+    public record PastAccountResponse(
+            @Schema(description = "가입 일시") LocalDateTime joinedAt,
+            @Schema(description = "탈퇴 일시. 탈퇴하지 않았으면 null") LocalDateTime withdrawnAt,
+            @Schema(description = "그 계정의 신청 기록 (모든 단계, 최근 것부터)") List<ApplicationResponse> applications
     ) {
     }
 

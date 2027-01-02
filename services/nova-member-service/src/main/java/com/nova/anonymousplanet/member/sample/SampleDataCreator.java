@@ -365,14 +365,14 @@ public class SampleDataCreator {
         LocalDateTime spread = now.minusDays(1 + k * 5L % 12).minusHours(k % 9);
         LocalDateTime requestedAt = earliest.isAfter(spread) ? earliest : spread;
         recommend(requester, receiver, k, true, requestedAt.minusMinutes(10));
-        FriendRequestEntity request = friendRequestRepository.save(FriendRequestEntity.create(MemberModeCode.DATING, requester.id(), receiver.id(), requestedAt));
+        FriendRequestEntity request = friendRequestRepository.save(FriendRequestEntity.create(MemberModeCode.DATING, requester.id(), receiver.id(), requestedAt).inService(ServiceModeCode.DATE));
         notify(receiver.id(), NotificationTypeCode.FRIEND_REQUEST_RECEIVED, requester.id(), request.getId(), requestedAt);
         return request;
     }
 
     private void recommend(Member member, Member target, int k, boolean viewed, LocalDateTime at) {
         MatchScore score = new MatchScore(k % 5 * 10, k * 7 % 26, k % 3 * 10, k % 4 * 5, new SurveyMatch(0, 0, List.of()));
-        UserRecommendationEntity recommendation = UserRecommendationEntity.create(member.id(), target.id(), koreanDate(at), 1, score, matchingWeightRepository.getCurrent().getId(), false);
+        UserRecommendationEntity recommendation = UserRecommendationEntity.create(member.id(), target.id(), koreanDate(at), 1, score, matchingWeightRepository.getCurrent().getId(), false).inService(ServiceModeCode.DATE);
         if (viewed) {
             recommendation.markViewed(at);
         }

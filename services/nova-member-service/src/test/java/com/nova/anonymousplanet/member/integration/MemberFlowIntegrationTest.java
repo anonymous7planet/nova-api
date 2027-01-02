@@ -1256,6 +1256,14 @@ class MemberFlowIntegrationTest {
         assertThat(asUser("PUT", "/v1/members/me/preference", datePreference, friendOnlyId, friendOnly, asMember).status()).isEqualTo(200);
         assertThat(asUser("POST", application, null, friendOnlyId, friendOnly, asMember).body().path("data").path("status").asString()).isEqualTo("WAITING");
         assertThat(asAdmin("GET", "/v1/admin/dating-applications", null).body().path("data").path("content").get(0).path("userUuid").asString()).isEqualTo(friendOnly);
+        String inactive = "/v1/admin/members?inactiveDays=23&dormant=false";
+        assertThat(asAdmin("GET", inactive, null).body().path("data").path("totalElements").asInt()).isZero();
+        jdbc.update("update tb_user_profile set last_access_at = date_sub(now(), interval 24 day) where user_id = ?", friendOnlyId);
+        JsonNode idle = asAdmin("GET", inactive, null).body().path("data").path("content").get(0);
+        assertThat(idle.path("userUuid").asString()).isEqualTo(friendOnly);
+        assertThat(idle.path("lastAccessAt").asString()).isNotBlank();
+        assertThat(asAdmin("GET", "/v1/admin/members?dormant=true", null).body().path("data").path("totalElements").asInt()).isZero();
+        jdbc.update("update tb_user_profile set last_access_at = now() where user_id = ?", friendOnlyId);
         JsonNode byAge = asAdmin("GET", "/v1/admin/dating-applications?attempt=FIRST&minAge=22&maxAge=22", null).body().path("data");
         assertThat(byAge.path("content").get(0).path("age").asInt()).isEqualTo(22);
         assertThat(asAdmin("GET", "/v1/admin/dating-applications?attempt=AGAIN", null).body().path("data").path("totalElements").asInt()).isZero();
@@ -2691,6 +2699,18 @@ class MemberFlowIntegrationTest {
         assertThat(increases(longBefore.path("friendRequests"), statistics("/matching?days=90").path("friendRequests"), "total", "expired")).containsExactly(1L, 1L);
         assertThat(increases(dayBefore, statistics("/matching/daily?days=7").get(6), "recommendations", "requests", "friends")).containsExactly(7L, 6L, 2L);
 
+        jdbc.update("update tb_user_recommendation set service_mode_code = 'MATCH' where user_id = 990000");
+        assertThat(statistics("/matching?days=7&service=MATCH").path("recommendations").path("total").asLong()).isGreaterThanOrEqualTo(7);
+        assertThat(statistics("/matching/daily?days=7&service=DATE").size()).isEqualTo(7);
+        assertThat(statistics("/matching/weights?days=7&service=MATCH").isArray()).isTrue();
+        JsonNode types = statistics("/member-types");
+        assertThat(types.size()).isEqualTo(3);
+        assertThat(types.get(0).path("total").asLong()).isEqualTo(
+                types.get(0).path("normal").asLong() + types.get(0).path("suspended").asLong()
+                        + types.get(0).path("dormant").asLong() + types.get(0).path("dormantSoon").asLong());
+        assertThat(statistics("/approvals").size()).isEqualTo(3);
+        assertThat(statistics("/reviews?days=30").size()).isEqualTo(3);
+        assertThat(statistics("/friend").path("genders").size()).isEqualTo(3);
         jdbc.update("delete from tb_friend_request where requester_user_id = 990000");
         jdbc.update("delete from tb_user_recommendation where user_id = 990000");
     }
