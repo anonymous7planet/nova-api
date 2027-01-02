@@ -52,7 +52,7 @@ class AdminDisplayControllerTest {
 
     private static final String VALID = """
             {"site":"NOVA_APP","shape":"CENTER_POPUP","audience":"ALL","title":"제목","titleEn":"Title","content":"본문","contentEn":"Content",
-            "buttonText":"보기","buttonTextEn":"See","linkUrl":"/notices","startAt":"2026-12-24T10:00:00","endAt":"2026-12-25T10:00:00","sortOrder":0}""";
+            "buttonText":"보기","buttonTextEn":"See","linkUrl":"/notices","startAt":"2026-12-24T10:00:00","endAt":"2026-12-25T10:00:00","sortOrder":1}""";
 
     private final AdminDisplayService service = mock(AdminDisplayService.class);
     private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new AdminDisplayController(service)).setControllerAdvice(new RestExceptionHandler()).build();
@@ -96,7 +96,7 @@ class AdminDisplayControllerTest {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {"\"NOVA_APP\"|null", "\"NOVA_APP\"|\"NONE\"", "\"CENTER_POPUP\"|null", "\"ALL\"|null", "\"제목\"|\" \"", "\"Title\"|null",
-            "\"제목\"|\"줄\\n바꿈\"", "\"본문\"|\"탭\\t문자\"", "\"보기\"|\"줄\\n바꿈\"", "\"2026-12-24T10:00:00\"|null", "\"2026-12-25T10:00:00\"|null", ":0}|:-1}", ":0}|:10000}"})
+            "\"제목\"|\"줄\\n바꿈\"", "\"본문\"|\"탭\\t문자\"", "\"보기\"|\"줄\\n바꿈\"", "\"2026-12-24T10:00:00\"|null", "\"2026-12-25T10:00:00\"|null", ":1}|:0}", ":1}|:11}"})
     @DisplayName("필수 값이 없거나 모양이 틀리면 400")
     void invalid(String from, String to) throws Exception {
         assertThat(VALID).contains(from);
