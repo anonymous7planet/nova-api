@@ -500,6 +500,17 @@ public class UserProfileEntity extends BaseEntity implements Persistable<Long>, 
         changeMode(MemberModeCode.DATING, true);
     }
 
+    /** 관리자가 모드를 끝낸다. 소개팅/맞선은 승인도 거둬 다시 하려면 새로 신청한다 */
+    public void endModeByAdmin(MemberModeCode mode, LocalDateTime now) {
+        if (mode == MemberModeCode.FRIEND) {
+            changeMode(MemberModeCode.FRIEND, false);
+            return;
+        }
+        stopDating(now);
+        this.datingApprovedAt = null;
+        this.matchApprovedAt = null;
+    }
+
     /** 소개팅을 멈춘다(맞선 신청, 만 31세). 친구찾기는 켠다 */
     public void stopDating(LocalDateTime now) {
         if (isDatingEnabled()) {
