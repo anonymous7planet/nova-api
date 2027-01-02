@@ -327,6 +327,7 @@
   | `DATING_ENDING_SOON`, `DATING_AGE_ENDED` | 만 30세 매달 1일 종료 예정 안내, 만 31세 소개팅 종료 | 없음(`null`) |
   | `CHAT_ENDING`, `CHAT_ENDED` | 소개팅·맞선 대화가 곧 끝남(7일째, 하루 전), 말이 없어 끝남 | 채팅방 번호 |
   | `INACTIVITY` | 미접속 안내. `referenceId`가 며칠째(5, 7, 23, 30) | 며칠째 |
+  | `MODE_ENDED` | 관리자가 모드를 끝냄 | 없음(`null`) |
   | `DATING_APPROVED`, `DATING_REJECTED` | 소개팅 승인·반려. 사유는 `/members/me/dating-application` | 없음(`null`) |
   | `SIGNUP_APPROVED`, `SIGNUP_REJECTED` | 가입 승인·반려. 반려 사유는 `/members/me/approval` | 없음(`null`) |
   | `SANCTIONED` | 제재를 받음. 내용은 `/members/me/sanctions` | 제재 번호 |
@@ -404,6 +405,7 @@
 | GET | `/api/member/v1/admin/manual-matchings?page=&size=` | 수동 매칭 기록 (관리자 이상, 최근 순). 한 줄은 `{manualMatchingId, members: [{userUuid, nickname, introduced, viewed, requested}], score, reason, friends, matchedBy, matchedAt}` |
 | POST | `/api/member/v1/admin/members/{userUuid}/suspend` | 회원 정지 (관리자 이상). 본문 `{reason}` |
 | POST | `/api/member/v1/admin/members/{userUuid}/resume` | 회원 정지 해제 (관리자 이상). 본문 없음 |
+| POST | `/api/member/v1/admin/members/{userUuid}/modes/{FRIEND,DATING}/end` | 모드 끝내기 `{reason}` (관리자 이상). 소개팅/맞선은 승인도 거두고 친구찾기가 켜짐. 남은 모드가 없으면 400 `MEMBER-400-15` |
 | POST | `/api/member/v1/admin/members/{userUuid}/approve` | 가입 승인 (매니저 이상). 본문 없음 |
 | POST | `/api/member/v1/admin/members/{userUuid}/reject` | 가입 반려 (매니저 이상). 본문 `{reason, type, opinion}`. `type`은 `RETRY`(기본)·`DAYS30`·`PERMANENT`. 매니저가 30일·영구를 고르면 `opinion`(500자)이 필수이고 관리자에게 올라감 |
 | POST | `/api/member/v1/admin/members/{userUuid}/reject/decision` | 올라온 반려 결정 (관리자 이상). 본문 `{decision, type, note}`. `UPHOLD`·`CHANGE`·`APPROVE`·`RETURN`, `UPHOLD`가 아니면 `note` 필수 |
