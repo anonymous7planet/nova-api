@@ -93,6 +93,10 @@ public class MemberProfileService {
             throw new ConflictException(MemberErrorCode.PROFILE_ALREADY_EXISTS);
         }
         if (userProfileRepository.existsByNickname(request.nickname())) {
+            // 위의 확인 뒤에 같은 회원의 다른 요청이 저장을 끝냈으면, 그 닉네임은 내 것이다
+            if (userProfileRepository.existsById(userId)) {
+                throw new ConflictException(MemberErrorCode.PROFILE_ALREADY_EXISTS);
+            }
             throw new DuplicateNicknameException();
         }
 
