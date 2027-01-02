@@ -69,6 +69,9 @@ public record SignupApprovalDto() {
 
     public enum AssigneeFilter { ME, NONE, OTHER }
 
+    /** FIRST: 처음 신청, AGAIN: 다시 신청 */
+    public enum AttemptFilter { FIRST, AGAIN }
+
     @Schema(description = "영구 반려 이의")
     public record AppealRequest(
             @NotBlank(message = "{violation.appealContent.required}")
@@ -147,6 +150,11 @@ public record SignupApprovalDto() {
             @Schema(description = "상태. 없으면 WAITING (심사 대기)", example = "ESCALATED") ApplicationStatusCode status,
             @Schema(description = "true 면 상태와 관계없이 처리를 기다리는 이의만", example = "false") Boolean appealOnly,
             @Schema(description = "담당자 (ME: 나, NONE: 없음, OTHER: 다른 관리자). 없으면 모두", example = "ME") AssigneeFilter assignee,
+            @Schema(description = "신청 횟수 (FIRST: 처음, AGAIN: 다시 신청). 없으면 모두", example = "AGAIN") AttemptFilter attempt,
+            @Schema(description = "만 나이 시작 (포함, 한국 날짜)", example = "24")
+            @Min(value = 0, message = "{violation.member.age.range}") @Max(value = 120, message = "{violation.member.age.range}") Integer minAge,
+            @Schema(description = "만 나이 끝 (포함, 한국 날짜)", example = "30")
+            @Min(value = 0, message = "{violation.member.age.range}") @Max(value = 120, message = "{violation.member.age.range}") Integer maxAge,
             @Min(value = 0, message = "{violation.page.min}") @Schema(description = "쪽 번호 (0부터)", example = "0") Integer page,
             @Min(value = 1, message = "{violation.size.min}") @Max(value = 100, message = "{violation.size.max}") @Schema(description = "한 쪽 크기", example = "20") Integer size
     ) {
@@ -176,7 +184,8 @@ public record SignupApprovalDto() {
             @Schema(description = "이의 상태") AppealStatusCode appealStatus,
             @Schema(description = "신청 일시") LocalDateTime appliedAt,
             @Schema(description = "담당자 \"이름(아이디)\". 없으면 null") String assignee,
-            @Schema(description = "담당자나 최고관리자가 지금 열어 보고 있는지 (심사 중)", example = "false") boolean inReview
+            @Schema(description = "담당자나 최고관리자가 지금 열어 보고 있는지 (심사 중)", example = "false") boolean inReview,
+            @Schema(description = "만 나이 (한국 날짜). 생년월일이 없으면 null", example = "27") Integer age
     ) {
     }
 

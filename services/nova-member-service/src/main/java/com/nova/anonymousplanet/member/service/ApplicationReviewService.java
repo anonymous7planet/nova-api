@@ -1,6 +1,8 @@
 package com.nova.anonymousplanet.member.service;
 
 import com.nova.anonymousplanet.core.exception.category.ForbiddenException;
+import java.time.ZoneId;
+import java.time.Period;
 import java.util.HashMap;
 import java.util.Objects;
 import java.util.List;
@@ -70,6 +72,8 @@ public abstract class ApplicationReviewService {
         this.items = items;
         this.assigner = assigner;
     }
+
+    private static final ZoneId DAY_ZONE = ZoneId.of("Asia/Seoul");
 
     protected abstract ApplicationStageCode stage();
 
@@ -201,9 +205,14 @@ public abstract class ApplicationReviewService {
         boolean none = filter == SignupApprovalDto.AssigneeFilter.NONE;
         boolean mine = filter == SignupApprovalDto.AssigneeFilter.ME;
         boolean others = filter == SignupApprovalDto.AssigneeFilter.OTHER;
+        int attempt = request.attempt() == null ? 0 : request.attempt().ordinal() + 1;
+        boolean anyAge = request.minAge() == null && request.maxAge() == null;
+        LocalDate today = LocalDate.now(clock.withZone(DAY_ZONE));
+        LocalDate bornUntil = today.minusYears(request.minAge() == null ? 0 : request.minAge());
+        LocalDate bornAfter = today.minusYears((request.maxAge() == null ? 120 : request.maxAge()) + 1L);
         Page<MemberApplicationEntity> page = request.appealOnly()
-                ? applicationRepository.searchAppeals(stage(), AppealStatusCode.WAITING, any, none, mine, others, operator.userId(), pageable)
-                : applicationRepository.search(stage(), request.status(), any, none, mine, others, operator.userId(), pageable);
+                ? applicationRepository.searchAppeals(stage(), AppealStatusCode.WAITING, any, none, mine, others, operator.userId(), attempt, anyAge, bornAfter, bornUntil, pageable)
+                : applicationRepository.search(stage(), request.status(), any, none, mine, others, operator.userId(), attempt, anyAge, bornAfter, bornUntil, pageable);
         Map<ApplicationStatusCode, Long> counts = new EnumMap<>(ApplicationStatusCode.class);
         for (ApplicationStatusCode status : ApplicationStatusCode.values()) {
             counts.put(status, applicationRepository.countByStageAndStatus(stage(), status));
@@ -214,7 +223,8 @@ public abstract class ApplicationReviewService {
         return new SignupApprovalDto.ListResponse(counts, page.getTotalElements(), page.stream()
                 .filter(a -> profiles.containsKey(a.getUserId()))
                 .map(a -> new SignupApprovalDto.Item(profiles.get(a.getUserId()).getUserUuid(), profiles.get(a.getUserId()).getNickname(),
-                        a.getAttemptNo(), a.getStatus(), a.getRejectType(), a.getAppealStatus(), a.getCreatedAt(), names.get(a.getAssigneeId()), a.isInReview(now())))
+                        a.getAttemptNo(), a.getStatus(), a.getRejectType(), a.getAppealStatus(), a.getCreatedAt(), names.get(a.getAssigneeId()), a.isInReview(now()),
+                        age(profiles.get(a.getUserId()).getBirthDate(), today)))
                 .toList());
     }
 
@@ -277,6 +287,10 @@ public abstract class ApplicationReviewService {
         } else if (!canProcess(operator, application)) {
             throw new ForbiddenException(MemberErrorCode.APPLICATION_NOT_ASSIGNED);
         }
+    }
+
+    private static Integer age(LocalDate birthDate, LocalDate today) {
+        return birthDate == null ? null : Period.between(birthDate, today).getYears();
     }
 
     /** 담당자를 바꿀 때 고를 수 있는 계정 */

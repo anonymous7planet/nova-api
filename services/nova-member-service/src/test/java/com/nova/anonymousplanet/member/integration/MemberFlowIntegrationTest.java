@@ -1264,6 +1264,10 @@ class MemberFlowIntegrationTest {
         assertThat(idle.path("lastAccessAt").asString()).isNotBlank();
         assertThat(asAdmin("GET", "/v1/admin/members?dormant=true", null).body().path("data").path("totalElements").asInt()).isZero();
         jdbc.update("update tb_user_profile set last_access_at = now() where user_id = ?", friendOnlyId);
+        JsonNode byAge = asAdmin("GET", "/v1/admin/dating-applications?attempt=FIRST&minAge=22&maxAge=22", null).body().path("data");
+        assertThat(byAge.path("content").get(0).path("age").asInt()).isEqualTo(22);
+        assertThat(asAdmin("GET", "/v1/admin/dating-applications?attempt=AGAIN", null).body().path("data").path("totalElements").asInt()).isZero();
+        assertThat(asAdmin("GET", "/v1/admin/dating-applications?minAge=23", null).body().path("data").path("totalElements").asInt()).isZero();
         assertThat(asSuper("POST", "/v1/admin/members/" + friendOnly + "/dating-application/approve", null).status()).isEqualTo(200);
         assertThat(asUser("GET", api, null, friendOnlyId, friendOnly, asMember).body().path("data").path("datingEnabled").asBoolean()).isTrue();
         assertThat(asUser("PUT", api + "/DATING", Map.of("enabled", false), friendOnlyId, friendOnly, asMember).status()).isEqualTo(200);
