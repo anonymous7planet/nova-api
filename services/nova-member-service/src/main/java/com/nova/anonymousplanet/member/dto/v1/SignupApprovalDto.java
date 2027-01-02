@@ -64,6 +64,8 @@ public record SignupApprovalDto() {
 
     public enum Decision { UPHOLD, CHANGE, APPROVE, RETURN }
 
+    public enum AssigneeFilter { ME, NONE, OTHER }
+
     @Schema(description = "영구 반려 이의")
     public record AppealRequest(
             @NotBlank(message = "{violation.appealContent.required}")
@@ -130,6 +132,7 @@ public record SignupApprovalDto() {
     public record SearchRequest(
             @Schema(description = "상태. 없으면 WAITING (심사 대기)", example = "ESCALATED") ApplicationStatusCode status,
             @Schema(description = "true 면 상태와 관계없이 처리를 기다리는 이의만", example = "false") Boolean appealOnly,
+            @Schema(description = "담당자 (ME: 나, NONE: 없음, OTHER: 다른 관리자). 없으면 모두", example = "ME") AssigneeFilter assignee,
             @Min(value = 0, message = "{violation.page.min}") @Schema(description = "쪽 번호 (0부터)", example = "0") Integer page,
             @Min(value = 1, message = "{violation.size.min}") @Max(value = 100, message = "{violation.size.max}") @Schema(description = "한 쪽 크기", example = "20") Integer size
     ) {
@@ -158,7 +161,8 @@ public record SignupApprovalDto() {
             @Schema(description = "반려 종류") RejectTypeCode rejectType,
             @Schema(description = "이의 상태") AppealStatusCode appealStatus,
             @Schema(description = "신청 일시") LocalDateTime appliedAt,
-            @Schema(description = "담당자 \"이름(아이디)\". 없으면 null") String assignee
+            @Schema(description = "담당자 \"이름(아이디)\". 없으면 null") String assignee,
+            @Schema(description = "담당자나 최고관리자가 지금 열어 보고 있는지 (심사 중)", example = "false") boolean inReview
     ) {
     }
 

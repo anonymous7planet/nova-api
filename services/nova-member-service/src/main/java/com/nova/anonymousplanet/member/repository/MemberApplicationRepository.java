@@ -1,5 +1,7 @@
 package com.nova.anonymousplanet.member.repository;
 
+import org.springframework.data.repository.query.Param;
+import org.springframework.data.jpa.repository.Query;
 import java.util.Collection;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Page;
@@ -18,9 +20,19 @@ public interface MemberApplicationRepository extends JpaRepository<MemberApplica
 
     List<MemberApplicationEntity> findByUserIdAndStageOrderByIdDesc(Long userId, ApplicationStageCode stage);
 
-    Page<MemberApplicationEntity> findByStageAndStatus(ApplicationStageCode stage, ApplicationStatusCode status, Pageable pageable);
+    /** 담당자 조건. any 가 true 면 모두, 아니면 none(없음)·mine(나)·others(다른 관리자) 중 참인 것 */
+    String BY_ASSIGNEE = " and (:any = true or (:none = true and a.assigneeId is null)"
+            + " or (:mine = true and a.assigneeId = :me) or (:others = true and a.assigneeId <> :me))";
 
-    Page<MemberApplicationEntity> findByStageAndAppealStatus(ApplicationStageCode stage, AppealStatusCode appealStatus, Pageable pageable);
+    @Query("select a from MemberApplicationEntity a where a.stage = :stage and a.status = :status" + BY_ASSIGNEE)
+    Page<MemberApplicationEntity> search(@Param("stage") ApplicationStageCode stage, @Param("status") ApplicationStatusCode status,
+                                         @Param("any") boolean any, @Param("none") boolean none, @Param("mine") boolean mine,
+                                         @Param("others") boolean others, @Param("me") Long me, Pageable pageable);
+
+    @Query("select a from MemberApplicationEntity a where a.stage = :stage and a.appealStatus = :appealStatus" + BY_ASSIGNEE)
+    Page<MemberApplicationEntity> searchAppeals(@Param("stage") ApplicationStageCode stage, @Param("appealStatus") AppealStatusCode appealStatus,
+                                                @Param("any") boolean any, @Param("none") boolean none, @Param("mine") boolean mine,
+                                                @Param("others") boolean others, @Param("me") Long me, Pageable pageable);
 
     List<MemberApplicationEntity> findByStatusIn(Collection<ApplicationStatusCode> statuses);
 

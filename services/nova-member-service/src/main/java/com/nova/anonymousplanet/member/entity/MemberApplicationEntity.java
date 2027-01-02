@@ -163,6 +163,11 @@ public class MemberApplicationEntity extends BaseEntity {
         return viewerId != null && !viewerId.equals(operatorId) && viewedAt.plus(LOCK_TIME).isAfter(now);
     }
 
+    /** 지금 누군가 심사 화면을 열어 보고 있는지 */
+    public boolean isInReview(LocalDateTime now) {
+        return isOpen() && viewerId != null && viewedAt.plus(LOCK_TIME).isAfter(now);
+    }
+
     public void approve(Long operatorId, LocalDateTime now) {
         requireProcessable(operatorId, now);
         finish(ApplicationStatusCode.APPROVED, operatorId, now);

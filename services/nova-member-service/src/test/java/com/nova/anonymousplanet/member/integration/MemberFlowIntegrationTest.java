@@ -2703,6 +2703,10 @@ class MemberFlowIntegrationTest {
             // 심사 열기 → 매니저가 영구 반려를 올림 → 관리자 결정 → 이의
             assertThat(asUser("POST", member + "/application/open", null, 9_005L, "test-manager", managerRole).body().path("data").path("editable").asBoolean()).isTrue();
             assertThat(asAdmin("POST", member + "/application/open", null).body().path("data").path("editable").asBoolean()).as("남이 연 심사").isFalse();
+            JsonNode opened = asUser("GET", "/v1/admin/signup-applications?assignee=ME", null, 9_005L, "test-manager", managerRole).body().path("data");
+            assertThat(opened.path("content").get(0).path("inReview").asBoolean()).isTrue();
+            assertThat(asUser("GET", "/v1/admin/signup-applications?assignee=NONE", null, 9_005L, "test-manager", managerRole).body().path("data").path("totalElements").asLong()).isZero();
+            assertThat(asUser("GET", "/v1/admin/signup-applications?assignee=OTHER", null, 9_005L, "test-manager", managerRole).body().path("data").path("totalElements").asLong()).isZero();
             assertThat(asUser("POST", member + "/reject", Map.of("reason", "도용", "type", "PERMANENT", "opinion", "확인 요청"), 9_005L, "test-manager", managerRole).status()).isEqualTo(200);
             JsonNode list = asAdmin("GET", "/v1/admin/signup-applications?status=ESCALATED", null).body().path("data");
             assertThat(list.path("content").get(0).path("userUuid").asString()).isEqualTo(uuid);

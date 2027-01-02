@@ -409,7 +409,7 @@
 | GET | `/api/member/v1/admin/members/{userUuid}/access-days/{date}` | 그날의 접속 기록 `[{loggedAt, deviceId, deviceType, appVersion, ipAddress}]`. IP 는 관리자 이상만(매니저 null) |
 | POST | `/api/member/v1/admin/members/{userUuid}/name` | 이름 보기 `{reason}` → `{name}`. 활동 기록에 남음. 맞선 회원은 관리자 이상. 신고·문의·제재 응답의 회원에는 가린 이름 `name` 이 함께 옴 |
 | POST | `/api/auth/v1/admin/users/{userUuid}/password/reset` | 회원 비밀번호 초기화 `{reason}` (관리자 이상). 전체 로그아웃·잠금 해제·메일. 회원은 비밀번호 찾기로 새로 정함 |
-| GET | `/api/member/v1/admin/signup-applications` | 신청 목록 `?status=&appealOnly=&page=&size=` → `{counts, totalElements, content}` |
+| GET | `/api/member/v1/admin/signup-applications` | 신청 목록 `?status=&appealOnly=&assignee=&page=&size=` → `{counts, totalElements, content}`. `assignee`는 `ME`·`NONE`·`OTHER`(건수 `counts`에는 적용 안 됨). 줄의 `inReview`가 true 면 "심사 중" |
 | POST | `/api/member/v1/admin/members/{userUuid}/appeal` | 영구 반려 이의 처리 (관리자 이상). 본문 `{accept}`. 처음 결정한 사람은 불가(최고관리자는 가능) |
 | GET | `/api/member/v1/admin/dating-applications` | 소개팅 신청 목록. 조건·응답은 가입 신청 목록과 같음 |
 | POST | `/api/member/v1/admin/members/{userUuid}/dating-application/{approve, reject, reject/decision, open, appeal}` | 소개팅 심사. 본문·권한은 가입 심사와 같음 |
