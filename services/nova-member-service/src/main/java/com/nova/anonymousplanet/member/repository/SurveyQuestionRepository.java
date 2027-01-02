@@ -35,10 +35,11 @@ public interface SurveyQuestionRepository extends JpaRepository<SurveyQuestionEn
     /** 회원에게 묻는 순서대로 */
     @Query("""
             select q from SurveyQuestionEntity q
-            where (:category is null or q.category = :category) and (:visible is null or q.visible = :visible)
+            where (:category is null or q.category = :category) and (:visible is null or q.visible = :visible) and (:type is null or q.type = :type)
             order by q.sortOrder, q.id
             """)
-    Page<SurveyQuestionEntity> search(@Param("category") SurveyCategoryCode category, @Param("visible") YesNoCode visible, Pageable pageable);
+    Page<SurveyQuestionEntity> search(@Param("category") SurveyCategoryCode category, @Param("visible") YesNoCode visible,
+                                      @Param("type") com.nova.anonymousplanet.member.constant.SurveyTypeCode type, Pageable pageable);
 
     /** 이 회원에게 물을 문항. 공개한 것 중 아직 답하지 않은 것을 순서대로 */
     @Query("""

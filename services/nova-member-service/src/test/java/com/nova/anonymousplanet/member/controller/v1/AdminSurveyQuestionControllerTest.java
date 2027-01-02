@@ -73,8 +73,8 @@ class AdminSurveyQuestionControllerTest {
         send(put(URL + "/7/order"), "{\"sortOrder\":15}", 200);
         send(put(URL + "/7/matching"), "{\"importance\":3,\"compare\":\"CLOSE\"}", 200);
         send(put(URL + "/7/visibility"), "{\"visible\":true}", 200);
-        verify(service).getQuestions(new SurveyQuestionDto.SearchRequest(null, null, 0, 20));
-        verify(service).getQuestions(new SurveyQuestionDto.SearchRequest(SurveyCategoryCode.MONEY, false, 1, 100));
+        verify(service).getQuestions(new SurveyQuestionDto.SearchRequest(null, null, null, 0, 20));
+        verify(service).getQuestions(new SurveyQuestionDto.SearchRequest(SurveyCategoryCode.MONEY, false, null, 1, 100));
         verify(service).getQuestion(7L);
         verify(service).create(any(), any());
         verify(service).update(any(), eq(7L), any());

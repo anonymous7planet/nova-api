@@ -90,7 +90,7 @@ class DatingApplicationServiceTest {
     @DisplayName("반려하면 사유가 보이고 소개팅은 켜지지 않는다. 영구 반려를 올리면 회원에게는 심사 중이다")
     void reject() {
         service.request(1L);
-        service.reject(MANAGER, "member", new SignupApprovalDto.RejectRequest("사진이 흐립니다", null, null));
+        service.reject(MANAGER, "member", new SignupApprovalDto.RejectRequest("사진이 흐립니다", null, null, null));
         assertThat(service.getMine(1L)).satisfies(mine -> {
             assertThat(mine.status()).isEqualTo(ApplicationStatusCode.REJECTED);
             assertThat(mine.rejectedReason()).isEqualTo("사진이 흐립니다");
@@ -98,7 +98,7 @@ class DatingApplicationServiceTest {
         assertThat(profile.isDatingEnabled()).isFalse();
 
         service.request(1L);
-        service.reject(MANAGER, "member", new SignupApprovalDto.RejectRequest("도용", RejectTypeCode.PERMANENT, "확인 요청"));
+        service.reject(MANAGER, "member", new SignupApprovalDto.RejectRequest("도용", RejectTypeCode.PERMANENT, "확인 요청", null));
         assertThat(service.getMine(1L).status()).isEqualTo(ApplicationStatusCode.WAITING);
         assertThat(accounts.signupBlocked).as("소개팅 반려는 가입을 막지 않는다").isEmpty();
     }

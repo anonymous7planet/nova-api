@@ -49,7 +49,7 @@ public class SurveyQuestionService {
 
     @Transactional(readOnly = true)
     public NovaPagingResponse<SurveyQuestionDto.QuestionResponse> getQuestions(SurveyQuestionDto.SearchRequest request) {
-        Page<SurveyQuestionEntity> questions = surveyQuestionRepository.search(request.category(), request.visibleCode(),
+        Page<SurveyQuestionEntity> questions = surveyQuestionRepository.search(request.category(), request.visibleCode(), request.type(),
                 PageRequest.of(request.page(), request.size()));
         Set<Long> answered = questions.isEmpty() ? Set.of()
                 : surveyAnswerRepository.findAnsweredQuestionIds(questions.map(SurveyQuestionEntity::getId).getContent());

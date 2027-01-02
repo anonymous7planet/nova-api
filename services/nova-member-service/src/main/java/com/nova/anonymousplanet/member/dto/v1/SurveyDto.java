@@ -50,12 +50,15 @@ public record SurveyDto() {
             @JsonSerialize(using = PlainTextSerializer.class)
             @Schema(description = "질문", example = "주말은 어떻게 보내고 싶나요?") String question,
             @Schema(description = "문항 유형 (CHOICE: 객관식, TEXT: 주관식)", example = "CHOICE") SurveyTypeCode type,
-            @Schema(description = "보기. 주관식은 빈 목록") List<ChoiceItem> choices
+            @Schema(description = "보기. 주관식은 빈 목록") List<ChoiceItem> choices,
+            @JsonSerialize(using = PlainTextSerializer.class)
+            @Schema(description = "내용(설명 글). 없으면 null", example = "내가 생각하는 쉬는 날을 알려 주세요.") String content
     ) {
         public static QuestionItem of(SurveyQuestionEntity question, String lang) {
             List<SurveyQuestionDto.Choice> choices = question.getChoices();
             return new QuestionItem(question.getId(), question.getCategory(), question.questionIn(lang), question.getType(),
-                    IntStream.range(0, choices.size()).mapToObj(i -> new ChoiceItem(i + 1, choices.get(i).textIn(lang))).toList());
+                    IntStream.range(0, choices.size()).mapToObj(i -> new ChoiceItem(i + 1, choices.get(i).textIn(lang))).toList(),
+                    question.contentIn(lang));
         }
     }
 

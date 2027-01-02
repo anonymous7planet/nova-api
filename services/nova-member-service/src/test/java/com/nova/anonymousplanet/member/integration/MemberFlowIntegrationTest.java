@@ -1284,7 +1284,14 @@ class MemberFlowIntegrationTest {
         jdbc.update("update tb_user_profile set service_mode_code = 'DATE' where user_id = ?", userId);
         String path = "/v1/admin/members/" + uuidOf(userId);
 
-        String masked = asManager("GET", path, null).body().path("data").path("summary").path("name").asString();
+        jdbc.update("update tb_user_profile set dating_enabled_yn = 'N' where user_id = ?", userId);
+        JsonNode summary = asManager("GET", path, null).body().path("data").path("summary");
+        assertThat(summary.path("introductionState").isNull()).as("소개팅을 켜지 않음").isTrue();
+        jdbc.update("update tb_user_profile set dating_enabled_yn = 'Y' where user_id = ?", userId);
+        assertThat(asManager("GET", path, null).body().path("data").path("summary").path("introductionState").asString()).isEqualTo("RECEIVING");
+        jdbc.update("update tb_user_profile set height = null where user_id = ?", userId);
+        assertThat(asManager("GET", path, null).body().path("data").path("summary").path("introductionState").asString()).isEqualTo("INCOMPLETE");
+        String masked = summary.path("name").asString();
         String full = asManager("POST", path + "/name", Map.of("reason", "본인 확인")).body().path("data").path("name").asString();
         assertThat(masked).contains("*");
         assertThat(full).doesNotContain("*").startsWith(masked.substring(0, 1));
@@ -1305,7 +1312,16 @@ class MemberFlowIntegrationTest {
         assertThat(manager.path("signupApplications").isArray()).isTrue();
         assertThat(manager.path("counts").path("friends").asLong()).isZero();
         assertThat(manager.path("surveyAnswers").isArray()).isFalse();
-        assertThat(asAdmin("GET", path + "/activities", null).body().path("data").path("surveyAnswers").isArray()).isTrue();
+        long question = asAdmin("POST", "/v1/admin/survey-questions", Map.of("category", "MONEY", "question", "질문", "questionEn", "Q",
+                "content", "설명 글", "choices", List.of(Map.of("text", "아낀다", "textEn", "a"), Map.of("text", "쓴다", "textEn", "b")))).body().path("data").path("questionId").asLong();
+        jdbc.update("insert into tb_survey_answer (user_id, question_id, choice_no, survey_date) values (?, ?, 2, '2026-01-01')", userId, question);
+        assertThat(asAdmin("GET", "/v1/admin/survey-questions/" + question, null).body().path("data").path("content").asString()).isEqualTo("설명 글");
+        assertThat(asAdmin("GET", "/v1/admin/survey-questions?type=TEXT", null).body().path("data").toString()).doesNotContain("설명 글");
+        assertThat(asAdmin("GET", "/v1/admin/survey-questions?type=CHOICE&size=100", null).body().path("data").toString()).contains("설명 글");
+        JsonNode answers = asAdmin("GET", path + "/activities", null).body().path("data").path("surveyAnswers");
+        assertThat(answers.get(0).path("choiceText").asString()).isEqualTo("쓴다");
+        jdbc.update("delete from tb_survey_answer where question_id = ?", question);
+        jdbc.update("delete from tb_survey_question where question_id = ?", question);
 
         jdbc.update("update tb_user_profile set service_mode_code = 'MATCH', dating_enabled_yn = 'Y' where user_id = ?", userId);
         assertThat(asManager("GET", path, null).status()).isEqualTo(403);
@@ -2695,7 +2711,12 @@ class MemberFlowIntegrationTest {
             // 심사 열기 → 매니저가 영구 반려를 올림 → 관리자 결정 → 이의
             assertThat(asUser("POST", member + "/application/open", null, 9_005L, "test-manager", managerRole).body().path("data").path("editable").asBoolean()).isTrue();
             assertThat(asAdmin("POST", member + "/application/open", null).body().path("data").path("editable").asBoolean()).as("남이 연 심사").isFalse();
-            assertThat(asUser("POST", member + "/reject", Map.of("reason", "도용", "type", "PERMANENT", "opinion", "확인 요청"), 9_005L, "test-manager", managerRole).status()).isEqualTo(200);
+            JsonNode opened = asUser("GET", "/v1/admin/signup-applications?assignee=ME", null, 9_005L, "test-manager", managerRole).body().path("data");
+            assertThat(opened.path("content").get(0).path("inReview").asBoolean()).isTrue();
+            assertThat(asUser("GET", "/v1/admin/signup-applications?assignee=NONE", null, 9_005L, "test-manager", managerRole).body().path("data").path("totalElements").asLong()).isZero();
+            assertThat(asUser("GET", "/v1/admin/signup-applications?assignee=OTHER", null, 9_005L, "test-manager", managerRole).body().path("data").path("totalElements").asLong()).isZero();
+            assertThat(asUser("POST", member + "/reject", Map.of("reason", "도용", "type", "PERMANENT", "opinion", "확인 요청", "category", "STOLEN_PHOTO"), 9_005L, "test-manager", managerRole).status()).isEqualTo(200);
+            assertThat(jdbc.queryForObject("select reject_category_code from tb_member_application where status_code = 'ESCALATED' order by application_id desc limit 1", String.class)).isEqualTo("STOLEN_PHOTO");
             JsonNode list = asAdmin("GET", "/v1/admin/signup-applications?status=ESCALATED", null).body().path("data");
             assertThat(list.path("content").get(0).path("userUuid").asString()).isEqualTo(uuid);
             assertThat(list.path("counts").path("ESCALATED").asInt()).isEqualTo(1);

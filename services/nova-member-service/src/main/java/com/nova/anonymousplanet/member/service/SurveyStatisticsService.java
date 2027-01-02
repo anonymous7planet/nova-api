@@ -49,7 +49,7 @@ public class SurveyStatisticsService {
     /** 회원에게 묻는 순서대로. 탈퇴했지만 아직 지우지 않은 회원의 답도 센다 */
     @Transactional(readOnly = true)
     public NovaPagingResponse<SurveyStatisticsDto.QuestionResponse> getQuestions(SurveyQuestionDto.SearchRequest request) {
-        Page<SurveyQuestionEntity> questions = surveyQuestionRepository.search(request.category(), request.visibleCode(),
+        Page<SurveyQuestionEntity> questions = surveyQuestionRepository.search(request.category(), request.visibleCode(), request.type(),
                 PageRequest.of(request.page(), request.size()));
         Map<Long, Map<Integer, Long>> counts = questions.isEmpty() ? Map.of()
                 : surveyAnswerRepository.countChoices(questions.map(SurveyQuestionEntity::getId).getContent()).stream()
