@@ -91,7 +91,8 @@ public class FriendService {
         }
         FriendRequestEntity request = mine;
         if (request == null) {
-            request = friendRequestRepository.save(FriendRequestEntity.create(mode, userId, targetId, now));
+            request = friendRequestRepository.save(FriendRequestEntity.create(mode, userId, targetId, now).inService(mode != MemberModeCode.DATING ? null
+                    : userProfileRepository.findById(userId).map(UserProfileEntity::getServiceMode).orElse(null)));
         } else {
             request.requestAgain(now);
         }

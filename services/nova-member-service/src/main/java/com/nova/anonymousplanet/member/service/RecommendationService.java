@@ -196,7 +196,7 @@ public class RecommendationService {
         List<UserRecommendationEntity> recommendations = new ArrayList<>();
         for (int i = 0; i < picked.size(); i++) {
             recommendations.add(UserRecommendationEntity.create(me.getId(), picked.get(i).userId(), today(), i + 1,
-                    picked.get(i).score(), weight.getId(), random && i == DAILY_COUNT - 1));
+                    picked.get(i).score(), weight.getId(), random && i == DAILY_COUNT - 1).inService(me.getServiceMode()));
         }
         return recommendationRepository.saveAll(recommendations);
     }
@@ -230,7 +230,8 @@ public class RecommendationService {
         long manual = recommendationRepository.findByUserIdAndRecommendedOnOrderBySortOrderAsc(userId, today()).stream()
                 .filter(UserRecommendationEntity::isManual).count();
         recommendationRepository.save(UserRecommendationEntity.createManual(userId, targetId, today(), DAILY_COUNT + (int) manual + 1,
-                candidate.score(), candidate.weightId(), manualMatchingId));
+                candidate.score(), candidate.weightId(), manualMatchingId)
+                .inService(userProfileRepository.findById(userId).map(UserProfileEntity::getServiceMode).orElse(null)));
     }
 
     private List<Candidate> score(UserProfileEntity me, PreferenceDto.Preference wanted, List<UserProfileEntity> profiles, MatchingWeightEntity weight) {

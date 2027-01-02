@@ -48,4 +48,6 @@ public interface MemberApplicationRepository extends JpaRepository<MemberApplica
     long countByStageAndStatusInAndCreatedAtBefore(ApplicationStageCode stage, Collection<ApplicationStatusCode> statuses, java.time.LocalDateTime before);
 
     long countByStageAndStatusInAndDecidedAtGreaterThanEqual(ApplicationStageCode stage, Collection<ApplicationStatusCode> statuses, java.time.LocalDateTime since);
+
+    long countByStageAndCreatedAtGreaterThanEqual(ApplicationStageCode stage, java.time.LocalDateTime since);
 }

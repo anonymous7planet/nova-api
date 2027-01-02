@@ -1,5 +1,6 @@
 package com.nova.anonymousplanet.member.entity;
 
+import com.nova.anonymousplanet.sample.constant.ServiceModeCode;
 import com.nova.anonymousplanet.member.service.MatchScore;
 import com.nova.anonymousplanet.core.constant.YesNoCode;
 import com.nova.anonymousplanet.persistence.common.BaseEntity;
@@ -129,5 +130,14 @@ public class UserRecommendationEntity extends BaseEntity {
         if (viewedAt == null) {
             viewedAt = now;
         }
+    }
+
+    @Column(name = "service_mode_code", length = 10, comment = "소개할 때의 서비스 (DATE, MATCH)")
+    private ServiceModeCode serviceMode;
+
+    /** 소개할 때의 서비스를 남긴다. 매칭 통계를 나눌 때 쓴다 */
+    public UserRecommendationEntity inService(ServiceModeCode serviceMode) {
+        this.serviceMode = serviceMode;
+        return this;
     }
 }

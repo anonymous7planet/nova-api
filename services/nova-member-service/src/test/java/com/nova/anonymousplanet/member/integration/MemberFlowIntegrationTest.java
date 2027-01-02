@@ -2694,6 +2694,16 @@ class MemberFlowIntegrationTest {
         assertThat(increases(longBefore.path("friendRequests"), statistics("/matching?days=90").path("friendRequests"), "total", "expired")).containsExactly(1L, 1L);
         assertThat(increases(dayBefore, statistics("/matching/daily?days=7").get(6), "recommendations", "requests", "friends")).containsExactly(7L, 6L, 2L);
 
+        jdbc.update("update tb_user_recommendation set service_mode_code = 'MATCH' where user_id = 990000");
+        assertThat(statistics("/matching?days=7&service=MATCH").path("recommendations").path("total").asLong()).isGreaterThanOrEqualTo(7);
+        assertThat(statistics("/matching/daily?days=7&service=DATE").size()).isEqualTo(7);
+        assertThat(statistics("/matching/weights?days=7&service=MATCH").isArray()).isTrue();
+        JsonNode types = statistics("/member-types");
+        assertThat(types.size()).isEqualTo(3);
+        assertThat(types.get(0).path("total").asLong()).isEqualTo(
+                types.get(0).path("normal").asLong() + types.get(0).path("suspended").asLong()
+                        + types.get(0).path("dormant").asLong() + types.get(0).path("dormantSoon").asLong());
+        assertThat(statistics("/approvals").size()).isEqualTo(3);
         jdbc.update("delete from tb_friend_request where requester_user_id = 990000");
         jdbc.update("delete from tb_user_recommendation where user_id = 990000");
     }
