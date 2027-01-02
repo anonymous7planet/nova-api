@@ -1256,6 +1256,10 @@ class MemberFlowIntegrationTest {
         assertThat(asUser("PUT", "/v1/members/me/preference", datePreference, friendOnlyId, friendOnly, asMember).status()).isEqualTo(200);
         assertThat(asUser("POST", application, null, friendOnlyId, friendOnly, asMember).body().path("data").path("status").asString()).isEqualTo("WAITING");
         assertThat(asAdmin("GET", "/v1/admin/dating-applications", null).body().path("data").path("content").get(0).path("userUuid").asString()).isEqualTo(friendOnly);
+        JsonNode byAge = asAdmin("GET", "/v1/admin/dating-applications?attempt=FIRST&minAge=22&maxAge=22", null).body().path("data");
+        assertThat(byAge.path("content").get(0).path("age").asInt()).isEqualTo(22);
+        assertThat(asAdmin("GET", "/v1/admin/dating-applications?attempt=AGAIN", null).body().path("data").path("totalElements").asInt()).isZero();
+        assertThat(asAdmin("GET", "/v1/admin/dating-applications?minAge=23", null).body().path("data").path("totalElements").asInt()).isZero();
         assertThat(asSuper("POST", "/v1/admin/members/" + friendOnly + "/dating-application/approve", null).status()).isEqualTo(200);
         assertThat(asUser("GET", api, null, friendOnlyId, friendOnly, asMember).body().path("data").path("datingEnabled").asBoolean()).isTrue();
         assertThat(asUser("PUT", api + "/DATING", Map.of("enabled", false), friendOnlyId, friendOnly, asMember).status()).isEqualTo(200);
