@@ -2,6 +2,7 @@ package com.nova.anonymousplanet.gateway.filter;
 
 import com.nova.anonymousplanet.core.constant.LogContextCode;
 import com.nova.anonymousplanet.gateway.filter.order.FilterOrder;
+import net.logstash.logback.argument.StructuredArguments;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
@@ -10,11 +11,9 @@ import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.server.reactive.ServerHttpRequest;
-import org.springframework.http.server.reactive.ServerHttpResponse;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
-import reactor.core.publisher.SignalType;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -27,7 +26,7 @@ import java.util.Map;
  * fileName : AccessLogFilter
  * author : Jinhong Min
  * date : 2026-01-26
- * description :
+ * description : 게이트웨이 접속 기록 (요청 한 건에 한 줄)
  * ==============================================
  * DATE            AUTHOR          NOTE
  * ----------------------------------------------
@@ -51,50 +50,28 @@ public class AccessLogFilter implements GlobalFilter, Ordered {
                 });
     }
 
+    /** 주소의 검색 조건(query)은 남기지 않는다: 관리자 검색의 이름·닉네임처럼 개인정보가 들어 있다 */
     private void logAccess(ServerWebExchange exchange, Instant start) {
         long duration = Duration.between(start, Instant.now()).toMillis();
 
         ServerHttpRequest request = exchange.getRequest();
-        ServerHttpResponse response = exchange.getResponse();
-        HttpStatusCode statusCode = response.getStatusCode();
+        HttpStatusCode statusCode = exchange.getResponse().getStatusCode();
         int status = statusCode != null ? statusCode.value() : 0;
+        String method = request.getMethod().name();
+        String path = request.getURI().getPath();
 
         Map<String, Object> logMap = new LinkedHashMap<>();
         logMap.put("traceId", MDC.get(LogContextCode.TRACE_ID.getMdcKey()));
-        logMap.put("method", request.getMethod());
-        logMap.put("path", request.getURI().getPath());
-        logMap.put("query", request.getURI().getQuery());
+        logMap.put("method", method);
+        logMap.put("path", path);
         logMap.put("status", status);
         logMap.put("duration", duration);
         logMap.put("clientIp", MDC.get(LogContextCode.CLIENT_IP.getMdcKey()));
         logMap.put("userAgent", MDC.get(LogContextCode.USER_AGENT.getMdcKey()));
+        logMap.put("logType", "access");
 
-        accessLog.info("access.log");
-
+        accessLog.info("{} {} {} {}ms", method, path, status, duration, StructuredArguments.entries(logMap));
     }
-
-    private void logAccess(ServerWebExchange exchange, Instant start, SignalType signalType) {
-
-        long duration = Duration.between(start, Instant.now()).toMillis();
-
-        ServerHttpRequest request = exchange.getRequest();
-        ServerHttpResponse response = exchange.getResponse();
-        HttpStatusCode statusCode = response.getStatusCode();
-        int status = statusCode != null ? statusCode.value() : 0;
-
-        Map<String, Object> logMap = new LinkedHashMap<>();
-        logMap.put("traceId", MDC.get(LogContextCode.TRACE_ID.getMdcKey()));
-        logMap.put("method", request.getMethod());
-        logMap.put("path", request.getURI().getPath());
-        logMap.put("query", request.getURI().getQuery());
-        logMap.put("status", status);
-        logMap.put("duration", duration);
-        logMap.put("clientIp", MDC.get(LogContextCode.CLIENT_IP.getMdcKey()));
-        logMap.put("userAgent", MDC.get(LogContextCode.USER_AGENT.getMdcKey()));
-        logMap.put("signal", signalType.name());
-
-    }
-
 
     @Override
     public int getOrder() {
