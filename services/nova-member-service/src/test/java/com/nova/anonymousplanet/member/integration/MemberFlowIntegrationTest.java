@@ -1305,8 +1305,11 @@ class MemberFlowIntegrationTest {
         assertThat(manager.path("counts").path("friends").asLong()).isZero();
         assertThat(manager.path("surveyAnswers").isArray()).isFalse();
         long question = asAdmin("POST", "/v1/admin/survey-questions", Map.of("category", "MONEY", "question", "질문", "questionEn", "Q",
-                "choices", List.of(Map.of("text", "아낀다", "textEn", "a"), Map.of("text", "쓴다", "textEn", "b")))).body().path("data").path("questionId").asLong();
+                "content", "설명 글", "choices", List.of(Map.of("text", "아낀다", "textEn", "a"), Map.of("text", "쓴다", "textEn", "b")))).body().path("data").path("questionId").asLong();
         jdbc.update("insert into tb_survey_answer (user_id, question_id, choice_no, survey_date) values (?, ?, 2, '2026-01-01')", userId, question);
+        assertThat(asAdmin("GET", "/v1/admin/survey-questions/" + question, null).body().path("data").path("content").asString()).isEqualTo("설명 글");
+        assertThat(asAdmin("GET", "/v1/admin/survey-questions?type=TEXT", null).body().path("data").toString()).doesNotContain("설명 글");
+        assertThat(asAdmin("GET", "/v1/admin/survey-questions?type=CHOICE&size=100", null).body().path("data").toString()).contains("설명 글");
         JsonNode answers = asAdmin("GET", path + "/activities", null).body().path("data").path("surveyAnswers");
         assertThat(answers.get(0).path("choiceText").asString()).isEqualTo("쓴다");
         jdbc.update("delete from tb_survey_answer where question_id = ?", question);

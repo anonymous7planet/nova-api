@@ -107,13 +107,37 @@ public record SurveyQuestionDto() {
             @Size(max = 4, message = "{violation.survey.choices.size}")
             List<@NotNull(message = "{violation.survey.choice.required}") @Valid Choice> choices,
             @Schema(description = "문항 유형 (CHOICE: 객관식, TEXT: 주관식). 비우면 객관식", example = "CHOICE")
-            SurveyTypeCode type
+            SurveyTypeCode type,
+            @Schema(description = "한국어 내용(설명 글, 최대 200자)", example = "내가 생각하는 쉬는 날을 알려 주세요.")
+            @Size(max = 200, message = "{violation.survey.content.size}")
+            @Pattern(regexp = LINE_PATTERN, message = "{violation.survey.line.pattern}")
+            @JsonSerialize(using = PlainTextSerializer.class)
+            String content,
+            @Schema(description = "영어 내용(설명 글, 최대 200자)", example = "Tell us about your ideal day off.")
+            @Size(max = 200, message = "{violation.survey.content.size}")
+            @Pattern(regexp = LINE_PATTERN, message = "{violation.survey.line.pattern}")
+            @JsonSerialize(using = PlainTextSerializer.class)
+            String contentEn,
+            @Schema(description = "일본어 내용(설명 글, 최대 200자)", example = "理想の休日を教えてください。")
+            @Size(max = 200, message = "{violation.survey.content.size}")
+            @Pattern(regexp = LINE_PATTERN, message = "{violation.survey.line.pattern}")
+            @JsonSerialize(using = PlainTextSerializer.class)
+            String contentJa,
+            @Schema(description = "중국어 내용(설명 글, 최대 200자)", example = "请说说你理想的休息日。")
+            @Size(max = 200, message = "{violation.survey.content.size}")
+            @Pattern(regexp = LINE_PATTERN, message = "{violation.survey.line.pattern}")
+            @JsonSerialize(using = PlainTextSerializer.class)
+            String contentZh
     ) {
         public SaveRequest {
             question = trim(question);
             questionEn = trim(questionEn);
             questionJa = trim(questionJa);
             questionZh = trim(questionZh);
+            content = trim(content);
+            contentEn = trim(contentEn);
+            contentJa = trim(contentJa);
+            contentZh = trim(contentZh);
             choices = choices == null ? List.of() : choices;
             type = type == null ? SurveyTypeCode.CHOICE : type;
         }
@@ -163,6 +187,8 @@ public record SurveyQuestionDto() {
             SurveyCategoryCode category,
             @Schema(description = "공개 여부. 비우면 모두", example = "true")
             Boolean visible,
+            @Schema(description = "문항 유형 (CHOICE: 객관식, TEXT: 주관식). 비우면 모두", example = "TEXT")
+            SurveyTypeCode type,
             @Schema(description = "페이지 번호 (0부터)", example = "0", defaultValue = "0")
             @Min(value = 0, message = "{violation.page.min}")
             Integer page,
@@ -200,12 +226,17 @@ public record SurveyQuestionDto() {
             @Schema(description = "중요도 (1~3)", example = "2") Integer importance,
             @Schema(description = "비교 방법 (SAME: 같은 보기를 골라야 맞음, CLOSE: 가까운 보기일수록 맞음)", example = "SAME") SurveyCompareCode compare,
             @Schema(description = "공개 여부", example = "true") boolean visible,
-            @Schema(description = "답변한 회원이 있는지. 있으면 수정할 수 없다", example = "false") boolean answered
+            @Schema(description = "답변한 회원이 있는지. 있으면 수정할 수 없다", example = "false") boolean answered,
+            @JsonSerialize(using = PlainTextSerializer.class) @Schema(description = "한국어 내용. 없으면 null") String content,
+            @JsonSerialize(using = PlainTextSerializer.class) @Schema(description = "영어 내용. 없으면 null") String contentEn,
+            @JsonSerialize(using = PlainTextSerializer.class) @Schema(description = "일본어 내용. 없으면 null") String contentJa,
+            @JsonSerialize(using = PlainTextSerializer.class) @Schema(description = "중국어 내용. 없으면 null") String contentZh
     ) {
         public static QuestionResponse of(SurveyQuestionEntity question, boolean answered) {
             return new QuestionResponse(question.getId(), question.getCategory(), question.getCategory().getDesc(), question.getQuestion(),
                     question.getQuestionEn(), question.getQuestionJa(), question.getQuestionZh(), question.getType(), question.getChoices(),
-                    question.getSortOrder(), question.getImportance(), question.getCompare(), question.isVisible(), answered);
+                    question.getSortOrder(), question.getImportance(), question.getCompare(), question.isVisible(), answered,
+                    question.getContent(), question.getContentEn(), question.getContentJa(), question.getContentZh());
         }
     }
 

@@ -431,7 +431,7 @@
 | GET | `/api/member/v1/admin/guest-inquiries?status=&category=&from=&to=&page=&size=` | 비회원 문의 목록 (매니저 이상). 조건은 모두 선택. 한 줄은 `{inquiryId, inquiryNo, category, title, name, status, inquiredAt, answeredAt, overdue}` |
 | GET | `/api/member/v1/admin/guest-inquiries/{inquiryId}` | 비회원 문의 상세 (매니저 이상). 목록의 한 줄에 `email, content, answer, answeredBy` 추가 |
 | POST | `/api/member/v1/admin/guest-inquiries/{inquiryId}/answer` | 비회원 문의 답변 (매니저 이상). `{answer}`(2000자). 응답은 상세와 같음 |
-| GET | `/api/member/v1/admin/survey-questions?category=&visible=&page=&size=` | 맞선 설문 문항 목록 (숨긴 것 포함, 최고관리자). 조건은 모두 선택, 회원에게 묻는 순서 |
+| GET | `/api/member/v1/admin/survey-questions?category=&visible=&type=&page=&size=` | 맞선 설문 문항 목록 (숨긴 것 포함, 최고관리자). 조건은 모두 선택, 회원에게 묻는 순서 |
 | GET | `/api/member/v1/admin/survey-questions/{questionId}` | 설문 문항 상세 (매니저 이상) |
 | POST | `/api/member/v1/admin/survey-questions` | 설문 문항 등록 (관리자 이상). **숨긴 상태로 맨 뒤에** 등록 |
 | PUT | `/api/member/v1/admin/survey-questions/{questionId}` | 설문 문항 수정 (관리자 이상). 순서, 공개 여부, 매칭 설정만 빼고 통째로 바뀜 |
@@ -476,6 +476,8 @@
 | PUT | `/api/auth/v1/admin/signup-limit` | 가입 인원 제한 변경 (최고관리자) `{maxMale, maxFemale, maxDaily}`. 응답은 조회와 같음 |
 | GET | `/api/member/v1/admin/matching-weights` | 소개 점수 비율 (매니저 이상) `{weightId, hobby, age, region, lifestyle, startedAt}` |
 | PUT | `/api/member/v1/admin/matching-weights` | 소개 점수 비율 변경 (관리자 이상) `{hobby, age, region, lifestyle}`. 응답은 조회와 같음 |
+
+- 문항에는 설명 글 `content`·`contentEn`·`contentJa`·`contentZh`(각 200자, 선택)를 넣을 수 있습니다. 앱의 오늘의 설문에는 요청 언어의 `content`(없으면 null)가 나옵니다.
 
 - 회원 통계는 일반 회원만 셉니다. 가입자 수는 가입하고 탈퇴한 사람도 세고, 나머지 숫자는 탈퇴한 회원을 뺍니다. 하루는 한국 시간 0시부터입니다.
 - 매칭 통계는 탈퇴한 회원의 기록도 셉니다. `days`는 오늘을 포함해 `7, 30, 90` 중 하나(기본 30)입니다.

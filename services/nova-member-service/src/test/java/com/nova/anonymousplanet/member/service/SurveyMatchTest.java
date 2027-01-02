@@ -43,7 +43,7 @@ class SurveyMatchTest {
         long id = mine.size() + 1L;
         SurveyQuestionDto.Choice choice = new SurveyQuestionDto.Choice("보기", "Choice", null, null);
         SurveyQuestionEntity question = SurveyQuestionEntity.create(
-                new SurveyQuestionDto.SaveRequest(category, "질문", "Question", null, null, List.of(choice, choice, choice, choice), null), 10);
+                new SurveyQuestionDto.SaveRequest(category, "질문", "Question", null, null, List.of(choice, choice, choice, choice), null, null, null, null, null), 10);
         question.changeMatching(importance, compare);
         ReflectionTestUtils.setField(question, "id", id);
         mine.add(new SurveyAnswerRepository.Row(SurveyAnswerEntity.create(1L, id, myChoice, null, LocalDate.of(2026, 12, 25)), question));

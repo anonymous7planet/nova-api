@@ -37,7 +37,7 @@ import static org.mockito.Mockito.when;
  */
 class SurveyStatisticsServiceTest {
 
-    private static final SurveyQuestionDto.SearchRequest ALL = new SurveyQuestionDto.SearchRequest(null, null, null, null);
+    private static final SurveyQuestionDto.SearchRequest ALL = new SurveyQuestionDto.SearchRequest(null, null, null, null, null);
 
     private final SurveyQuestionRepository questions = mock(SurveyQuestionRepository.class);
     private final SurveyAnswerRepository answers = mock(SurveyAnswerRepository.class);
@@ -46,14 +46,14 @@ class SurveyStatisticsServiceTest {
     private static SurveyQuestionEntity question(Long id) {
         SurveyQuestionEntity question = SurveyQuestionEntity.create(new SurveyQuestionDto.SaveRequest(SurveyCategoryCode.MONEY, "질문", "Question", null, null,
                 List.of(new SurveyQuestionDto.Choice("집", "Home", null, null), new SurveyQuestionDto.Choice("산", "Mountain", null, null),
-                        new SurveyQuestionDto.Choice("바다", "Sea", null, null)), null), 10);
+                        new SurveyQuestionDto.Choice("바다", "Sea", null, null)), null, null, null, null, null), 10);
         ReflectionTestUtils.setField(question, "id", id);
         return question;
     }
 
     private void given(SurveyQuestionEntity... found) {
         Page<SurveyQuestionEntity> page = new PageImpl<>(List.of(found), PageRequest.of(0, 20), found.length);
-        when(questions.search(null, null, PageRequest.of(0, 20))).thenReturn(page);
+        when(questions.search(null, null, null, PageRequest.of(0, 20))).thenReturn(page);
     }
 
     @Test
